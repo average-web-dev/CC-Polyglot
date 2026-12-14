@@ -6,6 +6,7 @@ package dev.averagewebdev.ccpolyglot.gametest.core;
 
 import dev.averagewebdev.ccpolyglot.api.CCPolyglotAPI;
 import dev.averagewebdev.ccpolyglot.export.Exporter;
+import dev.averagewebdev.ccpolyglot.shared.upgrade.UpgradeHook;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.api.ModInitializer;
 import net.fabricmc.fabric.api.client.command.v2.ClientCommandRegistrationCallback;
@@ -15,6 +16,7 @@ import net.fabricmc.fabric.api.event.Event;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.fabricmc.fabric.api.event.player.PlayerBlockBreakEvents;
+import net.fabricmc.fabric.api.event.registry.RegistryEntryAddedCallback;
 import net.fabricmc.fabric.api.registry.FuelRegistry;
 import net.minecraft.core.Registry;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -68,6 +70,16 @@ public class TestMod implements ModInitializer, ClientModInitializer {
             battery, energyCell, energyDrill
         );
 
+        // Our mod may create the hook registry after this entry point has run.
+        var upgradeHooks = BuiltInRegistries.REGISTRY.get(UpgradeHook.REGISTRY.location());
+        if (upgradeHooks != null) {
+            registerUpgradeHook(upgradeHooks);
+        } else {
+            RegistryEntryAddedCallback.event(BuiltInRegistries.REGISTRY).register((raw, id, registry) -> {
+                if (id.equals(UpgradeHook.REGISTRY.location())) registerUpgradeHook(registry);
+            });
+        }
+
         var storageTestId = ResourceLocation.fromNamespaceAndPath("cctest", "storage_test");
         var storageTest = Registry.register(BuiltInRegistries.BLOCK, storageTestId, new StorageTestBlock(BlockBehaviour.Properties.of()));
         var storageTestType = Registry.register(
@@ -84,6 +96,11 @@ public class TestMod implements ModInitializer, ClientModInitializer {
         PlayerBlockBreakEvents.BEFORE.register((level, player, pos, state, blockEntity) -> !TestHooks.onBeforeDestroyBlock(level, pos, state));
 
         TestHooks.loadTests(GameTestRegistry::register);
+    }
+
+    @SuppressWarnings("unchecked")
+    private static void registerUpgradeHook(Registry<?> registry) {
+        Registry.register((Registry<UpgradeHook>) registry, ResourceLocation.fromNamespaceAndPath("cctest", TestUpgradeHook.ID), new TestUpgradeHook());
     }
 
     @Override

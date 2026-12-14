@@ -1,0 +1,9 @@
+{
+  "item": "minecraft:emerald",
+  "carriers": ["turtle"],
+  "modifiers": [
+    { "attribute": "cc_polyglot:move_ticks", "operation": "add_multiplied_total", "amount": -0.5 },
+    { "attribute": "cc_polyglot:turn_ticks", "operation": "add_multiplied_total", "amount": -0.5 },
+    { "attribute": "cc_polyglot:energy_per_move", "operation": "add_multiplied_total", "amount": 2.0 }
+  ]
+}

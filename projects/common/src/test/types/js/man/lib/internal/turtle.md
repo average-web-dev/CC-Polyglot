@@ -52,8 +52,8 @@ Generated from the declarations of the native module `internal/turtle`.
 - `getChargeRate(side: ComputerSide): number`: Get how much Forge Energy (FE/t) this turtle accepts from the given side.
 - `setDischargeRate(side: ComputerSide, rate: number): void`: Set how much Forge Energy (FE/t) this turtle emits to the given side when discharged by an adjacent block.
 - `getDischargeRate(side: ComputerSide): number`: Get how much Forge Energy (FE/t) this turtle emits to the given side.
-- `getMaxChargeRate(): number`: Get this turtle's maximum charge rate (FE/t), from the server config for its kind (normal or advanced).
-- `getMaxDischargeRate(): number`: Get this turtle's maximum discharge rate (FE/t), from the server config for its kind (normal or advanced).
+- `getMaxChargeRate(): number`: Get this turtle's maximum charge rate (FE/t), from the server config for its kind (normal or advanced) and its upgrades.
+- `getMaxDischargeRate(): number`: Get this turtle's maximum discharge rate (FE/t), from the server config for its kind (normal or advanced) and its upgrades.
 - `transferEnergy(side: ComputerSide, amount: number): number`: Push energy out of this turtle into the energy store of the block on the given side.
 - `absorbEnergy(side: ComputerSide, amount: number): number`: Pull energy from the energy store of the block on the given side into this turtle.
 - `equipLeft(): boolean`: Equip (or unequip) an item on the left side of this turtle.

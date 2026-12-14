@@ -125,6 +125,13 @@ The first version of CC: Polyglot under its own name (#76).
   as fast as its item; one that shows no rate counts with the turtle's. A turtle item counts its batteries too. A
   pocket computer's energy is the sum of its batteries (`pocket.getEnergy()`, `getEnergyCapacity()`), which its charger
   draws from.
+- **Upgrade slots and attributes (#97, first part):** a turtle has attributes (energy capacity, charge, discharge
+  and burn rates, the energy per move, the ticks a move, a turn or another action takes), each starting from a server
+  option per tier (new: `normal_` / `advanced_energy_per_move`, replacing `energy_per_movement`, and
+  `normal_` / `advanced_move_ticks`, `_turn_ticks`, `_action_ticks`). Upgrades in its upgrade slots (one on a normal
+  turtle, four on an advanced one) change them with Minecraft's attribute operations; which item is an upgrade and
+  what it does is data (`data/<namespace>/cc_polyglot/upgrade/`). A turtle keeps its upgrades when it is broken. Players
+  cannot reach the slots yet.
 - **Placeable fluid tank (#81):** the fluid tank is also a block: glass in a copper frame that shows how full it is. It
   keeps its fluid when it is broken (with any tool or none) and placed again, by a player or a turtle, takes and gives
   fluids on every side (a `fluid_storage` device, pipes of other mods), fills and empties buckets, and gives a

@@ -41,7 +41,16 @@ public final class Config {
     // (2,000,000 FE). A move costs 20 FE, so the turtles keep CC: Tweaked's 20,000 / 100,000 moves.
     public static int turtleEnergyCapacity = 400_000;
     public static int advancedTurtleEnergyCapacity = 2_000_000;
-    public static int turtleEnergyPerMovement = 20;
+    public static int turtleEnergyPerMove = 20;
+    public static int advancedTurtleEnergyPerMove = 20;
+    // How long a move, a turn and any other action (a swing, a wait) takes, in ticks (#97: the base values of the
+    // move_ticks / turn_ticks / action_ticks attributes, which upgrades change). Equal on both tiers for now.
+    public static int turtleMoveTicks = 8;
+    public static int advancedTurtleMoveTicks = 8;
+    public static int turtleTurnTicks = 8;
+    public static int advancedTurtleTurnTicks = 8;
+    public static int turtleActionTicks = 8;
+    public static int advancedTurtleActionTicks = 8;
     // Burning fuel in the turtle is the emergency generator for the road: a third of what a generator makes of it
     // (Thermal's Stirling Dynamo: 24,000 FE per coal), so coal (1600 burn ticks * 5) gives 8,000 FE = 400 moves.
     public static int turtleFuelToEnergyFactor = 5;

@@ -5,10 +5,10 @@
 package dev.averagewebdev.ccpolyglot.shared.turtle.core;
 
 import dev.averagewebdev.ccpolyglot.api.turtle.TurtleSide;
+import dev.averagewebdev.ccpolyglot.shared.ModRegistry;
 import dev.averagewebdev.ccpolyglot.shared.energy.EnergyPool;
 import dev.averagewebdev.ccpolyglot.shared.platform.EnergyHandle;
 import dev.averagewebdev.ccpolyglot.shared.platform.PlatformHelper;
-import dev.averagewebdev.ccpolyglot.shared.turtle.TurtleEnergyLimits;
 import dev.averagewebdev.ccpolyglot.shared.turtle.upgrades.TurtleEquipment;
 import net.minecraft.world.item.ItemStack;
 import org.jspecify.annotations.Nullable;
@@ -257,11 +257,11 @@ public final class TurtleEnergy {
     }
 
     private int chargeRate() {
-        return TurtleEnergyLimits.maxChargeRate(brain.getFamily());
+        return brain.getAttributes().getInt(ModRegistry.CarrierAttributes.CHARGE_RATE.get());
     }
 
     private int dischargeRate() {
-        return TurtleEnergyLimits.maxDischargeRate(brain.getFamily());
+        return brain.getAttributes().getInt(ModRegistry.CarrierAttributes.DISCHARGE_RATE.get());
     }
 
     public int level() {
@@ -353,6 +353,11 @@ public final class TurtleEnergy {
 
     void setOwn(int level) {
         own = Math.max(0, level);
+    }
+
+    /** The capacity dropped (an upgrade was removed): what is over it is lost. */
+    void clampOwn() {
+        own = ownLevel();
     }
 
     public State snapshot() {

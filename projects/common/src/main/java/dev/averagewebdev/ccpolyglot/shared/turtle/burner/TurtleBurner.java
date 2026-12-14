@@ -9,11 +9,11 @@ import dev.averagewebdev.ccpolyglot.api.scripting.ScriptException;
 import dev.averagewebdev.ccpolyglot.api.turtle.TurtleErrorCodes;
 import dev.averagewebdev.ccpolyglot.api.turtle.TurtleSide;
 import dev.averagewebdev.ccpolyglot.impl.TurtleFuelHandlers;
+import dev.averagewebdev.ccpolyglot.shared.ModRegistry;
 import dev.averagewebdev.ccpolyglot.shared.peripheral.PeripheralEvents;
 import dev.averagewebdev.ccpolyglot.shared.platform.FluidContainer;
 import dev.averagewebdev.ccpolyglot.shared.platform.PlatformHelper;
 import dev.averagewebdev.ccpolyglot.shared.turtle.FurnaceFuelHandler;
-import dev.averagewebdev.ccpolyglot.shared.turtle.TurtleEnergyLimits;
 import dev.averagewebdev.ccpolyglot.shared.turtle.TurtleUtil;
 import dev.averagewebdev.ccpolyglot.shared.turtle.burner.BurnerContents.Flame;
 import dev.averagewebdev.ccpolyglot.shared.turtle.burner.BurnerContents.Source;
@@ -31,7 +31,7 @@ import java.util.function.Consumer;
  * The turtle's burner: one slot outside its inventory (hoppers and pipes never reach it) and the flame.
  * <p>
  * Nothing burns by itself: {@link #light()} lights one item, whose energy then comes in over time at the turtle's
- * {@linkplain TurtleEnergyLimits#burnRate burn rate}. The flame pauses while the turtle is full. A fluid from an
+ * burn rate (the {@code cc_polyglot:burn_rate} attribute). The flame pauses while the turtle is full. A fluid from an
  * equipped tank burns in the same flame ({@link #lightFluid}, {@link #startFeed}). An energy item in the slot is charged
  * or discharged as the {@link BurnerMode mode} says.
  * <p>
@@ -148,7 +148,7 @@ public final class TurtleBurner {
     }
 
     public int getRate() {
-        return TurtleEnergyLimits.burnRate(turtle.getFamily());
+        return turtle.getAttributes().getInt(ModRegistry.CarrierAttributes.BURN_RATE.get());
     }
 
     /**

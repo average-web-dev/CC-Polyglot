@@ -47,6 +47,8 @@ public record TurtleItemEnergy(ContainerItemContext context, TurtleItem item) im
         try (var nested = transaction.openNested()) {
             var stores = new ArrayList<EnergyPool.Store>(3);
             stores.add(item.ownEnergyStore(stack));
+            var chargeRate = item.getMaxChargeRate(stack);
+            var dischargeRate = item.getMaxDischargeRate(stack);
             var batteries = new EnumMap<TurtleSide, FabricEnergyStores.Battery>(TurtleSide.class);
             for (var side : TurtleSide.values()) {
                 var battery = TurtleItem.getBattery(stack, side);
@@ -54,7 +56,7 @@ public record TurtleItemEnergy(ContainerItemContext context, TurtleItem item) im
                 var slot = new FabricEnergyStores.Battery(battery);
                 var energy = slot.energy();
                 if (energy == null) continue;
-                stores.add(EnergyPool.capped(FabricEnergyStores.store(energy, nested), item.getMaxChargeRate(), item.getMaxDischargeRate()));
+                stores.add(EnergyPool.capped(FabricEnergyStores.store(energy, nested), chargeRate, dischargeRate));
                 batteries.put(side, slot);
             }
 
@@ -84,11 +86,11 @@ public record TurtleItemEnergy(ContainerItemContext context, TurtleItem item) im
 
     @Override
     public boolean supportsInsertion() {
-        return item.getMaxChargeRate() > 0 || stores().size() > 1;
+        return item.getMaxChargeRate(context.getItemVariant().toStack()) > 0 || stores().size() > 1;
     }
 
     @Override
     public boolean supportsExtraction() {
-        return item.getMaxDischargeRate() > 0 || stores().size() > 1;
+        return item.getMaxDischargeRate(context.getItemVariant().toStack()) > 0 || stores().size() > 1;
     }
 }

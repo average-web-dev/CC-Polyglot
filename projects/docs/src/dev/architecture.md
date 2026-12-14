@@ -87,3 +87,20 @@ common code is compiled together with the loader's code: in an IDE the loader pr
 while Gradle compiles the common sources along with each loader. This is all set up automatically, but it explains why
 the Gradle scripts look a little unusual.
 :::
+
+## Upgrades and attributes
+A turtle's numbers (its energy capacity and rates, burn rate, energy per move, the ticks of a move, a turn and other
+actions) are **attributes** (`shared.upgrade`, #97). Each `CarrierAttribute` is registered in code
+(`ModRegistry.CarrierAttributes`, the static registry `cc_polyglot:carrier_attribute`) with a base per kind of
+carrier and tier, read from the server config on each call so a reload applies at once, and a range.
+`CarrierAttributeValues` applies the `UpgradeModifier`s of a carrier's upgrades in Minecraft's order (add, multiply
+the base, multiply the total), rounds integers down and clamps; it caches nothing.
+
+What an item does as an upgrade is data: `UpgradeDefinition`s in the datapack registry `cc_polyglot:upgrade`, looked up
+per stack and kind of carrier (`UpgradeDefinition.find`, the first by id). Code an upgrade runs is an `UpgradeHook`
+from the static registry `cc_polyglot:upgrade_hook`, called on an `UpgradeCarrier`. The turtle's upgrade slots are
+`TurtleUpgradeSlots` (in the brain, saved as `Upgrades` and kept in the item as `turtle_upgrades`); it caches the
+modifiers of its items and hands out the values (`TurtleAccessInternal.getAttributes`), which `TurtleEnergy`, the
+burner, the move command and the animations read. A turtle item computes the same from its component
+(`TurtleItem.getAttributes`). The format and the attributes are described for pack authors in
+[upgrades and attributes](../reference/upgrades.md). These classes become public API later (#97 P7).

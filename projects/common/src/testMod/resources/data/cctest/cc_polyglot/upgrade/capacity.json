@@ -1,0 +1,10 @@
+{
+  "item": "minecraft:diamond",
+  "carriers": ["turtle", "pocket"],
+  "modifiers": [
+    { "attribute": "cc_polyglot:energy_capacity", "operation": "add_multiplied_base", "amount": 1.0 },
+    { "attribute": "cc_polyglot:charge_rate", "operation": "add_value", "amount": 1000 },
+    { "attribute": "cc_polyglot:discharge_rate", "operation": "add_value", "amount": 500 },
+    { "attribute": "cc_polyglot:burn_rate", "operation": "add_multiplied_total", "amount": 1.0 }
+  ]
+}

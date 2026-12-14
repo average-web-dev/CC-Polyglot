@@ -19,6 +19,7 @@ import dev.averagewebdev.ccpolyglot.core.computer.ComputerSide;
 import dev.averagewebdev.ccpolyglot.core.metrics.Metrics;
 import dev.averagewebdev.ccpolyglot.core.metrics.MetricsObserver;
 import dev.averagewebdev.ccpolyglot.impl.TurtleUpgrades;
+import dev.averagewebdev.ccpolyglot.shared.ModRegistry;
 import dev.averagewebdev.ccpolyglot.shared.config.Config;
 import dev.averagewebdev.ccpolyglot.shared.details.BlockDetails.BlockDetail;
 import dev.averagewebdev.ccpolyglot.shared.details.EntityDetails.EntityDetail;
@@ -1010,7 +1011,8 @@ public class TurtleAPI implements IComputerAPI {
      * Get the maximum amount of energy (Forge Energy) this turtle can hold.
      * <p>
      * By default, normal turtles store 400,000 FE and advanced turtles 2,000,000 FE (the server options
-     * {@code normal_energy_capacity} and {@code advanced_energy_capacity}).
+     * {@code normal_energy_capacity} and {@code advanced_energy_capacity}); the turtle's upgrades may change it, and
+     * its equipped batteries add theirs.
      *
      * @return The capacity.
      * @cc.since 1.6
@@ -1025,7 +1027,9 @@ public class TurtleAPI implements IComputerAPI {
     /**
      * Get the amount of fuel (Forge Energy) a single movement consumes.
      * <p>
-     * Fuel levels are measured in FE; divide a fuel level by this to get the number of moves it affords.
+     * Fuel levels are measured in FE; divide a fuel level by this to get the number of moves it affords. By default a
+     * move costs 20 FE (the server options {@code normal_energy_per_move} and {@code advanced_energy_per_move}); the
+     * turtle's upgrades may change it.
      *
      * @return The FE cost of one movement.
      * @see #getEnergy()
@@ -1033,7 +1037,7 @@ public class TurtleAPI implements IComputerAPI {
      */
     @ScriptFunction
     public final int getEnergyPerMovement() {
-        return Config.turtleEnergyPerMovement;
+        return turtle.getAttributes().getInt(ModRegistry.CarrierAttributes.ENERGY_PER_MOVE.get());
     }
 
     /**
@@ -1083,7 +1087,8 @@ public class TurtleAPI implements IComputerAPI {
     }
 
     /**
-     * Get this turtle's maximum charge rate (FE/t), from the server config for its kind (normal or advanced). A
+     * Get this turtle's maximum charge rate (FE/t), from the server config for its kind (normal or advanced) and its
+     * upgrades. A
      * per-side {@link #setChargeRate charge rate} above this is capped to it, so this is the fastest it can actually
      * be charged.
      *
@@ -1096,7 +1101,8 @@ public class TurtleAPI implements IComputerAPI {
     }
 
     /**
-     * Get this turtle's maximum discharge rate (FE/t), from the server config for its kind (normal or advanced). A
+     * Get this turtle's maximum discharge rate (FE/t), from the server config for its kind (normal or advanced) and
+     * its upgrades. A
      * per-side {@link #setDischargeRate discharge rate} above this is capped to it, so this is the fastest it can
      * actually be discharged.
      *
