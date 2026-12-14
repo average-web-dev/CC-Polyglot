@@ -42,7 +42,7 @@ import java.util.Set;
 /**
  * An item equipped on a turtle or pocket computer, as a device that is addressed and behaves like its placed
  * counterpart: its primary type is that of the placed block ({@link #typeOf(ItemStack)}). It also has the type of its carrier ({@link EquipmentCarrier#deviceType()},
- * {@code turtle_equipment}) and of each thing the item holds, with that type's methods: {@code inventory} (a shulker
+ * {@code turtle_module}) and of each thing the item holds, with that type's methods: {@code inventory} (a shulker
  * box), {@code fluid_storage} (a tank), {@code energy_storage} (a battery), plus the carrier's own methods of each
  * (moving between the item and the turtle, pumping and pouring).
  */

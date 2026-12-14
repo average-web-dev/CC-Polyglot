@@ -15,7 +15,7 @@ import net.minecraft.world.level.material.Fluid;
 import java.util.List;
 
 /**
- * A fluid tank: equipped on a turtle it is a {@code turtle_equipment} device with a {@code fluid_storage}, placed it
+ * A fluid tank: a turtle's module it is a {@code turtle_module} device with a {@code fluid_storage}, placed it
  * is a {@link dev.averagewebdev.ccpolyglot.shared.tank.TankBlock}. Its fluid is the {@link TankContents} component,
  * and the loaders' fluid APIs see it as an item fluid container.
  */

@@ -5,7 +5,6 @@
 package dev.averagewebdev.ccpolyglot.shared.turtle.core;
 
 import com.mojang.authlib.GameProfile;
-import dev.averagewebdev.ccpolyglot.api.peripheral.IPeripheral;
 import dev.averagewebdev.ccpolyglot.api.scripting.MethodResult;
 import dev.averagewebdev.ccpolyglot.api.scripting.Outcome;
 import dev.averagewebdev.ccpolyglot.api.scripting.ScriptError;
@@ -27,14 +26,15 @@ import dev.averagewebdev.ccpolyglot.impl.AbstractUpgradeHolder;
 import dev.averagewebdev.ccpolyglot.impl.TurtleUpgrades;
 import dev.averagewebdev.ccpolyglot.shared.ModRegistry;
 import dev.averagewebdev.ccpolyglot.shared.computer.core.ComputerFamily;
-import dev.averagewebdev.ccpolyglot.shared.turtle.burner.BurnerContents;
-import dev.averagewebdev.ccpolyglot.shared.turtle.burner.TurtleBurner;
 import dev.averagewebdev.ccpolyglot.shared.computer.core.ServerComputer;
 import dev.averagewebdev.ccpolyglot.shared.config.Config;
 import dev.averagewebdev.ccpolyglot.shared.container.InventoryDelegate;
 import dev.averagewebdev.ccpolyglot.shared.platform.PlatformHelper;
 import dev.averagewebdev.ccpolyglot.shared.turtle.TurtleOverlay;
 import dev.averagewebdev.ccpolyglot.shared.turtle.blocks.TurtleBlockEntity;
+import dev.averagewebdev.ccpolyglot.shared.turtle.burner.BurnerContents;
+import dev.averagewebdev.ccpolyglot.shared.turtle.burner.TurtleBurner;
+import dev.averagewebdev.ccpolyglot.shared.turtle.modules.TurtleModuleContents;
 import dev.averagewebdev.ccpolyglot.shared.turtle.upgrades.GenericTurtleTool;
 import dev.averagewebdev.ccpolyglot.shared.upgrade.CarrierAttributeValues;
 import dev.averagewebdev.ccpolyglot.shared.util.BlockEntityHelpers;
@@ -85,6 +85,7 @@ public class TurtleBrain implements TurtleAccessInternal {
     private static final String NBT_SLOT = "Slot";
     public static final String NBT_BURNER = "Burner";
     public static final String NBT_UPGRADE_SLOTS = "Upgrades";
+    public static final String NBT_MODULES = "Modules";
     private static final String NBT_BURNER_FEEDER = "BurnerFeeder";
 
     /** How long an animation takes when nothing says otherwise (the client before the first description). */
@@ -109,6 +110,7 @@ public class TurtleBrain implements TurtleAccessInternal {
     private final TurtleBurner burner = new TurtleBurner(this, () -> owner.onTileEntityChange(), this::queueEvent);
     private final TurtleEnergy energy = new TurtleEnergy(this);
     private final TurtleUpgradeSlots upgradeSlots = new TurtleUpgradeSlots(this);
+    private final TurtleModules modules = new TurtleModules(this);
     // Battery items written by the energy's tick reach clients at most this often (#133), other changes at once.
     private static final int BATTERY_SYNC_INTERVAL = 20;
     private boolean quietUpgradeChange;
@@ -118,7 +120,7 @@ public class TurtleBrain implements TurtleAccessInternal {
     // Charging is unlimited by default (turtles accept energy out of the box), discharging is off.
     private final int[] chargeRate = newRates(Config.turtleDefaultChargeRate);
     private final int[] dischargeRate = newRates(Config.turtleDefaultDischargeRate);
-    // Per equipped tank (left, right) and turtle-relative side: the mB/t neighbours may put in / take out.
+    // Per module slot (a tank there) and turtle-relative side: the mB/t neighbours may put in / take out.
     private final int[] fluidFillRate = newFluidRates(Config.turtleDefaultFluidFillRate);
     private final int[] fluidDrainRate = newFluidRates(Config.turtleDefaultFluidDrainRate);
     private int colourHex = -1;
@@ -179,16 +181,45 @@ public class TurtleBrain implements TurtleAccessInternal {
         return upgradeSlots.attributes();
     }
 
-    /** An upgrade slot changed: what is over a lower capacity is lost; save the turtle. */
+    @Override
+    public TurtleModules getModules() {
+        return modules;
+    }
+
+    /** An upgrade slot changed: what is over a lower capacity is lost, module slots come or go; save the turtle. */
     void upgradeSlotsChanged() {
         energy.clampOwn();
+        energy.slotsChanged();
+        modules.refresh();
         owner.onTileEntityChange();
     }
 
-    public void setupComputer(ServerComputer computer) {
-        for (var side : TurtleSide.values()) {
-            computer.setPeripheral(toDirection(side), getPeripheral(side));
+    /** A module was put into a slot or taken out: its battery, tank rates and burner feed go with the old one. */
+    void modulesChanged(int slot) {
+        moduleSwapped(slot);
+        resetFluidRates(slot);
+        if (owner.getLevel() != null && !owner.getLevel().isClientSide) burner.onModuleChanged(slot);
+    }
+
+    /** A module's slot was refilled while loading, or its data changed: read its battery again, send it to clients. */
+    void moduleSwapped(int slot) {
+        energy.moduleChanged(slot);
+        if (owner.getLevel() != null) BlockEntityHelpers.updateBlock(owner);
+    }
+
+    /** A module's item was changed through its handle (a device method, a battery written by the energy's tick). */
+    void moduleItemChanged(int slot) {
+        if (quietUpgradeChange) {
+            owner.onTileEntityChange();
+            upgradeSyncPending = true;
+        } else {
+            energy.itemChanged(slot);
+            BlockEntityHelpers.updateBlock(owner);
         }
+    }
+
+    public void setupComputer(ServerComputer computer) {
+        modules.attach(computer);
     }
 
     public void update() {
@@ -214,6 +245,7 @@ public class TurtleBrain implements TurtleAccessInternal {
             burner.tick();
             upgradeSlots.tick();
         }
+        modules.tick();
 
         // Advance animation
         updateAnimation();
@@ -241,6 +273,9 @@ public class TurtleBrain implements TurtleAccessInternal {
         readRates(nbt, NBT_FLUID_DRAIN_RATES, fluidDrainRate, Config.turtleDefaultFluidDrainRate);
         overlay = nbt.contains(NBT_OVERLAY) ? NBTUtil.decodeFrom(TurtleOverlay.CODEC, registries, nbt, NBT_OVERLAY) : null;
 
+        var moduleContents = NBTUtil.decodeFrom(TurtleModuleContents.CODEC, registries, nbt, NBT_MODULES);
+        modules.load(moduleContents == null ? TurtleModuleContents.EMPTY : moduleContents);
+
         // Read upgrades
         setUpgradeDirect(TurtleSide.LEFT, NBTUtil.decodeFrom(TurtleUpgrades.instance().upgradeDataCodec(), registries, nbt, NBT_LEFT_UPGRADE));
         setUpgradeDirect(TurtleSide.RIGHT, NBTUtil.decodeFrom(TurtleUpgrades.instance().upgradeDataCodec(), registries, nbt, NBT_RIGHT_UPGRADE));
@@ -254,6 +289,9 @@ public class TurtleBrain implements TurtleAccessInternal {
         nbt.putIntArray(NBT_FLUID_DRAIN_RATES, fluidDrainRate.clone());
         if (colourHex != -1) nbt.putInt(NBT_COLOUR, colourHex);
         if (overlay != null) NBTUtil.encodeTo(TurtleOverlay.CODEC, registries, nbt, NBT_OVERLAY, overlay);
+
+        var moduleContents = modules.contents();
+        if (!moduleContents.isEmpty()) NBTUtil.encodeTo(TurtleModuleContents.CODEC, registries, nbt, NBT_MODULES, moduleContents);
 
         // Write upgrades
         NBTUtil.encodeTo(TurtleUpgrades.instance().upgradeDataCodec(), registries, nbt, NBT_LEFT_UPGRADE, getUpgradeWithData(TurtleSide.LEFT));
@@ -269,10 +307,7 @@ public class TurtleBrain implements TurtleAccessInternal {
         burner.load(burnerContents == null ? BurnerContents.EMPTY : burnerContents);
         var upgradeContents = NBTUtil.decodeFrom(ItemContainerContents.CODEC, registries, nbt, NBT_UPGRADE_SLOTS);
         upgradeSlots.load(upgradeContents == null ? ItemContainerContents.EMPTY : upgradeContents);
-        if (nbt.contains(NBT_BURNER_FEEDER, Tag.TAG_STRING)) {
-            var feeder = nbt.getString(NBT_BURNER_FEEDER).equals("left") ? TurtleSide.LEFT : TurtleSide.RIGHT;
-            burner.restoreFeed(feeder);
-        }
+        if (nbt.contains(NBT_BURNER_FEEDER, Tag.TAG_INT)) burner.restoreFeed(nbt.getInt(NBT_BURNER_FEEDER));
 
         // Read owner
         if (nbt.contains("Owner", Tag.TAG_COMPOUND)) {
@@ -296,7 +331,7 @@ public class TurtleBrain implements TurtleAccessInternal {
         var upgradeContents = upgradeSlots.contents();
         if (!upgradeContents.equals(ItemContainerContents.EMPTY)) NBTUtil.encodeTo(ItemContainerContents.CODEC, registries, nbt, NBT_UPGRADE_SLOTS, upgradeContents);
         var feeder = burner.getFeeder();
-        if (feeder != null) nbt.putString(NBT_BURNER_FEEDER, feeder == TurtleSide.LEFT ? "left" : "right");
+        if (feeder != null) nbt.putInt(NBT_BURNER_FEEDER, feeder);
 
         // Write owner
         if (owningPlayer != null) {
@@ -559,17 +594,13 @@ public class TurtleBrain implements TurtleAccessInternal {
         owner.onTileEntityChange();
     }
 
-    @Nullable AbstractUpgradeHolder<ITurtleUpgrade> upgradeHolder(TurtleSide side) {
-        return upgrades.get(side);
-    }
-
     /** Write a battery's item changed by {@link TurtleEnergy}, and send it to clients a little later. */
-    void setBatteryItem(TurtleSide side, ItemStack stack) {
-        var holder = upgrades.get(side);
-        if (holder == null) return;
+    void setBatteryItem(int slot, ItemStack stack) {
+        var module = modules.get(slot);
+        if (module == null) return;
         quietUpgradeChange = true;
         try {
-            holder.getHandle().setItem(stack);
+            module.handle().setItem(stack);
         } finally {
             quietUpgradeChange = false;
         }
@@ -614,39 +645,39 @@ public class TurtleBrain implements TurtleAccessInternal {
     }
 
     @Override
-    public int getFluidFillRate(TurtleSide tank, ComputerSide side) {
+    public int getFluidFillRate(int tank, ComputerSide side) {
         return fluidFillRate[fluidIndex(tank, side)];
     }
 
     @Override
-    public void setFluidFillRate(TurtleSide tank, ComputerSide side, int rate) {
+    public void setFluidFillRate(int tank, ComputerSide side, int rate) {
         fluidFillRate[fluidIndex(tank, side)] = Math.max(0, rate);
         owner.onTileEntityChange();
     }
 
     @Override
-    public int getFluidDrainRate(TurtleSide tank, ComputerSide side) {
+    public int getFluidDrainRate(int tank, ComputerSide side) {
         return fluidDrainRate[fluidIndex(tank, side)];
     }
 
     @Override
-    public void setFluidDrainRate(TurtleSide tank, ComputerSide side, int rate) {
+    public void setFluidDrainRate(int tank, ComputerSide side, int rate) {
         fluidDrainRate[fluidIndex(tank, side)] = Math.max(0, rate);
         owner.onTileEntityChange();
     }
 
-    private static int fluidIndex(TurtleSide tank, ComputerSide side) {
-        return tank.ordinal() * ComputerSide.COUNT + side.ordinal();
+    private static int fluidIndex(int tank, ComputerSide side) {
+        return tank * ComputerSide.COUNT + side.ordinal();
     }
 
-    private void resetFluidRates(TurtleSide tank) {
-        var from = tank.ordinal() * ComputerSide.COUNT;
+    private void resetFluidRates(int tank) {
+        var from = tank * ComputerSide.COUNT;
         Arrays.fill(fluidFillRate, from, from + ComputerSide.COUNT, Config.turtleDefaultFluidFillRate);
         Arrays.fill(fluidDrainRate, from, from + ComputerSide.COUNT, Config.turtleDefaultFluidDrainRate);
     }
 
     private static int[] newFluidRates(int value) {
-        var rates = new int[TurtleSide.values().length * ComputerSide.COUNT];
+        var rates = new int[TurtleModules.MAX_SLOTS * ComputerSide.COUNT];
         Arrays.fill(rates, value);
         return rates;
     }
@@ -813,53 +844,27 @@ public class TurtleBrain implements TurtleAccessInternal {
     @Override
     public void setUpgrade(TurtleSide side, @Nullable UpgradeData<ITurtleUpgrade> upgrade) {
         if (!setUpgradeDirect(side, upgrade) || owner.getLevel() == null) return;
-        // The fluid rates belong to the item on this side, and are lost with it, as is a feed of the burner from it.
-        resetFluidRates(side);
-        if (!owner.getLevel().isClientSide) burner.onUpgradeChanged(side);
 
         // This is a separate function to avoid updating the block when reading the NBT. We don't need to do this as
         // either the block is newly placed (and so won't have changed) or is being updated with /data, which calls
         // updateBlock for us.
         BlockEntityHelpers.updateBlock(owner);
-
-        // Recompute peripherals in case an upgrade being removed has exposed a new peripheral.
-        // TODO: Only update peripherals, or even only two sides?
-        owner.updateInputsImmediately();
     }
 
     private boolean setUpgradeDirect(TurtleSide side, @Nullable UpgradeData<ITurtleUpgrade> upgrade) {
         var oldUpgrade = upgrades.get(side);
         if (Objects.equals(oldUpgrade == null ? null : oldUpgrade.getUpgradeData(), upgrade)) return false;
-        energy.upgradeChanged(side);
 
-        // Set new upgrade
-        UpgradeHolder holder;
         if (upgrade != null) {
-            upgrades.put(side, holder = new UpgradeHolder(side, upgrade));
+            upgrades.put(side, new UpgradeHolder(side, upgrade));
         } else {
             upgrades.remove(side);
-            holder = null;
-        }
-
-        // Create peripheral and update the computer. We *always* create a peripheral, even if the computer is not
-        // active, so that getPeripheral doesn't return null.
-        if (owner.getLevel() != null && !owner.getLevel().isClientSide) {
-            var peripheral = holder == null ? null : (holder.peripheral = holder.getUpgrade().createPeripheral(this, side));
-
-            var computer = owner.getServerComputer();
-            if (computer != null) computer.setPeripheral(toDirection(side), peripheral);
         }
 
         return true;
     }
 
-    @Override
-    public @Nullable IPeripheral getPeripheral(TurtleSide side) {
-        var upgrade = upgrades.get(side);
-        return upgrade == null ? null : upgrade.peripheral;
-    }
-
-    private void requirePresent() {
+    void requirePresent() {
         // This function may be called from the client (i.e. within a turtle modeller), in which case we always allow
         // it.
         var server = getLevel().getServer();
@@ -927,12 +932,6 @@ public class TurtleBrain implements TurtleAccessInternal {
             : 0.0f;
     }
 
-    private static ComputerSide toDirection(TurtleSide side) {
-        return switch (side) {
-            case LEFT -> ComputerSide.LEFT;
-            case RIGHT -> ComputerSide.RIGHT;
-        };
-    }
 
     /**
      * Continue the command being executed over the following ticks: the queue waits until {@code command} returns its
@@ -1178,7 +1177,6 @@ public class TurtleBrain implements TurtleAccessInternal {
 
     private final class UpgradeHolder extends AbstractUpgradeHolder<ITurtleUpgrade> {
         private final TurtleSide side;
-        private @Nullable IPeripheral peripheral;
 
         private UpgradeHolder(TurtleSide side, UpgradeData<ITurtleUpgrade> upgrade) {
             super(upgrade);
@@ -1193,13 +1191,7 @@ public class TurtleBrain implements TurtleAccessInternal {
 
         @Override
         protected void setChanged() {
-            if (quietUpgradeChange) {
-                owner.onTileEntityChange();
-                upgradeSyncPending = true;
-            } else {
-                energy.itemChanged(side);
-                BlockEntityHelpers.updateBlock(owner);
-            }
+            BlockEntityHelpers.updateBlock(owner);
         }
 
         @Override

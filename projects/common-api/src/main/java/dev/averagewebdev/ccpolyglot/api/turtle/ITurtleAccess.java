@@ -8,7 +8,6 @@ import com.mojang.authlib.GameProfile;
 import dev.averagewebdev.ccpolyglot.api.scripting.ICallback;
 import dev.averagewebdev.ccpolyglot.api.scripting.MethodResult;
 import dev.averagewebdev.ccpolyglot.api.scripting.ScriptException;
-import dev.averagewebdev.ccpolyglot.api.peripheral.IPeripheral;
 import dev.averagewebdev.ccpolyglot.api.upgrades.UpgradeBase;
 import dev.averagewebdev.ccpolyglot.api.upgrades.UpgradeData;
 import dev.averagewebdev.ccpolyglot.api.upgrades.UpgradeHandle;
@@ -277,14 +276,6 @@ public interface ITurtleAccess {
      * @see #getUpgradeWithData(TurtleSide)
      */
     void setUpgrade(TurtleSide side, @Nullable UpgradeData<ITurtleUpgrade> upgrade);
-
-    /**
-     * Returns the peripheral created by the upgrade on the specified side of the turtle, if there is one.
-     *
-     * @param side The side to get the peripheral from.
-     * @return The peripheral created by the upgrade on the specified side of the turtle, {@code null} if none exists.
-     */
-    @Nullable IPeripheral getPeripheral(TurtleSide side);
 
     /**
      * Get an upgrade-specific NBT compound, which can be used to store arbitrary data.

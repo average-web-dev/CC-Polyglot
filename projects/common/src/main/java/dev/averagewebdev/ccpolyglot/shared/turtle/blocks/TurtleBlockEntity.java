@@ -11,7 +11,6 @@ import dev.averagewebdev.ccpolyglot.api.turtle.ITurtleAccess;
 import dev.averagewebdev.ccpolyglot.api.turtle.ITurtleUpgrade;
 import dev.averagewebdev.ccpolyglot.api.turtle.TurtleSide;
 import dev.averagewebdev.ccpolyglot.api.upgrades.UpgradeData;
-import dev.averagewebdev.ccpolyglot.core.computer.ComputerSide;
 import dev.averagewebdev.ccpolyglot.shared.ModRegistry;
 import dev.averagewebdev.ccpolyglot.shared.computer.blocks.AbstractComputerBlockEntity;
 import dev.averagewebdev.ccpolyglot.shared.computer.blocks.ComputerPeripheral;
@@ -27,6 +26,7 @@ import dev.averagewebdev.ccpolyglot.shared.turtle.TurtleOverlay;
 import dev.averagewebdev.ccpolyglot.shared.turtle.burner.BurnerContents;
 import dev.averagewebdev.ccpolyglot.shared.turtle.core.TurtleBrain;
 import dev.averagewebdev.ccpolyglot.shared.turtle.inventory.TurtleMenu;
+import dev.averagewebdev.ccpolyglot.shared.turtle.modules.TurtleModuleContents;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.HolderLookup;
@@ -170,6 +170,7 @@ public class TurtleBlockEntity extends AbstractComputerBlockEntity implements Ba
         brain.setOwnEnergy(component.getOrDefault(ModRegistry.DataComponents.FUEL.get(), 0));
         brain.getBurner().load(component.getOrDefault(ModRegistry.DataComponents.TURTLE_BURNER.get(), BurnerContents.EMPTY));
         brain.getUpgradeSlots().load(component.getOrDefault(ModRegistry.DataComponents.TURTLE_UPGRADES.get(), ItemContainerContents.EMPTY));
+        brain.getModules().load(component.getOrDefault(ModRegistry.DataComponents.TURTLE_MODULES.get(), TurtleModuleContents.EMPTY));
         brain.setOverlay(component.get(ModRegistry.DataComponents.OVERLAY.get()));
         brain.setUpgrade(TurtleSide.LEFT, component.get(ModRegistry.DataComponents.LEFT_TURTLE_UPGRADE.get()));
         brain.setUpgrade(TurtleSide.RIGHT, component.get(ModRegistry.DataComponents.RIGHT_TURTLE_UPGRADE.get()));
@@ -186,6 +187,8 @@ public class TurtleBlockEntity extends AbstractComputerBlockEntity implements Ba
         builder.set(ModRegistry.DataComponents.TURTLE_BURNER.get(), burner.isEmpty() ? null : burner);
         var upgrades = brain.getUpgradeSlots().contents();
         builder.set(ModRegistry.DataComponents.TURTLE_UPGRADES.get(), upgrades.equals(ItemContainerContents.EMPTY) ? null : upgrades);
+        var modules = brain.getModules().contents();
+        builder.set(ModRegistry.DataComponents.TURTLE_MODULES.get(), modules.isEmpty() ? null : modules);
         builder.set(ModRegistry.DataComponents.LEFT_TURTLE_UPGRADE.get(), withPersistedData(brain.getUpgradeWithData(TurtleSide.LEFT)));
         builder.set(ModRegistry.DataComponents.RIGHT_TURTLE_UPGRADE.get(), withPersistedData(brain.getUpgradeWithData(TurtleSide.RIGHT)));
     }
@@ -202,14 +205,10 @@ public class TurtleBlockEntity extends AbstractComputerBlockEntity implements Ba
         tag.remove(TurtleBrain.NBT_FUEL);
         tag.remove(TurtleBrain.NBT_BURNER);
         tag.remove(TurtleBrain.NBT_UPGRADE_SLOTS);
+        tag.remove(TurtleBrain.NBT_MODULES);
         tag.remove(TurtleBrain.NBT_OVERLAY);
         tag.remove(TurtleBrain.NBT_LEFT_UPGRADE);
         tag.remove(TurtleBrain.NBT_RIGHT_UPGRADE);
-    }
-
-    @Override
-    protected boolean isPeripheralBlockedOnSide(ComputerSide localSide) {
-        return hasPeripheralUpgradeOnSide(localSide);
     }
 
     @Override
@@ -313,21 +312,6 @@ public class TurtleBlockEntity extends AbstractComputerBlockEntity implements Ba
 
     public int getEnergyCapacity() {
         return brain.getAttributes().getInt(ModRegistry.CarrierAttributes.ENERGY_CAPACITY.get());
-    }
-
-    private boolean hasPeripheralUpgradeOnSide(ComputerSide side) {
-        ITurtleUpgrade upgrade;
-        switch (side) {
-            case RIGHT:
-                upgrade = getUpgrade(TurtleSide.RIGHT);
-                break;
-            case LEFT:
-                upgrade = getUpgrade(TurtleSide.LEFT);
-                break;
-            default:
-                return false;
-        }
-        return upgrade != null && upgrade.getUpgradeType().isPeripheral();
     }
 
     public void transferStateFrom(TurtleBlockEntity copy) {

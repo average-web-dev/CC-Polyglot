@@ -7,11 +7,11 @@ package dev.averagewebdev.ccpolyglot.shared.turtle.apis;
 import dev.averagewebdev.ccpolyglot.api.detail.Detail;
 import dev.averagewebdev.ccpolyglot.api.scripting.*;
 import dev.averagewebdev.ccpolyglot.api.scripting.constraint.Index;
-import dev.averagewebdev.ccpolyglot.api.scripting.constraint.OneOf;
 import dev.averagewebdev.ccpolyglot.api.scripting.constraint.IntegerValued;
+import dev.averagewebdev.ccpolyglot.api.scripting.constraint.OneOf;
 import dev.averagewebdev.ccpolyglot.api.scripting.constraint.Range;
-import dev.averagewebdev.ccpolyglot.api.turtle.TurtleCommand;
 import dev.averagewebdev.ccpolyglot.api.turtle.TurtleAnimation;
+import dev.averagewebdev.ccpolyglot.api.turtle.TurtleCommand;
 import dev.averagewebdev.ccpolyglot.api.turtle.TurtleCommandResult;
 import dev.averagewebdev.ccpolyglot.api.turtle.TurtleErrorCodes;
 import dev.averagewebdev.ccpolyglot.api.turtle.TurtleSide;
@@ -20,16 +20,14 @@ import dev.averagewebdev.ccpolyglot.core.metrics.Metrics;
 import dev.averagewebdev.ccpolyglot.core.metrics.MetricsObserver;
 import dev.averagewebdev.ccpolyglot.impl.TurtleUpgrades;
 import dev.averagewebdev.ccpolyglot.shared.ModRegistry;
-import dev.averagewebdev.ccpolyglot.shared.config.Config;
 import dev.averagewebdev.ccpolyglot.shared.details.BlockDetails.BlockDetail;
 import dev.averagewebdev.ccpolyglot.shared.details.EntityDetails.EntityDetail;
-import dev.averagewebdev.ccpolyglot.shared.details.ItemDetails.ItemDetail;
 import dev.averagewebdev.ccpolyglot.shared.details.ItemDetails;
+import dev.averagewebdev.ccpolyglot.shared.details.ItemDetails.ItemDetail;
 import dev.averagewebdev.ccpolyglot.shared.peripheral.compass.CompassPeripheral;
 import dev.averagewebdev.ccpolyglot.shared.platform.EnergyHandle;
 import dev.averagewebdev.ccpolyglot.shared.platform.PlatformHelper;
 import dev.averagewebdev.ccpolyglot.shared.turtle.blocks.TurtleBlockEntity;
-import dev.averagewebdev.ccpolyglot.shared.turtle.burner.BurnerContents;
 import dev.averagewebdev.ccpolyglot.shared.turtle.burner.BurnerMode;
 import dev.averagewebdev.ccpolyglot.shared.turtle.burner.TurtleBurner;
 import dev.averagewebdev.ccpolyglot.shared.turtle.core.*;
@@ -42,7 +40,6 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
 
-import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 
@@ -217,21 +214,24 @@ public class TurtleAPI implements IComputerAPI {
      * is north). GPS tells a turtle where it is, this which way it looks; {@code Vector.from(turtle.getFacing())} makes
      * it a {@code geometry} Vector.
      * <p>
-     * The turtle needs a compass or a wireless modem (which has a compass needle inside) equipped on either side to
-     * know this.
+     * The turtle needs a compass or a wireless modem (which has a compass needle inside) as a module to know this.
      *
      * @return The direction the turtle faces.
-     * @throws ScriptException With code {@code ERR_NO_COMPASS} if neither a compass nor a wireless modem is equipped.
+     * @throws ScriptException With code {@code ERR_NO_COMPASS} if neither a compass nor a wireless modem is a module.
      */
-    @ScriptFunction
+    @ScriptFunction(mainThread = true)
     public final DirectionVector getFacing() throws ScriptException {
-        if (!hasCompass(TurtleSide.LEFT) && !hasCompass(TurtleSide.RIGHT)) throw CompassPeripheral.noCompass("turtle");
+        if (!hasCompass()) throw CompassPeripheral.noCompass("turtle");
         return CompassPeripheral.toVector(turtle.getDirection());
     }
 
-    private boolean hasCompass(TurtleSide side) {
-        var upgrade = turtle.getUpgrade(side);
-        return upgrade instanceof TurtleCompass || upgrade instanceof TurtleModem;
+    private boolean hasCompass() {
+        var modules = turtle.getModules();
+        for (var slot = 0; slot < modules.size(); slot++) {
+            var module = modules.get(slot);
+            if (module != null && (module.upgrade() instanceof TurtleCompass || module.upgrade() instanceof TurtleModem)) return true;
+        }
+        return false;
     }
 
     /**
@@ -905,11 +905,10 @@ public class TurtleAPI implements IComputerAPI {
      * @param energyLeft The energy (FE) still to come from the flame. {@link #getEnergy()} does not count it.
      * @param rate       The burn rate, in FE per tick.
      * @param mode       What the burner does with an item that holds energy (see {@link #setBurnerMode}).
-     * @param source     Where the flame's fuel comes from: {@code "burner"} (its slot) or the side of an equipped
-     *                   tank; {@code null} if no flame burns.
-     * @param feeding    Whether an equipped tank feeds the flame.
+     * @param source     Where the flame's fuel comes from: {@code "burner"} (its slot) or the device name of the tank
+     *                   module; {@code null} if no flame burns.
+     * @param feeding    Whether a tank module feeds the flame.
      * @cc-r.param mode "charge" | "discharge" | "off"
-     * @cc-r.param source "burner" | "left" | "right" | null
      */
     public record BurnerState(
         @Nullable ItemDetail item, boolean burning, @Nullable String fuel, long ticksLeft, long energyLeft, int rate,
@@ -943,7 +942,7 @@ public class TurtleAPI implements IComputerAPI {
             energyLeft,
             rate,
             burner.getMode().getSerializedName(),
-            flame != null ? flame.source().getSerializedName() : burner.getFeeder() != null ? BurnerContents.Source.of(burner.getFeeder()).getSerializedName() : null,
+            flame != null ? flame.source() : burner.getFeeder() != null ? burner.sourceOf(burner.getFeeder()) : null,
             burner.getFeeder() != null
         );
     }

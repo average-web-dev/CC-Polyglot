@@ -3,8 +3,8 @@
 ---@class PocketEquipmentDevice: IPeripheral, AbstractFluidMethods, AbstractInventoryMethods, PocketInventoryExtras, PocketTankExtras
 ---@field type "pocket_equipment"
 
----@class TurtleEquipmentDevice: IPeripheral, AbstractFluidMethods, AbstractInventoryMethods, EquipmentFluidExchange, EquipmentInventoryExtras, EquipmentTankExtras
----@field type "turtle_equipment"
+---@class TurtleModuleDevice: IPeripheral, AbstractFluidMethods, AbstractInventoryMethods, EquipmentFluidExchange, EquipmentInventoryExtras, EquipmentTankExtras
+---@field type "turtle_module"
 
 ---The device types (`peripheral.find("monitor")`): type → the class of its methods.
 ---@class PeripheralTypeMap
@@ -22,5 +22,5 @@
 ---@field printer PrinterPeripheral
 ---@field redstone_relay RedstoneRelayPeripheral
 ---@field speaker SpeakerPeripheral
----@field turtle_equipment TurtleEquipmentDevice
+---@field turtle_module TurtleModuleDevice
 ---@field workbench CraftingTablePeripheral

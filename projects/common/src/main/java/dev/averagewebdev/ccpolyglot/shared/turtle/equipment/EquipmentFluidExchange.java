@@ -5,10 +5,10 @@
 package dev.averagewebdev.ccpolyglot.shared.turtle.equipment;
 
 import dev.averagewebdev.ccpolyglot.api.scripting.ScriptException;
-import dev.averagewebdev.ccpolyglot.shared.equipment.EquippedItem;
 import dev.averagewebdev.ccpolyglot.api.scripting.ScriptFunction;
 import dev.averagewebdev.ccpolyglot.core.computer.ComputerSide;
 import dev.averagewebdev.ccpolyglot.shared.config.Config;
+import dev.averagewebdev.ccpolyglot.shared.equipment.EquippedItem;
 import dev.averagewebdev.ccpolyglot.shared.platform.FluidContainer;
 import dev.averagewebdev.ccpolyglot.shared.platform.PlatformHelper;
 import dev.averagewebdev.ccpolyglot.shared.turtle.core.TurtleAccessInternal;
@@ -32,7 +32,7 @@ import java.util.Optional;
  * {@code transferFluid} and {@code absorbFluid} move fluid between this tank and the block on a side at once, without
  * the side's rate.
  *
- * @cc.module turtle_equipment.fluid_storage.exchange
+ * @cc.module turtle_module.fluid_storage.exchange
  */
 public final class EquipmentFluidExchange {
     private final EquippedItem item;
@@ -58,7 +58,7 @@ public final class EquipmentFluidExchange {
     @ScriptFunction(mainThread = true)
     public void setFillRate(ComputerSide side, int rate) throws ScriptException {
         if (rate < 0) throw new ScriptException("Rate must be 0 or more");
-        turtle().setFluidFillRate(carrier.side(), side, rate);
+        turtle().setFluidFillRate(carrier.slot(), side, rate);
     }
 
     /**
@@ -69,7 +69,7 @@ public final class EquipmentFluidExchange {
      */
     @ScriptFunction
     public int getFillRate(ComputerSide side) {
-        return turtle().getFluidFillRate(carrier.side(), side);
+        return turtle().getFluidFillRate(carrier.slot(), side);
     }
 
     /**
@@ -83,7 +83,7 @@ public final class EquipmentFluidExchange {
     @ScriptFunction(mainThread = true)
     public void setDrainRate(ComputerSide side, int rate) throws ScriptException {
         if (rate < 0) throw new ScriptException("Rate must be 0 or more");
-        turtle().setFluidDrainRate(carrier.side(), side, rate);
+        turtle().setFluidDrainRate(carrier.slot(), side, rate);
     }
 
     /**
@@ -94,7 +94,7 @@ public final class EquipmentFluidExchange {
      */
     @ScriptFunction
     public int getDrainRate(ComputerSide side) {
-        return turtle().getFluidDrainRate(carrier.side(), side);
+        return turtle().getFluidDrainRate(carrier.slot(), side);
     }
 
     /**

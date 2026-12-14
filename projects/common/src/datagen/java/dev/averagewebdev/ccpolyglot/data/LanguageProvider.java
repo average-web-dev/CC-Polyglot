@@ -12,16 +12,16 @@ import dev.averagewebdev.ccpolyglot.api.turtle.ITurtleUpgrade;
 import dev.averagewebdev.ccpolyglot.core.metrics.Metric;
 import dev.averagewebdev.ccpolyglot.core.metrics.Metrics;
 import dev.averagewebdev.ccpolyglot.shared.ModRegistry;
-import dev.averagewebdev.ccpolyglot.shared.turtle.items.TurtleItem;
-import dev.averagewebdev.ccpolyglot.shared.turtle.upgrades.GenericTurtleTool;
-import dev.averagewebdev.ccpolyglot.shared.turtle.upgrades.TurtleEquipment;
-import dev.averagewebdev.ccpolyglot.shared.turtle.upgrades.TurtleHand;
 import dev.averagewebdev.ccpolyglot.shared.command.arguments.ComputerSelector;
 import dev.averagewebdev.ccpolyglot.shared.computer.metrics.basic.Aggregate;
 import dev.averagewebdev.ccpolyglot.shared.computer.metrics.basic.AggregatedMetric;
 import dev.averagewebdev.ccpolyglot.shared.config.ConfigFile;
 import dev.averagewebdev.ccpolyglot.shared.config.ConfigSpec;
 import dev.averagewebdev.ccpolyglot.shared.pocket.core.PocketActions;
+import dev.averagewebdev.ccpolyglot.shared.turtle.items.TurtleItem;
+import dev.averagewebdev.ccpolyglot.shared.turtle.upgrades.GenericTurtleTool;
+import dev.averagewebdev.ccpolyglot.shared.turtle.upgrades.TurtleEquipment;
+import dev.averagewebdev.ccpolyglot.shared.turtle.upgrades.TurtleHand;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.data.CachedOutput;
@@ -251,8 +251,7 @@ public final class LanguageProvider implements DataProvider {
         add("gui.cc_polyglot.tooltip.terminate", "Stop the currently running code");
         add("gui.cc_polyglot.turtle.energy", "Energy: %s / %s FE");
         add("gui.cc_polyglot.turtle.flame.burning", "Burning: %s%% left");
-        add("gui.cc_polyglot.turtle.flame.fed_left", "Fed by the left tank");
-        add("gui.cc_polyglot.turtle.flame.fed_right", "Fed by the right tank");
+        add("gui.cc_polyglot.turtle.flame.fed", "Fed by a tank module");
         add("gui.cc_polyglot.turtle.flame.out", "The burner is out");
         add("gui.cc_polyglot.turtle.flame.paused", "Paused while the turtle is full");
         add("gui.cc_polyglot.upload.failed", "Upload Failed");
@@ -267,10 +266,9 @@ public final class LanguageProvider implements DataProvider {
         add("gui.cc_polyglot.pocket_computer_overlay", "Pocket computer open. Press ESC to close.");
 
         // Jade's tooltip and its switches (shared/integration/jade)
-        add("gui.cc_polyglot.jade.upgrade.left", "Left: %s");
-        add("gui.cc_polyglot.jade.upgrade.right", "Right: %s");
+        add("gui.cc_polyglot.jade.module", "Module: %s");
         add("config.jade.plugin_cc_polyglot.computer", "Computer ID");
-        add("config.jade.plugin_cc_polyglot.turtle_upgrades", "Turtle upgrades");
+        add("config.jade.plugin_cc_polyglot.turtle_upgrades", "Turtle modules");
         add("config.jade.plugin_cc_polyglot.disk_drive", "Disk ID in a disk drive");
 
         // NeoForge's config screen: its title, and a button and a screen per config file (the file name's runs of other

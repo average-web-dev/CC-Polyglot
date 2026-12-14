@@ -122,16 +122,12 @@ public final class TurtleMenu extends AbstractComputerMenu {
     }
 
     /**
-     * The tank that feeds the burner.
+     * Whether a tank module feeds the burner.
      *
-     * @return Its side, or {@code null} if none feeds it.
+     * @return Whether one does.
      */
-    public @Nullable TurtleSide getFeeder() {
-        return switch (data.get(TurtleMenuData.FEEDER)) {
-            case 1 -> TurtleSide.LEFT;
-            case 2 -> TurtleSide.RIGHT;
-            default -> null;
-        };
+    public boolean isFed() {
+        return data.get(TurtleMenuData.FEEDER) != 0;
     }
 
     private ItemStack tryItemMerge(Player player, int slotNum, int firstSlot, int lastSlot, boolean reverse) {

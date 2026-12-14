@@ -7,18 +7,17 @@ package dev.averagewebdev.ccpolyglot.shared.turtle.equipment;
 import dev.averagewebdev.ccpolyglot.api.scripting.ArgumentError;
 import dev.averagewebdev.ccpolyglot.api.scripting.ScriptError;
 import dev.averagewebdev.ccpolyglot.api.scripting.ScriptException;
-import dev.averagewebdev.ccpolyglot.shared.equipment.EquippedItem;
-import dev.averagewebdev.ccpolyglot.shared.equipment.FluidTargets;
 import dev.averagewebdev.ccpolyglot.api.scripting.ScriptFunction;
 import dev.averagewebdev.ccpolyglot.api.scripting.constraint.Index;
 import dev.averagewebdev.ccpolyglot.api.scripting.constraint.IntegerValued;
 import dev.averagewebdev.ccpolyglot.api.scripting.constraint.Range;
 import dev.averagewebdev.ccpolyglot.api.turtle.TurtleErrorCodes;
+import dev.averagewebdev.ccpolyglot.shared.equipment.EquippedItem;
+import dev.averagewebdev.ccpolyglot.shared.equipment.FluidTargets;
 import dev.averagewebdev.ccpolyglot.shared.platform.FluidContainer;
 import dev.averagewebdev.ccpolyglot.shared.platform.PlatformHelper;
 import dev.averagewebdev.ccpolyglot.shared.turtle.TurtleUtil;
 import dev.averagewebdev.ccpolyglot.shared.turtle.burner.TurtleBurner;
-import dev.averagewebdev.ccpolyglot.shared.turtle.core.TurtleAccessInternal;
 import dev.averagewebdev.ccpolyglot.shared.turtle.core.TurtlePlayer;
 import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
@@ -37,7 +36,7 @@ import java.util.Optional;
  * another fluid), {@code ERR_TURTLE_PROTECTED}, {@code ERR_TURTLE_OBSTRUCTED} (the fluid cannot be placed there) or
  * {@code ERR_TURTLE_NOT_FUEL}.
  *
- * @cc.module turtle_equipment.fluid_storage
+ * @cc.module turtle_module.fluid_storage
  */
 public final class EquipmentTankExtras {
     private static final FluidTargets.Codes CODES = new FluidTargets.Codes(TurtleErrorCodes.NO_SPACE, TurtleErrorCodes.OBSTRUCTED);
@@ -209,7 +208,7 @@ public final class EquipmentTankExtras {
         var drained = tank.extract(held.fluid(), mb.orElse(FluidContainer.BUCKET), false);
         if (drained.isEmpty()) return 0;
         try {
-            burner.lightFluid(drained.fluid(), carrier.side(), drained.amount() * perBucket / FluidContainer.BUCKET);
+            burner.lightFluid(drained.fluid(), carrier.slot(), drained.amount() * perBucket / FluidContainer.BUCKET);
         } catch (TurtleBurner.BurnerException e) {
             throw e.toScript();
         }
@@ -230,7 +229,7 @@ public final class EquipmentTankExtras {
     public void feedBurner(boolean on) throws ScriptException {
         var burner = burner();
         if (!on) {
-            burner.stopFeed(carrier.side());
+            burner.stopFeed(carrier.slot());
             return;
         }
 
@@ -240,14 +239,14 @@ public final class EquipmentTankExtras {
         }
         if (!fuel) throw error("The tank holds no fuel", NOT_FUEL);
         try {
-            burner.startFeed(carrier.side());
+            burner.startFeed(carrier.slot());
         } catch (TurtleBurner.BurnerException e) {
             throw e.toScript();
         }
     }
 
     private TurtleBurner burner() {
-        return ((TurtleAccessInternal) carrier.turtle()).getBurner();
+        return carrier.turtle().getBurner();
     }
 
     private int pump(Direction direction, Optional<Integer> limit) throws ScriptException {

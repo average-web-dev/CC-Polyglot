@@ -43,7 +43,9 @@ import dev.averagewebdev.ccpolyglot.shared.turtle.core.TurtleCraftCommand
 import dev.averagewebdev.ccpolyglot.shared.turtle.core.TurtlePlayer
 import dev.averagewebdev.ccpolyglot.shared.turtle.core.TimedDig
 import dev.averagewebdev.ccpolyglot.shared.turtle.core.TurtleBrain
+import dev.averagewebdev.ccpolyglot.shared.turtle.core.TurtleModules
 import dev.averagewebdev.ccpolyglot.shared.turtle.inventory.TurtleMenu
+import dev.averagewebdev.ccpolyglot.shared.turtle.modules.TurtleModuleContents
 import dev.averagewebdev.ccpolyglot.shared.turtle.equipment.TurtleEquipmentCarrier
 import dev.averagewebdev.ccpolyglot.shared.turtle.items.MultiTankContents
 import dev.averagewebdev.ccpolyglot.shared.turtle.items.TankContents
@@ -216,20 +218,19 @@ class Turtle_Test {
         val lodestonePos = BlockPos(2, 4, 0)
         thenExecute {
             helper.setBlock(lodestonePos, Blocks.LODESTONE)
-            helper.turtleAt(turtlePos).setUpgrade(TurtleSide.RIGHT, helper.turtleUpgrade("compass"))
+            (helper.turtleAt(turtlePos) as TurtleAccessInternal).modules.set(0, helper.turtleUpgrade("compass"))
         }
         thenIdle(2)
         thenExecute {
-            val turtle = helper.turtleAt(turtlePos)
-            fun target() = (turtle.getPeripheral(TurtleSide.RIGHT) as CompassPeripheral).compassTarget
+            val module = (helper.turtleAt(turtlePos) as TurtleAccessInternal).modules.get(0)!!
+            fun target() = (module.device() as CompassPeripheral).compassTarget
 
             val spawn = checkNotNull(target()) { "A compass points at the world spawn" }
             assertEquals(0.0, spawn.y, "A compass points horizontally")
             assertEquals(1.0, Math.hypot(spawn.x, spawn.z), 1e-9, "The direction has length 1")
 
             val lodestone = GlobalPos.of(helper.level.dimension(), helper.absolutePos(lodestonePos))
-            turtle.setUpgradeData(
-                TurtleSide.RIGHT,
+            module.updateData(
                 DataComponentPatch.builder()
                     .set(DataComponents.LODESTONE_TRACKER, LodestoneTracker(Optional.of(lodestone), true)).build(),
             )
@@ -243,7 +244,7 @@ class Turtle_Test {
             assertEquals(null, target(), "The lodestone is gone")
             assertEquals(
                 LodestoneTracker(Optional.empty(), true),
-                turtle.getUpgradeWithData(TurtleSide.RIGHT)!!.upgradeItem.get(DataComponents.LODESTONE_TRACKER),
+                module.item().get(DataComponents.LODESTONE_TRACKER),
                 "The compass forgot the lodestone",
             )
         }
@@ -1752,24 +1753,24 @@ class Turtle_Test {
         val turtlePos = BlockPos(2, 2, 2)
         fun turtle() = helper.turtleAt(turtlePos) as TurtleAccessInternal
         fun side(dir: Direction) = PlatformHelper.get().getFluidContainer(helper.level, helper.absolutePos(turtlePos), dir)!!
-        fun water(side: TurtleSide) = TankContents.get(turtle().getUpgradeHandle(side)!!.item).amount()
+        fun water(slot: Int) = TankContents.get(turtle().modules.get(slot)!!.handle().item).amount()
 
         thenComputerOk()
         thenExecute {
             assertEquals(TankContents.of(Fluids.WATER, 2300), helper.getBlockEntity(BlockPos(2, 2, 1), ModRegistry.BlockEntities.TANK.get()).contents, "The tank in front after absorbing and transferring")
-            assertEquals(700, water(TurtleSide.LEFT))
+            assertEquals(700, water(0))
 
             assertEquals(250L, side(Direction.UP).extract(Fluids.WATER, 1000, false).amount(), "Drained at the left tank's top rate")
             assertEquals(0L, side(Direction.NORTH).extract(Fluids.WATER, 1000, false).amount(), "The front drains nothing")
-            assertEquals(450, water(TurtleSide.LEFT))
+            assertEquals(450, water(0))
 
             assertEquals(1000L, side(Direction.NORTH).insert(Fluids.WATER, 5000, false), "Filled at the maximum rate, not into the closed right tank")
-            assertEquals(1450, water(TurtleSide.LEFT))
-            assertEquals(0, water(TurtleSide.RIGHT))
+            assertEquals(1450, water(0))
+            assertEquals(0, water(1))
 
             assertEquals(400L, side(Direction.DOWN).insert(Fluids.WATER, 400, false), "The left tank's bottom is closed")
-            assertEquals(1450, water(TurtleSide.LEFT))
-            assertEquals(400, water(TurtleSide.RIGHT))
+            assertEquals(1450, water(0))
+            assertEquals(400, water(1))
 
             val player = helper.makeMockPlayer(GameType.SURVIVAL)
             fun useBucket(bucket: ItemStack) {
@@ -1779,15 +1780,15 @@ class Turtle_Test {
             }
             useBucket(ItemStack(Items.BUCKET))
             assertEquals(Items.WATER_BUCKET, player.mainHandItem.item, "The bucket was filled")
-            assertEquals(450, water(TurtleSide.LEFT))
+            assertEquals(450, water(0))
             useBucket(ItemStack(Items.WATER_BUCKET))
             assertEquals(Items.BUCKET, player.mainHandItem.item, "The bucket was emptied")
-            assertEquals(1450, water(TurtleSide.LEFT))
+            assertEquals(1450, water(0))
 
-            val left = turtle().getUpgradeWithData(TurtleSide.LEFT)
-            turtle().setUpgrade(TurtleSide.LEFT, null)
-            turtle().setUpgrade(TurtleSide.LEFT, left)
-            assertEquals(0, turtle().getFluidDrainRate(TurtleSide.LEFT, ComputerSide.TOP), "The rates are reset when equipped again")
+            val left = turtle().modules.contents().modules().first { it.slot() == 0 }.module()
+            turtle().modules.set(0, null)
+            turtle().modules.set(0, left)
+            assertEquals(0, turtle().getFluidDrainRate(0, ComputerSide.TOP), "The rates are reset when equipped again")
             assertEquals(0L, side(Direction.UP).extract(Fluids.WATER, 1000, false).amount(), "The top drains nothing again")
         }
     }
@@ -1884,19 +1885,25 @@ class Turtle_Test {
 
             val stack = ItemStack(ModRegistry.Items.TURTLE_NORMAL.get())
             TurtleItem.setEnergy(stack, 1000)
-            stack.set(ModRegistry.DataComponents.LEFT_TURTLE_UPGRADE.get(), TurtleUpgrades.instance().get(registries, item("battery", 5000)))
-            stack.set(ModRegistry.DataComponents.RIGHT_TURTLE_UPGRADE.get(), TurtleUpgrades.instance().get(registries, item("energy_drill", 5000)))
+            stack.set(
+                ModRegistry.DataComponents.TURTLE_MODULES.get(),
+                TurtleModuleContents(
+                    listOf(
+                        TurtleModuleContents.Entry(0, TurtleModules.moduleOf(registries, item("battery", 5000))!!),
+                        TurtleModuleContents.Entry(2, TurtleModules.moduleOf(registries, item("energy_drill", 5000))!!),
+                    ),
+                ),
+            )
             val reference = StackReference(stack)
             val energy = PlatformHelper.get().getEnergyStorage(reference)!!
-            assertEquals(6000, energy.energyStored, "Its own energy and the battery's, not the drill's")
-            assertEquals(Config.turtleEnergyCapacity + 10_000L, energy.maxEnergyStored)
+            assertEquals(11000, energy.energyStored, "Its own energy, the battery's and the drill's: a module is a battery")
+            assertEquals(Config.turtleEnergyCapacity + 20_000L, energy.maxEnergyStored)
 
-            // The shares by capacity are 3902 and 97; the turtle's own store takes at most 2000, so the battery the rest.
-            assertEquals(4000, energy.receiveEnergy(1_000_000, false), "Each store at most at the turtle's rate")
+            // Each store takes at most the turtle's rate.
+            assertEquals(6000, energy.receiveEnergy(1_000_000, false), "Each store at most at the turtle's rate")
             assertEquals(3000, reference.stack.get(ModRegistry.DataComponents.FUEL.get()), "The turtle's own energy")
-            assertEquals(7000, EnergyDrillItem.energy.get(TurtleItem.getBattery(reference.stack, TurtleSide.LEFT)), "The battery's")
-            val drill = TurtleItem.getUpgradeWithData(reference.stack, TurtleSide.RIGHT)!!.getUpgradeItem()
-            assertEquals(5000, EnergyDrillItem.energy.get(drill), "The drill's is left alone")
+            assertEquals(7000, EnergyDrillItem.energy.get(TurtleItem.getBattery(reference.stack, 0)), "The battery's")
+            assertEquals(7000, EnergyDrillItem.energy.get(TurtleItem.getBattery(reference.stack, 2)), "The drill's")
         }
     }
 
@@ -2434,47 +2441,32 @@ class Turtle_Test {
     }
 
     /**
-     * A tool with an item, fluid or energy capability (the drill) is also a `turtle_equipment` device with the methods
-     * of what it holds, charged or empty: the rule is the capability, not the contents, so the device does not come and
-     * go with the charge. A tool without one (a mace) is no device. The upgrade stays `cc_polyglot:tool` with its item
-     * unchanged; a device only adds its id to the upgrade data (a mace's stay empty).
+     * A tool with an item, fluid or energy capability (the drill) may be a module, where it is only a store: a
+     * `turtle_module` device with the methods of what it holds, charged or empty (the rule is the capability, not the
+     * contents). A tool without one (a mace) is no module.
      *
-     * @see [#107](https://github.com/average-web-dev/CC-Polyglot/issues/107)
+     * @see [#97](https://github.com/average-web-dev/CC-Polyglot/issues/97)
      */
     @GameTest
     fun Tool_holding_energy_is_a_device(helper: GameTestHelper) = helper.sequence {
-        fun upgradeOf(stack: ItemStack): UpgradeData<ITurtleUpgrade> {
-            val recipe = TurtleUpgradeRecipe(CraftingBookCategory.MISC)
-            val input = CraftingInput.of(2, 1, listOf(stack, ItemStack(ModRegistry.Items.TURTLE_NORMAL.get())))
-            return TurtleItem.getUpgradeWithData(recipe.assemble(input, helper.level.registryAccess()), TurtleSide.RIGHT)!!
-        }
+        val registries = helper.level.registryAccess()
+        fun modules() = (helper.getToolTurtle() as TurtleAccessInternal).modules
+        val emptyDrill = TurtleModules.moduleOf(registries, ItemStack(energyDrill()))!!
 
-        fun device(side: TurtleSide) = helper.getToolTurtle().getPeripheral(side)
-
-        val emptyDrill = upgradeOf(ItemStack(energyDrill()))
         thenExecute {
             assertEquals(0, EnergyDrillItem.energy.get(emptyDrill.upgradeItem), "A new drill is empty")
-            assertEquals(TurtleUpgradeType.BOTH, emptyDrill.upgrade().upgradeType, "A generic tool is a tool and a device")
-            helper.getToolTurtle().setUpgrade(TurtleSide.RIGHT, emptyDrill)
+            assertEquals(ModRegistry.TurtleUpgradeTypes.EQUIPMENT.get(), emptyDrill.upgrade().type, "A drill as a module is equipment")
+            assertTrue(modules().set(0, emptyDrill), "The drill goes into a module slot")
         }
         thenIdle(2)
         thenExecute {
-            for (side in TurtleSide.entries) {
-                val drill = device(side) as? EquipmentPeripheral ?: throw AssertionError("The $side drill is no device: ${device(side)}")
-                assertEquals(BuiltInRegistries.ITEM.getKey(energyDrill()).toString(), drill.type, "The $side drill's type is its id")
-                assertEquals(setOf(EquipmentPeripheral.ENERGY_STORAGE, TurtleEquipmentCarrier.TYPE), drill.additionalTypes, "The $side drill holds energy")
-            }
-            val equipped = helper.getToolTurtle().getUpgradeWithData(TurtleSide.RIGHT)!!
-            assertEquals(emptyDrill.holder(), equipped.holder(), "The upgrade stays cc_polyglot:tool")
-            assertTrue(ItemStack.isSameItemSameComponents(emptyDrill.upgradeItem, equipped.upgradeItem), "The drill stays as it was: ${equipped.upgradeItem}")
-            assertEquals(setOf(ModRegistry.DataComponents.DEVICE_ID.get()), equipped.data().entrySet().map { it.key }.toSet(), "Only the device id is added")
-            helper.getToolTurtle().setUpgrade(TurtleSide.LEFT, upgradeOf(ItemStack(Items.MACE)))
-        }
-        thenIdle(2)
-        thenExecute {
-            assertEquals(ModRegistry.TurtleUpgradeTypes.GENERIC_TOOL.get(), helper.getToolTurtle().getUpgrade(TurtleSide.LEFT)?.type, "The mace is a tool")
-            assertEquals(null, device(TurtleSide.LEFT), "The mace holds nothing")
-            assertTrue(helper.getToolTurtle().getUpgradeData(TurtleSide.LEFT).isEmpty, "The mace's upgrade data stay empty")
+            val module = modules().get(0)!!
+            val drill = module.device() as? EquipmentPeripheral ?: throw AssertionError("The drill is no device: ${module.device()}")
+            assertEquals(BuiltInRegistries.ITEM.getKey(energyDrill()).toString(), drill.type, "The drill's type is its id")
+            assertEquals(setOf(EquipmentPeripheral.ENERGY_STORAGE, TurtleEquipmentCarrier.TYPE), drill.additionalTypes, "The drill holds energy")
+            assertTrue(ItemStack.isSameItemSameComponents(emptyDrill.upgradeItem, module.item()), "The drill stays as it was: ${module.item()}")
+            assertEquals(setOf(ModRegistry.DataComponents.DEVICE_ID.get()), module.data().entrySet().map { it.key }.toSet(), "Only the device id is added")
+            assertEquals(null, TurtleModules.moduleOf(registries, ItemStack(Items.MACE)), "The mace holds nothing, so is no module")
         }
     }
 

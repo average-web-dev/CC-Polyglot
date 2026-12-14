@@ -18,7 +18,7 @@ import java.util.List;
 
 /**
  * The fluid items equipped on a turtle (its tanks) as an {@link IFluidHandler} on one face, or for a player's bucket.
- * Each tank has its own fill and drain rate per turtle-relative side (set through its {@code turtle_equipment} device),
+ * Each tank has its own fill and drain rate per turtle-relative side (set through its {@code turtle_module} device),
  * which caps every operation; a face without a side may fill up to the server's maximum and never drain. Filling goes
  * to a tank that already holds the fluid first, then left before right.
  * <p>

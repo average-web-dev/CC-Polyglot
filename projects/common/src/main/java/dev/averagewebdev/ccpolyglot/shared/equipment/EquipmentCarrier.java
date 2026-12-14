@@ -16,7 +16,7 @@ import java.util.Set;
  */
 public interface EquipmentCarrier {
     /**
-     * The device type every item equipped on this carrier has besides its own id ({@code turtle_equipment}), which
+     * The device type every item equipped on this carrier has besides its own id ({@code turtle_module}), which
      * programs look for and which names the carrier's extra methods.
      *
      * @return The type.

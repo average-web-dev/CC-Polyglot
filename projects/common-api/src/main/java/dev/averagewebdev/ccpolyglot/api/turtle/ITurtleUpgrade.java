@@ -5,7 +5,6 @@
 package dev.averagewebdev.ccpolyglot.api.turtle;
 
 import dev.averagewebdev.ccpolyglot.api.CCPolyglotAPI;
-import dev.averagewebdev.ccpolyglot.api.peripheral.IPeripheral;
 import dev.averagewebdev.ccpolyglot.api.upgrades.UpgradeBase;
 import dev.averagewebdev.ccpolyglot.api.upgrades.UpgradeType;
 import dev.averagewebdev.ccpolyglot.impl.CCPolyglotAPIService;
@@ -16,7 +15,6 @@ import net.minecraft.core.component.DataComponentPatch;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.Items;
-import org.jspecify.annotations.Nullable;
 
 import java.util.function.Function;
 
@@ -130,23 +128,6 @@ public interface ITurtleUpgrade extends UpgradeBase {
      * @see TurtleUpgradeType for the differences between them.
      */
     TurtleUpgradeType getUpgradeType();
-
-    /**
-     * Will only be called for peripheral upgrades. Creates a peripheral for a turtle being placed using this upgrade.
-     * <p>
-     * The peripheral created will be stored for the lifetime of the upgrade and will be passed as an argument to
-     * {@link #update(ITurtleAccess, TurtleSide)}. It will be attached, detached and have methods called in the same
-     * manner as a Computer peripheral.
-     *
-     * @param turtle Access to the turtle that the peripheral is being created for.
-     * @param side   Which side of the turtle (left or right) that the upgrade resides on.
-     * @return The newly created peripheral. You may return {@code null} if this upgrade is a Tool
-     * and this method is not expected to be called.
-     */
-    @Nullable
-    default IPeripheral createPeripheral(ITurtleAccess turtle, TurtleSide side) {
-        return null;
-    }
 
     /**
      * Will only be called for Tool turtle. Called when turtle.dig() or turtle.attack() is called

@@ -15,9 +15,10 @@ interface BurnerState {
     /** What the burner does with an item that holds energy (see setBurnerMode). */
     mode: "charge" | "discharge" | "off";
     /**
-     * Where the flame's fuel comes from: "burner" (its slot) or the side of an equipped tank; null if no flame burns.
+     * Where the flame's fuel comes from: "burner" (its slot) or the device name of the tank module; null if no flame
+     * burns.
      */
-    source: "burner" | "left" | "right" | null;
-    /** Whether an equipped tank feeds the flame. */
+    source: string | null;
+    /** Whether a tank module feeds the flame. */
     feeding: boolean;
 }

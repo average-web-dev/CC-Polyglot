@@ -5,6 +5,7 @@
 package dev.averagewebdev.ccpolyglot.shared.turtle.core;
 
 import dev.averagewebdev.ccpolyglot.api.turtle.ITurtleAccess;
+import dev.averagewebdev.ccpolyglot.shared.ModRegistry;
 import dev.averagewebdev.ccpolyglot.shared.computer.core.ComputerFamily;
 import dev.averagewebdev.ccpolyglot.shared.upgrade.CarrierAttributeValues;
 import dev.averagewebdev.ccpolyglot.shared.upgrade.CarrierKind;
@@ -91,10 +92,11 @@ public final class TurtleUpgradeSlots implements UpgradeCarrier {
      *
      * @param slot  The slot.
      * @param stack The upgrade, or an empty stack.
-     * @return Whether it was put there: not for a slot the tier lacks or an item that is no turtle upgrade.
+     * @return Whether it was put there: not for a slot the tier lacks, an item that is no turtle upgrade, or a change
+     * that would take module slots in use away ({@link #keepsModules}).
      */
     public boolean set(int slot, ItemStack stack) {
-        if (slot < 0 || slot >= size() || !accepts(stack)) return false;
+        if (slot < 0 || slot >= size() || !accepts(stack) || !keepsModules(slot, stack)) return false;
 
         var old = items.get(slot);
         if (attached) hook(slot, old, false);
@@ -103,6 +105,22 @@ public final class TurtleUpgradeSlots implements UpgradeCarrier {
         if (attached) hook(slot, stack, true);
         brain.upgradeSlotsChanged();
         return true;
+    }
+
+    /**
+     * Whether the turtle would still have a slot for each of its modules with this item in an upgrade slot.
+     *
+     * @param slot  The upgrade slot.
+     * @param stack The new item, or an empty stack.
+     * @return Whether no module would lose its slot.
+     */
+    public boolean keepsModules(int slot, ItemStack stack) {
+        var used = brain.getModules().usedSlots();
+        if (used == 0) return true;
+        var changed = new ArrayList<>(items);
+        changed.set(slot, stack);
+        var slots = values(brain.getLevel().registryAccess(), brain.getFamily(), changed).getInt(ModRegistry.CarrierAttributes.MODULE_SLOTS.get());
+        return slots >= used;
     }
 
     /**

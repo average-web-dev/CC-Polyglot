@@ -4,7 +4,6 @@
 
 package dev.averagewebdev.ccpolyglot.shared.turtle.core;
 
-import dev.averagewebdev.ccpolyglot.api.turtle.TurtleSide;
 import dev.averagewebdev.ccpolyglot.shared.ModRegistry;
 import dev.averagewebdev.ccpolyglot.shared.energy.EnergyPool;
 import dev.averagewebdev.ccpolyglot.shared.platform.EnergyHandle;
@@ -34,8 +33,8 @@ import java.util.List;
 public final class TurtleEnergy {
     private final TurtleBrain brain;
     private int own;
-    private final @Nullable Battery[] batteries = new Battery[TurtleSide.values().length];
-    private final boolean[] stale = new boolean[TurtleSide.values().length];
+    private final @Nullable Battery[] batteries = new Battery[TurtleModules.MAX_SLOTS];
+    private final boolean[] stale = new boolean[TurtleModules.MAX_SLOTS];
 
     TurtleEnergy(TurtleBrain brain) {
         this.brain = brain;
@@ -54,7 +53,7 @@ public final class TurtleEnergy {
     }
 
     private final class Battery implements PlatformHelper.ItemReference {
-        private final TurtleSide side;
+        private final int slot;
         // Read once: the platform changes it in place and hands it back through set().
         private ItemStack item;
         private @Nullable EnergyHandle handle;
@@ -66,8 +65,8 @@ public final class TurtleEnergy {
         private long inBudget;
         private long outBudget;
 
-        private Battery(TurtleSide side, ItemStack item) {
-            this.side = side;
+        private Battery(int slot, ItemStack item) {
+            this.slot = slot;
             this.item = item;
             inRate = chargeRate();
             outRate = dischargeRate();
@@ -81,7 +80,7 @@ public final class TurtleEnergy {
         @Override
         public void set(ItemStack stack) {
             item = stack;
-            brain.setBatteryItem(side, stack);
+            brain.setBatteryItem(slot, stack);
         }
 
         private void read() {
@@ -164,8 +163,8 @@ public final class TurtleEnergy {
     private List<EnergyPool.Store> stores(boolean external) {
         var stores = new ArrayList<EnergyPool.Store>(1 + batteries.length);
         stores.add(ownStore(external));
-        for (var side : TurtleSide.values()) {
-            var battery = battery(side);
+        for (var slot = 0; slot < TurtleModules.MAX_SLOTS; slot++) {
+            var battery = battery(slot);
             if (battery != null) stores.add(batteryStore(battery, external));
         }
         return stores;
@@ -173,27 +172,25 @@ public final class TurtleEnergy {
 
     // Batteries
 
-    private @Nullable Battery battery(TurtleSide side) {
-        var index = side.ordinal();
-        if (stale[index]) {
-            stale[index] = false;
-            refresh(side);
+    private @Nullable Battery battery(int slot) {
+        if (stale[slot]) {
+            stale[slot] = false;
+            refresh(slot);
         }
-        return batteries[index];
+        return batteries[slot];
     }
 
-    private void refresh(TurtleSide side) {
-        var index = side.ordinal();
+    private void refresh(int index) {
         var old = batteries[index];
-        var holder = brain.upgradeHolder(side);
-        var item = holder == null || !(holder.getUpgrade() instanceof TurtleEquipment) ? ItemStack.EMPTY : holder.getItem();
+        var module = index < brain.getModules().size() ? brain.getModules().get(index) : null;
+        var item = module == null || !(module.upgrade() instanceof TurtleEquipment) ? ItemStack.EMPTY : module.item();
         if (item.isEmpty()) {
             if (old != null) fold(old);
             batteries[index] = null;
             return;
         }
 
-        var battery = new Battery(side, item.copy());
+        var battery = new Battery(index, item.copy());
         battery.handle = PlatformHelper.get().getEnergyStorage(battery);
         if (battery.handle == null) {
             if (old != null) fold(old);
@@ -226,24 +223,29 @@ public final class TurtleEnergy {
     }
 
     /**
-     * The upgrade on a side was replaced: what its battery had pending goes into the turtle's own store.
+     * The module in a slot was replaced: what its battery had pending goes into the turtle's own store.
      *
-     * @param side The side.
+     * @param slot The module slot.
      */
-    void upgradeChanged(TurtleSide side) {
-        var battery = batteries[side.ordinal()];
+    void moduleChanged(int slot) {
+        var battery = batteries[slot];
         if (battery != null) fold(battery);
-        batteries[side.ordinal()] = null;
-        stale[side.ordinal()] = true;
+        batteries[slot] = null;
+        stale[slot] = true;
     }
 
     /**
-     * The item on a side changed outside this class (the battery's own device methods): read it again.
+     * The item of a module changed outside this class (the battery's own device methods): read it again.
      *
-     * @param side The side.
+     * @param slot The module slot.
      */
-    void itemChanged(TurtleSide side) {
-        stale[side.ordinal()] = true;
+    void itemChanged(int slot) {
+        stale[slot] = true;
+    }
+
+    /** The module slots the turtle has changed: read every battery again. */
+    void slotsChanged() {
+        Arrays.fill(stale, true);
     }
 
     // The sums
@@ -266,8 +268,8 @@ public final class TurtleEnergy {
 
     public int level() {
         long level = ownLevel();
-        for (var side : TurtleSide.values()) {
-            var battery = battery(side);
+        for (var slot = 0; slot < TurtleModules.MAX_SLOTS; slot++) {
+            var battery = battery(slot);
             if (battery != null) level = EnergyPool.saturatedAdd(level, battery.level());
         }
         return EnergyPool.clamp(Math.min(level, capacity()));
@@ -275,8 +277,8 @@ public final class TurtleEnergy {
 
     public int capacity() {
         long capacity = ownCapacity();
-        for (var side : TurtleSide.values()) {
-            var battery = battery(side);
+        for (var slot = 0; slot < TurtleModules.MAX_SLOTS; slot++) {
+            var battery = battery(slot);
             if (battery != null) capacity = EnergyPool.saturatedAdd(capacity, battery.capacity);
         }
         return EnergyPool.clamp(capacity);
@@ -284,8 +286,8 @@ public final class TurtleEnergy {
 
     public int maxChargeRate() {
         long rate = chargeRate();
-        for (var side : TurtleSide.values()) {
-            var battery = battery(side);
+        for (var slot = 0; slot < TurtleModules.MAX_SLOTS; slot++) {
+            var battery = battery(slot);
             if (battery != null) rate = EnergyPool.saturatedAdd(rate, battery.inRate);
         }
         return EnergyPool.clamp(rate);
@@ -293,8 +295,8 @@ public final class TurtleEnergy {
 
     public int maxDischargeRate() {
         long rate = dischargeRate();
-        for (var side : TurtleSide.values()) {
-            var battery = battery(side);
+        for (var slot = 0; slot < TurtleModules.MAX_SLOTS; slot++) {
+            var battery = battery(slot);
             if (battery != null) rate = EnergyPool.saturatedAdd(rate, battery.outRate);
         }
         return EnergyPool.clamp(rate);
@@ -397,8 +399,8 @@ public final class TurtleEnergy {
     boolean tick() {
         var before = own;
         var present = new ArrayList<Battery>(batteries.length);
-        for (var side : TurtleSide.values()) {
-            var battery = battery(side);
+        for (var slot = 0; slot < TurtleModules.MAX_SLOTS; slot++) {
+            var battery = battery(slot);
             if (battery == null) continue;
             flush(battery);
             probe(battery);

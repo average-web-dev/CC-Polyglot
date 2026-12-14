@@ -13,7 +13,8 @@ import dev.averagewebdev.ccpolyglot.api.upgrades.UpgradeType;
 import dev.averagewebdev.ccpolyglot.shared.ModRegistry;
 import dev.averagewebdev.ccpolyglot.shared.peripheral.modem.ModemState;
 import dev.averagewebdev.ccpolyglot.shared.peripheral.modem.wireless.WirelessModemPeripheral;
-import net.minecraft.core.Direction;
+import dev.averagewebdev.ccpolyglot.shared.turtle.modules.TurtleModule;
+import dev.averagewebdev.ccpolyglot.shared.turtle.modules.TurtleModuleUpgrade;
 import net.minecraft.core.component.DataComponentPatch;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.world.item.ItemStack;
@@ -21,7 +22,7 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
 
-public class TurtleModem extends AbstractTurtleUpgrade {
+public class TurtleModem extends AbstractTurtleUpgrade implements TurtleModuleUpgrade {
     public static final MapCodec<TurtleModem> CODEC = RecordCodecBuilder.mapCodec(instance -> instance.group(
         BuiltInRegistries.ITEM.byNameCodec().fieldOf("item").forGetter(x -> x.getCraftingItem().getItem()),
         Codec.BOOL.fieldOf("advanced").forGetter(TurtleModem::advanced)
@@ -29,10 +30,12 @@ public class TurtleModem extends AbstractTurtleUpgrade {
 
     private static class Peripheral extends WirelessModemPeripheral {
         private final ITurtleAccess turtle;
+        private final int slot;
 
-        Peripheral(ITurtleAccess turtle, boolean advanced) {
+        Peripheral(ITurtleAccess turtle, int slot, boolean advanced) {
             super(new ModemState(), advanced);
             this.turtle = turtle;
+            this.slot = slot;
         }
 
         @Override
@@ -52,7 +55,7 @@ public class TurtleModem extends AbstractTurtleUpgrade {
 
         @Override
         public boolean equals(@Nullable IPeripheral other) {
-            return this == other || (other instanceof Peripheral modem && modem.turtle == turtle);
+            return this == other || (other instanceof Peripheral modem && modem.turtle == turtle && modem.slot == slot);
         }
     }
 
@@ -68,26 +71,14 @@ public class TurtleModem extends AbstractTurtleUpgrade {
     }
 
     @Override
-    public IPeripheral createPeripheral(ITurtleAccess turtle, TurtleSide side) {
-        return new Peripheral(turtle, advanced);
+    public IPeripheral createDevice(TurtleModule module) {
+        return new Peripheral(module.turtle(), module.slot(), advanced);
     }
 
     @Override
-    public TurtleCommandResult useTool(ITurtleAccess turtle, TurtleSide side, TurtleVerb verb, Direction dir) {
-        return TurtleCommandResult.failure();
-    }
-
-    @Override
-    public void update(ITurtleAccess turtle, TurtleSide side) {
-        // Advance the modem
-        if (!turtle.getLevel().isClientSide) {
-            var peripheral = turtle.getPeripheral(side);
-            if (peripheral instanceof Peripheral modem) {
-                var state = modem.getModemState();
-                if (state.pollChanged()) {
-                    turtle.setUpgradeData(side, DataComponentPatch.builder().set(ModRegistry.DataComponents.ON.get(), state.isOpen()).build());
-                }
-            }
+    public void update(TurtleModule module) {
+        if (module.device() instanceof Peripheral modem && modem.getModemState().pollChanged()) {
+            module.updateData(DataComponentPatch.builder().set(ModRegistry.DataComponents.ON.get(), modem.getModemState().isOpen()).build());
         }
     }
 

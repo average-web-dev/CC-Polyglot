@@ -4,7 +4,6 @@
 
 package dev.averagewebdev.ccpolyglot.shared.turtle.inventory;
 
-import dev.averagewebdev.ccpolyglot.api.turtle.TurtleSide;
 import dev.averagewebdev.ccpolyglot.shared.turtle.core.TurtleBrain;
 import net.minecraft.world.inventory.ContainerData;
 
@@ -24,7 +23,7 @@ record TurtleMenuData(TurtleBrain turtle) implements ContainerData {
     static final int CAPACITY_HIGH = 4;
     /** What is left of the flame, {@code 1} – {@link #FLAME_SCALE}; {@code 0} while no flame burns. */
     static final int FLAME = 5;
-    /** The tank that feeds the burner: {@code 0} none, {@code 1} left, {@code 2} right. */
+    /** The tank that feeds the burner: {@code 0} none, else its module slot plus one. */
     static final int FEEDER = 6;
     static final int COUNT = 7;
 
@@ -45,7 +44,7 @@ record TurtleMenuData(TurtleBrain turtle) implements ContainerData {
             }
             case FEEDER -> {
                 var feeder = turtle.getBurner().getFeeder();
-                yield feeder == null ? 0 : feeder == TurtleSide.LEFT ? 1 : 2;
+                yield feeder == null ? 0 : feeder + 1;
             }
             default -> 0;
         };

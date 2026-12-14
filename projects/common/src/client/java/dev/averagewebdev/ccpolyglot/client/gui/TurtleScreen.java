@@ -11,7 +11,6 @@ import dev.averagewebdev.ccpolyglot.core.util.Nullability;
 import dev.averagewebdev.ccpolyglot.shared.computer.core.ComputerFamily;
 import dev.averagewebdev.ccpolyglot.shared.computer.inventory.AbstractComputerMenu;
 import dev.averagewebdev.ccpolyglot.shared.turtle.inventory.TurtleMenu;
-import dev.averagewebdev.ccpolyglot.api.turtle.TurtleSide;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
@@ -107,7 +106,7 @@ public class TurtleScreen extends AbstractComputerScreen<TurtleMenu> {
         var flameX = leftPos + FLAME_X;
         var flameY = topPos + FLAME_Y;
         graphics.blitSprite(FURNACE_SHADOW, FURNACE_SIZE, FURNACE_SIZE, FURNACE_FLAME_U, FURNACE_FLAME_V, flameX, flameY, FLAME_SIZE, FLAME_SIZE);
-        var flame = menu.getFeeder() != null ? 1 : menu.getFlame();
+        var flame = menu.isFed() ? 1 : menu.getFlame();
         if (flame > 0) {
             var height = Mth.ceil(flame * (FLAME_SIZE - 1)) + 1;
             graphics.blitSprite(FLAME, FLAME_SIZE, FLAME_SIZE, 0, FLAME_SIZE - height, flameX, flameY + FLAME_SIZE - height, FLAME_SIZE, height);
@@ -137,16 +136,16 @@ public class TurtleScreen extends AbstractComputerScreen<TurtleMenu> {
             var format = NumberFormat.getIntegerInstance(Locale.ROOT);
             lines.add(Component.translatable("gui.cc_polyglot.turtle.energy", format.format(menu.getEnergy()), format.format(menu.getEnergyCapacity())));
         } else if (isHovering(FLAME_X, FLAME_Y, FLAME_SIZE, FLAME_SIZE, mouseX, mouseY)) {
-            var feeder = menu.getFeeder();
+            var fed = menu.isFed();
             var flame = menu.getFlame();
-            if (feeder != null) {
-                lines.add(Component.translatable(feeder == TurtleSide.LEFT ? "gui.cc_polyglot.turtle.flame.fed_left" : "gui.cc_polyglot.turtle.flame.fed_right"));
+            if (fed) {
+                lines.add(Component.translatable("gui.cc_polyglot.turtle.flame.fed"));
             } else if (flame > 0) {
                 lines.add(Component.translatable("gui.cc_polyglot.turtle.flame.burning", Mth.ceil(flame * 100)));
             } else {
                 lines.add(Component.translatable("gui.cc_polyglot.turtle.flame.out"));
             }
-            if ((feeder != null || flame > 0) && menu.getEnergy() >= menu.getEnergyCapacity()) {
+            if ((fed || flame > 0) && menu.getEnergy() >= menu.getEnergyCapacity()) {
                 lines.add(Component.translatable("gui.cc_polyglot.turtle.flame.paused"));
             }
         }

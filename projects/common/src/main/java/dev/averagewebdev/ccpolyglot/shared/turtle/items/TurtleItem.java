@@ -19,6 +19,7 @@ import dev.averagewebdev.ccpolyglot.shared.platform.PlatformHelper;
 import dev.averagewebdev.ccpolyglot.shared.turtle.TurtleOverlay;
 import dev.averagewebdev.ccpolyglot.shared.turtle.blocks.TurtleBlock;
 import dev.averagewebdev.ccpolyglot.shared.turtle.core.TurtleUpgradeSlots;
+import dev.averagewebdev.ccpolyglot.shared.turtle.modules.TurtleModuleContents;
 import dev.averagewebdev.ccpolyglot.shared.turtle.upgrades.TurtleEquipment;
 import dev.averagewebdev.ccpolyglot.shared.upgrade.CarrierAttributeValues;
 import dev.averagewebdev.ccpolyglot.shared.upgrade.CarrierKind;
@@ -75,8 +76,7 @@ public class TurtleItem extends BlockItem {
     }
 
     /**
-     * The energy of a turtle item as stores (#133): its own, then its batteries (equipment with energy on the left and
-     * the right). A charger shares energy over them by capacity ({@link EnergyPool}); the turtle's own store takes and
+     * The energy of a turtle item as stores (#133): its own, then its batteries (modules with energy, in slot order). A charger shares energy over them by capacity ({@link EnergyPool}); the turtle's own store takes and
      * gives at most the placed turtle's rate per call, a battery that shows no rate as well. Changes are written into
      * the stack. Not for use inside a transaction (Fabric): reading is.
      *
@@ -92,8 +92,9 @@ public class TurtleItem extends BlockItem {
         stores.add(ownEnergyStore(stack, attributes));
         var chargeRate = attributes.getInt(ModRegistry.CarrierAttributes.CHARGE_RATE.get());
         var dischargeRate = attributes.getInt(ModRegistry.CarrierAttributes.DISCHARGE_RATE.get());
-        for (var side : TurtleSide.values()) {
-            var battery = getBattery(stack, side);
+        for (var entry : stack.getOrDefault(ModRegistry.DataComponents.TURTLE_MODULES.get(), TurtleModuleContents.EMPTY).modules()) {
+            var slot = entry.slot();
+            var battery = getBattery(stack, slot);
             if (battery.isEmpty()) continue;
             var reference = new PlatformHelper.ItemReference() {
                 private ItemStack item = battery;
@@ -106,7 +107,7 @@ public class TurtleItem extends BlockItem {
                 @Override
                 public void set(ItemStack item) {
                     this.item = item;
-                    setBattery(stack, side, item);
+                    setBattery(stack, slot, item);
                 }
             };
             var energy = PlatformHelper.get().getEnergyStorage(reference);
@@ -163,33 +164,50 @@ public class TurtleItem extends BlockItem {
     }
 
     /**
-     * The item equipped through {@code cc_polyglot:equipment} on a side of a turtle item, which may be a battery.
-     * Tools are not equipment, so never batteries.
+     * The module in a slot of a turtle item, if it holds items, fluids or energy ({@code cc_polyglot:equipment}): it may
+     * be a battery.
      *
      * @param stack The turtle item.
-     * @param side  The side.
-     * @return A copy of the equipped item, or empty.
+     * @param slot  The module slot.
+     * @return A copy of the module's item, or empty.
      */
-    public static ItemStack getBattery(ItemStack stack, TurtleSide side) {
-        var upgrade = getUpgradeWithData(stack, side);
-        if (upgrade == null || !(upgrade.upgrade() instanceof TurtleEquipment)) return ItemStack.EMPTY;
-        return upgrade.getUpgradeItem().copy();
+    public static ItemStack getBattery(ItemStack stack, int slot) {
+        var module = getModule(stack, slot);
+        if (module == null || !(module.upgrade() instanceof TurtleEquipment)) return ItemStack.EMPTY;
+        return module.getUpgradeItem().copy();
     }
 
     /**
-     * Replace the item equipped through {@code cc_polyglot:equipment} on a side of a turtle item.
+     * Replace the item of a module ({@code cc_polyglot:equipment}) in a slot of a turtle item.
      *
      * @param stack The turtle item, changed in place.
-     * @param side  The side.
-     * @param item  The new equipped item.
+     * @param slot  The module slot.
+     * @param item  The module's new item.
      */
-    public static void setBattery(ItemStack stack, TurtleSide side, ItemStack item) {
-        var upgrade = getUpgradeWithData(stack, side);
-        if (upgrade == null) return;
-        stack.set(
-            side == TurtleSide.LEFT ? ModRegistry.DataComponents.LEFT_TURTLE_UPGRADE.get() : ModRegistry.DataComponents.RIGHT_TURTLE_UPGRADE.get(),
-            UpgradeData.of(upgrade.holder(), item.copy(), upgrade.data())
-        );
+    public static void setBattery(ItemStack stack, int slot, ItemStack item) {
+        var contents = stack.getOrDefault(ModRegistry.DataComponents.TURTLE_MODULES.get(), TurtleModuleContents.EMPTY);
+        var entries = new ArrayList<TurtleModuleContents.Entry>(contents.modules().size());
+        for (var entry : contents.modules()) {
+            var module = entry.module();
+            entries.add(entry.slot() == slot
+                ? new TurtleModuleContents.Entry(slot, UpgradeData.of(module.holder(), item.copy(), module.data()))
+                : entry);
+        }
+        stack.set(ModRegistry.DataComponents.TURTLE_MODULES.get(), new TurtleModuleContents(entries));
+    }
+
+    /**
+     * The module in a slot of a turtle item.
+     *
+     * @param stack The turtle item.
+     * @param slot  The module slot.
+     * @return The module, or {@code null}.
+     */
+    public static @Nullable UpgradeData<ITurtleUpgrade> getModule(ItemStack stack, int slot) {
+        for (var entry : stack.getOrDefault(ModRegistry.DataComponents.TURTLE_MODULES.get(), TurtleModuleContents.EMPTY).modules()) {
+            if (entry.slot() == slot) return entry.module();
+        }
+        return null;
     }
 
     /**

@@ -41,6 +41,9 @@ import dev.averagewebdev.ccpolyglot.shared.config.Config;
 import dev.averagewebdev.ccpolyglot.shared.data.BlockNamedEntityLootCondition;
 import dev.averagewebdev.ccpolyglot.shared.data.HasComputerIdLootCondition;
 import dev.averagewebdev.ccpolyglot.shared.data.PlayerCreativeLootCondition;
+import dev.averagewebdev.ccpolyglot.shared.equipment.EquipmentEnergyMethods;
+import dev.averagewebdev.ccpolyglot.shared.equipment.EquipmentFluidMethods;
+import dev.averagewebdev.ccpolyglot.shared.equipment.EquipmentInventoryMethods;
 import dev.averagewebdev.ccpolyglot.shared.integration.PermissionRegistry;
 import dev.averagewebdev.ccpolyglot.shared.lectern.CustomLecternBlock;
 import dev.averagewebdev.ccpolyglot.shared.lectern.CustomLecternBlockEntity;
@@ -77,11 +80,11 @@ import dev.averagewebdev.ccpolyglot.shared.pocket.apis.PocketAPI;
 import dev.averagewebdev.ccpolyglot.shared.pocket.core.PocketEvents;
 import dev.averagewebdev.ccpolyglot.shared.pocket.items.PocketComputerItem;
 import dev.averagewebdev.ccpolyglot.shared.pocket.peripherals.PocketCharger;
-import dev.averagewebdev.ccpolyglot.shared.pocket.player.PocketPlayerUpgrade;
 import dev.averagewebdev.ccpolyglot.shared.pocket.peripherals.PocketCompass;
 import dev.averagewebdev.ccpolyglot.shared.pocket.peripherals.PocketEquipment;
 import dev.averagewebdev.ccpolyglot.shared.pocket.peripherals.PocketModem;
 import dev.averagewebdev.ccpolyglot.shared.pocket.peripherals.PocketSpeaker;
+import dev.averagewebdev.ccpolyglot.shared.pocket.player.PocketPlayerUpgrade;
 import dev.averagewebdev.ccpolyglot.shared.pocket.recipes.PocketComputerUpgradeRecipe;
 import dev.averagewebdev.ccpolyglot.shared.recipe.*;
 import dev.averagewebdev.ccpolyglot.shared.recipe.function.CopyComponents;
@@ -89,21 +92,19 @@ import dev.averagewebdev.ccpolyglot.shared.recipe.function.RecipeFunction;
 import dev.averagewebdev.ccpolyglot.shared.tank.TankBlock;
 import dev.averagewebdev.ccpolyglot.shared.tank.TankBlockEntity;
 import dev.averagewebdev.ccpolyglot.shared.turtle.FurnaceFuelHandler;
-import dev.averagewebdev.ccpolyglot.shared.turtle.burner.BurnerContents;
 import dev.averagewebdev.ccpolyglot.shared.turtle.TurtleOverlay;
 import dev.averagewebdev.ccpolyglot.shared.turtle.apis.TurtleAPI;
 import dev.averagewebdev.ccpolyglot.shared.turtle.blocks.TurtleBlock;
 import dev.averagewebdev.ccpolyglot.shared.turtle.blocks.TurtleBlockEntity;
+import dev.averagewebdev.ccpolyglot.shared.turtle.burner.BurnerContents;
 import dev.averagewebdev.ccpolyglot.shared.turtle.core.TurtleAccessInternal;
-import dev.averagewebdev.ccpolyglot.shared.equipment.EquipmentEnergyMethods;
-import dev.averagewebdev.ccpolyglot.shared.equipment.EquipmentFluidMethods;
-import dev.averagewebdev.ccpolyglot.shared.equipment.EquipmentInventoryMethods;
 import dev.averagewebdev.ccpolyglot.shared.turtle.inventory.TurtleMenu;
 import dev.averagewebdev.ccpolyglot.shared.turtle.items.MultiTankContents;
 import dev.averagewebdev.ccpolyglot.shared.turtle.items.MultiTankItem;
 import dev.averagewebdev.ccpolyglot.shared.turtle.items.TankContents;
 import dev.averagewebdev.ccpolyglot.shared.turtle.items.TankItem;
 import dev.averagewebdev.ccpolyglot.shared.turtle.items.TurtleItem;
+import dev.averagewebdev.ccpolyglot.shared.turtle.modules.TurtleModuleContents;
 import dev.averagewebdev.ccpolyglot.shared.turtle.recipes.TurtleUpgradeRecipe;
 import dev.averagewebdev.ccpolyglot.shared.turtle.upgrades.GenericTurtleTool;
 import dev.averagewebdev.ccpolyglot.shared.turtle.upgrades.TurtleCompass;
@@ -417,6 +418,13 @@ public final class ModRegistry {
         );
 
         /**
+         * The modules in a turtle's module slots (#97).
+         */
+        public static final RegistryEntry<DataComponentType<TurtleModuleContents>> TURTLE_MODULES = register("turtle_modules", b -> b
+            .persistent(TurtleModuleContents.CODEC).networkSynchronized(TurtleModuleContents.STREAM_CODEC)
+        );
+
+        /**
          * The overlay on a turtle.
          */
         public static final RegistryEntry<DataComponentType<Holder<TurtleOverlay>>> OVERLAY = register("overlay", b -> b
@@ -678,7 +686,7 @@ public final class ModRegistry {
             turtle(() -> Config.turtleTurnTicks, () -> Config.advancedTurtleTurnTicks), 1, MAX_TICKS);
         public static final RegistryEntry<CarrierAttribute> ACTION_TICKS = register("action_ticks",
             turtle(() -> Config.turtleActionTicks, () -> Config.advancedTurtleActionTicks), 1, MAX_TICKS);
-        /** The module slots (#97 P2a reads it): two on every tier. */
+        /** The module slots: two on every tier. */
         public static final RegistryEntry<CarrierAttribute> MODULE_SLOTS = register("module_slots",
             (kind, family) -> 2, 0, 32);
     }
