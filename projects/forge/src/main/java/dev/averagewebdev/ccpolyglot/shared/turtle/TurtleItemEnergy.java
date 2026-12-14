@@ -39,11 +39,11 @@ public record TurtleItemEnergy(ItemStack stack, TurtleItem item) implements IEne
 
     @Override
     public boolean canExtract() {
-        return item.getMaxDischargeRate() > 0 || item.energyStores(stack).size() > 1;
+        return item.getMaxDischargeRate(stack) > 0 || item.energyStores(stack).size() > 1;
     }
 
     @Override
     public boolean canReceive() {
-        return item.getMaxChargeRate() > 0 || item.energyStores(stack).size() > 1;
+        return item.getMaxChargeRate(stack) > 0 || item.energyStores(stack).size() > 1;
     }
 }

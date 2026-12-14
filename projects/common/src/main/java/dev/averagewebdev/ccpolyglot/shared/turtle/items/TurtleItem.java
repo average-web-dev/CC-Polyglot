@@ -11,15 +11,19 @@ import dev.averagewebdev.ccpolyglot.api.turtle.ITurtleUpgrade;
 import dev.averagewebdev.ccpolyglot.api.turtle.TurtleSide;
 import dev.averagewebdev.ccpolyglot.api.upgrades.UpgradeData;
 import dev.averagewebdev.ccpolyglot.impl.TurtleUpgrades;
+import dev.averagewebdev.ccpolyglot.shared.CommonHooks;
 import dev.averagewebdev.ccpolyglot.shared.ModRegistry;
 import dev.averagewebdev.ccpolyglot.shared.computer.core.ComputerFamily;
 import dev.averagewebdev.ccpolyglot.shared.energy.EnergyPool;
 import dev.averagewebdev.ccpolyglot.shared.platform.PlatformHelper;
-import dev.averagewebdev.ccpolyglot.shared.turtle.TurtleEnergyLimits;
 import dev.averagewebdev.ccpolyglot.shared.turtle.TurtleOverlay;
 import dev.averagewebdev.ccpolyglot.shared.turtle.blocks.TurtleBlock;
+import dev.averagewebdev.ccpolyglot.shared.turtle.core.TurtleUpgradeSlots;
 import dev.averagewebdev.ccpolyglot.shared.turtle.upgrades.TurtleEquipment;
+import dev.averagewebdev.ccpolyglot.shared.upgrade.CarrierAttributeValues;
+import dev.averagewebdev.ccpolyglot.shared.upgrade.CarrierKind;
 import net.minecraft.ChatFormatting;
+import net.minecraft.core.HolderLookup;
 import net.minecraft.core.cauldron.CauldronInteraction;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.network.chat.Component;
@@ -27,6 +31,7 @@ import net.minecraft.world.ItemInteractionResult;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.TooltipFlag;
+import net.minecraft.world.item.component.ItemContainerContents;
 import net.minecraft.world.level.block.LayeredCauldronBlock;
 import org.jspecify.annotations.Nullable;
 
@@ -60,7 +65,7 @@ public class TurtleItem extends BlockItem {
     @Override
     public void appendHoverText(ItemStack stack, TooltipContext context, List<Component> tooltip, TooltipFlag flag) {
         super.appendHoverText(stack, context, tooltip, flag);
-        var stores = energyStores(stack);
+        var stores = energyStores(stack, getAttributes(stack, context.registries()));
         if (stack.has(ModRegistry.DataComponents.FUEL.get()) || stores.size() > 1) {
             // The turtle's own energy with its batteries' (#133), as the placed turtle shows it.
             var energy = EnergyPool.clamp(EnergyPool.stored(stores));
@@ -79,8 +84,14 @@ public class TurtleItem extends BlockItem {
      * @return The stores, its own first.
      */
     public List<EnergyPool.Store> energyStores(ItemStack stack) {
+        return energyStores(stack, getAttributes(stack));
+    }
+
+    private List<EnergyPool.Store> energyStores(ItemStack stack, CarrierAttributeValues attributes) {
         var stores = new ArrayList<EnergyPool.Store>(3);
-        stores.add(ownEnergyStore(stack));
+        stores.add(ownEnergyStore(stack, attributes));
+        var chargeRate = attributes.getInt(ModRegistry.CarrierAttributes.CHARGE_RATE.get());
+        var dischargeRate = attributes.getInt(ModRegistry.CarrierAttributes.DISCHARGE_RATE.get());
         for (var side : TurtleSide.values()) {
             var battery = getBattery(stack, side);
             if (battery.isEmpty()) continue;
@@ -99,7 +110,7 @@ public class TurtleItem extends BlockItem {
                 }
             };
             var energy = PlatformHelper.get().getEnergyStorage(reference);
-            if (energy != null) stores.add(EnergyPool.capped(EnergyPool.of(energy), getMaxChargeRate(), getMaxDischargeRate()));
+            if (energy != null) stores.add(EnergyPool.capped(EnergyPool.of(energy), chargeRate, dischargeRate));
         }
         return stores;
     }
@@ -111,29 +122,40 @@ public class TurtleItem extends BlockItem {
      * @return The store.
      */
     public EnergyPool.Store ownEnergyStore(ItemStack stack) {
+        return ownEnergyStore(stack, getAttributes(stack));
+    }
+
+    private EnergyPool.Store ownEnergyStore(ItemStack stack, CarrierAttributeValues attributes) {
+        var capacity = attributes.getInt(ModRegistry.CarrierAttributes.ENERGY_CAPACITY.get());
+        var chargeRate = attributes.getInt(ModRegistry.CarrierAttributes.CHARGE_RATE.get());
+        var dischargeRate = attributes.getInt(ModRegistry.CarrierAttributes.DISCHARGE_RATE.get());
         return new EnergyPool.Store() {
+            private int own() {
+                return Math.min(stack.getOrDefault(ModRegistry.DataComponents.FUEL.get(), 0), capacity);
+            }
+
             @Override
             public long stored() {
-                return getEnergy(stack);
+                return own();
             }
 
             @Override
             public long capacity() {
-                return getEnergyCapacity();
+                return capacity;
             }
 
             @Override
             public long receive(long amount, boolean simulate) {
-                var stored = getEnergy(stack);
-                var accepted = Math.max(0, Math.min(Math.min(amount, getMaxChargeRate()), getEnergyCapacity() - stored));
+                var stored = own();
+                var accepted = Math.max(0, Math.min(Math.min(amount, chargeRate), capacity - stored));
                 if (!simulate && accepted > 0) setEnergy(stack, stored + (int) accepted);
                 return accepted;
             }
 
             @Override
             public long extract(long amount, boolean simulate) {
-                var stored = getEnergy(stack);
-                var given = Math.max(0, Math.min(Math.min(amount, getMaxDischargeRate()), stored));
+                var stored = own();
+                var given = Math.max(0, Math.min(Math.min(amount, dischargeRate), stored));
                 if (!simulate && given > 0) setEnergy(stack, stored - (int) given);
                 return given;
             }
@@ -171,22 +193,53 @@ public class TurtleItem extends BlockItem {
     }
 
     /**
-     * The energy a turtle of this kind holds at most.
+     * The attribute values of a turtle item: its tier's, changed by the upgrades it carries (#97).
      *
-     * @return Its capacity, from the server config.
+     * @param stack The turtle item.
+     * @return Its values.
      */
-    public int getEnergyCapacity() {
-        return TurtleEnergyLimits.capacity(getFamily());
+    public CarrierAttributeValues getAttributes(ItemStack stack) {
+        return getAttributes(stack, null);
     }
 
     /**
-     * The energy a turtle item holds, at most its kind's capacity (an item from before a lower capacity may say more).
+     * The attribute values of a turtle item, looking its upgrades up in the given registries: the server's when
+     * none are given; without both, the tier's values.
+     *
+     * @param stack      The turtle item.
+     * @param registries The registries with the upgrade definitions, if known.
+     * @return Its values.
+     */
+    public CarrierAttributeValues getAttributes(ItemStack stack, HolderLookup.@Nullable Provider registries) {
+        var upgrades = stack.getOrDefault(ModRegistry.DataComponents.TURTLE_UPGRADES.get(), ItemContainerContents.EMPTY);
+        if (registries == null) {
+            var server = CommonHooks.getServer();
+            if (server != null) registries = server.registryAccess();
+        }
+        if (upgrades.equals(ItemContainerContents.EMPTY) || registries == null) {
+            return CarrierAttributeValues.base(CarrierKind.TURTLE, getFamily());
+        }
+        return TurtleUpgradeSlots.values(registries, getFamily(), upgrades.stream().toList());
+    }
+
+    /**
+     * The energy a turtle item holds at most, with its upgrades.
+     *
+     * @param stack The turtle item.
+     * @return Its capacity in FE.
+     */
+    public int getEnergyCapacity(ItemStack stack) {
+        return getAttributes(stack).getInt(ModRegistry.CarrierAttributes.ENERGY_CAPACITY.get());
+    }
+
+    /**
+     * The energy a turtle item holds, at most its capacity (an item from before a lower capacity may say more).
      *
      * @param stack The turtle item.
      * @return Its energy in FE.
      */
     public int getEnergy(ItemStack stack) {
-        return Math.min(stack.getOrDefault(ModRegistry.DataComponents.FUEL.get(), 0), getEnergyCapacity());
+        return Math.min(stack.getOrDefault(ModRegistry.DataComponents.FUEL.get(), 0), getEnergyCapacity(stack));
     }
 
     /**
@@ -202,19 +255,21 @@ public class TurtleItem extends BlockItem {
     /**
      * How much energy a turtle item's own store takes in a tick: as much as the placed turtle's.
      *
+     * @param stack The turtle item.
      * @return The rate in FE/t.
      */
-    public int getMaxChargeRate() {
-        return TurtleEnergyLimits.maxChargeRate(getFamily());
+    public int getMaxChargeRate(ItemStack stack) {
+        return getAttributes(stack).getInt(ModRegistry.CarrierAttributes.CHARGE_RATE.get());
     }
 
     /**
      * How much energy a turtle item's own store gives out in a tick: as much as the placed turtle's.
      *
+     * @param stack The turtle item.
      * @return The rate in FE/t.
      */
-    public int getMaxDischargeRate() {
-        return TurtleEnergyLimits.maxDischargeRate(getFamily());
+    public int getMaxDischargeRate(ItemStack stack) {
+        return getAttributes(stack).getInt(ModRegistry.CarrierAttributes.DISCHARGE_RATE.get());
     }
 
     /**

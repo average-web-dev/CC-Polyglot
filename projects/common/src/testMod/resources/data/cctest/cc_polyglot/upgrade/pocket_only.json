@@ -1,0 +1,7 @@
+{
+  "item": "minecraft:lapis_lazuli",
+  "carriers": ["pocket"],
+  "modifiers": [
+    { "attribute": "cc_polyglot:module_slots", "operation": "add_value", "amount": 1 }
+  ]
+}

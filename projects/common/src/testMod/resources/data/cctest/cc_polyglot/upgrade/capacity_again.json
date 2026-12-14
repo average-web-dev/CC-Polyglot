@@ -1,0 +1,7 @@
+{
+  "item": "minecraft:diamond",
+  "carriers": ["turtle"],
+  "modifiers": [
+    { "attribute": "cc_polyglot:energy_capacity", "operation": "add_value", "amount": -1000 }
+  ]
+}

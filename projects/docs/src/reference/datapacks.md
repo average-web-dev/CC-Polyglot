@@ -46,6 +46,9 @@ mod's upgrades by putting a file at the same path.
 | `consumeDurability` | `never`, `when_enchanted` or `always`; without it the server's `turtle.tool_durability` setting applies |
 | `breakable` | A block tag: the tool breaks only those blocks (the shears use `cc_polyglot:turtle_shears_harvestable`) |
 
+The items in a turtle's upgrade slots, which change its attributes (energy, speed), are defined by data as well: see
+[upgrades and attributes](upgrades.md).
+
 ## Pocket upgrades {#pocket-upgrades}
 Pocket upgrades live at `data/<namespace>/cc_polyglot/pocket_upgrade/<name>.json` and work the same way. The types
 are `cc_polyglot:wireless_modem` (`item`, `advanced`), `cc_polyglot:speaker` and `cc_polyglot:compass` (`item`; the

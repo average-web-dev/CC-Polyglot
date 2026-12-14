@@ -114,6 +114,9 @@ import dev.averagewebdev.ccpolyglot.shared.turtle.upgrades.TurtleHand;
 import dev.averagewebdev.ccpolyglot.shared.turtle.upgrades.TurtleModem;
 import dev.averagewebdev.ccpolyglot.shared.turtle.upgrades.TurtleSpeaker;
 import dev.averagewebdev.ccpolyglot.shared.turtle.upgrades.TurtleTool;
+import dev.averagewebdev.ccpolyglot.shared.upgrade.CarrierAttribute;
+import dev.averagewebdev.ccpolyglot.shared.upgrade.CarrierKind;
+import dev.averagewebdev.ccpolyglot.shared.upgrade.UpgradeHook;
 import dev.averagewebdev.ccpolyglot.shared.util.DataComponentUtil;
 import dev.averagewebdev.ccpolyglot.shared.util.NonNegativeId;
 import dev.averagewebdev.ccpolyglot.shared.util.StorageCapacity;
@@ -136,6 +139,7 @@ import net.minecraft.world.flag.FeatureFlags;
 import net.minecraft.world.inventory.MenuType;
 import net.minecraft.world.item.*;
 import net.minecraft.world.item.component.DyedItemColor;
+import net.minecraft.world.item.component.ItemContainerContents;
 import net.minecraft.world.item.crafting.CustomRecipe;
 import net.minecraft.world.item.crafting.Recipe;
 import net.minecraft.world.item.crafting.RecipeSerializer;
@@ -156,6 +160,7 @@ import org.jspecify.annotations.Nullable;
 import java.util.Comparator;
 import java.util.Objects;
 import java.util.function.BiFunction;
+import java.util.function.IntSupplier;
 import java.util.function.Predicate;
 import java.util.function.UnaryOperator;
 
@@ -261,9 +266,9 @@ public final class ModRegistry {
             ofBlock(Blocks.COMPUTER_COMMAND, (p, s) -> new ComputerBlockEntity(BlockEntities.COMPUTER_COMMAND.get(), p, s, ComputerFamily.COMMAND));
 
         public static final RegistryEntry<BlockEntityType<TurtleBlockEntity>> TURTLE_NORMAL =
-            ofBlock(Blocks.TURTLE_NORMAL, (p, s) -> new TurtleBlockEntity(BlockEntities.TURTLE_NORMAL.get(), p, s, () -> Config.turtleEnergyCapacity, ComputerFamily.NORMAL));
+            ofBlock(Blocks.TURTLE_NORMAL, (p, s) -> new TurtleBlockEntity(BlockEntities.TURTLE_NORMAL.get(), p, s, ComputerFamily.NORMAL));
         public static final RegistryEntry<BlockEntityType<TurtleBlockEntity>> TURTLE_ADVANCED =
-            ofBlock(Blocks.TURTLE_ADVANCED, (p, s) -> new TurtleBlockEntity(BlockEntities.TURTLE_ADVANCED.get(), p, s, () -> Config.advancedTurtleEnergyCapacity, ComputerFamily.ADVANCED));
+            ofBlock(Blocks.TURTLE_ADVANCED, (p, s) -> new TurtleBlockEntity(BlockEntities.TURTLE_ADVANCED.get(), p, s, ComputerFamily.ADVANCED));
 
         public static final RegistryEntry<BlockEntityType<SpeakerBlockEntity>> SPEAKER =
             ofBlock(Blocks.SPEAKER, (p, s) -> new SpeakerBlockEntity(BlockEntities.SPEAKER.get(), p, s));
@@ -403,6 +408,13 @@ public final class ModRegistry {
          */
         public static final RegistryEntry<DataComponentType<BurnerContents>> TURTLE_BURNER = register("turtle_burner", b -> b
             .persistent(BurnerContents.CODEC).networkSynchronized(BurnerContents.STREAM_CODEC)
+        );
+
+        /**
+         * The items in a turtle's upgrade slots (#97).
+         */
+        public static final RegistryEntry<DataComponentType<ItemContainerContents>> TURTLE_UPGRADES = register("turtle_upgrades", b -> b
+            .persistent(ItemContainerContents.CODEC).networkSynchronized(ItemContainerContents.STREAM_CODEC)
         );
 
         /**
@@ -635,6 +647,48 @@ public final class ModRegistry {
         public static final RegistryEntry<RecipeFunction.Type<CopyComponents>> COPY_COMPONENTS = register("copy_components", CopyComponents.CODEC, CopyComponents.STREAM_CODEC);
     }
 
+    /** The attributes of turtles and pocket computers that upgrades change (#97). */
+    public static class CarrierAttributes {
+        static final RegistrationHelper<CarrierAttribute> REGISTRY = PlatformHelper.get().createRegistrationHelper(CarrierAttribute.REGISTRY);
+
+        /** The longest a turtle action may take, in ticks. */
+        private static final int MAX_TICKS = 1200;
+
+        private static RegistryEntry<CarrierAttribute> register(String name, CarrierAttribute.Base base, double min, double max) {
+            return REGISTRY.register(name, () -> new CarrierAttribute(base, min, max, true));
+        }
+
+        /** A base for turtles only, per tier; other carriers start from 0. */
+        private static CarrierAttribute.Base turtle(IntSupplier normal, IntSupplier advanced) {
+            return (kind, family) -> kind != CarrierKind.TURTLE ? 0 : family == ComputerFamily.ADVANCED ? advanced.getAsInt() : normal.getAsInt();
+        }
+
+        public static final RegistryEntry<CarrierAttribute> ENERGY_CAPACITY = register("energy_capacity",
+            turtle(() -> Config.turtleEnergyCapacity, () -> Config.advancedTurtleEnergyCapacity), 0, Integer.MAX_VALUE);
+        public static final RegistryEntry<CarrierAttribute> CHARGE_RATE = register("charge_rate",
+            turtle(() -> Config.turtleMaxChargeRate, () -> Config.advancedTurtleMaxChargeRate), 0, Integer.MAX_VALUE);
+        public static final RegistryEntry<CarrierAttribute> DISCHARGE_RATE = register("discharge_rate",
+            turtle(() -> Config.turtleMaxDischargeRate, () -> Config.advancedTurtleMaxDischargeRate), 0, Integer.MAX_VALUE);
+        public static final RegistryEntry<CarrierAttribute> BURN_RATE = register("burn_rate",
+            turtle(() -> Config.turtleBurnRate, () -> Config.advancedTurtleBurnRate), 0, Integer.MAX_VALUE);
+        public static final RegistryEntry<CarrierAttribute> ENERGY_PER_MOVE = register("energy_per_move",
+            turtle(() -> Config.turtleEnergyPerMove, () -> Config.advancedTurtleEnergyPerMove), 0, Integer.MAX_VALUE);
+        public static final RegistryEntry<CarrierAttribute> MOVE_TICKS = register("move_ticks",
+            turtle(() -> Config.turtleMoveTicks, () -> Config.advancedTurtleMoveTicks), 1, MAX_TICKS);
+        public static final RegistryEntry<CarrierAttribute> TURN_TICKS = register("turn_ticks",
+            turtle(() -> Config.turtleTurnTicks, () -> Config.advancedTurtleTurnTicks), 1, MAX_TICKS);
+        public static final RegistryEntry<CarrierAttribute> ACTION_TICKS = register("action_ticks",
+            turtle(() -> Config.turtleActionTicks, () -> Config.advancedTurtleActionTicks), 1, MAX_TICKS);
+        /** The module slots (#97 P2a reads it): two on every tier. */
+        public static final RegistryEntry<CarrierAttribute> MODULE_SLOTS = register("module_slots",
+            (kind, family) -> 2, 0, 32);
+    }
+
+    /** The code upgrades run (#97); none built in yet (the hands' hook comes with #97 P2b). */
+    public static class UpgradeHooks {
+        static final RegistrationHelper<UpgradeHook> REGISTRY = PlatformHelper.get().createRegistrationHelper(UpgradeHook.REGISTRY);
+    }
+
     public static class Permissions {
         static final PermissionRegistry REGISTRY = PermissionRegistry.create();
 
@@ -710,6 +764,8 @@ public final class ModRegistry {
         LootItemConditionTypes.REGISTRY.register();
         RecipeSerializers.REGISTRY.register();
         RecipeFunctions.REGISTRY.register();
+        CarrierAttributes.REGISTRY.register();
+        UpgradeHooks.REGISTRY.register();
         Permissions.REGISTRY.register();
         CreativeTabs.REGISTRY.register();
 

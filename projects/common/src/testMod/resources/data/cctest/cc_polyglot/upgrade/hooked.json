@@ -1,0 +1,5 @@
+{
+  "item": "#cctest:hooked_upgrades",
+  "carriers": ["turtle"],
+  "hook": "cctest:test"
+}

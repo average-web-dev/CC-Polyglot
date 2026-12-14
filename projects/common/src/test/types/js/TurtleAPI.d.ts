@@ -99,9 +99,9 @@ interface TurtleAPI {
     setDischargeRate(side: ComputerSide, rate: number): void;
     /** Get how much Forge Energy (FE/t) this turtle emits to the given side. */
     getDischargeRate(side: ComputerSide): number;
-    /** Get this turtle's maximum charge rate (FE/t), from the server config for its kind (normal or advanced). */
+    /** Get this turtle's maximum charge rate (FE/t), from the server config for its kind (normal or advanced) and its upgrades. */
     getMaxChargeRate(): number;
-    /** Get this turtle's maximum discharge rate (FE/t), from the server config for its kind (normal or advanced). */
+    /** Get this turtle's maximum discharge rate (FE/t), from the server config for its kind (normal or advanced) and its upgrades. */
     getMaxDischargeRate(): number;
     /** Push energy out of this turtle into the energy store of the block on the given side. */
     transferEnergy(side: ComputerSide, amount: number): number;

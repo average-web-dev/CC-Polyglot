@@ -1,0 +1,86 @@
+---
+title: Upgrades and attributes
+description: "Upgrade definitions as data: the items that change a turtle's attributes from its upgrade slots, the attributes, the operations and the base values."
+---
+
+<!--
+SPDX-FileCopyrightText: 2026 average-web-dev
+
+SPDX-License-Identifier: MPL-2.0
+-->
+
+# Upgrades and attributes
+A turtle has **attributes**: numbers such as how much energy it holds or how many ticks a move takes. Each starts from
+a base value of the turtle's tier, set in the server config. **Upgrades** change them: items in the turtle's upgrade
+slots, like the cards in a PC. A normal turtle has one upgrade slot, an advanced turtle four.
+
+What an item does as an upgrade is data, so a datapack or another mod can make any item an upgrade. The items to the
+left and right of a turtle (tools, modems, equipment) are something else: see [datapacks](datapacks.md#turtle-upgrades).
+
+::: info Work in progress (#97)
+The upgrade slots are kept in the turtle and in its item, but players cannot reach them yet: the turtle's screen gets
+them in a later step. Pocket computers get upgrade slots as well; the format below already names them.
+:::
+
+## Upgrade definitions {#definitions}
+An upgrade definition is a JSON file at `data/<namespace>/cc_polyglot/upgrade/<name>.json`; its id is
+`<namespace>:<name>`.
+
+```json
+{
+    "item": "mymod:big_battery",
+    "carriers": ["turtle", "pocket"],
+    "modifiers": [
+        { "attribute": "cc_polyglot:energy_capacity", "operation": "add_multiplied_base", "amount": 4.0 },
+        { "attribute": "cc_polyglot:charge_rate", "operation": "add_value", "amount": 5000 }
+    ]
+}
+```
+
+| Field | Meaning |
+|---|---|
+| `item` | The items that are this upgrade: an id, a tag (`"#mymod:batteries"`) or a list of ids (required) |
+| `carriers` | What the upgrade fits: `"turtle"`, `"pocket"`, or both (required, at least one) |
+| `modifiers` | How it changes attributes: a list of `{ attribute, operation, amount }` (default none) |
+| `hook` | The id of code the upgrade runs while it is fitted (optional; see [hooks](#hooks)) |
+
+An upgrade slot holds one item. The same upgrade in two slots counts twice. When several definitions name an item for
+the same kind of carrier, the first by id applies, and the log warns about it once.
+
+A definition that names an unknown attribute or hook is an error: the world does not load, and the log names the file,
+as with other datapack registries. A pack for another mod's items can use its loader's load conditions.
+
+## Operations {#operations}
+The operations are Minecraft's attribute operations, applied in Minecraft's order, over all the upgrades of a carrier:
+
+1. `add_value`: the amounts are added to the base value.
+2. `add_multiplied_base`: the base value times each amount is added (`1.0` adds the base once more).
+3. `add_multiplied_total`: the result is multiplied by 1 + each amount (`-0.5` halves it, `1.0` doubles it).
+
+The result is rounded down to a whole number and kept within the attribute's range.
+
+## Attributes {#attributes}
+| Attribute | What it is | Normal turtle | Advanced turtle | Range |
+|---|---|---|---|---|
+| `cc_polyglot:energy_capacity` | The energy the turtle's own store holds, in FE | `normal_energy_capacity` (400,000) | `advanced_energy_capacity` (2,000,000) | 0 – 2³¹ − 1 |
+| `cc_polyglot:charge_rate` | The most energy the own store takes in a tick (FE/t) | `normal_max_charge_rate` (2,000) | `advanced_max_charge_rate` (10,000) | 0 – 2³¹ − 1 |
+| `cc_polyglot:discharge_rate` | The most energy the own store gives out in a tick (FE/t) | `normal_max_discharge_rate` (2,000) | `advanced_max_discharge_rate` (10,000) | 0 – 2³¹ − 1 |
+| `cc_polyglot:burn_rate` | The energy the burner gives per tick while an item burns (FE/t) | `normal_burn_rate` (50) | `advanced_burn_rate` (100) | 0 – 2³¹ − 1 |
+| `cc_polyglot:energy_per_move` | The energy a move costs (FE) | `normal_energy_per_move` (20) | `advanced_energy_per_move` (20) | 0 – 2³¹ − 1 |
+| `cc_polyglot:move_ticks` | How long a move takes, in ticks | `normal_move_ticks` (8) | `advanced_move_ticks` (8) | 1 – 1200 |
+| `cc_polyglot:turn_ticks` | How long a turn takes, in ticks | `normal_turn_ticks` (8) | `advanced_turn_ticks` (8) | 1 – 1200 |
+| `cc_polyglot:action_ticks` | How long any other action takes (placing, attacking, a tool's swing, a wait), in ticks | `normal_action_ticks` (8) | `advanced_action_ticks` (8) | 1 – 1200 |
+| `cc_polyglot:module_slots` | The module slots (not used yet) | 2 | 2 | 0 – 32 |
+
+The base values are the server options in the `turtle` section of `cc_polyglot-server.toml` (defaults in brackets).
+Digging takes its own time (`dig_speed`), whatever `action_ticks` says.
+
+A turtle's scripts see the results: `turtle.getEnergyCapacity()`, `getMaxChargeRate()`, `getMaxDischargeRate()`,
+`getEnergyPerMovement()` and the burner's `getBurner().rate`. A turtle as an item has the capacity and rates of the
+upgrades it carries. When the capacity drops (an upgrade comes out), the energy over the new capacity is lost.
+
+## Hooks {#hooks}
+Some upgrades do more than change numbers: a hook is code, registered by a mod under an id, that the upgrade names with
+`hook`. It is told when the upgrade is fitted (or the turtle loaded with it), when it is removed (or the turtle
+unloaded), and is called every tick in between. CC: Polyglot has no hooks of its own yet; mods register theirs through
+the mod's API once it is public.
