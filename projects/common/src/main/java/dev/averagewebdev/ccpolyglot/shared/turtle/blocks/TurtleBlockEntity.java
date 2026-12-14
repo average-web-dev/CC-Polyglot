@@ -49,7 +49,6 @@ import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
 
 import java.util.Collections;
-import java.util.function.IntSupplier;
 
 public class TurtleBlockEntity extends AbstractComputerBlockEntity implements BasicContainer {
     public static final int INVENTORY_SIZE = 16;
@@ -66,15 +65,12 @@ public class TurtleBlockEntity extends AbstractComputerBlockEntity implements Ba
     private final NonNullList<ItemStack> inventorySnapshot = NonNullList.withSize(INVENTORY_SIZE, ItemStack.EMPTY);
     private boolean inventoryChanged = false;
 
-    private final IntSupplier energyCapacity;
-
     private TurtleBrain brain = new TurtleBrain(this);
     private MoveState moveState = MoveState.NOT_MOVED;
     private @Nullable IPeripheral peripheral;
 
-    public TurtleBlockEntity(BlockEntityType<? extends TurtleBlockEntity> type, BlockPos pos, BlockState state, IntSupplier energyCapacity, ComputerFamily family) {
+    public TurtleBlockEntity(BlockEntityType<? extends TurtleBlockEntity> type, BlockPos pos, BlockState state, ComputerFamily family) {
         super(type, pos, state, family);
-        this.energyCapacity = energyCapacity;
     }
 
     boolean hasMoved() {
@@ -316,7 +312,7 @@ public class TurtleBlockEntity extends AbstractComputerBlockEntity implements Ba
     // Privates
 
     public int getEnergyCapacity() {
-        return energyCapacity.getAsInt();
+        return brain.getAttributes().getInt(ModRegistry.CarrierAttributes.ENERGY_CAPACITY.get());
     }
 
     private boolean hasPeripheralUpgradeOnSide(ComputerSide side) {

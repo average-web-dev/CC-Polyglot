@@ -9,7 +9,11 @@ import dev.averagewebdev.ccpolyglot.api.turtle.TurtleAnimation;
 import dev.averagewebdev.ccpolyglot.api.turtle.TurtleCommand;
 import dev.averagewebdev.ccpolyglot.api.turtle.TurtleCommandResult;
 import dev.averagewebdev.ccpolyglot.api.turtle.TurtleErrorCodes;
+import dev.averagewebdev.ccpolyglot.shared.ModRegistry;
+import dev.averagewebdev.ccpolyglot.shared.computer.core.ComputerFamily;
 import dev.averagewebdev.ccpolyglot.shared.config.Config;
+import dev.averagewebdev.ccpolyglot.shared.upgrade.CarrierAttributeValues;
+import dev.averagewebdev.ccpolyglot.shared.upgrade.CarrierKind;
 import dev.averagewebdev.ccpolyglot.shared.util.WorldUtil;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
@@ -53,7 +57,7 @@ public class TurtleMoveCommand implements TurtleCommand {
         }
 
         // Check fuel level. Without need_fuel moving is free, and only moving.
-        var energyPerMovement = turtle.isEnergyNeeded() ? Config.turtleEnergyPerMovement : 0;
+        var energyPerMovement = turtle.isEnergyNeeded() ? energyPerMove(turtle) : 0;
         if (turtle.getEnergyLevel() < energyPerMovement) {
             return TurtleCommandResult.failure(TurtleErrorCodes.NO_FUEL, "Out of fuel");
         }
@@ -108,5 +112,18 @@ public class TurtleMoveCommand implements TurtleCommand {
         return level.getEntities((Entity) null, bounds, e -> e.isAlive()
             && !e.isSpectator() && e.blocksBuilding && e.getPistonPushReaction() == PushReaction.IGNORE
         ).isEmpty();
+    }
+
+    /**
+     * The energy a move costs this turtle, from its attributes.
+     *
+     * @param turtle The turtle.
+     * @return The cost in FE.
+     */
+    private static int energyPerMove(ITurtleAccess turtle) {
+        var attributes = turtle instanceof TurtleAccessInternal internal
+            ? internal.getAttributes()
+            : CarrierAttributeValues.base(CarrierKind.TURTLE, ComputerFamily.NORMAL);
+        return attributes.getInt(ModRegistry.CarrierAttributes.ENERGY_PER_MOVE.get());
     }
 }

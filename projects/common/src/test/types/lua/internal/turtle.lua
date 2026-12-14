@@ -241,11 +241,11 @@ function turtle.setDischargeRate(side, rate) end
 ---@return number
 function turtle.getDischargeRate(side) end
 
----Get this turtle's maximum charge rate (FE/t), from the server config for its kind (normal or advanced).
+---Get this turtle's maximum charge rate (FE/t), from the server config for its kind (normal or advanced) and its upgrades.
 ---@return number
 function turtle.getMaxChargeRate() end
 
----Get this turtle's maximum discharge rate (FE/t), from the server config for its kind (normal or advanced).
+---Get this turtle's maximum discharge rate (FE/t), from the server config for its kind (normal or advanced) and its upgrades.
 ---@return number
 function turtle.getMaxDischargeRate() end
 

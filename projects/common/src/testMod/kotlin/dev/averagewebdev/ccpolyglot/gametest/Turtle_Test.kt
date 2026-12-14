@@ -1367,7 +1367,7 @@ class Turtle_Test {
             val turtle = helper.getBlockEntity(BlockPos(2, 2, 3), ModRegistry.BlockEntities.TURTLE_NORMAL.get())
             assertEquals(1, turtle.computerID)
             assertEquals("turtle_test.move_preserves_state", turtle.label)
-            assertEquals(48000 - Config.turtleEnergyPerMovement, turtle.access.energyLevel, "One move from the 48,000 FE it started with")
+            assertEquals(48000 - Config.turtleEnergyPerMove, turtle.access.energyLevel, "One move from the 48,000 FE it started with")
 
             helper.assertEntityNotPresent(EntityType.ITEM)
         }

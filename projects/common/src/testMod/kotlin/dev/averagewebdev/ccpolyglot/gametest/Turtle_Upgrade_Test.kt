@@ -8,14 +8,24 @@ import dev.averagewebdev.ccpolyglot.gametest.api.Structures
 import dev.averagewebdev.ccpolyglot.gametest.api.getBlockEntity
 import dev.averagewebdev.ccpolyglot.gametest.api.sequence
 import dev.averagewebdev.ccpolyglot.gametest.core.TestUpgradeHook
+import dev.averagewebdev.ccpolyglot.api.turtle.TurtleAnimation
+import dev.averagewebdev.ccpolyglot.api.turtle.TurtleCommandResult
 import dev.averagewebdev.ccpolyglot.shared.ModRegistry
+import dev.averagewebdev.ccpolyglot.shared.config.Config
 import dev.averagewebdev.ccpolyglot.shared.turtle.blocks.TurtleBlockEntity
+import dev.averagewebdev.ccpolyglot.shared.turtle.core.MoveDirection
+import dev.averagewebdev.ccpolyglot.shared.turtle.core.TurnDirection
 import dev.averagewebdev.ccpolyglot.shared.turtle.core.TurtleAccessInternal
+import dev.averagewebdev.ccpolyglot.shared.turtle.core.TurtleBrain
+import dev.averagewebdev.ccpolyglot.shared.turtle.core.TurtleMoveCommand
+import dev.averagewebdev.ccpolyglot.shared.turtle.core.TurtleTurnCommand
+import dev.averagewebdev.ccpolyglot.shared.turtle.items.TurtleItem
 import net.minecraft.core.BlockPos
 import net.minecraft.gametest.framework.GameTest
 import net.minecraft.gametest.framework.GameTestHelper
 import net.minecraft.world.item.ItemStack
 import net.minecraft.world.item.Items
+import net.minecraft.world.item.component.ItemContainerContents
 import net.minecraft.world.level.block.Blocks
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
@@ -37,6 +47,8 @@ class Turtle_Upgrade_Test {
     }
 
     private val TurtleBlockEntity.internal get() = access as TurtleAccessInternal
+
+    private fun TurtleCommandResult.assertSuccess() = assertTrue(isSuccess, "Command failed: $errorMessage")
 
     /** A normal turtle has one upgrade slot, an advanced one four; only turtle upgrades go in, one at a time. */
     @GameTest(template = Structures.DEFAULT)
@@ -121,6 +133,69 @@ class Turtle_Upgrade_Test {
             helper.getBlockEntity(pos, ModRegistry.BlockEntities.TURTLE_NORMAL.get()).internal.upgradeSlots.set(0, ItemStack(Items.REDSTONE))
             helper.setBlock(pos, Blocks.AIR)
             assertEquals(listOf("attached 0", "detached 0", "attached 0", "detached 0"), TestUpgradeHook.events(at), "Removed with the turtle")
+        }
+    }
+
+    /** The turtle's energy follows its upgrades: capacity, rates and the burner; a lower capacity loses what is over it. */
+    @GameTest(template = Structures.DEFAULT)
+    fun Energy_follows_upgrades(helper: GameTestHelper) = helper.sequence {
+        thenExecute {
+            val turtle = helper.placeTurtle()
+            val brain = turtle.access as TurtleBrain
+            assertEquals(400_000, turtle.access.energyCapacity)
+            assertEquals(50, brain.burner.rate)
+
+            brain.upgradeSlots.set(0, ItemStack(Items.DIAMOND))
+            assertEquals(800_000, turtle.access.energyCapacity, "base + 1 x base")
+            assertEquals(3_000, brain.maxChargeRate)
+            assertEquals(2_500, brain.maxDischargeRate)
+            assertEquals(100, brain.burner.rate)
+
+            brain.setOwnEnergy(700_000)
+            assertEquals(700_000, turtle.access.energyLevel)
+            brain.upgradeSlots.set(0, ItemStack.EMPTY)
+            assertEquals(400_000, turtle.access.energyLevel, "Clamped to the lower capacity")
+            brain.upgradeSlots.set(0, ItemStack(Items.DIAMOND))
+            assertEquals(400_000, turtle.access.energyLevel, "What was over it is lost")
+        }
+    }
+
+    /** A move costs and takes what the turtle's upgrades say, and the client is told how long its animation runs. */
+    @GameTest(template = Structures.DEFAULT)
+    fun Moves_follow_upgrades(helper: GameTestHelper) = helper.sequence {
+        thenExecute {
+            val brain = helper.placeTurtle().access as TurtleBrain
+            brain.upgradeSlots.set(0, ItemStack(Items.EMERALD))
+            brain.setOwnEnergy(1_000)
+
+            TurtleMoveCommand(MoveDirection.UP).execute(brain).assertSuccess()
+            assertEquals(1_000 - 3 * Config.turtleEnergyPerMove, brain.energyLevel, "x 3 per emerald")
+            val tag = brain.owner.getUpdateTag(helper.level.registryAccess())
+            assertEquals(TurtleAnimation.MOVE_UP.ordinal, tag.getInt("Animation"))
+            assertEquals(Config.turtleMoveTicks / 2, tag.getInt("AnimationTicks"), "Half the move ticks")
+
+            TurtleTurnCommand(TurnDirection.LEFT).execute(brain).assertSuccess()
+            assertEquals(Config.turtleTurnTicks / 2, brain.owner.getUpdateTag(helper.level.registryAccess()).getInt("AnimationTicks"))
+
+            brain.upgradeSlots.set(0, ItemStack.EMPTY)
+            TurtleTurnCommand(TurnDirection.LEFT).execute(brain).assertSuccess()
+            assertEquals(Config.turtleTurnTicks, brain.owner.getUpdateTag(helper.level.registryAccess()).getInt("AnimationTicks"))
+        }
+    }
+
+    /** A turtle item's capacity and rates follow the upgrades it carries. */
+    @GameTest(template = Structures.DEFAULT)
+    fun Item_energy_follows_upgrades(helper: GameTestHelper) = helper.sequence {
+        thenExecute {
+            val stack = ItemStack(ModRegistry.Items.TURTLE_ADVANCED.get())
+            val item = stack.item as TurtleItem
+            assertEquals(2_000_000, item.getEnergyCapacity(stack))
+
+            stack.set(ModRegistry.DataComponents.TURTLE_UPGRADES.get(), ItemContainerContents.fromItems(listOf(ItemStack(Items.DIAMOND), ItemStack(Items.DIAMOND))))
+            assertEquals(6_000_000, item.getEnergyCapacity(stack))
+            assertEquals(12_000, item.getMaxChargeRate(stack))
+            TurtleItem.setEnergy(stack, 5_000_000)
+            assertEquals(5_000_000, item.getEnergy(stack))
         }
     }
 }

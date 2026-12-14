@@ -263,9 +263,9 @@ public final class ModRegistry {
             ofBlock(Blocks.COMPUTER_COMMAND, (p, s) -> new ComputerBlockEntity(BlockEntities.COMPUTER_COMMAND.get(), p, s, ComputerFamily.COMMAND));
 
         public static final RegistryEntry<BlockEntityType<TurtleBlockEntity>> TURTLE_NORMAL =
-            ofBlock(Blocks.TURTLE_NORMAL, (p, s) -> new TurtleBlockEntity(BlockEntities.TURTLE_NORMAL.get(), p, s, () -> Config.turtleEnergyCapacity, ComputerFamily.NORMAL));
+            ofBlock(Blocks.TURTLE_NORMAL, (p, s) -> new TurtleBlockEntity(BlockEntities.TURTLE_NORMAL.get(), p, s, ComputerFamily.NORMAL));
         public static final RegistryEntry<BlockEntityType<TurtleBlockEntity>> TURTLE_ADVANCED =
-            ofBlock(Blocks.TURTLE_ADVANCED, (p, s) -> new TurtleBlockEntity(BlockEntities.TURTLE_ADVANCED.get(), p, s, () -> Config.advancedTurtleEnergyCapacity, ComputerFamily.ADVANCED));
+            ofBlock(Blocks.TURTLE_ADVANCED, (p, s) -> new TurtleBlockEntity(BlockEntities.TURTLE_ADVANCED.get(), p, s, ComputerFamily.ADVANCED));
 
         public static final RegistryEntry<BlockEntityType<SpeakerBlockEntity>> SPEAKER =
             ofBlock(Blocks.SPEAKER, (p, s) -> new SpeakerBlockEntity(BlockEntities.SPEAKER.get(), p, s));
@@ -667,13 +667,13 @@ public final class ModRegistry {
         public static final RegistryEntry<CarrierAttribute> BURN_RATE = register("burn_rate",
             turtle(() -> Config.turtleBurnRate, () -> Config.advancedTurtleBurnRate), 0, Integer.MAX_VALUE);
         public static final RegistryEntry<CarrierAttribute> ENERGY_PER_MOVE = register("energy_per_move",
-            turtle(() -> Config.turtleEnergyPerMovement, () -> Config.turtleEnergyPerMovement), 0, Integer.MAX_VALUE);
+            turtle(() -> Config.turtleEnergyPerMove, () -> Config.advancedTurtleEnergyPerMove), 0, Integer.MAX_VALUE);
         public static final RegistryEntry<CarrierAttribute> MOVE_TICKS = register("move_ticks",
-            turtle(() -> 8, () -> 8), 1, MAX_TICKS);
+            turtle(() -> Config.turtleMoveTicks, () -> Config.advancedTurtleMoveTicks), 1, MAX_TICKS);
         public static final RegistryEntry<CarrierAttribute> TURN_TICKS = register("turn_ticks",
-            turtle(() -> 8, () -> 8), 1, MAX_TICKS);
+            turtle(() -> Config.turtleTurnTicks, () -> Config.advancedTurtleTurnTicks), 1, MAX_TICKS);
         public static final RegistryEntry<CarrierAttribute> ACTION_TICKS = register("action_ticks",
-            turtle(() -> 8, () -> 8), 1, MAX_TICKS);
+            turtle(() -> Config.turtleActionTicks, () -> Config.advancedTurtleActionTicks), 1, MAX_TICKS);
         /** The module slots (#97 P2a reads it): two on every tier. */
         public static final RegistryEntry<CarrierAttribute> MODULE_SLOTS = register("module_slots",
             (kind, family) -> 2, 0, 32);

@@ -25,6 +25,7 @@ import dev.averagewebdev.ccpolyglot.core.computer.ComputerSide;
 import dev.averagewebdev.ccpolyglot.core.kernel.Kernel;
 import dev.averagewebdev.ccpolyglot.impl.AbstractUpgradeHolder;
 import dev.averagewebdev.ccpolyglot.impl.TurtleUpgrades;
+import dev.averagewebdev.ccpolyglot.shared.ModRegistry;
 import dev.averagewebdev.ccpolyglot.shared.computer.core.ComputerFamily;
 import dev.averagewebdev.ccpolyglot.shared.turtle.burner.BurnerContents;
 import dev.averagewebdev.ccpolyglot.shared.turtle.burner.TurtleBurner;
@@ -86,7 +87,8 @@ public class TurtleBrain implements TurtleAccessInternal {
     public static final String NBT_UPGRADE_SLOTS = "Upgrades";
     private static final String NBT_BURNER_FEEDER = "BurnerFeeder";
 
-    private static final int ANIM_DURATION = 8;
+    /** How long an animation takes when nothing says otherwise (the client before the first description). */
+    private static final int DEFAULT_ANIM_DURATION = 8;
 
     private TurtleBlockEntity owner;
     private @Nullable GameProfile owningPlayer;
@@ -124,6 +126,7 @@ public class TurtleBrain implements TurtleAccessInternal {
 
     private TurtleAnimation animation = TurtleAnimation.NONE;
     private int animationProgress = 0;
+    private int animationDuration = DEFAULT_ANIM_DURATION;
     private boolean animationHoldsQueue = true;
 
     /**
@@ -176,9 +179,10 @@ public class TurtleBrain implements TurtleAccessInternal {
         return upgradeSlots.attributes();
     }
 
-    /** An upgrade slot changed: save the turtle. */
+    /** An upgrade slot changed: what is over a lower capacity is lost; save the turtle. */
     void upgradeSlotsChanged() {
-        owner.setChanged();
+        energy.clampOwn();
+        owner.onTileEntityChange();
     }
 
     public void setupComputer(ServerComputer computer) {
@@ -315,6 +319,7 @@ public class TurtleBrain implements TurtleAccessInternal {
             anim != TurtleAnimation.SHORT_WAIT &&
             anim != TurtleAnimation.NONE) {
             animation = anim;
+            animationDuration = Math.max(1, nbt.getInt("AnimationTicks"));
             animationProgress = 0;
             lastAnimationProgress = 0;
         }
@@ -323,6 +328,7 @@ public class TurtleBrain implements TurtleAccessInternal {
     public void writeDescription(CompoundTag nbt, HolderLookup.Provider registries) {
         writeCommon(nbt, registries);
         nbt.putInt("Animation", animation.ordinal());
+        nbt.putInt("AnimationTicks", animationDuration);
     }
 
     @Override
@@ -715,15 +721,31 @@ public class TurtleBrain implements TurtleAccessInternal {
         if (getLevel().isClientSide) throw new UnsupportedOperationException("Cannot play animations on the client");
 
         this.animation = animation;
+        animationDuration = animationTicks(animation);
         animationHoldsQueue = true;
         if (this.animation == TurtleAnimation.SHORT_WAIT) {
-            animationProgress = ANIM_DURATION / 2;
-            lastAnimationProgress = ANIM_DURATION / 2;
+            animationProgress = animationDuration / 2;
+            lastAnimationProgress = animationDuration / 2;
         } else {
             animationProgress = 0;
             lastAnimationProgress = 0;
         }
         BlockEntityHelpers.updateBlock(owner);
+    }
+
+    /**
+     * How long an animation takes on this turtle, from its attributes.
+     *
+     * @param animation The animation.
+     * @return Its length in ticks, at least 1.
+     */
+    private int animationTicks(TurtleAnimation animation) {
+        var attribute = switch (animation) {
+            case MOVE_FORWARD, MOVE_BACK, MOVE_UP, MOVE_DOWN -> ModRegistry.CarrierAttributes.MOVE_TICKS;
+            case TURN_LEFT, TURN_RIGHT -> ModRegistry.CarrierAttributes.TURN_TICKS;
+            default -> ModRegistry.CarrierAttributes.ACTION_TICKS;
+        };
+        return Math.max(1, getAttributes().getInt(attribute.get()));
     }
 
     /**
@@ -1077,7 +1099,7 @@ public class TurtleBrain implements TurtleAccessInternal {
                     var maxY = minY + 1.0;
                     var maxZ = minZ + 1.0;
 
-                    var pushFrac = 1.0f - (float) (animationProgress + 1) / ANIM_DURATION;
+                    var pushFrac = 1.0f - (float) (animationProgress + 1) / animationDuration;
                     var push = Math.max(pushFrac + 0.0125f, 0.0f);
                     if (moveDir.getStepX() < 0) {
                         minX += moveDir.getStepX() * push;
@@ -1100,7 +1122,7 @@ public class TurtleBrain implements TurtleAccessInternal {
                     var aabb = new AABB(minX, minY, minZ, maxX, maxY, maxZ);
                     var list = world.getEntities((Entity) null, aabb, TurtleBrain::canPush);
                     if (!list.isEmpty()) {
-                        double pushStep = 1.0f / ANIM_DURATION;
+                        double pushStep = 1.0f / animationDuration;
                         var pushStepX = moveDir.getStepX() * pushStep;
                         var pushStepY = moveDir.getStepY() * pushStep;
                         var pushStepZ = moveDir.getStepZ() * pushStep;
@@ -1112,7 +1134,7 @@ public class TurtleBrain implements TurtleAccessInternal {
             }
 
             // Advance valentines day easter egg
-            if (world.isClientSide && animation == TurtleAnimation.MOVE_FORWARD && animationProgress == 4) {
+            if (world.isClientSide && animation == TurtleAnimation.MOVE_FORWARD && animationProgress == animationDuration / 2) {
                 // Spawn love pfx if valentines day
                 var currentHoliday = Holiday.getCurrent();
                 if (currentHoliday == Holiday.VALENTINES) {
@@ -1131,7 +1153,7 @@ public class TurtleBrain implements TurtleAccessInternal {
 
             // Wait for anim completion
             lastAnimationProgress = animationProgress;
-            if (++animationProgress >= ANIM_DURATION) {
+            if (++animationProgress >= animationDuration) {
                 animation = TurtleAnimation.NONE;
                 animationProgress = 0;
                 lastAnimationProgress = 0;
@@ -1144,8 +1166,8 @@ public class TurtleBrain implements TurtleAccessInternal {
     }
 
     private float getAnimationFraction(float f) {
-        var next = (float) animationProgress / ANIM_DURATION;
-        var previous = (float) lastAnimationProgress / ANIM_DURATION;
+        var next = (float) animationProgress / animationDuration;
+        var previous = (float) lastAnimationProgress / animationDuration;
         return previous + (next - previous) * f;
     }
 

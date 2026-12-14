@@ -77,7 +77,14 @@ public final class ConfigSpec {
     public static final ConfigFile.Value<Boolean> turtlesNeedFuel;
     public static final ConfigFile.Value<Integer> turtleEnergyCapacity;
     public static final ConfigFile.Value<Integer> advancedTurtleEnergyCapacity;
-    public static final ConfigFile.Value<Integer> turtleEnergyPerMovement;
+    public static final ConfigFile.Value<Integer> turtleEnergyPerMove;
+    public static final ConfigFile.Value<Integer> advancedTurtleEnergyPerMove;
+    public static final ConfigFile.Value<Integer> turtleMoveTicks;
+    public static final ConfigFile.Value<Integer> advancedTurtleMoveTicks;
+    public static final ConfigFile.Value<Integer> turtleTurnTicks;
+    public static final ConfigFile.Value<Integer> advancedTurtleTurnTicks;
+    public static final ConfigFile.Value<Integer> turtleActionTicks;
+    public static final ConfigFile.Value<Integer> advancedTurtleActionTicks;
     public static final ConfigFile.Value<Integer> turtleFuelToEnergyFactor;
     public static final ConfigFile.Value<Integer> turtleBurnRate;
     public static final ConfigFile.Value<Integer> advancedTurtleBurnRate;
@@ -426,11 +433,42 @@ public final class ConfigSpec {
                     Storage or a Create Crafts & Additions accumulator: 100,000 moves at the default cost.""")
                 .defineInRange("advanced_energy_capacity", Config.advancedTurtleEnergyCapacity, 0, Integer.MAX_VALUE);
 
-            turtleEnergyPerMovement = builder
+            turtleEnergyPerMove = builder
                 .comment("""
-                    The Forge Energy (FE) a Turtle consumes per movement. The default (20 FE, what a basic Mekanism or
-                    Thermal machine draws in a tick) keeps CC: Tweaked's number of moves per full turtle.""")
-                .defineInRange("energy_per_movement", Config.turtleEnergyPerMovement, 0, Integer.MAX_VALUE);
+                    The Forge Energy (FE) a normal turtle consumes per move, before its upgrades. The default (20 FE,
+                    what a basic Mekanism or Thermal machine draws in a tick) keeps CC: Tweaked's number of moves per
+                    full turtle.""")
+                .defineInRange("normal_energy_per_move", Config.turtleEnergyPerMove, 0, Integer.MAX_VALUE);
+
+            advancedTurtleEnergyPerMove = builder
+                .comment("The same as normal_energy_per_move for an advanced turtle.")
+                .defineInRange("advanced_energy_per_move", Config.advancedTurtleEnergyPerMove, 0, Integer.MAX_VALUE);
+
+            turtleMoveTicks = builder
+                .comment("How many ticks a normal turtle takes for a move, before its upgrades.")
+                .defineInRange("normal_move_ticks", Config.turtleMoveTicks, 1, 1200);
+
+            advancedTurtleMoveTicks = builder
+                .comment("The same as normal_move_ticks for an advanced turtle.")
+                .defineInRange("advanced_move_ticks", Config.advancedTurtleMoveTicks, 1, 1200);
+
+            turtleTurnTicks = builder
+                .comment("How many ticks a normal turtle takes to turn, before its upgrades.")
+                .defineInRange("normal_turn_ticks", Config.turtleTurnTicks, 1, 1200);
+
+            advancedTurtleTurnTicks = builder
+                .comment("The same as normal_turn_ticks for an advanced turtle.")
+                .defineInRange("advanced_turn_ticks", Config.advancedTurtleTurnTicks, 1, 1200);
+
+            turtleActionTicks = builder
+                .comment("""
+                    How many ticks any other action of a normal turtle takes (placing, attacking, a tool's swing, a
+                    wait), before its upgrades. Digging takes its own time (dig_speed).""")
+                .defineInRange("normal_action_ticks", Config.turtleActionTicks, 1, 1200);
+
+            advancedTurtleActionTicks = builder
+                .comment("The same as normal_action_ticks for an advanced turtle.")
+                .defineInRange("advanced_action_ticks", Config.advancedTurtleActionTicks, 1, 1200);
 
             turtleFuelToEnergyFactor = builder
                 .comment("""
@@ -679,7 +717,14 @@ public final class ConfigSpec {
         Config.turtlesNeedFuel = turtlesNeedFuel.get();
         Config.turtleEnergyCapacity = turtleEnergyCapacity.get();
         Config.advancedTurtleEnergyCapacity = advancedTurtleEnergyCapacity.get();
-        Config.turtleEnergyPerMovement = turtleEnergyPerMovement.get();
+        Config.turtleEnergyPerMove = turtleEnergyPerMove.get();
+        Config.advancedTurtleEnergyPerMove = advancedTurtleEnergyPerMove.get();
+        Config.turtleMoveTicks = turtleMoveTicks.get();
+        Config.advancedTurtleMoveTicks = advancedTurtleMoveTicks.get();
+        Config.turtleTurnTicks = turtleTurnTicks.get();
+        Config.advancedTurtleTurnTicks = advancedTurtleTurnTicks.get();
+        Config.turtleActionTicks = turtleActionTicks.get();
+        Config.advancedTurtleActionTicks = advancedTurtleActionTicks.get();
         Config.turtleFuelToEnergyFactor = turtleFuelToEnergyFactor.get();
         Config.turtleBurnRate = turtleBurnRate.get();
         Config.advancedTurtleBurnRate = advancedTurtleBurnRate.get();
