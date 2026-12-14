@@ -1269,6 +1269,15 @@ CC: Tweaked code: an OS / program of its own, run as `craftos` or booted (20.8),
   - Positions in a string get `@Index` with the module that has them in Lua (`snbt`'s error position, `util`;
     `readline`'s cursor got it with L3d): Lua counts characters from 1, as `string.find` / `string.sub` (Q25). `fs` handle positions stay
     byte offsets without `@Index`, 0 in Lua too, as Lua's `file:seek` and CC.
+- [x] **`json` (Lua only, the user's request):** lua-cjson's API (`decode`, `encode(value, { indent })`, `null`,
+  `empty_array`, `array_mt`), for files and, with L6, web responses. A strict parser and a writer in Java, `core/json`
+  (`JsonReader` with a builder per language, `JsonWriter` in JSON.stringify's form: JavaScript's numbers through
+  `JsNumber`), shared by languages without a JSON of their own; `lang/lua/LuaJson` maps it straight onto Cobalt tables,
+  past the value model (which has neither JSON's null nor an empty list), behind the engine module `internal/json`.
+  null is `json.null` (never nil), arrays get `array_mt` (so `[]` survives a round trip), keys are written sorted,
+  holes / NaN / cycles / bad UTF-8 are errors; `decode` raises a SyntaxError `ERR_JSON_PARSE` with `position` (a byte
+  from 1), `line` and `column`. A module exception in the parity list: JS has its built-in `JSON`. L6: a Lua
+  `response:json()` goes through `LuaJson` too. Tests `core/json/JsonTest`, `src/test/lua/stdio/json.lua`.
 - [ ] **L5, network and state:** `dgram`, `dns`, `rednet`, `gps`, `storage`, `config`, `service`; `storage` and
   the validation of `config` move to Java.
 - [ ] **L6, later:** `canvas`, `image`, `audio`, `color`, `geometry`, `snbt`; Lua's answer to the web globals.

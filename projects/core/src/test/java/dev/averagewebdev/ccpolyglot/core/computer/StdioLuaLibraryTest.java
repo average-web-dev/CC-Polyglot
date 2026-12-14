@@ -142,6 +142,12 @@ class StdioLuaLibraryTest {
         run("child_process.lua");
     }
 
+    /** Lua's json: the mapping between JSON and tables (the grammar is JsonTest's). */
+    @Test
+    void json() {
+        run("json.lua");
+    }
+
     /** The twin of the redstone part of StdioLibraryTest (bundled cables), with rs and the screen's consoles. */
     @Test
     void redstone() {

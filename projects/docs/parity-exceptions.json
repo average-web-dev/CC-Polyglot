@@ -17,7 +17,8 @@
         "audio/dfpwm": "L6: not written in Lua yet.",
         "color": "L6: not written in Lua yet.",
         "geometry": "L6: not written in Lua yet.",
-        "snbt": "L6: not written in Lua yet."
+        "snbt": "L6: not written in Lua yet.",
+        "json": "Lua only: JavaScript has its built-in JSON (JSON.parse, JSON.stringify); Lua's json follows lua-cjson."
     },
     "members": {
         "types#FsError.cause": "Lua's error objects have no cause (Q26 of 20.L): an error raised while handling another one is raised as it is.",
