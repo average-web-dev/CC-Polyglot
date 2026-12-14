@@ -1,5 +1,8 @@
 ---@meta
 
+---@class PocketEquipmentDevice: IPeripheral, AbstractInventoryMethods, PocketInventoryExtras
+---@field type "pocket_equipment"
+
 ---@class TurtleEquipmentDevice: IPeripheral, AbstractEnergyMethods, AbstractFluidMethods, AbstractInventoryMethods, EquipmentEnergyExtras, EquipmentFluidExchange, EquipmentInventoryExtras, EquipmentTankExtras
 ---@field type "turtle_equipment"
 
@@ -15,6 +18,7 @@
 ---@field inventory AbstractInventoryMethods
 ---@field modem ModemPeripheral
 ---@field monitor MonitorPeripheral
+---@field pocket_equipment PocketEquipmentDevice
 ---@field printer PrinterPeripheral
 ---@field redstone_relay RedstoneRelayPeripheral
 ---@field speaker SpeakerPeripheral

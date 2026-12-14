@@ -99,6 +99,7 @@
         "moveItems",
         "pushItems",
         "pullItems",
+        "openInventory",
         "tanks",
         "getTanks",
         "getCapacity",

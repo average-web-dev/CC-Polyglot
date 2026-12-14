@@ -37,11 +37,19 @@ interface ServiceUnit {
     type?: "simple" | "notify";
     /** Started at boot (before the first shell). */
     enabled?: boolean;
+    /**
+     * The kinds of computer the service runs on (default: every kind). Elsewhere it is not started at boot, and
+     * starting it fails.
+     */
+    devices?: ServiceDeviceKind[];
     /** Seconds a 'notify' unit (or a dependency) may take to become ready (default 5). */
     startTimeout?: number;
     /** Seconds between SIGTERM and SIGKILL when it is stopped (default 5). */
     stopTimeout?: number;
 }
+
+/** A kind of computer, for a unit's `devices`. */
+type ServiceDeviceKind = "standard" | "turtle" | "pocket" | "command";
 
 /** Where a service is in its life. */
 type ServiceStateName = "inactive" | "starting" | "running" | "stopping" | "restarting" | "failed";

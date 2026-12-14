@@ -1,0 +1,7 @@
+{
+    "description": "Opens an equipped shulker box with the key Pocket Action 1",
+    "exec": ["/rom/os/sbin/pocket-inventory"],
+    "devices": ["pocket"],
+    "restart": "on-failure",
+    "enabled": true
+}

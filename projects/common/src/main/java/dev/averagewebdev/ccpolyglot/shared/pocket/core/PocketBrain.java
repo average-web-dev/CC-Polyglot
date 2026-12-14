@@ -90,7 +90,12 @@ public final class PocketBrain implements IPocketAccess {
         return computer;
     }
 
-    PocketHolder holder() {
+    /**
+     * Who holds the pocket computer now.
+     *
+     * @return The holder.
+     */
+    public PocketHolder holder() {
         return holder;
     }
 

@@ -34,6 +34,10 @@ holder registered it as a fallback: a normal registration then takes the key, an
 one is gone. `unregisterAction` returns `false` if nobody held the action and throws `EPERM` if another process does.
 `getActions()` lists the registrations (`action`, `label`, `fallback`, `pid`, `active`).
 
+The service `pocket-inventory` holds action 1 as a fallback ("Open inventory") while a shulker box is equipped, and
+opens it on the player's screen: `openInventory()` of the box's `pocket_equipment` device. The pocket computer cannot be
+moved while the box is open.
+
 ```ts
 import pocket from 'pocket';
 import system from 'system';
