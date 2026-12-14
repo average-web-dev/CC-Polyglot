@@ -84,6 +84,8 @@ public class WebsocketHandle implements ObjectProperties {
      */
     @ScriptFunction
     public final MethodResult receive(@Range Optional<Double> timeout) throws ScriptException {
+        var queued = websocket.poll();
+        if (queued != null) return MethodResult.of(queued);
         checkOpen();
         var timeoutId = timeout.isPresent()
             ? environment.startTimer(Math.round(timeout.get() / 0.05))
@@ -171,6 +173,38 @@ public class WebsocketHandle implements ObjectProperties {
         return pairs;
     }
 
+    /**
+     * The oldest received message kept for this connection, without waiting: for connections opened with the
+     * {@code queue} option (Lua's {@code websocket/async} waits for the events and then takes the message here).
+     *
+     * @return The message, or nothing if none is kept.
+     */
+    @ScriptFunction
+    public final @Nullable WebsocketReceiveResult tryReceive() {
+        return websocket.poll();
+    }
+
+    /**
+     * How the connection ended.
+     *
+     * @param code   The close code, absent if the connection was lost without one.
+     * @param reason The close reason, or why the connection was lost.
+     * @cc-r.interface
+     */
+    public record WebsocketCloseStatus(@Nullable Integer code, @Nullable String reason) {
+    }
+
+    /**
+     * How the connection ended: what its {@code websocket_closed} event says. Messages kept for {@code receive()}
+     * may still be there.
+     *
+     * @return The close code and reason, or nothing while the connection is open.
+     */
+    @ScriptFunction
+    public final @Nullable WebsocketCloseStatus getCloseStatus() {
+        return websocket.closeStatus();
+    }
+
     private void checkOpen() throws ScriptException {
         if (websocket.isClosed()) throw new ScriptException(WebsocketClient.CLOSED_ERROR);
     }
@@ -190,7 +224,9 @@ public class WebsocketHandle implements ObjectProperties {
             // Events are matched by id: two connections to one URL do not see each other's messages.
             if (event.length >= 4 && Objects.equals(event[0], MESSAGE_EVENT) && isOurs(event[1])) {
                 environment.cancelTimer(timeoutId);
-                return MethodResult.of(WebsocketReceiveResult.message(event[3], event.length > 4 && Boolean.TRUE.equals(event[4])));
+                // A queueing connection keeps the message too: take it from there, so it is not received twice.
+                var queued = websocket.queuesMessages() ? websocket.poll() : null;
+                return MethodResult.of(queued != null ? queued : WebsocketReceiveResult.message(event[3], event.length > 4 && Boolean.TRUE.equals(event[4])));
             } else if (event.length >= 3 && Objects.equals(event[0], CLOSE_EVENT) && isOurs(event[1]) && websocket.isClosed()) {
                 // If the socket is closed abort.
                 environment.cancelTimer(timeoutId);

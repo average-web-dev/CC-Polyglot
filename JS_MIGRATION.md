@@ -1367,6 +1367,12 @@ CC: Tweaked code: an OS / program of its own, run as `craftos` or booted (20.8),
     `HttpRequestHandle.await()` (the request keeps its outcome, so an early end is not missed), the MIME parser in
     Java (`core/url/MimeType`, `internal/url.parseMimeType`; `util.MIMEType` wraps it), `http.parseContentType`. Not
     done: `checkURL` (JS has none); `response:saveTo` comes with L7 (`io.open`).
+  - [x] L6e: `websocket` / `websocket/async` (lua-websockets, lua-http): `connect`, `send`, `receive`, `close`, no
+    events. Native: the `queue` option keeps a connection's last 256 messages (`receive` takes them first,
+    `tryReceive` without waiting), `getCloseStatus()`, `WebsocketRequestHandle.await()`. Test `websocket.lua`.
+  - [ ] **Open: `Set-Cookie`** (JS and Lua, to be solved in Java): the HTTP client joins repeated response headers
+    with `, `, which breaks `Set-Cookie` (a cookie's `Expires` has a comma). Keep them apart in Java (a list per
+    name, or `Set-Cookie` alone), then `Headers.getSetCookie()` and Lua's headers can give them one by one.
 - [ ] **L7, after L6 (the coordinator's decision, 2026-12-14):** L1–L5 in Lua's form, after the review
   `p20-lua-form-review.md` of the coordinating session. First the error style of Q1 in `fs`, `storage`, `dns`,
   `child_process`; then the small items (callbacks out, `events` trimmed, `arg`, `dns`, `rednet`, `path`, `util`, the

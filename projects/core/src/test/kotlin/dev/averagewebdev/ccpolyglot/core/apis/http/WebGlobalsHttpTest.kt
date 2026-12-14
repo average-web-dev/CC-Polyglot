@@ -22,7 +22,7 @@ import java.util.*
  * `fetch` and `WebSocket` (M2, 17.9 / 17.10) on a real computer with the ROM mounted, against the local test server
  * of the HTTP tests. The programs are the TypeScript fixtures `fetch.ts`, `websocket.ts` and `fetch-disabled.ts`
  * (`src/test/ts/stdio/`), and `download.ts` for the programs `wget` and `curl` (M5); the port of the server is in `/server.js`.
- * Lua's `http` (20.L L6d) runs `src/test/lua/stdio/http.lua` and `http-disabled.lua`, with the port in `/server.lua`.
+ * Lua's `http` and `websocket` (20.L L6d, L6e) run `src/test/lua/stdio/http.lua`, `websocket.lua` and `http-disabled.lua`, with the port in `/server.lua`.
  */
 class WebGlobalsHttpTest {
     companion object {
@@ -120,6 +120,11 @@ class WebGlobalsHttpTest {
             assertThat("Requests to /hang", server.stats.hangStarted.get(), equalTo(2))
             assertThat("Given-up requests were closed", server.stats.hangClosed.get(), equalTo(2))
         }
+    }
+
+    @Test
+    fun `Lua's websocket against the test server`() {
+        runServer { server -> runLua("websocket.lua", server.port) }
     }
 
     @Test

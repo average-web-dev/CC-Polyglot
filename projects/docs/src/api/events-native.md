@@ -245,6 +245,13 @@ The status of an HTTP response.
 - `code` (number): the status code, such as 200.
 - `message` (string): the reason phrase, such as `OK`.
 
+## WebsocketCloseStatus {#WebsocketCloseStatus}
+
+How a websocket connection ended, as `getCloseStatus` gives it.
+
+- `code` (number, optional): the close code; none if the connection was lost without one.
+- `reason` (string, optional): the close reason, or why the connection was lost.
+
 ## WebsocketHandle {#WebsocketHandle}
 
 An open websocket connection, as the `websocket_success` event carries it.
@@ -270,3 +277,13 @@ Closes the connection: sends a close frame, with a code and reason if given, and
 ## WebsocketHandle.getResponseHeaders {#WebsocketHandle.getResponseHeaders}
 
 The headers of the server's handshake response, by name.
+
+## WebsocketHandle.tryReceive {#WebsocketHandle.tryReceive}
+
+The oldest received message kept for the connection, without waiting, or nothing. Messages are kept only for a
+connection opened with the `queue` option (Lua's `websocket` does that); `receive` takes kept messages first too.
+
+## WebsocketHandle.getCloseStatus {#WebsocketHandle.getCloseStatus}
+
+How the connection ended, as its `websocket_closed` event says: the close code (none if the connection was lost)
+and the reason. Nothing while the connection is open.

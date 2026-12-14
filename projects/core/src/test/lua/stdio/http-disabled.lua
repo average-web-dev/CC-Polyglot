@@ -14,3 +14,7 @@ body, err = require("http/async").request("http://127.0.0.1:1/")
 eq(body, nil)
 eq(err.code, "ERR_HTTP_DISABLED")
 eq(require("http").parseContentType("text/plain"), "text", "parsing needs no network")
+local ws
+ws, err = require("websocket").connect("ws://127.0.0.1:1/")
+eq(ws, nil)
+eq(err.code, "ERR_HTTP_DISABLED")

@@ -2,7 +2,7 @@
     "modules": {
         "async": "Language-specific (Q23 of 20.L): Lua's async is after Neovim's vim.async, JS keeps run(generatorFn) and has async / await, Promise.all and AbortSignal.",
         "console": "JS-specific: Lua prints with print / io.write (io.stderr:write for errors); util.format and util.inspect write values in Lua's syntax.",
-        "globals": "L2 (Q20): Lua's globals are its standard library plus process, require and the timers; the web globals wait for L6.",
+        "globals": "Lua's globals are its standard library plus process, require and the timers (L2, Q20). The web globals are mapped one by one to Lua's modules (L6: base64, iconv, url, http, websocket, util.deepcopy); the rest (events, AbortController, Audio) follow with L6i, when this exception goes.",
         "canvas": "L6: not written in Lua yet.",
         "image": "L6: not written in Lua yet.",
         "audio": "L6: not written in Lua yet.",
@@ -199,6 +199,15 @@
                 "types#HttpResponse"
             ],
             "reason": "A response is http.request's results, or an HttpResponse with stream = true."
+        },
+        "globals#WebSocket": {
+            "lua": [
+                "websocket#connect",
+                "websocket/async#connect",
+                "types#WebSocketConnection",
+                "types#WebSocketOptions"
+            ],
+            "reason": "Lua's form after lua-websockets and lua-http's websocket: websocket.connect gives a connection with send, receive and close and no events; websocket/async waits in a task."
         }
     }
 }
