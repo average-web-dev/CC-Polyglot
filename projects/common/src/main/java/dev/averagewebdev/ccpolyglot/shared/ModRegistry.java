@@ -113,6 +113,7 @@ import dev.averagewebdev.ccpolyglot.shared.turtle.upgrades.TurtleSpeaker;
 import dev.averagewebdev.ccpolyglot.shared.turtle.upgrades.TurtleTool;
 import dev.averagewebdev.ccpolyglot.shared.upgrade.CarrierAttribute;
 import dev.averagewebdev.ccpolyglot.shared.upgrade.CarrierKind;
+import dev.averagewebdev.ccpolyglot.shared.upgrade.UpgradeHook;
 import dev.averagewebdev.ccpolyglot.shared.util.DataComponentUtil;
 import dev.averagewebdev.ccpolyglot.shared.util.NonNegativeId;
 import dev.averagewebdev.ccpolyglot.shared.util.StorageCapacity;
@@ -670,6 +671,11 @@ public final class ModRegistry {
             (kind, family) -> 2, 0, 32);
     }
 
+    /** The code upgrades run (#97); none built in yet (the hands' hook comes with #97 P2b). */
+    public static class UpgradeHooks {
+        static final RegistrationHelper<UpgradeHook> REGISTRY = PlatformHelper.get().createRegistrationHelper(UpgradeHook.REGISTRY);
+    }
+
     public static class Permissions {
         static final PermissionRegistry REGISTRY = PermissionRegistry.create();
 
@@ -746,6 +752,7 @@ public final class ModRegistry {
         RecipeSerializers.REGISTRY.register();
         RecipeFunctions.REGISTRY.register();
         CarrierAttributes.REGISTRY.register();
+        UpgradeHooks.REGISTRY.register();
         Permissions.REGISTRY.register();
         CreativeTabs.REGISTRY.register();
 

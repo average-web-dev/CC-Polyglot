@@ -33,6 +33,8 @@ import dev.averagewebdev.ccpolyglot.shared.turtle.TurtleOverlay;
 import dev.averagewebdev.ccpolyglot.shared.turtle.core.TurtleAccessInternal;
 import dev.averagewebdev.ccpolyglot.shared.turtle.items.TurtleItem;
 import dev.averagewebdev.ccpolyglot.shared.upgrade.CarrierAttribute;
+import dev.averagewebdev.ccpolyglot.shared.upgrade.UpgradeDefinition;
+import dev.averagewebdev.ccpolyglot.shared.upgrade.UpgradeHook;
 import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerChunkEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
@@ -86,10 +88,12 @@ public class CCPolyglot {
 
         FabricRegistryBuilder.createSimple(RecipeFunction.REGISTRY).attribute(RegistryAttribute.SYNCED).buildAndRegister();
         FabricRegistryBuilder.createSimple(CarrierAttribute.REGISTRY).attribute(RegistryAttribute.SYNCED).buildAndRegister();
+        FabricRegistryBuilder.createSimple(UpgradeHook.REGISTRY).attribute(RegistryAttribute.SYNCED).buildAndRegister();
 
         DynamicRegistries.registerSynced(ITurtleUpgrade.REGISTRY, TurtleUpgrades.instance().upgradeCodec());
         DynamicRegistries.registerSynced(IPocketUpgrade.REGISTRY, PocketUpgrades.instance().upgradeCodec());
         DynamicRegistries.registerSynced(TurtleOverlay.REGISTRY, TurtleOverlay.DIRECT_CODEC);
+        DynamicRegistries.registerSynced(UpgradeDefinition.REGISTRY, UpgradeDefinition.CODEC);
 
         ModRegistry.register();
         DeviceIdAttachment.register();

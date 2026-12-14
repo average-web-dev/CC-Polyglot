@@ -40,6 +40,8 @@ import dev.averagewebdev.ccpolyglot.shared.turtle.TurtleOverlay;
 import dev.averagewebdev.ccpolyglot.shared.turtle.core.TurtleAccessInternal;
 import dev.averagewebdev.ccpolyglot.shared.turtle.items.TurtleItem;
 import dev.averagewebdev.ccpolyglot.shared.upgrade.CarrierAttribute;
+import dev.averagewebdev.ccpolyglot.shared.upgrade.UpgradeDefinition;
+import dev.averagewebdev.ccpolyglot.shared.upgrade.UpgradeHook;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
@@ -108,6 +110,7 @@ public final class CCPolyglot {
         event.create(new RegistryBuilder<>(IPocketUpgrade.typeRegistry()));
         event.create(new RegistryBuilder<>(RecipeFunction.REGISTRY).sync(true));
         event.create(new RegistryBuilder<>(CarrierAttribute.REGISTRY).sync(true));
+        event.create(new RegistryBuilder<>(UpgradeHook.REGISTRY).sync(true));
     }
 
     @SubscribeEvent
@@ -115,6 +118,7 @@ public final class CCPolyglot {
         event.dataPackRegistry(ITurtleUpgrade.REGISTRY, TurtleUpgrades.instance().upgradeCodec(), TurtleUpgrades.instance().upgradeCodec());
         event.dataPackRegistry(IPocketUpgrade.REGISTRY, PocketUpgrades.instance().upgradeCodec(), PocketUpgrades.instance().upgradeCodec());
         event.dataPackRegistry(TurtleOverlay.REGISTRY, TurtleOverlay.DIRECT_CODEC, TurtleOverlay.DIRECT_CODEC);
+        event.dataPackRegistry(UpgradeDefinition.REGISTRY, UpgradeDefinition.CODEC, UpgradeDefinition.CODEC);
     }
 
     @SubscribeEvent
