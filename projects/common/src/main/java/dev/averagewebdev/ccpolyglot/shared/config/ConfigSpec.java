@@ -557,9 +557,10 @@ public final class ConfigSpec {
 
             pocketPlayerAccess = builder
                 .comment("""
-                    How far a pocket computer reaches into the player carrying it: "off" (nothing: its charger
-                    upgrade fails), "read_only" (the charger charges and discharges the player's items; no item is
-                    moved) or "full" (the default).""")
+                    How far a pocket computer reaches into the player carrying it: "off" (nothing: the player
+                    module and the charger upgrade fail), "read_only" (programs read the player's items, state and
+                    target, the charger charges and discharges their items; nothing is moved or used) or "full" (the
+                    default: with the player upgrade, programs also move, drop and use the player's items).""")
                 .defineEnum("player_access", Config.pocketPlayerAccess);
 
             builder.pop();

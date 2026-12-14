@@ -1,5 +1,5 @@
-/** What a pocket computer's player looks at. */
-interface PocketTargetDetail {
+/** What the player looks at. */
+interface PlayerTarget {
     /** "block" or "entity". */
     kind: "block" | "entity";
     /** How far the point looked at is from the player's eyes, in blocks. */

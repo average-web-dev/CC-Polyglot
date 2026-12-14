@@ -51,16 +51,6 @@ const sides = ['south', 'west', 'north', 'east'];
 console.log(`facing ${sides[Math.round((((yaw % 360) + 360) % 360) / 90) % 4]}, looking ${pitch < 0 ? 'up' : 'down'}`);
 ```
 
-## inspect {#inspect}
-
-```ts
-import pocket from 'pocket';
-
-const target = pocket.inspect();
-if (target?.kind === 'block') console.log(`${target.block!.name}, ${target.face} side, ${target.distance.toFixed(1)} away`);
-else if (target?.kind === 'entity') console.log(`a ${target.entity!.name}`);
-```
-
 ## registerAction {#registerAction}
 
 ```ts

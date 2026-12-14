@@ -40,9 +40,9 @@ Most modules exist twice: `fs` blocks until an operation is done, `fs/promises` 
 and the other modules of the computer's hardware.
 
 ### Modules of a device
-`turtle`, `pocket` and `commands` only exist on their device: a turtle, a pocket computer, a command computer. On any
-other computer, loading them fails with an error whose `code` is `MODULE_NOT_FOUND`. A program that should also run
-elsewhere loads them in a `try`:
+`turtle`, `pocket` and `commands` only exist on their device: a turtle, a pocket computer, a command computer; so does
+`player`, the player carrying a pocket computer. On any other computer, loading them fails with an error whose `code` is
+`MODULE_NOT_FOUND`. A program that should also run elsewhere loads them in a `try`:
 
 ```ts
 let turtle: typeof import('turtle') | undefined;

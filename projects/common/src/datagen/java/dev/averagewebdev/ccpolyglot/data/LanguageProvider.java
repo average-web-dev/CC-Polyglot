@@ -138,6 +138,7 @@ public final class LanguageProvider implements DataProvider {
         add("upgrade.cc_polyglot.wireless_modem_advanced.adjective", "Ender");
         add("upgrade.cc_polyglot.speaker.adjective", "Noisy");
         add("upgrade.cc_polyglot.charger.adjective", "Charging");
+        add("upgrade.cc_polyglot.player.adjective", "Personal");
         add("upgrade.cc_polyglot.compass.adjective", "Navigating");
         add("upgrade.cc_polyglot.recovery_compass.adjective", "Recovering");
         add(TurtleEquipment.ADJECTIVE, "Equipped");

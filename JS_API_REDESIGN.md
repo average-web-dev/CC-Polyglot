@@ -168,7 +168,7 @@ can break only itself, never widen its rights. Built-ins are not frozen (#84): p
 
 | Public module | What it is |
 |---|---|
-| `fs`, `redstone` (also `rs`), `screen`, `async`, `turtle`, `pocket`, `commands` | wrappers over `internal/<name>`; `turtle` / `pocket` / `commands` only exist with their hardware (`MODULE_NOT_FOUND` otherwise) |
+| `fs`, `redstone` (also `rs`), `screen`, `async`, `turtle`, `pocket`, `player`, `commands` | wrappers over `internal/<name>`; `turtle` / `pocket` / `player` / `commands` only exist with their hardware (`MODULE_NOT_FOUND` otherwise; `player` on pocket computers) |
 | `system`, `peripheral` | wrappers that add the process table / device naming, and the event bus (`system.on`) |
 | `events` | Node's `events`: the `EventEmitter` class (the module itself) with `once`, `on`, `errorMonitor`, `getEventListeners`, `setMaxListeners`, `defaultMaxListeners` |
 | `os` | Node's `os` (see below) |
@@ -631,6 +631,19 @@ Slots and counts are checked as declared constraints (`ERR_OUT_OF_RANGE`).
 | `equipBack` | – | `true`; throws `ERR_POCKET_NO_PLAYER` (no player holds it) or `ERR_POCKET_UPGRADE` (no upgrade to equip) |
 | `unequipBack` | – | `boolean` (`false`: nothing to unequip); throws `ERR_POCKET_NO_PLAYER` |
 | `getFacing` | – | `PocketFacing` `{x, y, z, yaw, pitch}`: the holder's nearest cardinal direction as a vector plus Minecraft's yaw / pitch in degrees (0 = south, 90 = west; pitch -90 = up); on a lectern, the reader's view. Needs a compass or a wireless modem on the back, else throws `ERR_NO_COMPASS` (#93) |
+
+## `player` (#104 P5)
+
+The player carrying the pocket computer (only on pocket computers; never another player, nothing on a lectern or
+dropped: `ERR_POCKET_NO_PLAYER`). Slots as the player's inventory: 0–8 hotbar, 9–35 the rest, 36–39 armour (feet to
+head), 40 offhand. The logic is `PlayerAccess`; the player upgrade (`cc_polyglot:player`, an armour stand until #97)
+only switches the gated functions on.
+
+| Function | Needs | Return |
+|---|---|---|
+| `size`, `list`, `getItemDetail(slot)`, `getHands`, `inspect` | `pocket.player_access` not `off` | as an `inventory`; `PlayerHands` `{main, off, pocket}`; `PlayerTarget \| null` (the crosshair, P4) |
+| `getState`, `listContainer(slot)`, `getContainerItemDetail(slot, inner)` | + the player upgrade (`ERR_NO_PLAYER_UPGRADE`) | `PlayerState` (health, food, air, fire, effects, level); the items of a container item in a slot |
+| `moveItem(from, to, limit?)`, `swapItems(a, b)`, `dropItem(slot, count?)`, `pushToContainer(slot, from, limit?, inner?)`, `pullFromContainer(slot, inner, limit?, to?)`, `use(slot?, { sneak? })` | + `full` (`EPERM` under `read_only`) | counts / `boolean` (D9 outcomes); `ERR_PLAYER_SLOT` (armour, Curse of Binding), `EBUSY` (the pocket computer itself), `use`: `ERR_POCKET_NOT_HELD`, `ERR_PLAYER_CANNOT_USE` (items used over time), `ERR_POCKET_PROTECTED` |
 
 ### Generic storages: `inventory`, `fluid_storage`, `energy_storage` (#81)
 

@@ -1,0 +1,17 @@
+---@meta
+
+---A player's state.
+---@class PlayerState
+---@field health number The health, in half hearts.
+---@field maxHealth number The most health.
+---@field absorption number The extra health from absorption.
+---@field armor number The armour points.
+---@field food number The food level, 0 to 20.
+---@field saturation number The saturation.
+---@field air number The air left under water, in ticks.
+---@field maxAir number The most air.
+---@field onFire boolean Whether the player burns.
+---@field fireTicks number How many more ticks they burn, 0 if they do not.
+---@field frozen boolean Whether they are fully frozen (powder snow).
+---@field effects PlayerEffect[] The active effects.
+---@field experienceLevel number The experience level.

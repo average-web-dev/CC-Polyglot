@@ -29,7 +29,7 @@ public final class JsModules {
         "system", "system/promises", "peripheral", "peripheral/promises", "fs", "fs/promises",
         "redstone", "redstone/promises", "rs", "rs/promises", "screen", "screen/promises",
         "async", "service", "service/promises", "storage", "storage/promises",
-        "snbt", "turtle", "turtle/promises", "pocket", "pocket/promises", "commands", "commands/promises",
+        "snbt", "turtle", "turtle/promises", "pocket", "pocket/promises", "player", "player/promises", "commands", "commands/promises",
         "audio", "audio/promises", "audio/dfpwm"
     );
 
@@ -37,7 +37,7 @@ public final class JsModules {
      * ROM core modules around the native module of a piece of hardware: they only exist when it does
      * ({@code require('turtle')} fails on a computer that is no turtle).
      */
-    private static final Set<String> HARDWARE_MODULES = Set.of("turtle", "pocket", "commands");
+    private static final Set<String> HARDWARE_MODULES = Set.of("turtle", "pocket", "player", "commands");
 
     public static final String NODE_PREFIX = "node:";
     public static final String INTERNAL_PREFIX = "internal/";

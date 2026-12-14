@@ -12,7 +12,6 @@ export const getActions = native.getActions;
 export const getEnergy = native.getEnergy;
 export const getEnergyCapacity = native.getEnergyCapacity;
 export const getFacing = native.getFacing;
-export const inspect = native.inspect;
 export const registerAction = native.registerAction;
 export const unequip = native.unequip;
 export const unregisterAction = native.unregisterAction;
