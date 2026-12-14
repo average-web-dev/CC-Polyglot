@@ -12,7 +12,7 @@ import net.minecraft.gametest.framework.GameTestHelper
 
 /**
  * The programs of M6 that are not turtle ones: `eject`, `umount` and the command computer's `commands` / `exec`. The
- * test programs are in `ts/computer/tests/devices_test.*.ts`.
+ * test programs are in `ts/computer/tests/devices_test.*.ts` (Lua ones in `lua/computer/tests/`).
  */
 class Devices_Test {
     /** `umount` removes the mount until the disk changes, `eject` drops the disk. */
@@ -25,6 +25,12 @@ class Devices_Test {
     /** `commands` and `exec` on a command computer. */
     @GameTest(timeoutTicks = LONG)
     fun Exec(helper: GameTestHelper) = helper.sequence {
+        thenComputerOk()
+    }
+
+    /** [Exec] for a Lua program: `commands`, `commands/async` and `spawn` (`lua/computer/tests/devices_test.exec_lua.lua`). */
+    @GameTest(timeoutTicks = LONG)
+    fun Exec_lua(helper: GameTestHelper) = helper.sequence {
         thenComputerOk()
     }
 }

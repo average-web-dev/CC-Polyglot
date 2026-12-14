@@ -93,7 +93,7 @@ const expected: Record<string, [string, string[]]> = {
         'setAlarm', 'setComputerLabel', 'shutdown', 'sleep', 'startTimer', 'time', 'yield']],
     'peripheral': ['object', ['call', 'find', 'get', 'getDeviceOn', 'getMethods', 'getNames', 'getType', 'getUuid',
         'hasType', 'isPresent', 'list', 'off', 'on', 'once', 'wrap']],
-    '/rom/lib/internal/devices': ['object', ['infoOf', 'start']],
+    '/rom/lib/internal/devices': ['object', ['start']],
     'peripheral/promises': ['object', ['call', 'get', 'getDeviceOn', 'getMethods', 'getNames', 'getType', 'getUuid',
         'hasType', 'isPresent', 'list']],
     'audio': ['object', ['Audio', 'MediaError', 'playNote', 'playSound', 'speakers', 'stop']],
@@ -161,8 +161,8 @@ for (const [name, [type, keys]] of Object.entries(expected)) {
 // [wrapper, native module, keys the wrapper adds (null: not a pure pass-through), native keys it leaves out]
 const wrappers: [string, string, string[] | null, string[]][] = [
     ['system', 'internal/system', null, []], ['system/promises', 'internal/system/promises', null, []],
-    ['peripheral', 'internal/peripheral', null, ['setDeviceFile', 'removeDeviceFile']],
-    ['peripheral/promises', 'internal/peripheral/promises', null, ['setDeviceFile', 'removeDeviceFile']],
+    ['peripheral', 'internal/peripheral', null, ['nameDevice', 'unnameDevice', 'resolve', 'getPath']],
+    ['peripheral/promises', 'internal/peripheral/promises', null, ['nameDevice', 'unnameDevice', 'resolve', 'getPath']],
     // fs adds Node's blocking `fooSync` names for the native `foo` (whose `foo` is the callback form there).
     ['fs', 'internal/fs', ['accessSync', 'appendFileSync', 'copyFileSync', 'cpSync', 'existsSync', 'lstatSync', 'mkdirSync',
         'readdirSync', 'readFileSync', 'realpathSync', 'renameSync', 'rmSync', 'rmdirSync', 'statSync', 'unlinkSync',

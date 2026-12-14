@@ -71,7 +71,7 @@ Are checked in Java for the **calling process** (`Kernel.caller()`; `IAPIEnviron
 for core APIs), failing with `EPERM`: `internal/kernel`'s setters, `start` / `exit` / `catchSignal` only for the
 caller and its descendants (`Kernel.mayControl`), `setForeground` only from the TTY's session and for a group of it
 (`mayControlTty`), `handleSignals` root only (so the service manager is started by init, or without the OS by a
-test's root code: `internal/services.startManager()`), `internal/peripheral.setDeviceFile` / `removeDeviceFile`
+test's root code: `internal/services.startManager()`), `internal/peripheral.nameDevice` / `unnameDevice`
 root only. `FileSystem.mount` / `mountWritable` refuse any location inside `/rom`.
 
 The caller is the host's process running on the current thread. A runtime whose processes do not run on the shared
@@ -357,7 +357,9 @@ Every peripheral has an id like computers and disks (`monitor_3`) plus a UUID, t
 every computer and stored with the device (`DeviceIds`). `PeripheralAPI` keeps **one registry** for devices on the
 sides and devices a peripheral attaches (`IComputerAccess.attachDevice`; wired modems attach their network's). The
 ROM's `peripheral` takes an id, a `/dev` path, a UUID or a side; the OS names devices in `/dev` per type
-(`/dev/monitor0`, `/dev/by-uuid/<uuid>`) and emits `device_attach` / `device_detach`.
+(`/dev/monitor0`, `/dev/by-uuid/<uuid>`) and emits `device_attach` / `device_detach`. The native keeps the names:
+the OS calls `nameDevice` / `unnameDevice` (root only), which write the files; `resolve(idOrPath)` and `getPath(id)`
+answer the lookup for every language, so no language reads the JSON files.
 
 ## Networking (M5, #70)
 
@@ -470,7 +472,12 @@ Lua is the second built-in language (other languages come from addon mods). It r
     program per process, so no job control of listeners; CraftOS makes the streams before it removes the
     globals), `term` (L3c: `Term.new([tty])`, positions from 1, palette colours as `{ r, g, b, a? }` tables),
     `readline` (L3d: over the same `LineEditor`; positions from 1, `readline/async`'s `question` waits in the task),
-    `child_process` (L3e: over `internal/kernel`; children in any language, no job control: one program per process). `console` is JS-specific (the user's decision): Lua prints with `print` / `io.write`. A JS module's
+    `child_process` (L3e: over `internal/kernel`; children in any language, no job control: one program per process),
+    `peripheral` (L4a: a wrapped device's methods take a colon, its positions count from 1, also through `call`;
+    `peripheral/async`), `redstone` / `rs` and `screen` (L4b: bundled channels keyed by dye id, consoles from 1),
+    `pocket`, `commands` (+ `commands/async`; L4c: `spawn` gives a `CommandProcess`, an `EventEmitter`), and `json`
+    (Lua only, lua-cjson's API over Java's `core/json`; JS has its built-in `JSON`). `console` is JS-specific (the
+    user's decision): Lua prints with `print` / `io.write`. A JS module's
     `/promises` flavour is `/async` in Lua, whose functions wait in a task (`async.await`) and return the value or
     raise the error; the callback forms keep
     Node's error-first callbacks (`internal/loop.call`, which passes even an argument error to the callback, later).

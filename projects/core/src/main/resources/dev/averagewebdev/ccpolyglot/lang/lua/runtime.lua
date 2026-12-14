@@ -1203,6 +1203,8 @@ local engineModules = {
     ["internal/loop"] = loop,
     ["internal/process"] = internalProcess,
     ["internal/async"] = asyncModule,
+    -- Lua's JSON (lang.lua.LuaJson), wrapped by /rom/lib/json.lua; JS has its built-in JSON.
+    ["internal/json"] = { decode = host.jsonDecode, encode = host.jsonEncode },
 }
 local cache = {}
 local LOADING = {}

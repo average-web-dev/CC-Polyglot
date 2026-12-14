@@ -1239,10 +1239,45 @@ CC: Tweaked code: an OS / program of its own, run as `craftos` or booted (20.8),
     control (one program per Lua process; the shell keeps it): a child with the parent's terminal does not take its
     modes. A pipe's `ReadStream` has `setRawMode` / `isRaw` and a `Writable` `hasColors` (as JS's pipe streams). A
     twin of `stdio/child_process.ts` (`src/test/lua/stdio/child_process.lua`, with a Lua child).
-- [ ] **L4, devices:** `peripheral`, `redstone`, `rs`, `turtle`, `pocket`, `commands`, `screen`.
+- [ ] **L4, devices:** `peripheral`, `redstone`, `rs`, `turtle`, `pocket`, `commands`, `screen`. `x/async` only for
+  `peripheral` and `commands`, whose calls wait (methods on the server's main thread, commands); the others return at
+  once, so Lua has no `redstone/async` & co. (JS has their `/promises`; the parity check does not compare these).
+  - [x] **L4a, `peripheral`:** `peripheral.lua` and `peripheral/async.lua` (calls wait in the task over `loop.call`).
+    A wrapped device's methods take a colon (`modem:open(1)`, as the generated device stubs and the handles), with
+    the fields `id`, `uuid`, `type` and `types`; positions (slots) count from 1 through `wrap` and `call` alike (the
+    index base travels with the arguments of `peripheral.call`; JS still counts from 0). The `/dev` lookup moved to
+    the native, so Lua needs no JSON: `internal/peripheral.resolve(idOrPath)` / `getPath(id)` answer it, the OS names
+    devices with `nameDevice` / `unnameDevice` (root only; they write the files) instead of `setDeviceFile` /
+    `removeDeviceFile`; JS's `peripheral` uses the same lookup (`stdio/peripheral.ts` unchanged). `IPeripheral` is a
+    data shape of `peripheral` for Lua too (`extract-lua.mjs`). A twin of `stdio/peripheral.ts`
+    (`src/test/lua/stdio/peripheral.lua`, run with the OS's device registry in the root process, a device with slots,
+    and a JS child counting them from 0).
+  - [x] **L4b, `redstone`, `rs`, `screen`:** wrappers of the natives. Bundled channels are tables keyed by dye id
+    (0–15, Minecraft's ids, not positions: no `@Index`); `redstone.lua` sends their keys as strings, as JS's object
+    keys, so that a table keyed 1..n does not reach the native as a list, and gives them back as numbers. `rs` is
+    `redstone`. Consoles count from 1 (`screen`'s `@Index`). A twin of `stdio/redstone.ts` with `rs` and the
+    consoles (`src/test/lua/stdio/redstone.lua`).
+  - [x] **L4c, `pocket`, `commands`:** `pocket` wraps the native (actions numbered 1–4 in every language, as in JS:
+    key names, not indices). `commands` wraps the native, with `spawn` → `CommandProcess` / `CommandOutputStream` as
+    `EventEmitter`s (methods with a colon); `commands/async` has the forms that wait in a task (`loop.call`), the
+    second and last `x/async` after `peripheral/async`. `CommandError` and `BlockInfo` are declared in the Lua stub
+    (`stack` → `traceback`, no `cause`, as `FsError`). Lua gametests: `startup.ts` runs `/tests/<label>.lua` as a
+    child when there is no `.js` (exit 0 passes; `src/testMod/lua/computer/tests/`, copied by
+    `transpileTestModTypeScript`); `Pocket_Computer_Test.Action_key_lua`, `Devices_Test.Exec_lua` (structure
+    `devices_test.exec_lua`, a copy of `exec`'s).
+  - [ ] **L4d, `turtle`:** after #118 (the turtle API changes there).
   - Positions in a string get `@Index` with the module that has them in Lua (`snbt`'s error position, `util`;
     `readline`'s cursor got it with L3d): Lua counts characters from 1, as `string.find` / `string.sub` (Q25). `fs` handle positions stay
     byte offsets without `@Index`, 0 in Lua too, as Lua's `file:seek` and CC.
+- [x] **`json` (Lua only, the user's request):** lua-cjson's API (`decode`, `encode(value, { indent })`, `null`,
+  `empty_array`, `array_mt`), for files and, with L6, web responses. A strict parser and a writer in Java, `core/json`
+  (`JsonReader` with a builder per language, `JsonWriter` in JSON.stringify's form: JavaScript's numbers through
+  `JsNumber`), shared by languages without a JSON of their own; `lang/lua/LuaJson` maps it straight onto Cobalt tables,
+  past the value model (which has neither JSON's null nor an empty list), behind the engine module `internal/json`.
+  null is `json.null` (never nil), arrays get `array_mt` (so `[]` survives a round trip), keys are written sorted,
+  holes / NaN / cycles / bad UTF-8 are errors; `decode` raises a SyntaxError `ERR_JSON_PARSE` with `position` (a byte
+  from 1), `line` and `column`. A module exception in the parity list: JS has its built-in `JSON`. L6: a Lua
+  `response:json()` goes through `LuaJson` too. Tests `core/json/JsonTest`, `src/test/lua/stdio/json.lua`.
 - [ ] **L5, network and state:** `dgram`, `dns`, `rednet`, `gps`, `storage`, `config`, `service`; `storage` and
   the validation of `config` move to Java.
 - [ ] **L6, later:** `canvas`, `image`, `audio`, `color`, `geometry`, `snbt`; Lua's answer to the web globals.

@@ -1,0 +1,60 @@
+<!--
+SPDX-FileCopyrightText: 2026 average-web-dev
+
+SPDX-License-Identifier: MPL-2.0
+-->
+
+# pocket
+
+## equip {#equip}
+
+```lua
+local pocket = require('pocket')
+
+local ok, err = pocket.equip('bottom')   -- the selected item into the bottom slot
+if not ok then print(err) end
+```
+
+## unequip {#unequip}
+
+```lua
+local pocket = require('pocket')
+
+pocket.unequip()   -- the top slot's upgrade back into the inventory
+```
+
+## getFacing {#getFacing}
+
+```lua
+local pocket = require('pocket')
+
+local facing = pocket.getFacing()   -- needs a compass or a wireless modem
+print(facing.yaw, facing.pitch)
+```
+
+## registerAction {#registerAction}
+
+```lua
+local pocket = require('pocket')
+
+local system = require('system')
+
+pocket.registerAction(1, 'Lights')   -- actions are numbered 1-4 in every language
+system.on('pocket_action', function(action, label) print(label .. ' pressed') end)
+```
+
+## unregisterAction {#unregisterAction}
+
+```lua
+local pocket = require('pocket')
+
+pocket.unregisterAction(1)
+```
+
+## getActions {#getActions}
+
+```lua
+local pocket = require('pocket')
+
+for _, a in ipairs(pocket.getActions()) do print(a.action, a.label, a.active) end
+```

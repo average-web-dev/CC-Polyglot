@@ -153,6 +153,8 @@ const notData = new Set(['IPeripheral', 'PeripheralTypeMap']);
 for (const module of modules.values()) notData.add(module.table);
 for (const field of classes.get('PeripheralTypeMap')?.fields ?? []) notData.add(field.type);
 for (const name of [...notData]) for (const parent of classes.get(name)?.supers ?? []) notData.add(parent);
+// What every device type extends is a data shape of `peripheral` (what `wrap` gives), as in the TS model.
+notData.delete('IPeripheral');
 
 /** Whether a module declares the class under its name (`tty.ReadStream`): it is that module's, wherever it is used. */
 const declaredByModule = (name) => [...modules.keys()].some((id) => name.startsWith(`${id}.`));

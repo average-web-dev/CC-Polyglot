@@ -17,36 +17,26 @@
 // are `device_attach` / `device_detach` on the event bus, so a listener belongs to the thread that added it.
 
 import native from 'internal/peripheral';
-import fs from 'fs';
 import events from 'internal/events';
-import { infoOf as namedInfoOf } from '/rom/lib/internal/devices';
 import { validateFunction, validateOneOf, validateString } from '/rom/lib/internal/validators';
-import { Dir } from '/rom/lib/internal/constants';
 // The module itself (its namespace), which the listener functions return.
 import self from 'peripheral';
 
-const DEV = Dir.DEV + '/';
-
-/** The id of a device given by id, /dev path or side (unchanged if it is no /dev path). */
+/** The id of the device given by id, UUID, /dev path or side (unchanged if it names none: the natives answer). */
 function idOf(idOrPath: string): string {
     validateString(idOrPath, 'idOrPath');
-    if (!idOrPath.startsWith(DEV)) return idOrPath;
-    try {
-        let info = JSON.parse(fs.readFileSync(idOrPath, 'utf8')) as { id?: unknown };
-        return typeof info.id === 'string' ? info.id : idOrPath;
-    } catch {
-        return idOrPath;
-    }
+    return native.resolve(idOrPath) ?? idOrPath;
 }
 
+/** What a device is, or undefined if it is not attached. */
 function infoOf(id: string): DeviceInfo | undefined {
     let types = native.getType(id);
     if (types === null) return undefined;
-    let path = namedInfoOf(id)?.path;
+    let path = native.getPath(id);
     let info: { id: string; uuid: string; types: readonly string[]; path?: string } = {
         id, uuid: native.getUuid(id) ?? '', types: Object.freeze(types),
     };
-    if (path !== undefined) info.path = path;
+    if (path !== null) info.path = path;
     return Object.freeze(info);
 }
 
@@ -86,25 +76,13 @@ export function list(): DeviceInfo[] {
     return devices;
 }
 
-/** The id of the device given by id, UUID, /dev path or side. */
-function deviceIdOf(idOrPath: string): string {
-    let id = idOf(idOrPath);
-    return native.getDeviceOn(id) ?? findByUuid(id) ?? id;
-}
-
-function findByUuid(uuid: string): string | undefined {
-    if (uuid.length !== 36) return undefined;
-    uuid = uuid.toLowerCase();
-    return native.getNames().find(id => native.getUuid(id) === uuid);
-}
-
 export function get(idOrPath: string): DeviceInfo | undefined {
     // A side or UUID finds the device; the info carries the device's id.
-    return infoOf(deviceIdOf(idOrPath));
+    return infoOf(idOf(idOrPath));
 }
 
 export function wrap<P extends string>(idOrPath: P): Device<DeviceTypeOf<P>> | undefined {
-    let id = deviceIdOf(idOrPath);
+    let id = idOf(idOrPath);
     let types = native.getType(id);
     let methods = native.getMethods(id);
     let uuid = native.getUuid(id);

@@ -181,6 +181,8 @@ val transpileTestModTypeScript by tasks.registering(NpxExecToDir::class) {
         rootProject.file("package-lock.json"),
     ).withPropertyName("compiler")
     args = listOf("tsx", "../core/src/build/compile-ts.mjs", "--project", "src/testMod/ts/tsconfig.json")
+    // The Lua test programs (tests/<label>.lua, run by startup.js as a child), as they are.
+    copy(layout.projectDirectory.dir("src/testMod/lua/computer"), "computer")
 }
 
 val lintLua by tasks.registering(IlluaminateExec::class) {

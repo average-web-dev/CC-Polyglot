@@ -22,8 +22,8 @@ import static dev.averagewebdev.ccpolyglot.api.filesystem.MountConstants.*;
 
 /**
  * {@code /dev}: a read-only directory of device files (#61). Each file is a character device whose contents
- * describe the device ({@code {"id":"speaker_4","uuid":"…","types":["speaker"]}}); the OS names and fills them
- * ({@code internal/peripheral.setDeviceFile}). A name may be in a subdirectory ({@code by-uuid/<uuid>}), which exists
+ * describe the device ({@code {"id":"speaker_4","uuid":"…","types":["speaker"]}}); the OS names them
+ * ({@code internal/peripheral.nameDevice}), which writes them. A name may be in a subdirectory ({@code by-uuid/<uuid>}), which exists
  * while it holds a file.
  */
 public final class DevMount implements Mount {

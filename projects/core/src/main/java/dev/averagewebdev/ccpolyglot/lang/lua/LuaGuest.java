@@ -140,6 +140,8 @@ final class LuaGuest implements Guest {
             var module = bridge.module(name.checkString());
             return module == null ? Constants.NIL : module;
         }));
+        host.rawset("jsonDecode", LibFunction.createV((s, args) -> LuaJson.decode(args.arg(1), args.arg(2), args.arg(3))));
+        host.rawset("jsonEncode", LibFunction.createV((s, args) -> LuaJson.encode(args)));
         host.rawset("natives", LibFunction.create(s -> {
             var names = new ArrayList<>(process.machine.apiNames());
             java.util.Collections.sort(names);

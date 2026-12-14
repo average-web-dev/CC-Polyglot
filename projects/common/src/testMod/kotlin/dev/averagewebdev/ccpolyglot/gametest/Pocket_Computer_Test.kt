@@ -89,11 +89,17 @@ class Pocket_Computer_Test {
      * `pocket_action`; a key nobody registered does nothing (`pocket_computer_test.action_key.ts`).
      */
     @GameTest(template = Structures.DEFAULT, timeoutTicks = Timeouts.COMPUTER_TIMEOUT)
-    fun Action_key(context: GameTestHelper) = context.sequence {
+    fun Action_key(context: GameTestHelper) = actionKey(context, "pocket_computer_test.action_key")
+
+    /** [Action_key] for a Lua program (`pocket_computer_test.action_key_lua.lua`). */
+    @GameTest(template = Structures.DEFAULT, timeoutTicks = Timeouts.COMPUTER_TIMEOUT)
+    fun Action_key_lua(context: GameTestHelper) = actionKey(context, "pocket_computer_test.action_key_lua")
+
+    private fun actionKey(context: GameTestHelper, label: String) = context.sequence {
         val player = PlatformHelper.get().createFakePlayer(context.level, GAME_PROFILE)
         thenExecute {
             val stack = ItemStack(ModRegistry.Items.POCKET_COMPUTER_ADVANCED.get())
-            stack.set(DataComponents.CUSTOM_NAME, Component.literal("pocket_computer_test.action_key"))
+            stack.set(DataComponents.CUSTOM_NAME, Component.literal(label))
             stack.set(ModRegistry.DataComponents.ON.get(), true)
             // Computer 0 holds the test programs.
             stack.set(ModRegistry.DataComponents.COMPUTER_ID.get(), NonNegativeId(0))
