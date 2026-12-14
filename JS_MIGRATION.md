@@ -1224,9 +1224,17 @@ CC: Tweaked code: an OS / program of its own, run as `craftos` or booted (20.8),
     (`setCursorPos({ x = 1, y = 1 })` is the top left, mouse input from 1), colours the indices 0–15 as in JS, palette
     colours as tables `{ r, g, b, a? }` until `color` comes to Lua (L6). On a pipe or a file `getPaletteColor` is nil
     and the size a screen's (51 × 19). A twin of the Term part of `stdio/tty.ts` (`src/test/lua/stdio/term.lua`).
+  - [x] **L3d, `readline`:** the line editor moved to Java (Q21): `core/tty/LineEditor` behind the native
+    `internal/lineeditor` (the line and cursor, the editing keys, history browsing and what enters the history, Tab
+    completion's insertion and listing, the drawing, lines without a terminal; each call returns what to write and
+    what the wrapper does next). `internal/readline.ts` keeps the streams, events, the history list and the
+    completer; `stdio/readline.ts`, bash and the REPL unchanged. `readline.lua` and `readline/async.lua` wrap the same
+    editor: positions from 1 (`rl.cursor`, `getCursorPos`, `cursorTo`; `historyIndex` 0 for none), a completer
+    returns its candidates and the text they complete as two values and may wait in the task, `readline/async`'s
+    `question` waits in the task (`readline.async`). A twin of `stdio/readline.ts` (`src/test/lua/stdio/readline.lua`).
 - [ ] **L4, devices:** `peripheral`, `redstone`, `rs`, `turtle`, `pocket`, `commands`, `screen`.
-  - Positions in a string get `@Index` with the module that has them in Lua (`snbt`'s error position, `readline`'s
-    cursor, `util`): Lua counts characters from 1, as `string.find` / `string.sub` (Q25). `fs` handle positions stay
+  - Positions in a string get `@Index` with the module that has them in Lua (`snbt`'s error position, `util`;
+    `readline`'s cursor got it with L3d): Lua counts characters from 1, as `string.find` / `string.sub` (Q25). `fs` handle positions stay
     byte offsets without `@Index`, 0 in Lua too, as Lua's `file:seek` and CC.
 - [ ] **L5, network and state:** `dgram`, `dns`, `rednet`, `gps`, `storage`, `config`, `service`; `storage` and
   the validation of `config` move to Java.

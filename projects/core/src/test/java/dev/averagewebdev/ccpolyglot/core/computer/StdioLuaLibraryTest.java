@@ -105,4 +105,9 @@ class StdioLuaLibraryTest {
     void term() {
         run("term.lua");
     }
+
+    @Test
+    void readline() {
+        run("readline.lua");
+    }
 }
