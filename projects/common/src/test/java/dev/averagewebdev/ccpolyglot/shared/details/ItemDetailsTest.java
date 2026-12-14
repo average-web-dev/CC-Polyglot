@@ -4,6 +4,7 @@
 
 package dev.averagewebdev.ccpolyglot.shared.details;
 
+import dev.averagewebdev.ccpolyglot.api.detail.Detail;
 import dev.averagewebdev.ccpolyglot.api.detail.VanillaDetailRegistries;
 import dev.averagewebdev.ccpolyglot.api.scripting.ScriptException;
 import dev.averagewebdev.ccpolyglot.api.scripting.value.ScriptValue;
@@ -69,11 +70,42 @@ class ItemDetailsTest {
         assertThat(details(new ItemStack(Items.DIRT)), not(hasKey("attributes")));
     }
 
+    /**
+     * An item that places a block names it, whether or not the block has its own item id; the plain details (read on
+     * the computer thread) have it too.
+     */
+    @Test
+    public void testBlock() {
+        assertThat(plainDetails(new ItemStack(Items.REDSTONE)), containsEntryWith("block", allOf(
+            containsEntry("name", "minecraft:redstone_wire"), containsEntry("falls", false)
+        )));
+        assertThat(plainDetails(new ItemStack(Items.GLASS)), containsEntryWith("block", allOf(
+            containsEntry("name", "minecraft:glass"), containsEntry("falls", false)
+        )));
+        assertThat(plainDetails(new ItemStack(Items.SAND)), containsEntryWith("block", containsEntry("falls", true)));
+        assertThat(plainDetails(new ItemStack(Items.GRAVEL)), containsEntryWith("block", containsEntry("falls", true)));
+        assertThat(plainDetails(new ItemStack(Items.RED_CONCRETE_POWDER)), containsEntryWith("block", containsEntry("falls", true)));
+        assertThat(details(new ItemStack(Items.SAND)), containsEntryWith("block", containsEntry("name", "minecraft:sand")));
+
+        assertThat(plainDetails(new ItemStack(Items.DIAMOND_PICKAXE)), not(hasKey("block")));
+        assertThat(plainDetails(new ItemStack(Items.WATER_BUCKET)), not(hasKey("block")));
+    }
+
     /** The details as a script sees them, as plain Java maps and lists. */
     @SuppressWarnings("unchecked")
     private static Map<String, ?> details(ItemStack stack) {
         try {
             return (Map<String, ?>) ScriptValue.from(VanillaDetailRegistries.ITEM_STACK.getDetails(stack)).toJava();
+        } catch (ScriptException e) {
+            throw new AssertionError(e);
+        }
+    }
+
+    /** The plain details ({@code turtle.getItemDetail} without {@code detailed}) as a script sees them. */
+    @SuppressWarnings("unchecked")
+    private static Map<String, ?> plainDetails(ItemStack stack) {
+        try {
+            return (Map<String, ?>) ScriptValue.from(new Detail<>(ItemDetails.of(stack, false))).toJava();
         } catch (ScriptException e) {
             throw new AssertionError(e);
         }
