@@ -22,16 +22,15 @@ this order, and stops as soon as the level is reached:
 
 1. Fuel items in the inventory, slot by slot, one item at a time, so that only what the level needs burns.
 2. Energy items in the inventory, each discharged in the burner as above; a stack of them one item at a time.
-3. Equipped batteries and other equipped items that hold energy.
-4. Equipped tanks with a fuel fluid such as lava, burnt in the burner as well.
+3. Equipped tanks with a fuel fluid such as lava, burnt in the burner as well.
 
 Energy tools (another mod's drill), equipped or carried, are left alone: an equipped one charges itself from the
-turtle as it works. `--battery` takes from an equipped one too (`turtle.isTool` tells them apart).
+turtle as it works. An equipped battery is no source: it is part of the turtle's energy (its level and capacity count
+in `getEnergy()` / `getEnergyCapacity()`), so it fills as the turtle fills.
 
-## Only one source
+## Only the tanks
 
-`--battery` charges from the equipped batteries (energy tools included) only, `--tank` burns fluid from the equipped
-tanks only; `<count>` is then the energy or the millibuckets to take at most. A tank first burns one millibucket to
+`--tank` burns fluid from the equipped tanks only; `<count>` is then the millibuckets to take at most. A tank first burns one millibucket to
 learn what it gives, then what the level needs as one flame.
 
 ## Burning by itself

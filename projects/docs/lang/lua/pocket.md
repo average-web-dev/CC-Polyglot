@@ -23,6 +23,22 @@ local pocket = require('pocket')
 pocket.unequip()   -- the top slot's upgrade back into the inventory
 ```
 
+## getEnergy {#getEnergy}
+
+```lua
+local pocket = require('pocket')
+
+print(('energy %d / %d FE'):format(pocket.getEnergy(), pocket.getEnergyCapacity()))
+```
+
+## getEnergyCapacity {#getEnergyCapacity}
+
+```lua
+local pocket = require('pocket')
+
+if pocket.getEnergyCapacity() == 0 then print('no battery equipped') end
+```
+
 ## getFacing {#getFacing}
 
 ```lua

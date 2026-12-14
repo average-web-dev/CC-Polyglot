@@ -165,8 +165,6 @@
         "pushItems",
         "pullItems",
         "moveItems",
-        "pushEnergyToTurtle",
-        "pullEnergyFromTurtle",
         "setFillRate",
         "getFillRate",
         "setDrainRate",

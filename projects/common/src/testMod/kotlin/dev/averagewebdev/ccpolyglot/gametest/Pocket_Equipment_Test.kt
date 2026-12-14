@@ -15,6 +15,7 @@ import dev.averagewebdev.ccpolyglot.core.computer.ComputerSide
 import dev.averagewebdev.ccpolyglot.gametest.api.Structures
 import dev.averagewebdev.ccpolyglot.gametest.api.overrideConfig
 import dev.averagewebdev.ccpolyglot.gametest.api.sequence
+import dev.averagewebdev.ccpolyglot.gametest.core.EnergyDrillItem
 import dev.averagewebdev.ccpolyglot.impl.PocketUpgrades
 import dev.averagewebdev.ccpolyglot.shared.ModRegistry
 import dev.averagewebdev.ccpolyglot.shared.config.Config
@@ -490,4 +491,43 @@ private class DeviceAccess(private val devices: Map<String, IPeripheral>) : ICom
     override fun queueEvent(event: String, vararg arguments: Any?) = Unit
     override fun getAttachmentName(): String = "top"
     override fun getMainThreadMonitor(): WorkMonitor = throw UnsupportedOperationException()
+
+    /**
+     * A pocket computer's energy is the sum of its batteries: its capability shares a charge out by capacity, and an
+     * energy tool does not count.
+     *
+     * @see [#133](https://github.com/average-web-dev/CC-Polyglot/issues/133)
+     */
+    @GameTest(template = Structures.DEFAULT)
+    fun Battery_sum(helper: GameTestHelper) = helper.sequence {
+        thenExecute {
+            val registries = helper.level.registryAccess()
+            fun item(id: String, energy: Int) = ItemStack(BuiltInRegistries.ITEM.get(ResourceLocation.fromNamespaceAndPath("cctest", id)))
+                .also { EnergyDrillItem.energy.set(it, energy) }
+
+            val pocket = ItemStack(ModRegistry.Items.POCKET_COMPUTER_NORMAL.get())
+            PocketSide.TOP.set(pocket, PocketUpgrades.instance().get(registries, item("battery", 1000)))
+            PocketSide.BOTTOM.set(pocket, PocketUpgrades.instance().get(registries, item("battery", 3000)))
+            val reference = PocketReference(pocket)
+            val energy = PlatformHelper.get().getEnergyStorage(reference)!!
+            assertEquals(4000, energy.energyStored, "The sum")
+            assertEquals(20_000, energy.maxEnergyStored)
+
+            assertEquals(6000, energy.receiveEnergy(6000, false), "Shared by capacity")
+            val stored = PocketSide.entries.map { EnergyDrillItem.energy.get(it.get(reference.stack)!!.getUpgradeItem()) }
+            assertEquals(listOf(4000, 6000), stored)
+
+            val drill = PocketUpgrades.instance().get(registries, item("energy_drill", 5000))
+            assertNotNull(drill, "An energy drill is pocket equipment")
+            PocketSide.BOTTOM.set(reference.stack, drill)
+            assertEquals(4000, PlatformHelper.get().getEnergyStorage(reference)!!.energyStored, "The drill does not count")
+        }
+    }
+}
+
+private class PocketReference(var stack: ItemStack) : PlatformHelper.ItemReference {
+    override fun get() = stack
+    override fun set(stack: ItemStack) {
+        this.stack = stack
+    }
 }

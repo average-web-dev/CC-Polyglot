@@ -4,17 +4,24 @@
 
 package dev.averagewebdev.ccpolyglot.shared.turtle;
 
+import dev.averagewebdev.ccpolyglot.api.turtle.TurtleSide;
+import dev.averagewebdev.ccpolyglot.shared.energy.EnergyPool;
+import dev.averagewebdev.ccpolyglot.shared.platform.FabricEnergyStores;
 import dev.averagewebdev.ccpolyglot.shared.turtle.items.TurtleItem;
 import net.fabricmc.fabric.api.transfer.v1.context.ContainerItemContext;
 import net.fabricmc.fabric.api.transfer.v1.item.ItemVariant;
 import net.fabricmc.fabric.api.transfer.v1.storage.StoragePreconditions;
 import net.fabricmc.fabric.api.transfer.v1.transaction.TransactionContext;
-import net.minecraft.world.item.ItemStack;
 import team.reborn.energy.api.EnergyStorage;
 
+import java.util.ArrayList;
+import java.util.EnumMap;
+import java.util.List;
+import java.util.function.ToLongFunction;
+
 /**
- * The energy of a turtle as an item, so a charger charges and empties it at the placed turtle's rates. Writes the
- * new energy back by exchanging the item in its context.
+ * The energy of a turtle as an item, with its batteries' (#133), so a charger charges and empties it as the placed
+ * turtle ({@link TurtleItem#energyStores}). Writes the new energy back by exchanging the item in its context.
  *
  * @param context The item's context, holding one turtle.
  * @param item    Its item.
@@ -23,47 +30,65 @@ public record TurtleItemEnergy(ContainerItemContext context, TurtleItem item) im
     @Override
     public long insert(long maxAmount, TransactionContext transaction) {
         StoragePreconditions.notNegative(maxAmount);
-        var stored = getAmount();
-        var inserted = Math.min(Math.min(maxAmount, item.getMaxChargeRate()), (long) item.getEnergyCapacity() - stored);
-        if (inserted <= 0 || !exchange(stored + inserted, transaction)) return 0;
-        return inserted;
+        return change(transaction, stores -> EnergyPool.receive(stores, maxAmount, false));
     }
 
     @Override
     public long extract(long maxAmount, TransactionContext transaction) {
         StoragePreconditions.notNegative(maxAmount);
-        var stored = getAmount();
-        var extracted = Math.min(Math.min(maxAmount, item.getMaxDischargeRate()), stored);
-        if (extracted <= 0 || !exchange(stored - extracted, transaction)) return 0;
-        return extracted;
+        return change(transaction, stores -> EnergyPool.extract(stores, maxAmount, false));
+    }
+
+    private long change(TransactionContext transaction, ToLongFunction<List<EnergyPool.Store>> action) {
+        var variant = context.getItemVariant();
+        if (!variant.isOf(item) || context.getAmount() != 1) return 0;
+        var stack = variant.toStack();
+
+        try (var nested = transaction.openNested()) {
+            var stores = new ArrayList<EnergyPool.Store>(3);
+            stores.add(item.ownEnergyStore(stack));
+            var batteries = new EnumMap<TurtleSide, FabricEnergyStores.Battery>(TurtleSide.class);
+            for (var side : TurtleSide.values()) {
+                var battery = TurtleItem.getBattery(stack, side);
+                if (battery.isEmpty()) continue;
+                var slot = new FabricEnergyStores.Battery(battery);
+                var energy = slot.energy();
+                if (energy == null) continue;
+                stores.add(EnergyPool.capped(FabricEnergyStores.store(energy, nested), item.getMaxChargeRate(), item.getMaxDischargeRate()));
+                batteries.put(side, slot);
+            }
+
+            var moved = action.applyAsLong(stores);
+            if (moved <= 0) return 0;
+            batteries.forEach((side, slot) -> TurtleItem.setBattery(stack, side, slot.getStack()));
+            if (context.exchange(ItemVariant.of(stack), 1, nested) != 1) return 0;
+            nested.commit();
+            return moved;
+        }
+    }
+
+    private List<EnergyPool.Store> stores() {
+        var variant = context.getItemVariant();
+        return variant.isOf(item) && context.getAmount() == 1 ? item.energyStores(variant.toStack()) : List.of();
     }
 
     @Override
     public long getAmount() {
-        var variant = context.getItemVariant();
-        return variant.isOf(item) ? item.getEnergy(variant.toStack()) : 0;
+        return EnergyPool.stored(stores());
     }
 
     @Override
     public long getCapacity() {
-        return item.getEnergyCapacity();
+        return EnergyPool.capacity(stores());
     }
 
     @Override
     public boolean supportsInsertion() {
-        return item.getMaxChargeRate() > 0;
+        return item.getMaxChargeRate() > 0 || stores().size() > 1;
     }
 
     @Override
     public boolean supportsExtraction() {
-        return item.getMaxDischargeRate() > 0;
-    }
-
-    private boolean exchange(long energy, TransactionContext transaction) {
-        var variant = context.getItemVariant();
-        if (!variant.isOf(item) || context.getAmount() != 1) return false;
-        ItemStack stack = variant.toStack();
-        TurtleItem.setEnergy(stack, (int) energy);
-        return context.exchange(ItemVariant.of(stack), 1, transaction) == 1;
+        return item.getMaxDischargeRate() > 0 || stores().size() > 1;
     }
 }

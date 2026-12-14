@@ -42,6 +42,11 @@ The native functions are listed under "Functions" below. What they leave unsaid:
   device (see `man peripheral`). Pipes and pumps next to the turtle reach an equipped tank through its sides, each
   side at the fill and drain rate the tank's device sets (`setFillRate`, `setDrainRate`; by default every side fills
   and none drains), and a bucket fills or empties it with a right click on the turtle.
+- An equipped battery (equipment that holds energy, not a tool) is part of the turtle: `getEnergy()`,
+  `getEnergyCapacity()`, `getMaxChargeRate()` and `getMaxDischargeRate()` are the sums of the turtle's own store and
+  its batteries', and energy is shared out by capacity, so all keep the same fill ratio. A battery's rate is what its
+  item shows: one that takes everything it has room for (or gives everything it holds) shows none and counts with the
+  turtle's own rate. Each side's charge and discharge rate (`setChargeRate`, `setDischargeRate`) caps that side.
 - `getFacing()` needs a compass or a wireless modem equipped and throws an error with code `ERR_NO_COMPASS`
   otherwise.
 - The module adds the energy helpers `absorbUntil`, `transferUntil`, `chargeToFull` and `drainEmpty`.
@@ -81,7 +86,8 @@ that holds energy is charged from the turtle's energy before every dig, attack a
 to its capacity or `tool_charge` FE in the `turtle` section of `cc_polyglot-server.toml` (10 000 by default; 0 never
 charges), whichever is less; every FE is taken from the turtle, also on servers where turtles need no fuel. A tool
 that holds items, fluids or energy (an energy drill, a tool with a pouch or a tank) is also a `turtle_equipment`
-device on its side, with the methods of what it holds (`getEnergy()`, `pullEnergyFromTurtle()`, …); other tools are
+device on its side, with the methods of what it holds (`getEnergy()`, `pushItems()`, …), but its energy is no part of
+the turtle's; other tools are
 no device.
 
 `isMiningTool(side)` tells whether the tool on a side digs what a pickaxe digs: a pickaxe, a tool in

@@ -167,7 +167,7 @@ public class TurtleBlockEntity extends AbstractComputerBlockEntity implements Ba
         var colour = component.get(DataComponents.DYED_COLOR);
         if (colour != null) brain.setColour(colour.rgb());
 
-        brain.setEnergyLevel(component.getOrDefault(ModRegistry.DataComponents.FUEL.get(), 0));
+        brain.setOwnEnergy(component.getOrDefault(ModRegistry.DataComponents.FUEL.get(), 0));
         brain.getBurner().load(component.getOrDefault(ModRegistry.DataComponents.TURTLE_BURNER.get(), BurnerContents.EMPTY));
         brain.setOverlay(component.get(ModRegistry.DataComponents.OVERLAY.get()));
         brain.setUpgrade(TurtleSide.LEFT, component.get(ModRegistry.DataComponents.LEFT_TURTLE_UPGRADE.get()));
@@ -180,7 +180,7 @@ public class TurtleBlockEntity extends AbstractComputerBlockEntity implements Ba
 
         builder.set(DataComponents.DYED_COLOR, brain.getColour() == -1 ? null : new DyedItemColor(brain.getColour(), false));
         builder.set(ModRegistry.DataComponents.OVERLAY.get(), brain.getOverlay());
-        builder.set(ModRegistry.DataComponents.FUEL.get(), brain.getEnergyLevel());
+        builder.set(ModRegistry.DataComponents.FUEL.get(), brain.getOwnEnergy());
         var burner = brain.getBurner().contents();
         builder.set(ModRegistry.DataComponents.TURTLE_BURNER.get(), burner.isEmpty() ? null : burner);
         builder.set(ModRegistry.DataComponents.LEFT_TURTLE_UPGRADE.get(), withPersistedData(brain.getUpgradeWithData(TurtleSide.LEFT)));

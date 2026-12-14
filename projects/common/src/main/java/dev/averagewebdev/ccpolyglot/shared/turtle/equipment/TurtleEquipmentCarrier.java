@@ -72,7 +72,6 @@ public record TurtleEquipmentCarrier(ITurtleAccess turtle, TurtleSide side) impl
             extras.add(new EquipmentTankExtras(item, this));
             extras.add(new EquipmentFluidExchange(item, this));
         }
-        if (types.contains(EquipmentPeripheral.ENERGY_STORAGE)) extras.add(new EquipmentEnergyExtras(item, this));
         return extras;
     }
 }

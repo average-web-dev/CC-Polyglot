@@ -19,6 +19,7 @@ import dev.averagewebdev.ccpolyglot.shared.network.container.ComputerContainerDa
 import dev.averagewebdev.ccpolyglot.shared.platform.PlatformHelper;
 import dev.averagewebdev.ccpolyglot.shared.pocket.core.PocketActions;
 import dev.averagewebdev.ccpolyglot.shared.pocket.core.PocketBrain;
+import dev.averagewebdev.ccpolyglot.shared.pocket.core.PocketEnergy;
 import dev.averagewebdev.ccpolyglot.shared.pocket.core.PocketHolder;
 import dev.averagewebdev.ccpolyglot.shared.pocket.core.PocketServerComputer;
 import dev.averagewebdev.ccpolyglot.shared.pocket.core.PocketSide;
@@ -58,6 +59,7 @@ public class PocketComputerItem extends Item {
      */
     public void tick(ItemStack stack, PocketHolder holder, PocketBrain brain) {
         brain.updateFromItem(stack);
+        PocketEnergy.evenOut(brain);
 
         // Update pocket upgrades. TODO(#97): temporary second pocket slot.
         for (var slot : brain.slots()) {

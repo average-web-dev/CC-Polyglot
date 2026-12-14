@@ -4,21 +4,28 @@
 
 package dev.averagewebdev.ccpolyglot.shared.pocket;
 
+import dev.averagewebdev.ccpolyglot.shared.energy.EnergyPool;
+import dev.averagewebdev.ccpolyglot.shared.platform.FabricEnergyStores;
+import dev.averagewebdev.ccpolyglot.shared.pocket.core.PocketEnergy;
+import dev.averagewebdev.ccpolyglot.shared.pocket.core.PocketSide;
 import dev.averagewebdev.ccpolyglot.shared.pocket.peripherals.PocketEquipment;
 import net.fabricmc.fabric.api.transfer.v1.context.ContainerItemContext;
 import net.fabricmc.fabric.api.transfer.v1.item.ItemVariant;
 import net.fabricmc.fabric.api.transfer.v1.storage.StoragePreconditions;
-import net.fabricmc.fabric.api.transfer.v1.item.base.SingleStackStorage;
 import net.fabricmc.fabric.api.transfer.v1.transaction.TransactionContext;
 import net.minecraft.world.item.ItemStack;
 import org.jspecify.annotations.Nullable;
 import team.reborn.energy.api.EnergyStorage;
 
-import java.util.function.ToLongBiFunction;
+import java.util.ArrayList;
+import java.util.EnumMap;
+import java.util.List;
+import java.util.function.ToLongFunction;
 
 /**
- * A pocket computer carrying an energy item is itself one: a charger charges and empties the equipped item. The
- * equipped item changes in a slot of its own, and the pocket computer's item is exchanged in the same transaction.
+ * A pocket computer carrying batteries is itself an energy item, with their summed energy (#133): a charger charges
+ * and empties them, shared by capacity ({@link PocketEnergy#itemStores}). Each battery changes in a slot of its own,
+ * and the pocket computer's item is exchanged in the same transaction.
  *
  * @param context The pocket computer's item.
  */
@@ -28,46 +35,34 @@ public record PocketItemEnergy(ContainerItemContext context) implements EnergySt
      *
      * @param pocket  The pocket computer's item.
      * @param context Where it is.
-     * @return The storage, or {@code null} if it carries no energy item.
+     * @return The storage, or {@code null} if it carries no battery.
      */
     public static @Nullable EnergyStorage of(ItemStack pocket, ContainerItemContext context) {
-        return context.getAmount() == 1 && inner(pocket) != null ? new PocketItemEnergy(context) : null;
+        return context.getAmount() == 1 && !PocketEnergy.itemStores(pocket).isEmpty() ? new PocketItemEnergy(context) : null;
     }
 
-    private static @Nullable EnergyStorage inner(ItemStack pocket) {
-        var equipped = equipped(pocket);
-        return equipped == null ? null : find(equipped.item());
+    private List<EnergyPool.Store> stores() {
+        return context.getAmount() == 1 ? PocketEnergy.itemStores(context.getItemVariant().toStack()) : List.of();
     }
 
-    // The first energy item, top before bottom. TODO(#97): temporary second pocket slot.
-    private static PocketEquipment.@Nullable Equipped equipped(ItemStack pocket) {
-        return PocketEquipment.equipped(pocket, item -> find(item) != null);
-    }
-
-    private static @Nullable EnergyStorage find(ItemStack item) {
-        return EnergyStorage.ITEM.find(item, ContainerItemContext.withConstant(item));
-    }
-
-    private @Nullable EnergyStorage inner() {
-        return context.getAmount() == 1 ? inner(context.getItemVariant().toStack()) : null;
-    }
-
-    private long change(TransactionContext transaction, ToLongBiFunction<EnergyStorage, TransactionContext> action) {
+    private long change(TransactionContext transaction, ToLongFunction<List<EnergyPool.Store>> action) {
         if (context.getAmount() != 1) return 0;
         var pocket = context.getItemVariant().toStack();
-        var equipped = equipped(pocket);
-        if (equipped == null) return 0;
-
-        var slot = new Slot(equipped.item());
-        var item = equipped.item();
-        var storage = EnergyStorage.ITEM.find(item, ContainerItemContext.ofSingleSlot(slot));
-        if (storage == null) return 0;
 
         try (var nested = transaction.openNested()) {
-            var moved = action.applyAsLong(storage, nested);
-            if (moved <= 0) return 0;
+            var stores = new ArrayList<EnergyPool.Store>(2);
+            var batteries = new EnumMap<PocketSide, FabricEnergyStores.Battery>(PocketSide.class);
+            for (var equipped : PocketEquipment.equippedAll(pocket, PocketEnergy::mayBeBattery)) {
+                var slot = new FabricEnergyStores.Battery(equipped.item());
+                var energy = slot.energy();
+                if (energy == null) continue;
+                stores.add(FabricEnergyStores.store(energy, nested));
+                batteries.put(equipped.side(), slot);
+            }
 
-            PocketEquipment.setEquippedItem(pocket, equipped.side(), slot.getStack());
+            var moved = action.applyAsLong(stores);
+            if (moved <= 0) return 0;
+            batteries.forEach((side, slot) -> PocketEquipment.setEquippedItem(pocket, side, slot.getStack()));
             if (context.exchange(ItemVariant.of(pocket), 1, nested) != 1) return 0;
             nested.commit();
             return moved;
@@ -77,54 +72,32 @@ public record PocketItemEnergy(ContainerItemContext context) implements EnergySt
     @Override
     public long insert(long maxAmount, TransactionContext transaction) {
         StoragePreconditions.notNegative(maxAmount);
-        return change(transaction, (storage, nested) -> storage.insert(maxAmount, nested));
+        return change(transaction, stores -> EnergyPool.receive(stores, maxAmount, false));
     }
 
     @Override
     public long extract(long maxAmount, TransactionContext transaction) {
         StoragePreconditions.notNegative(maxAmount);
-        return change(transaction, (storage, nested) -> storage.extract(maxAmount, nested));
+        return change(transaction, stores -> EnergyPool.extract(stores, maxAmount, false));
     }
 
     @Override
     public long getAmount() {
-        var storage = inner();
-        return storage == null ? 0 : storage.getAmount();
+        return EnergyPool.stored(stores());
     }
 
     @Override
     public long getCapacity() {
-        var storage = inner();
-        return storage == null ? 0 : storage.getCapacity();
+        return EnergyPool.capacity(stores());
     }
 
     @Override
     public boolean supportsInsertion() {
-        var storage = inner();
-        return storage != null && storage.supportsInsertion();
+        return !stores().isEmpty();
     }
 
     @Override
     public boolean supportsExtraction() {
-        var storage = inner();
-        return storage != null && storage.supportsExtraction();
-    }
-
-    private static final class Slot extends SingleStackStorage {
-        private ItemStack stack;
-
-        Slot(ItemStack stack) {
-            this.stack = stack;
-        }
-
-        @Override
-        protected ItemStack getStack() {
-            return stack;
-        }
-
-        @Override
-        protected void setStack(ItemStack stack) {
-            this.stack = stack;
-        }
+        return !stores().isEmpty();
     }
 }

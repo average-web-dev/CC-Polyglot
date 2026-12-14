@@ -5,6 +5,7 @@
 package dev.averagewebdev.ccpolyglot.shared.turtle;
 
 import dev.averagewebdev.ccpolyglot.shared.turtle.core.TurtleAccessInternal;
+import dev.averagewebdev.ccpolyglot.shared.turtle.core.TurtleEnergy;
 import dev.averagewebdev.ccpolyglot.shared.util.DirectionUtil;
 import net.fabricmc.fabric.api.transfer.v1.transaction.TransactionContext;
 import net.fabricmc.fabric.api.transfer.v1.transaction.base.SnapshotParticipant;
@@ -19,9 +20,10 @@ import team.reborn.energy.api.EnergyStorage;
  * Discharging also happens actively via {@code TurtleBrain.pushEnergy}, but the discharge rate equally permits
  * being pulled (e.g. another turtle's {@code absorbEnergy}).
  *
- * <p>Extends {@link SnapshotParticipant} so an aborted transaction rolls the turtle's energy back.
+ * <p>Extends {@link SnapshotParticipant} so an aborted transaction rolls the turtle's energy back, its batteries'
+ * included (their items are written on the turtle's next tick, outside any transaction).
  */
-public class TurtleEnergyStorage extends SnapshotParticipant<Integer> implements EnergyStorage {
+public class TurtleEnergyStorage extends SnapshotParticipant<TurtleEnergy.State> implements EnergyStorage {
     private final TurtleAccessInternal turtle;
     private final @Nullable Direction side;
 
@@ -51,20 +53,18 @@ public class TurtleEnergyStorage extends SnapshotParticipant<Integer> implements
 
     @Override
     public long insert(long maxAmount, TransactionContext transaction) {
-        var accepted = Math.min(Math.min(maxAmount, chargeRate()), (long) turtle.getEnergyCapacity() - turtle.getEnergyLevel());
+        var accepted = turtle.receiveEnergy((int) Math.min(maxAmount, chargeRate()), true);
         if (accepted <= 0) return 0;
         updateSnapshots(transaction);
-        turtle.addEnergy((int) accepted);
-        return accepted;
+        return turtle.receiveEnergy(accepted, false);
     }
 
     @Override
     public long extract(long maxAmount, TransactionContext transaction) {
-        var extracted = Math.min(Math.min(maxAmount, dischargeRate()), (long) turtle.getEnergyLevel());
+        var extracted = turtle.extractEnergy((int) Math.min(maxAmount, dischargeRate()), true);
         if (extracted <= 0) return 0;
         updateSnapshots(transaction);
-        turtle.consumeEnergy((int) extracted);
-        return extracted;
+        return turtle.extractEnergy(extracted, false);
     }
 
     @Override
@@ -88,12 +88,12 @@ public class TurtleEnergyStorage extends SnapshotParticipant<Integer> implements
     }
 
     @Override
-    protected Integer createSnapshot() {
-        return turtle.getEnergyLevel();
+    protected TurtleEnergy.State createSnapshot() {
+        return turtle.getEnergy().snapshot();
     }
 
     @Override
-    protected void readSnapshot(Integer snapshot) {
-        turtle.setEnergyLevel(snapshot);
+    protected void readSnapshot(TurtleEnergy.State snapshot) {
+        turtle.getEnergy().restore(snapshot);
     }
 }

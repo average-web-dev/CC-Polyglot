@@ -50,9 +50,9 @@ public final class Config {
     // (40-80 FE/t) at a third of its yield.
     public static int turtleBurnRate = 50;
     public static int advancedTurtleBurnRate = 100;
-    // Server caps (FE/t) per kind of turtle on its charge and discharge: from and to its neighbours, each
-    // absorbEnergy / transferEnergy call, an equipped item's pushEnergyToTurtle / pullEnergyFromTurtle and the turtle
-    // as an item (in a charger). Both kinds fill in about 10 seconds: 2,000 FE/t (a Mekanism energy cube's or an
+    // Server caps (FE/t) per kind of turtle on its own store's charge and discharge: from and to its neighbours, each
+    // absorbEnergy / transferEnergy call and the turtle as an item (in a charger); equipped batteries add their rates
+    // (#133). Both kinds fill in about 10 seconds: 2,000 FE/t (a Mekanism energy cube's or an
     // AE2 energy acceptor's rate) for a normal turtle, 10,000 FE/t for an advanced one.
     public static int turtleMaxChargeRate = 2_000;
     public static int turtleMaxDischargeRate = 2_000;

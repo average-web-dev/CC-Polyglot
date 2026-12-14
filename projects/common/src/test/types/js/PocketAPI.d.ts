@@ -13,6 +13,10 @@ interface PocketAPI {
     unregisterAction(action: number): boolean;
     /** The registered action keys, by action: for each, the normal registration and the fallback, if there are any. */
     getActions(): PocketActionRegistration[];
+    /** The energy the pocket computer carries: the sum of its batteries, the items with energy equipped in its slots (energy tools do not count). */
+    getEnergy(): number;
+    /** The most energy the pocket computer can carry: the summed capacity of its batteries. */
+    getEnergyCapacity(): number;
 }
 /** Meant for ROM library code (`/rom/lib`); programs use the public module around it. */
 declare function require(id: "internal/pocket"): PocketAPI;

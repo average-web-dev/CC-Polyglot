@@ -7,11 +7,12 @@
 // The item details say what each item holds.
 // Slots at the start: 0 a shulker box, 1 32 dirt, 2 a tank, 3 a lava bucket, 4 an empty cctest:battery; 2000 fuel.
 import peripheral from 'peripheral';
+import systemPromises from 'system/promises';
 import turtle from 'turtle';
 
 type Box = Device<IPeripheral & AbstractInventoryMethods & EquipmentInventoryExtras>;
 type Tank = Device<IPeripheral & AbstractFluidMethods & EquipmentTankExtras>;
-type Battery = Device<IPeripheral & AbstractEnergyMethods & EquipmentEnergyExtras>;
+type Battery = Device<IPeripheral & AbstractEnergyMethods>;
 
 function find<T>(type: string): T {
     let [device] = peripheral.find('turtle_equipment', (d) => d.types.includes(type));
@@ -57,8 +58,11 @@ test.eq(true, turtle.equipLeft(), 'unequip the box into slot 5');
 turtle.select(4);
 test.eq(true, turtle.equipLeft(), 'equip the battery');
 let battery = find<Battery>('energy_storage');
-test.eq(1000, battery.pullEnergyFromTurtle(1000), 'charge the battery');
+// The turtle fills the battery to its fill ratio (#133).
+for (let i = 0; i < 100 && battery.getEnergy() === 0; i++) await systemPromises.sleep(1);
+let charge = battery.getEnergy();
+test.assert(charge > 0, 'the turtle charged the battery');
 battery.pushEnergy('left');
 battery.pullEnergy(battery.id, 300);
-test.eq(1000, battery.getEnergy(), 'the battery into itself');
-test.eq(1000, turtle.getEnergy());
+test.eq(charge, battery.getEnergy(), 'the battery into itself');
+test.eq(2000, turtle.getEnergy());

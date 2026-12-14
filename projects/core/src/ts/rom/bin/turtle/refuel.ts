@@ -8,10 +8,9 @@
 //                           item there discharges into the turtle until it is full)
 //   refuel <count>          <count> fuel items, one after another (an energy item: that much energy)
 //   refuel --slot <n> [<count>]  the same from slot <n>
-//   refuel all              fuel items, energy items in the inventory, equipped batteries, equipped tanks, until full
+//   refuel all              fuel items, energy items in the inventory, equipped tanks, until full
 //   refuel --until <level>  the same, until the turtle holds at least <level>
 //   refuel --tank [<mB>]    only fluid (lava) from the equipped tanks, until full or --until
-//   refuel --battery [<n>]  only energy from the equipped batteries, until full or --until
 //   refuel --no-wait        light one item (or --tank: one burn) and return; the flame goes on
 //   refuel --status         what the burner holds and does
 
@@ -27,29 +26,26 @@ export const command = defineCommand({
     description: 'Burn fuel in the turtle\'s burner and print the energy level: one fuel item from the selected slot '
         + '(or --slot), or <count> of them, one after another; the energy of each comes in over time, and refuel waits '
         + 'for it. An energy item there (a battery) discharges into the turtle in the burner (up to <count>). `all` or '
-        + '--until a level take, in this order, fuel items, energy items in the inventory, equipped batteries and '
-        + 'equipped tanks, until full or the level is reached; energy tools are left alone. --tank and --battery take '
-        + 'from that source only (<count> in millibuckets or energy).',
+        + '--until a level take, in this order, fuel items, energy items in the inventory and equipped tanks, until full '
+        + 'or the level is reached; energy tools are left alone. Equipped batteries are part of the turtle\'s energy. '
+        + '--tank burns from the tanks only (<count> in millibuckets).',
     options: {
         until: { type: 'integer', min: 1, placeholder: 'level', description: 'Refuel from everything until this level' },
         slot: { short: 's', type: 'integer', min: 0, max: SLOTS - 1, placeholder: 'n', description: 'Take from this slot only (0-15)' },
         tank: { short: 't', description: 'Burn fluid (lava) from the equipped tanks only' },
-        battery: { short: 'b', description: 'Charge from the equipped batteries only' },
         'no-wait': { short: 'n', description: 'Light one item (or one burn of a tank) and return at once' },
         status: { description: 'Print what the burner holds and does' },
     },
     positionals: [{ name: 'amount', placeholder: 'count | all' }],
-    examples: ['refuel', 'refuel 8', 'refuel -s 3', 'refuel all', 'refuel --until 1000', 'refuel --tank', 'refuel -t 500', 'refuel --battery', 'refuel -n', 'refuel --status'],
+    examples: ['refuel', 'refuel 8', 'refuel -s 3', 'refuel all', 'refuel --until 1000', 'refuel --tank', 'refuel -t 500', 'refuel -n', 'refuel --status'],
 });
 
-type Battery = Device & AbstractEnergyMethods & EquipmentEnergyExtras;
 type Tank = Device & AbstractFluidMethods & EquipmentTankExtras;
 
-/** The items equipped on the turtle that hold `type` (`fluid_storage`, `energy_storage`); without tools if `noTools`. */
-function equipped<T>(turtle: TurtleModule, type: string, noTools = false): (Device & T)[] {
+/** The items equipped on the turtle that hold `type` (`fluid_storage`). */
+function equipped<T>(type: string): (Device & T)[] {
     let devices: (Device & T)[] = [];
     for (let side of SIDES) {
-        if (noTools && turtle.isTool(side)) continue;
         let device = peripheral.wrap(side);
         if (device?.types.includes('turtle_equipment') && device.types.includes(type)) devices.push(device as unknown as Device & T);
     }
@@ -137,31 +133,6 @@ function dischargeSlot(turtle: TurtleModule, slot: number, limit: number | undef
     return moved;
 }
 
-/** Charge from one battery until `want` moved or it gives nothing more: each call moves at most the turtle's charge rate. */
-function drain(battery: EquipmentEnergyExtras, want: number): number {
-    let moved = 0;
-    while (moved < want) {
-        let step = battery.pushEnergyToTurtle(want - moved);
-        if (step <= 0) break;
-        moved += step;
-    }
-    return moved;
-}
-
-/**
- * Charge the turtle from the equipped batteries (not energy tools if `noTools`), at most `limit`, until it holds
- * `target`; returns how much moved.
- */
-function chargeFromBatteries(turtle: TurtleModule, limit: number | undefined, target: number, noTools = false): number {
-    let moved = 0;
-    for (let battery of equipped<AbstractEnergyMethods & EquipmentEnergyExtras>(turtle, 'energy_storage', noTools)) {
-        let want = wanted(turtle, target, limit, moved);
-        if (want <= 0) break;
-        moved += drain(battery, want);
-    }
-    return moved;
-}
-
 /**
  * Burn fluid from the equipped tanks, at most `limit` mB, until the turtle holds `target` (with `noWait` one burn).
  * Returns how much was burnt and the last fluid that is no fuel.
@@ -171,7 +142,7 @@ function burnTanks(turtle: TurtleModule, limit: number | undefined, target: numb
     let notFuel: string | undefined;
     waitForFlame(turtle, noWait ? 0 : target);
     if (isBurning(turtle)) return { burnt };
-    for (let tank of equipped<AbstractFluidMethods & EquipmentTankExtras>(turtle, 'fluid_storage') as Tank[]) {
+    for (let tank of equipped<AbstractFluidMethods & EquipmentTankExtras>('fluid_storage') as Tank[]) {
         let fluid = tank.tanks().values().next().value;
         if (fluid === undefined) continue;
         try {
@@ -232,9 +203,8 @@ export function main(argv: string[]): void {
     let all = amount === 'all';
     let count = all || amount === undefined ? undefined : parseCount(amount);
     if (!all && amount !== undefined && count === undefined) return command.fail(`${amount}: Not a count`);
-    if (args.get('tank') && args.get('battery')) return command.fail('--tank and --battery cannot be used together');
     if (all && slot !== undefined) return command.fail('all and --slot cannot be used together');
-    if (noWait && (all || until !== undefined || args.get('battery'))) return command.fail('--no-wait lights one item or one burn of a tank only');
+    if (noWait && (all || until !== undefined)) return command.fail('--no-wait lights one item or one burn of a tank only');
     let turtle = requireTurtle('refuel');
     if (turtle === undefined) return;
     if (args.get('status')) return printStatus(turtle);
@@ -244,15 +214,8 @@ export function main(argv: string[]): void {
     let level = () => `energy is ${turtle.getEnergy()} / ${capacity}`;
     let short = (what: string) => fail('refuel', `out of ${what} at ${turtle.getEnergy()}, wanted ${until}`);
 
-    if (args.get('battery')) {
-        if (equipped(turtle, 'energy_storage').length === 0) return fail('refuel', 'no battery equipped');
-        let moved = chargeFromBatteries(turtle, count, target);
-        if (moved === 0 && turtle.getEnergy() < target) return fail('refuel', 'the batteries are empty');
-        if (until !== undefined && turtle.getEnergy() < until) return short('energy');
-        return void console.log(`Charged ${moved} from the batteries; ${level()}`);
-    }
     if (args.get('tank')) {
-        if (equipped(turtle, 'fluid_storage').length === 0) return fail('refuel', 'no tank equipped');
+        if (equipped('fluid_storage').length === 0) return fail('refuel', 'no tank equipped');
         if (noWait && isBurning(turtle)) return fail('refuel', 'a flame burns already');
         let { burnt, notFuel } = burnTanks(turtle, count, target, noWait);
         if (burnt === 0 && turtle.getEnergy() < target) {
@@ -280,15 +243,13 @@ export function main(argv: string[]): void {
             if (turtle.getItemCount(s) === 0 || turtle.isTool(s)) continue;
             charged += dischargeSlot(turtle, s, undefined, target);
         }
-        let batteries = turtle.getEnergy() < target ? chargeFromBatteries(turtle, undefined, target, true) : 0;
         let tanks = turtle.getEnergy() < target ? burnTanks(turtle, undefined, target, false).burnt : 0;
 
         let parts: string[] = [];
         if (items > 0) parts.push(plural(items, 'item'));
         if (charged > 0) parts.push(`${charged} from energy items`);
-        if (batteries > 0) parts.push(`${batteries} from the batteries`);
         if (tanks > 0) parts.push(`${tanks} mB from the tanks`);
-        if (parts.length === 0) return fail('refuel', 'nothing to refuel from (no fuel, energy items, batteries or tanks)');
+        if (parts.length === 0) return fail('refuel', 'nothing to refuel from (no fuel, energy items or tanks)');
         if (until !== undefined && turtle.getEnergy() < until) return short('fuel');
         console.log(`Refuelled with ${list(parts)}; ${level()}`);
     } catch (e) {

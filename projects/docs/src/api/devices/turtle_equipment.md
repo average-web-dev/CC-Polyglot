@@ -215,11 +215,3 @@ As on an [energy storage](./energy_storage.md#pushEnergy), for the equipped item
 ## pullEnergy {#pullEnergy}
 
 As on an [energy storage](./energy_storage.md#pullEnergy), for the equipped item.
-
-## pushEnergyToTurtle {#pushEnergyToTurtle}
-
-Charges the turtle from the equipped item, at most a limit (by default as much as the turtle has room for) and at most the turtle's [maximum charge rate](../turtle.md#getMaxChargeRate) in one call. Gives the energy moved, 0 when the item is empty or the turtle full.
-
-## pullEnergyFromTurtle {#pullEnergyFromTurtle}
-
-Charges the equipped item from the turtle's energy, at most a limit (by default as much as the item has room for) and at most the turtle's [maximum discharge rate](../turtle.md#getMaxDischargeRate) in one call. Gives the energy moved, 0 when the item is full or the turtle empty.

@@ -20,6 +20,14 @@ function pocket.equip(side) end
 ---@return string|nil
 function pocket.unequip(side) end
 
+---The energy the pocket computer carries: the sum of its batteries (energy tools do not count).
+---@return number
+function pocket.getEnergy() end
+
+---The most energy the pocket computer can carry: the summed capacity of its batteries.
+---@return number
+function pocket.getEnergyCapacity() end
+
 ---Which way the pocket computer faces: the way its holder looks.
 ---@return PocketFacing
 function pocket.getFacing() end

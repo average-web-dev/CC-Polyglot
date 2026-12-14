@@ -30,19 +30,46 @@ public interface TurtleAccessInternal extends ITurtleAccess {
 
     /**
      * The most Forge Energy this turtle takes in a tick, or in one call of a script; it caps every per-side charge
-     * rate.
+     * rate. The sum of the turtle's own rate (server config, per kind of turtle) and its batteries' (#133).
      *
-     * @return The rate in FE/t, from the server config for this kind of turtle.
+     * @return The rate in FE/t.
      */
     int getMaxChargeRate();
 
     /**
      * The most Forge Energy this turtle gives out in a tick, or in one call of a script; it caps every per-side
-     * discharge rate.
+     * discharge rate. The sum of the turtle's own rate (server config, per kind of turtle) and its batteries' (#133).
      *
-     * @return The rate in FE/t, from the server config for this kind of turtle.
+     * @return The rate in FE/t.
      */
     int getMaxDischargeRate();
+
+    /**
+     * Put energy in through the turtle's sides: shared out over its own store and its batteries, each at most at its
+     * rate. The per-side rate is the caller's to apply.
+     *
+     * @param amount   The most to put in.
+     * @param simulate Only report what would go in.
+     * @return What went in, or would.
+     */
+    int receiveEnergy(int amount, boolean simulate);
+
+    /**
+     * Take energy out through the turtle's sides: shared out over its own store and its batteries, each at most at its
+     * rate. The per-side rate is the caller's to apply.
+     *
+     * @param amount   The most to take out.
+     * @param simulate Only report what would come out.
+     * @return What came out, or would.
+     */
+    int extractEnergy(int amount, boolean simulate);
+
+    /**
+     * The turtle's energy with its batteries, for a transaction to roll back.
+     *
+     * @return The turtle's energy.
+     */
+    TurtleEnergy getEnergy();
 
     /**
      * Get the maximum Forge Energy a turtle-relative {@code side} will accept per tick (passive charging).
