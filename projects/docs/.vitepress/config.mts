@@ -153,6 +153,7 @@ export default defineConfig({
                     items: [
                         { text: 'The /ccpolyglot command', link: '/reference/command' },
                         { text: 'Datapacks', link: '/reference/datapacks' },
+                        { text: 'Upgrades and attributes', link: '/reference/upgrades' },
                         { text: 'Errors', link: '/reference/errors' },
                     ],
                 },

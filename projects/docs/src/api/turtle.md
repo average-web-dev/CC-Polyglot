@@ -332,11 +332,14 @@ The selected slot, from 0 to 15 (from 1 to 16 in Lua).
 ## getEnergyCapacity {#getEnergyCapacity}
 
 The most energy the turtle can hold, in FE: by default 400,000 for a turtle and 2,000,000 for an advanced one (server
-options `normal_energy_capacity` and `advanced_energy_capacity`), plus the capacity of its equipped batteries.
+options `normal_energy_capacity` and `advanced_energy_capacity`), changed by its [upgrades](../reference/upgrades.md),
+plus the capacity of its equipped batteries.
 
 ## getEnergyPerMovement {#getEnergyPerMovement}
 
-The energy one move costs, in FE (20 by default, server option `energy_per_movement`). The energy held divided by it is the number of moves left.
+The energy one move costs, in FE (20 by default, server options `normal_energy_per_move` and
+`advanced_energy_per_move`, changed by the turtle's [upgrades](../reference/upgrades.md)). The energy held divided by
+it is the number of moves left.
 
 ## setChargeRate {#setChargeRate}
 
