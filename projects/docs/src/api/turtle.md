@@ -13,7 +13,8 @@ SPDX-License-Identifier: MPL-2.0
 
 A turtle's body: moving, turning, digging, placing, using items, its 16 inventory slots, its fuel and energy, and its
 two upgrade sides. The module exists only on turtles. Every action waits until it is done; the promise flavour
-(`turtle/promises`) gives a promise instead.
+(`turtle/promises`) gives a promise instead (`turtle/async` in Lua, which waits in the task). Slots count from 0 to
+15, from 1 to 16 in Lua.
 
 ### Results and errors
 An action has three outcomes. When there is nothing to do, it gives a value that says so: digging, attacking, using

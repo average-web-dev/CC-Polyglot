@@ -1239,9 +1239,11 @@ CC: Tweaked code: an OS / program of its own, run as `craftos` or booted (20.8),
     control (one program per Lua process; the shell keeps it): a child with the parent's terminal does not take its
     modes. A pipe's `ReadStream` has `setRawMode` / `isRaw` and a `Writable` `hasColors` (as JS's pipe streams). A
     twin of `stdio/child_process.ts` (`src/test/lua/stdio/child_process.lua`, with a Lua child).
-- [ ] **L4, devices:** `peripheral`, `redstone`, `rs`, `turtle`, `pocket`, `commands`, `screen`. `x/async` only for
-  `peripheral` and `commands`, whose calls wait (methods on the server's main thread, commands); the others return at
-  once, so Lua has no `redstone/async` & co. (JS has their `/promises`; the parity check does not compare these).
+- [x] **L4, devices:** `peripheral`, `redstone`, `rs`, `turtle`, `pocket`, `commands`, `screen`. `x/async` only for
+  `peripheral`, `commands` and `turtle`, whose calls wait (methods on the server's main thread, commands, a turtle's
+  ticks): a blocking native call parks the whole process (`HostProcess.park`), an `x/async` call only its task. The
+  others return at once, so Lua has no `redstone/async` & co. (JS has their `/promises`; the parity check does not
+  compare these).
   - [x] **L4a, `peripheral`:** `peripheral.lua` and `peripheral/async.lua` (calls wait in the task over `loop.call`).
     A wrapped device's methods take a colon (`modem:open(1)`, as the generated device stubs and the handles), with
     the fields `id`, `uuid`, `type` and `types`; positions (slots) count from 1 through `wrap` and `call` alike (the
@@ -1259,13 +1261,17 @@ CC: Tweaked code: an OS / program of its own, run as `craftos` or booted (20.8),
     consoles (`src/test/lua/stdio/redstone.lua`).
   - [x] **L4c, `pocket`, `commands`:** `pocket` wraps the native (actions numbered 1–4 in every language, as in JS:
     key names, not indices). `commands` wraps the native, with `spawn` → `CommandProcess` / `CommandOutputStream` as
-    `EventEmitter`s (methods with a colon); `commands/async` has the forms that wait in a task (`loop.call`), the
-    second and last `x/async` after `peripheral/async`. `CommandError` and `BlockInfo` are declared in the Lua stub
+    `EventEmitter`s (methods with a colon); `commands/async` has the forms that wait in a task (`loop.call`). `CommandError` and `BlockInfo` are declared in the Lua stub
     (`stack` → `traceback`, no `cause`, as `FsError`). Lua gametests: `startup.ts` runs `/tests/<label>.lua` as a
     child when there is no `.js` (exit 0 passes; `src/testMod/lua/computer/tests/`, copied by
     `transpileTestModTypeScript`); `Pocket_Computer_Test.Action_key_lua`, `Devices_Test.Exec_lua` (structure
     `devices_test.exec_lua`, a copy of `exec`'s).
-  - [ ] **L4d, `turtle`:** after #118 (the turtle API changes there).
+  - [x] **L4d, `turtle`:** the native (with #118's burner: `burn`, `fillBurner`, `emptyBurner`, `getBurner`,
+    `setBurnerMode`) and the energy helpers `absorbUntil` / `transferUntil` / `chargeToFull` / `drainEmpty`. Slots
+    count from 1 through the native's `@Index`. `turtle/async` waits in the task (`loop.call`; its energy helpers sleep
+    with `async.sleep`): a turtle command takes ticks, and a blocking one parks the whole process. Gametest
+    `Turtle_Test.Mining_tool_slot_lua` (structure `turtle_test.mining_tool_slot_lua`, a copy of `mining_tool_slot`'s):
+    slots from 1, `isMiningTool`'s overloads, the error codes, another task running while `turtle/async` turns.
   - Positions in a string get `@Index` with the module that has them in Lua (`snbt`'s error position, `util`;
     `readline`'s cursor got it with L3d): Lua counts characters from 1, as `string.find` / `string.sub` (Q25). `fs` handle positions stay
     byte offsets without `@Index`, 0 in Lua too, as Lua's `file:seek` and CC.

@@ -1,0 +1,644 @@
+<!--
+SPDX-FileCopyrightText: 2026 average-web-dev
+
+SPDX-License-Identifier: MPL-2.0
+-->
+
+# turtle
+
+## Introduction {#_intro}
+
+```lua
+local turtle = require('turtle')
+
+local ok, err = pcall(turtle.forward)
+if not ok then
+    if err.code ~= 'ERR_TURTLE_OBSTRUCTED' then error(err, 0) end
+    turtle.attack()
+end
+turtle.select(1)                         -- a bucket (slots count from 1 in Lua)
+turtle.use()                             -- fill it from the water in front
+turtle.select(2)                         -- a block
+turtle.use('left', { sneak = true })     -- place it against the chest behind the empty space in front
+turtle.select(4)                         -- empty
+turtle.dig(nil, { force = true })        -- break the glass in front by hand, without drops
+
+-- turtle/async waits in a task: the process's other tasks go on while the turtle works.
+local async = require('async')
+local turtleAsync = require('turtle/async')
+async.run(function() turtleAsync.forward() end)
+```
+
+## absorbUntil {#absorbUntil}
+
+```lua
+local turtle = require('turtle')
+
+local got = turtle.absorbUntil('back', 100000)   -- from the energy cell behind
+print('absorbed ' .. got .. ' FE')
+```
+
+## transferUntil {#transferUntil}
+
+```lua
+local turtle = require('turtle')
+
+turtle.transferUntil('front', 50000)   -- charge the machine in front
+```
+
+## chargeToFull {#chargeToFull}
+
+```lua
+local turtle = require('turtle')
+
+if turtle.getEnergy() < turtle.getEnergyCapacity() / 2 then turtle.chargeToFull('bottom') end
+```
+
+## drainEmpty {#drainEmpty}
+
+```lua
+local turtle = require('turtle')
+
+print('gave back ' .. turtle.drainEmpty('back') .. ' FE')
+```
+
+## forward {#forward}
+
+```lua
+local turtle = require('turtle')
+
+for _ = 1, 10 do
+    while turtle.detect() do turtle.dig() end
+    turtle.forward()   -- raises ERR_TURTLE_OBSTRUCTED if a mob stands there
+end
+```
+
+## back {#back}
+
+```lua
+local turtle = require('turtle')
+
+if not pcall(turtle.back) then
+    turtle.turnLeft()
+    turtle.turnLeft()
+    turtle.dig()
+    turtle.forward()
+end
+```
+
+## up {#up}
+
+```lua
+local turtle = require('turtle')
+
+while turtle.detectUp() do turtle.digUp() end
+turtle.up()
+```
+
+## down {#down}
+
+```lua
+local turtle = require('turtle')
+
+local depth = 0
+while not turtle.detectDown() do
+    turtle.down()
+    depth = depth + 1
+end
+print('landed ' .. depth .. ' blocks lower')
+```
+
+## turnLeft {#turnLeft}
+
+```lua
+local turtle = require('turtle')
+
+turtle.turnLeft()
+turtle.forward()
+```
+
+## turnRight {#turnRight}
+
+```lua
+local turtle = require('turtle')
+
+for _ = 1, 4 do turtle.turnRight() end   -- a full turn
+```
+
+## getFacing {#getFacing}
+
+```lua
+local turtle = require('turtle')
+
+local facing = turtle.getFacing()   -- needs a compass or a wireless modem equipped
+print(facing.z == -1 and 'north' or facing.z == 1 and 'south' or facing.x == 1 and 'east' or 'west')
+```
+
+## dig {#dig}
+
+```lua
+local turtle = require('turtle')
+
+if not turtle.dig() then print('nothing to dig') end
+```
+
+## digUp {#digUp}
+
+```lua
+local turtle = require('turtle')
+
+while turtle.digUp() do end   -- gravel keeps falling
+```
+
+## digDown {#digDown}
+
+```lua
+local turtle = require('turtle')
+
+turtle.digDown('right')   -- with the tool on the right
+```
+
+## use {#use}
+
+```lua
+local turtle = require('turtle')
+
+turtle.select(1)   -- seeds
+turtle.use()       -- plant them on the farmland in front
+```
+
+## useUp {#useUp}
+
+```lua
+local turtle = require('turtle')
+
+turtle.useUp()   -- flip the lever above
+```
+
+## useDown {#useDown}
+
+```lua
+local turtle = require('turtle')
+
+turtle.useDown('left', { ticks = 40 })   -- hold the item for two seconds
+```
+
+## place {#place}
+
+```lua
+local turtle = require('turtle')
+
+turtle.select(2)
+turtle.place({ text = 'Mine entrance' })   -- a sign
+```
+
+## placeUp {#placeUp}
+
+```lua
+local turtle = require('turtle')
+
+turtle.select(4)   -- torches
+turtle.placeUp()
+```
+
+## placeDown {#placeDown}
+
+```lua
+local turtle = require('turtle')
+
+turtle.select(5)   -- cobblestone
+if not turtle.detectDown() then turtle.placeDown() end   -- bridge the gap
+```
+
+## drop {#drop}
+
+```lua
+local turtle = require('turtle')
+
+turtle.select(1)
+turtle.drop(16)   -- 16 items into the chest in front
+```
+
+## dropUp {#dropUp}
+
+```lua
+local turtle = require('turtle')
+
+for slot = 1, 16 do
+    turtle.select(slot)
+    turtle.dropUp()
+end
+```
+
+## dropDown {#dropDown}
+
+```lua
+local turtle = require('turtle')
+
+turtle.select(6)
+print('dropped ' .. turtle.dropDown() .. ' items')
+```
+
+## select {#select}
+
+```lua
+local turtle = require('turtle')
+
+turtle.select(16)   -- slots count from 1 in Lua
+```
+
+## getItemCount {#getItemCount}
+
+```lua
+local turtle = require('turtle')
+
+local total = 0
+for slot = 1, 16 do total = total + turtle.getItemCount(slot) end
+print(total .. ' items')
+```
+
+## getItemSpace {#getItemSpace}
+
+```lua
+local turtle = require('turtle')
+
+if turtle.getItemSpace(1) == 0 then print('slot 1 is full') end
+```
+
+## detect {#detect}
+
+```lua
+local turtle = require('turtle')
+
+if turtle.detect() then print('a block in front') end
+```
+
+## detectUp {#detectUp}
+
+```lua
+local turtle = require('turtle')
+
+print(turtle.detectUp() and 'roof' or 'open sky')
+```
+
+## detectDown {#detectDown}
+
+```lua
+local turtle = require('turtle')
+
+while not turtle.detectDown() do turtle.down() end
+```
+
+## compare {#compare}
+
+```lua
+local turtle = require('turtle')
+
+turtle.select(1)   -- a block of the kind we want
+if turtle.compare() then turtle.dig() end
+```
+
+## compareUp {#compareUp}
+
+```lua
+local turtle = require('turtle')
+
+turtle.select(1)
+if not turtle.compareUp() then turtle.digUp() end
+```
+
+## compareDown {#compareDown}
+
+```lua
+local turtle = require('turtle')
+
+turtle.select(1)   -- stone
+print(turtle.compareDown() and 'standing on stone' or 'something else')
+```
+
+## attack {#attack}
+
+```lua
+local turtle = require('turtle')
+
+while turtle.attack() do end   -- until nothing is left to hit
+```
+
+## attackUp {#attackUp}
+
+```lua
+local turtle = require('turtle')
+
+turtle.attackUp()
+```
+
+## attackDown {#attackDown}
+
+```lua
+local turtle = require('turtle')
+
+turtle.attackDown('left')
+```
+
+## suck {#suck}
+
+```lua
+local turtle = require('turtle')
+
+turtle.select(1)
+print('took ' .. turtle.suck(32) .. ' items')   -- from the chest in front
+```
+
+## suckUp {#suckUp}
+
+```lua
+local turtle = require('turtle')
+
+while turtle.suckUp() > 0 do end   -- empty the chest above
+```
+
+## suckDown {#suckDown}
+
+```lua
+local turtle = require('turtle')
+
+turtle.suckDown()   -- pick up the items lying below
+```
+
+## getEnergy {#getEnergy}
+
+```lua
+local turtle = require('turtle')
+
+print(turtle.getEnergy() .. ' FE: ' .. math.floor(turtle.getEnergy() / turtle.getEnergyPerMovement()) .. ' moves')
+```
+
+## isEnergyNeeded {#isEnergyNeeded}
+
+```lua
+local turtle = require('turtle')
+
+if turtle.isEnergyNeeded() and turtle.getEnergy() < 1000 then io.stderr:write('refuel me\n') end
+```
+
+## burn {#burn}
+
+```lua
+local turtle = require('turtle')
+local system = require('system')
+
+turtle.select(1)
+turtle.fillBurner(1)
+print('The coal gives ' .. turtle.burn() .. ' FE.')
+system.once('turtle_burnt', function(fuel, energy) print(fuel .. ' gave ' .. energy .. ' FE.') end)
+```
+
+## fillBurner {#fillBurner}
+
+```lua
+local turtle = require('turtle')
+
+for slot = 1, 16 do
+    turtle.select(slot)
+    pcall(turtle.fillBurner)   -- the whole stack, if it burns and the burner takes it
+end
+```
+
+## emptyBurner {#emptyBurner}
+
+```lua
+local turtle = require('turtle')
+
+turtle.select(16)
+print('Took ' .. turtle.emptyBurner() .. ' items out of the burner.')
+```
+
+## getBurner {#getBurner}
+
+```lua
+local turtle = require('turtle')
+
+local burner = turtle.getBurner()
+if burner.burning then
+    print(burner.fuel .. ' burns for ' .. burner.ticksLeft .. ' more ticks.')
+elseif burner.item == nil then
+    print('The burner is empty.')
+else
+    print('The burner holds ' .. burner.item.count .. ' x ' .. burner.item.name .. '.')
+end
+```
+
+## setBurnerMode {#setBurnerMode}
+
+```lua
+local turtle = require('turtle')
+
+turtle.select(1)   -- a charged battery
+turtle.fillBurner(1)
+turtle.setBurnerMode('discharge')   -- charges the turtle from it, tick by tick
+```
+
+## compareTo {#compareTo}
+
+```lua
+local turtle = require('turtle')
+
+turtle.select(1)
+for slot = 2, 16 do
+    if turtle.compareTo(slot) then turtle.transferTo(slot) end   -- stack equal items together
+end
+```
+
+## transferTo {#transferTo}
+
+```lua
+local turtle = require('turtle')
+
+turtle.select(1)
+turtle.transferTo(16, 8)   -- move 8 items to the last slot
+```
+
+## getSelectedSlot {#getSelectedSlot}
+
+```lua
+local turtle = require('turtle')
+
+local before = turtle.getSelectedSlot()
+turtle.select(4)
+turtle.placeUp()
+turtle.select(before)
+```
+
+## getEnergyCapacity {#getEnergyCapacity}
+
+```lua
+local turtle = require('turtle')
+
+print(math.floor(100 * turtle.getEnergy() / turtle.getEnergyCapacity() + 0.5) .. ' % full')
+```
+
+## getEnergyPerMovement {#getEnergyPerMovement}
+
+```lua
+local turtle = require('turtle')
+
+print(math.floor(turtle.getEnergy() / turtle.getEnergyPerMovement()) .. ' moves left')
+```
+
+## setChargeRate {#setChargeRate}
+
+```lua
+local turtle = require('turtle')
+
+turtle.setChargeRate('back', 2000)   -- accept 2000 FE/t from a cable behind
+```
+
+## getChargeRate {#getChargeRate}
+
+```lua
+local turtle = require('turtle')
+
+print(turtle.getChargeRate('back'))
+```
+
+## setDischargeRate {#setDischargeRate}
+
+```lua
+local turtle = require('turtle')
+
+turtle.setDischargeRate('bottom', 500)   -- let the machine below draw 500 FE/t
+```
+
+## getDischargeRate {#getDischargeRate}
+
+```lua
+local turtle = require('turtle')
+
+print(turtle.getDischargeRate('bottom'))
+```
+
+## getMaxChargeRate {#getMaxChargeRate}
+
+```lua
+local turtle = require('turtle')
+
+turtle.setChargeRate('back', turtle.getMaxChargeRate())   -- as fast as the server allows
+```
+
+## getMaxDischargeRate {#getMaxDischargeRate}
+
+```lua
+local turtle = require('turtle')
+
+print('at most ' .. turtle.getMaxDischargeRate() .. ' FE/t out')
+```
+
+## transferEnergy {#transferEnergy}
+
+```lua
+local turtle = require('turtle')
+
+print(turtle.transferEnergy('front', 10000))   -- once, as much as fits
+```
+
+## absorbEnergy {#absorbEnergy}
+
+```lua
+local turtle = require('turtle')
+
+print('got ' .. turtle.absorbEnergy('back', 10000) .. ' FE')
+```
+
+## equipLeft {#equipLeft}
+
+```lua
+local turtle = require('turtle')
+
+turtle.select(1)   -- a diamond pickaxe
+turtle.equipLeft()   -- what was there before lands in slot 1
+```
+
+## equipRight {#equipRight}
+
+```lua
+local turtle = require('turtle')
+
+turtle.select(2)   -- a wireless modem
+turtle.equipRight()
+```
+
+## getEquippedLeft {#getEquippedLeft}
+
+```lua
+local turtle = require('turtle')
+
+local tool = turtle.getEquippedLeft()
+print(tool and tool.displayName or 'nothing on the left')
+```
+
+## getEquippedRight {#getEquippedRight}
+
+```lua
+local turtle = require('turtle')
+
+local right = turtle.getEquippedRight()
+print(right and right.name)   -- e.g. cc_polyglot:wireless_modem_normal
+```
+
+## isMiningTool {#isMiningTool}
+
+```lua
+local turtle = require('turtle')
+
+local side = turtle.isMiningTool('left') and 'left' or 'right'
+for slot = 1, 16 do
+    if turtle.isMiningTool(slot) then print('a spare pickaxe in slot ' .. slot) end
+end
+turtle.dig(side)
+```
+
+## isTool {#isTool}
+
+```lua
+local turtle = require('turtle')
+
+if not turtle.isTool('left') and not turtle.isTool('right') then io.stderr:write('equip a tool first\n') end
+```
+
+## inspect {#inspect}
+
+```lua
+local turtle = require('turtle')
+
+local block = turtle.inspect()
+if block and block.tags and block.tags['minecraft:logs'] then turtle.dig() end
+```
+
+## inspectUp {#inspectUp}
+
+```lua
+local turtle = require('turtle')
+
+local above = turtle.inspectUp()
+print(above and above.name or 'air')
+```
+
+## inspectDown {#inspectDown}
+
+```lua
+local turtle = require('turtle')
+
+local below = turtle.inspectDown()
+if below and below.name == 'minecraft:wheat' and below.state.age == 7 then turtle.digDown() end   -- ripe
+```
+
+## getItemDetail {#getItemDetail}
+
+```lua
+local turtle = require('turtle')
+
+local item = turtle.getItemDetail(1)
+if item then print(item.count .. ' x ' .. item.name) end
+local detailed = turtle.getItemDetail(1, true)   -- also components and the tooltip
+print(detailed and detailed.displayName)
+```
