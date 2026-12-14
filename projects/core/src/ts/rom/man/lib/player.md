@@ -1,0 +1,46 @@
+# player
+
+The player carrying the pocket computer (only on pocket computers): `import player from 'player'`. Only ever the player
+carrying this pocket computer; on a lectern or on the ground every function throws `ERR_POCKET_NO_PLAYER`.
+
+Slots are the player's inventory: 0–8 the hotbar, 9–35 the rest, 36–39 the armour (feet, legs, chest, head) and 40 the
+offhand. The names follow an `inventory` device: `size()`, `list()`, `getItemDetail(slot)`; `getHands()` gives the main
+hand's slot, the offhand's and the pocket computer's.
+
+### What the player looks at
+
+`inspect()` describes the block or entity under the player's crosshair, within their reach, as they see it (other
+players are looked through): `{ kind: 'block', face, distance, block }`, `{ kind: 'entity', distance, entity }`, or
+`null`. There are no coordinates; `distance` is in blocks from the player's eyes. `use()` and an equipped tank's
+`pump` / `pour` act on the same target.
+
+### The player upgrade and the server
+
+Reading the items, the hands and the target works unless the server's `pocket.player_access` is `off` (`EPERM`). The
+rest needs the player upgrade (an armour stand for now) in one of the pocket computer's slots
+(`ERR_NO_PLAYER_UPGRADE`):
+
+- `getState()`: health, food, air, fire, effects, experience level;
+- `listContainer(slot)`, `getContainerItemDetail(slot, inner)`: the contents of a shulker box or backpack in a slot.
+
+Changing things also needs `pocket.player_access` at `full` (`EPERM` under `read_only`):
+
+- `moveItem(from, to, limit?)`, `swapItems(a, b)`, `dropItem(slot, count?)`;
+- `pushToContainer(slot, from, limit?, inner?)`, `pullFromContainer(slot, inner, limit?, to?)`;
+- `use(slot?, { sneak? })`: use an item as the player on what they look at (shear a sheep, milk a cow, place a
+  block). The pocket computer must be in a hand (`ERR_POCKET_NOT_HELD`); the item of `slot` goes into the other hand
+  for the use and comes back. Items used over time (food, potions, bow, shield) throw `ERR_PLAYER_CANNOT_USE`.
+
+Armour slots take one piece of their kind; armour with Curse of Binding stays (`ERR_PLAYER_SLOT`). The pocket computer
+itself is never moved, dropped or used (`EBUSY`).
+
+```ts
+import player from 'player';
+
+// Burning: put on the fire protection chestplate from slot 20.
+if (player.getState().onFire) player.swapItems(20, 38);
+```
+
+## See also
+
+`pocket`, `peripheral`.

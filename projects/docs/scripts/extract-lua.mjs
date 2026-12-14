@@ -133,19 +133,37 @@ function addForm(members, id, form) {
     (members[id] ??= { forms: [] }).forms.push(form);
 }
 
-/** A class's own members and those of the classes it extends (not `IPeripheral`'s `type`). */
-function classMembers(name, members, module, prefix = '', seen = new Set()) {
+/** Whether a class is `IPeripheral` or extends it: its `type` field is the device type, not a member. */
+function isPeripheral(name, seen = new Set()) {
+    if (name === 'IPeripheral') return true;
+    if (seen.has(name)) return false;
+    seen.add(name);
+    return (classes.get(name)?.supers ?? []).some((parent) => isPeripheral(parent, seen));
+}
+
+/** Whether a class is a module's public class (`events.EventEmitter`: declared under a module's name, with `new`). */
+const isPublicClass = (name) => [...modules.keys()].some((id) => name.startsWith(`${id}.`))
+    && (classes.get(name)?.methods ?? []).some((method) => method.name === 'new' && !method.method);
+
+/**
+ * A class's own members and those of the classes it extends (not a device's `type`). Members of another public class
+ * are marked `inherited` (documented there, not again with every subclass), as in the TS model.
+ */
+function classMembers(name, members, module, prefix = '', seen = new Set(), inherited = undefined) {
     const entry = classes.get(name);
     if (entry === undefined || seen.has(name)) return;
     seen.add(name);
+    const mark = (form) => (inherited === undefined ? form : { ...form, inherited });
     for (const method of entry.methods) {
-        addForm(members, prefix + memberId(method.name, prefix), { ...method, module });
+        addForm(members, prefix + memberId(method.name, prefix), mark({ ...method, module }));
     }
     for (const field of entry.fields) {
-        if (field.name === 'type') continue;
-        addForm(members, prefix + field.name, { name: field.name, kind: 'property', module, type: field.type, doc: field.doc || undefined });
+        if (field.name === 'type' && isPeripheral(name)) continue;
+        addForm(members, prefix + field.name, mark({ name: field.name, kind: 'property', module, type: field.type, doc: field.doc || undefined }));
     }
-    for (const parent of entry.supers) classMembers(parent, members, module, prefix, seen);
+    for (const parent of entry.supers) {
+        classMembers(parent, members, module, prefix, seen, inherited ?? (isPublicClass(parent) ? parent : undefined));
+    }
 }
 
 /** The classes that are not data: module tables, device classes and what they extend. */

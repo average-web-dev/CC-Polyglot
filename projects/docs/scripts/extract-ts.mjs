@@ -376,7 +376,12 @@ function objectTypeOf(type) {
 }
 
 /** The module of a type its file does not name (the generated handles and records), if not its first user. */
-const HOMES = { TtyHandle: 'tty', PipeHandle: 'tty', FramebufferHandle: 'tty', TtySize: 'tty', FramebufferSize: 'tty' };
+const HOMES = {
+    TtyHandle: 'tty', PipeHandle: 'tty', FramebufferHandle: 'tty', TtySize: 'tty', FramebufferSize: 'tty',
+    // The item details' parts, which `player` (P5) uses too, stay on the turtle's page.
+    ItemEnergy: 'turtle', ItemHolds: 'turtle', ItemBlock: 'turtle', ItemGroup: 'turtle', ItemEnchantment: 'turtle',
+    ItemPotionEffect: 'turtle', ItemAttribute: 'turtle',
+};
 
 /** The neutral id of an object type: its name, a promise flavour's (`TtyHandlePromises`) that of its base type. */
 const PROMISES_SUFFIX = 'Promises';

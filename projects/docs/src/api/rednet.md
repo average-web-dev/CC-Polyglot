@@ -21,6 +21,9 @@ another dimension or this computer). Messages that arrive before the program's f
 Sending, receiving and looking up wait for the network, so they are in the promise flavour (`rednet/promises`); the
 plain module has the listeners and hosting.
 
+In Lua the waiting flavour is `rednet/async`: `send`, `broadcast`, `receive` and `lookup` wait in the calling task.
+JS and Lua programs exchange the same messages.
+
 ## on {#on}
 
 Calls a function for every message that nobody is waiting to receive; it takes the place of the queue.

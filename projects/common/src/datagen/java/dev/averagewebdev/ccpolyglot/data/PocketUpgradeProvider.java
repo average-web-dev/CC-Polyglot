@@ -7,6 +7,7 @@ package dev.averagewebdev.ccpolyglot.data;
 import dev.averagewebdev.ccpolyglot.api.CCPolyglotAPI;
 import dev.averagewebdev.ccpolyglot.api.pocket.IPocketUpgrade;
 import dev.averagewebdev.ccpolyglot.shared.pocket.peripherals.PocketCharger;
+import dev.averagewebdev.ccpolyglot.shared.pocket.player.PocketPlayerUpgrade;
 import dev.averagewebdev.ccpolyglot.shared.pocket.peripherals.PocketCompass;
 import dev.averagewebdev.ccpolyglot.shared.pocket.peripherals.PocketEquipment;
 import dev.averagewebdev.ccpolyglot.shared.pocket.peripherals.PocketModem;
@@ -32,6 +33,8 @@ class PocketUpgradeProvider {
         upgrades.register(id("recovery_compass"), new PocketCompass(new ItemStack(net.minecraft.world.item.Items.RECOVERY_COMPASS)));
         // TODO(#97): own charger item.
         upgrades.register(id("charger"), new PocketCharger(new ItemStack(net.minecraft.world.item.Items.LIGHTNING_ROD)));
+        // TODO(#97): own player upgrade item.
+        upgrades.register(id("player"), new PocketPlayerUpgrade(new ItemStack(net.minecraft.world.item.Items.ARMOR_STAND)));
 
         var equipment = new ArrayList<ItemLike>();
         equipment.add(Items.TANK.get());

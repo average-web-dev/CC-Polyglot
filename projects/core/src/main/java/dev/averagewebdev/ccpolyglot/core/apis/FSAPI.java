@@ -558,7 +558,9 @@ public class FSAPI implements IComputerAPI {
     }
 
     /** Translate a CC filesystem error ({@code "/path: reason"} or {@code "reason"}) into a Node-style error. */
-    private ScriptException translate(FileSystemException e, String syscall, String path, @Nullable String dest) {
+    static ScriptException translate(
+        FileSystem fs, FileSystemException e, String syscall, String path, @Nullable String dest
+    ) {
         var reason = e.getMessage() != null ? e.getMessage() : ACCESS_DENIED;
         var separator = reason.indexOf(": ");
         if (reason.startsWith("/") && separator > 0) reason = reason.substring(separator + 2);
@@ -568,7 +570,7 @@ public class FSAPI implements IComputerAPI {
             case FILE_EXISTS -> ErrorCode.EEXIST;
             case NOT_A_DIRECTORY -> ErrorCode.ENOTDIR;
             case NOT_A_FILE, CANNOT_WRITE_TO_DIRECTORY, IS_A_DIRECTORY -> ErrorCode.EISDIR;
-            case ACCESS_DENIED -> isReadOnly(path) || (dest != null && isReadOnly(dest)) ? ErrorCode.EROFS : ErrorCode.EACCES;
+            case ACCESS_DENIED -> readOnly(fs, path) || (dest != null && readOnly(fs, dest)) ? ErrorCode.EROFS : ErrorCode.EACCES;
             case OUT_OF_SPACE -> ErrorCode.ENOSPC;
             case "Too many files already open" -> ErrorCode.EMFILE;
             case "Invalid Path", "Can't move a directory inside itself", "Can't copy a directory inside itself" ->
@@ -578,6 +580,14 @@ public class FSAPI implements IComputerAPI {
         return code != null
             ? fsError(code, syscall, path, dest)
             : fsError(ErrorCode.EIO, reason, syscall, path, dest);
+    }
+
+    private static boolean readOnly(FileSystem fs, String path) {
+        try {
+            return fs.isReadOnly(path);
+        } catch (FileSystemException e) {
+            return false;
+        }
     }
 
     // ── Arguments ─────────────────────────────────────────────────────────────
@@ -789,7 +799,7 @@ public class FSAPI implements IComputerAPI {
         try (var ignored = environment.time(Metrics.FS_OPS)) {
             return operation.run(getFileSystem());
         } catch (FileSystemException e) {
-            throw translate(e, syscall, path, dest);
+            throw translate(getFileSystem(), e, syscall, path, dest);
         } catch (IOException e) {
             throw fsError(ErrorCode.EIO, FileSystemException.getMessage(e), syscall, path, dest);
         }

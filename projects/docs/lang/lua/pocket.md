@@ -48,16 +48,6 @@ local facing = pocket.getFacing()   -- needs a compass or a wireless modem
 print(facing.yaw, facing.pitch)
 ```
 
-## inspect {#inspect}
-
-```lua
-local pocket = require('pocket')
-
-local target = pocket.inspect()
-if target and target.kind == 'block' then print(target.block.name, target.face)
-elseif target then print('a ' .. target.entity.name) end
-```
-
 ## registerAction {#registerAction}
 
 ```lua

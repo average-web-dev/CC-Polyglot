@@ -40,7 +40,7 @@ A tank pumps and pours at what the player carrying the pocket computer looks at,
 their hand would: `pump()` takes from a tank, a cauldron or a source block of the world, `pour()` fills a tank or places
 a source block (into the block looked at if it can be waterlogged, else in front of its face). The player does it
 themself, so their protection and game mode apply. The pocket computer must be in their main hand or offhand
-(`ERR_POCKET_NOT_HELD` otherwise). [`pocket.inspect()`](../pocket.md#inspect) tells what they look at.
+(`ERR_POCKET_NOT_HELD` otherwise). [`player.inspect()`](../player.md#inspect) tells what they look at.
 
 ### Energy: a battery
 A pocket computer carrying an energy item is an energy item itself: a charger (another mod's energy cube, a charging

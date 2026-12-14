@@ -4,8 +4,6 @@
 
 package dev.averagewebdev.ccpolyglot.shared.pocket.apis;
 
-import dev.averagewebdev.ccpolyglot.api.detail.BlockReference;
-import dev.averagewebdev.ccpolyglot.api.detail.Detail;
 import dev.averagewebdev.ccpolyglot.api.pocket.IPocketAccess;
 import dev.averagewebdev.ccpolyglot.api.pocket.IPocketUpgrade;
 import dev.averagewebdev.ccpolyglot.api.scripting.IComputerAPI;
@@ -18,10 +16,6 @@ import dev.averagewebdev.ccpolyglot.api.scripting.constraint.OneOf;
 import dev.averagewebdev.ccpolyglot.api.scripting.constraint.Range;
 import dev.averagewebdev.ccpolyglot.api.upgrades.UpgradeData;
 import dev.averagewebdev.ccpolyglot.impl.PocketUpgrades;
-import dev.averagewebdev.ccpolyglot.shared.details.BlockDetails;
-import dev.averagewebdev.ccpolyglot.shared.details.BlockDetails.BlockDetail;
-import dev.averagewebdev.ccpolyglot.shared.details.EntityDetails;
-import dev.averagewebdev.ccpolyglot.shared.details.EntityDetails.EntityDetail;
 import dev.averagewebdev.ccpolyglot.shared.energy.EnergyPool;
 import dev.averagewebdev.ccpolyglot.shared.peripheral.compass.CompassPeripheral;
 import dev.averagewebdev.ccpolyglot.shared.pocket.core.PocketActions;
@@ -37,9 +31,6 @@ import net.minecraft.core.NonNullList;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.phys.BlockHitResult;
-import net.minecraft.world.phys.EntityHitResult;
-import net.minecraft.world.phys.HitResult;
 import org.jspecify.annotations.Nullable;
 
 import java.util.List;
@@ -47,8 +38,8 @@ import java.util.Objects;
 import java.util.Optional;
 
 /**
- * Control the current pocket computer: add or remove its upgrades, find out which way it faces and what its player
- * looks at, and take its action keys.
+ * Control the current pocket computer: add or remove its upgrades, find out which way it faces and take its action
+ * keys. The player carrying it, and what they look at, are the {@code player} module.
  * <p>
  * This module is only available on pocket computers: loading it elsewhere fails. As such, you may use it to determine
  * what kind of computer you are using:
@@ -84,9 +75,6 @@ public class PocketAPI implements IComputerAPI {
     public static final String PROTECTED = "ERR_POCKET_PROTECTED";
     /** A fluid cannot be placed there. */
     public static final String OBSTRUCTED = "ERR_POCKET_OBSTRUCTED";
-
-    private static final String BLOCK = "block";
-    private static final String ENTITY = "entity";
 
     private final IPocketAccess pocket;
 
@@ -204,57 +192,6 @@ public class PocketAPI implements IComputerAPI {
      * @cc-r.interface
      */
     public record PocketFacing(double x, double y, double z, double yaw, double pitch) {
-    }
-
-    /**
-     * What the player carrying the pocket computer looks at: the block or entity under their crosshair, within their
-     * reach, as they see it. Other players are looked through. The pocket computer may be anywhere in the player's
-     * inventory.
-     * <p>
-     * The target has no coordinates: {@code face} is the side of the block looked at, {@code distance} how far it is
-     * from the player's eyes, in blocks (with {@link #getFacing} and a GPS position a program can work out where it is).
-     *
-     * <pre>{@code
-     * const target = pocket.inspect();
-     * if (target?.kind === 'block') console.log(`${target.block!.name}, ${target.face} side`);
-     * else if (target?.kind === 'entity') console.log(`a ${target.entity!.name}`);
-     * else console.log('Nothing in reach');
-     * }</pre>
-     *
-     * @return The target, or {@code null} if nothing is in reach.
-     * @throws ScriptException {@code ERR_POCKET_NO_PLAYER} if no player carries the pocket computer (on a lectern,
-     *                         dropped).
-     */
-    @ScriptFunction(mainThread = true)
-    public final @Nullable PocketTargetDetail inspect() throws ScriptException {
-        var player = PocketTarget.holder(pocket).entity();
-        var eye = player.getEyePosition();
-        return switch (PocketTarget.crosshair(player)) {
-            case BlockHitResult hit when hit.getType() == HitResult.Type.BLOCK -> new PocketTargetDetail(
-                BLOCK, hit.getLocation().distanceTo(eye), hit.getDirection().getSerializedName(),
-                BlockDetails.details(new BlockReference(player.level(), hit.getBlockPos())), null
-            );
-            case EntityHitResult hit -> new PocketTargetDetail(
-                ENTITY, hit.getLocation().distanceTo(eye), null, null, EntityDetails.details(hit.getEntity())
-            );
-            default -> null;
-        };
-    }
-
-    /**
-     * What a pocket computer's player looks at.
-     *
-     * @param kind     {@code "block"} or {@code "entity"}.
-     * @param distance How far the point looked at is from the player's eyes, in blocks.
-     * @param face     The side of the block looked at ({@code "north"}, {@code "up"}, …); only for a block.
-     * @param block    The block's details; only for a block.
-     * @param entity   The entity's details; only for an entity.
-     * @cc-r.interface
-     */
-    public record PocketTargetDetail(
-        @OneOf({ BLOCK, ENTITY }) String kind, double distance, @Nullable String face,
-        @Nullable Detail<BlockDetail> block, @Nullable Detail<EntityDetail> entity
-    ) {
     }
 
     /**

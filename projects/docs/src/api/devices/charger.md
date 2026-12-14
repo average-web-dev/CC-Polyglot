@@ -17,7 +17,7 @@ battery) equipped in the pocket computer's other slot, as a [`pocket_equipment`]
 `ERR_NO_ENERGY` without one.
 
 Slots are the player's inventory: 0–8 the hotbar, 9–35 the rest, 36–39 the armour (feet to head) and 40 the offhand
-(from 1 in Lua). Only the player carrying the pocket computer counts (`ERR_POCKET_NO_PLAYER` when none does), and only
+(from 1 in Lua), as in the [`player`](../player.md) module. Only the player carrying the pocket computer counts (`ERR_POCKET_NO_PLAYER` when none does), and only
 while the server's `pocket.player_access` is not `off` (`EPERM` otherwise). The pocket computer itself is never
 charged from itself.
 

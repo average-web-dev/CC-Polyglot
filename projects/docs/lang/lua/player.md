@@ -1,0 +1,127 @@
+<!--
+SPDX-FileCopyrightText: 2026 average-web-dev
+
+SPDX-License-Identifier: MPL-2.0
+-->
+
+# player
+
+## size {#size}
+
+```lua
+local player = require('player')
+
+print(player.size() .. ' slots')
+```
+
+## list {#list}
+
+```lua
+local player = require('player')
+
+for slot, item in pairs(player.list()) do print(slot, item.count, item.name) end
+```
+
+## getItemDetail {#getItemDetail}
+
+```lua
+local player = require('player')
+
+local tool = player.getItemDetail(player.getHands().main)
+if tool and tool.durability and tool.durability < 0.1 then print('Your tool is nearly broken') end
+```
+
+## getHands {#getHands}
+
+```lua
+local player = require('player')
+
+local hands = player.getHands()
+print(hands.main, hands.off, hands.pocket)   -- slots count from 1: the offhand is 41
+```
+
+## inspect {#inspect}
+
+```lua
+local player = require('player')
+
+local target = player.inspect()
+if target and target.kind == 'block' then print(target.block.name, target.face)
+elseif target then print('a ' .. target.entity.name) end
+```
+
+## getState {#getState}
+
+```lua
+local player = require('player')
+
+local state = player.getState()   -- needs the player upgrade
+if state.onFire then print('burning!') end
+```
+
+## listContainer {#listContainer}
+
+```lua
+local player = require('player')
+
+for slot, item in pairs(player.listContainer(10) or {}) do print(slot, item.count, item.name) end
+```
+
+## getContainerItemDetail {#getContainerItemDetail}
+
+```lua
+local player = require('player')
+
+local item = player.getContainerItemDetail(10, 1)
+print(item and item.displayName or 'empty')
+```
+
+## moveItem {#moveItem}
+
+```lua
+local player = require('player')
+
+player.moveItem(10, 1)   -- slot 10 into the hotbar's first slot
+```
+
+## swapItems {#swapItems}
+
+```lua
+local player = require('player')
+
+if player.getState().onFire then player.swapItems(21, 39) end   -- 39 is the chest slot
+```
+
+## dropItem {#dropItem}
+
+```lua
+local player = require('player')
+
+print(('threw %d items'):format(player.dropItem(36, 16)))
+```
+
+## pushToContainer {#pushToContainer}
+
+```lua
+local player = require('player')
+
+player.pushToContainer(10, 2)   -- slot 2 into the backpack in slot 10
+```
+
+## pullFromContainer {#pullFromContainer}
+
+```lua
+local player = require('player')
+
+player.pullFromContainer(10, 1, 16, 2)
+```
+
+## use {#use}
+
+```lua
+local player = require('player')
+
+local target = player.inspect()
+if target and target.entity and target.entity.name == 'minecraft:sheep' then player.use(6) end
+player.use(3, { sneak = true })
+```

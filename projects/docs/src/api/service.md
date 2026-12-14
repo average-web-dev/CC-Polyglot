@@ -22,6 +22,10 @@ The manager runs in the operating system's root process; this module and the `sy
 The module comes in a blocking and a promise flavour (`service/promises`); the root process itself uses the promise
 flavour. A unit is inactive, starting, running, stopping, restarting or failed.
 
+In Lua the waiting calls block the process; `service/async` has `start`, `stop`, `restart` and `reload` for a task.
+A Lua service's `stop` listeners run one after another and may wait (in the signal's task) before it ends. Lua's
+module is a client like JavaScript's: the manager stays in the root process, so the root process cannot use it.
+
 ## register {#register}
 
 Writes a unit to `/etc/services/<name>.json`, enabled at boot unless it says otherwise, and gives its name.

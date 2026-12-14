@@ -180,7 +180,7 @@ throws(() => path.join('a', 1 as never), 'ERR_INVALID_ARG_TYPE');
 // ── The wrappers ───────────────────────────────────────────────────────────────────────────────────────────────────
 
 // Hardware modules only exist with their hardware.
-for (const name of ['turtle', 'turtle/promises', 'pocket', 'commands', 'node:turtle']) {
+for (const name of ['turtle', 'turtle/promises', 'pocket', 'player', 'player/promises', 'commands', 'node:turtle']) {
     matches(throws(() => require(name)).message, new RegExp('MODULE_NOT_FOUND: ' + name), name);
 }
 
