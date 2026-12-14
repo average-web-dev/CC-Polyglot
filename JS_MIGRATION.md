@@ -1359,6 +1359,10 @@ CC: Tweaked code: an OS / program of its own, run as `craftos` or booted (20.8),
     mapped to closing a task.
   - [x] L6b: `base64` (lbase64 / basexx), `hex`, `iconv` (lua-iconv: UTF-8, ISO-8859-1, windows-1252, a streaming
     converter) over `internal/codec`; `atob` / `btoa` / `TextDecoder` / `TextEncoder` mapped. Test `encoding.lua`.
+  - [x] L6c: the WHATWG URL parser in Java (`core/url/WhatwgUrl`, native `internal/url`, types `internal_url.d.ts`);
+    JS's `URL` keeps the native's parts and sets through `href`, `URLSearchParams` stays JS over the native form
+    functions; Lua's `url` after `socket.url` (`parse`, `build`, `absolute`, `escape`, `unescape`, `parseQuery`,
+    `buildQuery`). Tests `WhatwgUrlTest`, `url.lua`, `url.ts`.
 - [ ] **L7, after L6 (the coordinator's decision, 2026-12-14):** L1–L5 in Lua's form, after the review
   `p20-lua-form-review.md` of the coordinating session. First the error style of Q1 in `fs`, `storage`, `dns`,
   `child_process`; then the small items (callbacks out, `events` trimmed, `arg`, `dns`, `rednet`, `path`, `util`, the
