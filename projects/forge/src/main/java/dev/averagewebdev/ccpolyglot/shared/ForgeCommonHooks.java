@@ -6,7 +6,10 @@ package dev.averagewebdev.ccpolyglot.shared;
 
 import dev.averagewebdev.ccpolyglot.api.CCPolyglotAPI;
 import dev.averagewebdev.ccpolyglot.shared.command.CommandCCPolyglot;
+import dev.averagewebdev.ccpolyglot.shared.pocket.player.PlayerEventHooks;
+import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.level.chunk.LevelChunk;
 import net.neoforged.bus.api.EventPriority;
@@ -15,7 +18,9 @@ import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.AddReloadListenerEvent;
 import net.neoforged.neoforge.event.RegisterCommandsEvent;
 import net.neoforged.neoforge.event.entity.EntityJoinLevelEvent;
+import net.neoforged.neoforge.event.entity.living.LivingDamageEvent;
 import net.neoforged.neoforge.event.entity.living.LivingDropsEvent;
+import net.neoforged.neoforge.event.entity.player.AttackEntityEvent;
 import net.neoforged.neoforge.event.entity.player.ItemTooltipEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
 import net.neoforged.neoforge.event.level.ChunkEvent;
@@ -25,6 +30,8 @@ import net.neoforged.neoforge.event.server.ServerStartedEvent;
 import net.neoforged.neoforge.event.server.ServerStartingEvent;
 import net.neoforged.neoforge.event.server.ServerStoppedEvent;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
+
+import java.util.Objects;
 
 /**
  * Forge-specific dispatch for {@link CommonHooks}.
@@ -85,6 +92,42 @@ public class ForgeCommonHooks {
 
         event.setCanceled(true);
         event.setCancellationResult(result);
+    }
+
+    // The player events (#104 P6): first, so they see every click, and they never cancel. The events also fire on the
+    // client, where the player is no ServerPlayer.
+
+    @SubscribeEvent(priority = EventPriority.HIGHEST)
+    public static void onPlayerUseBlock(PlayerInteractEvent.RightClickBlock event) {
+        if (event.getEntity() instanceof ServerPlayer player) PlayerEventHooks.onUseBlock(player, event.getHand(), event.getHitVec());
+    }
+
+    @SubscribeEvent(priority = EventPriority.HIGHEST)
+    public static void onPlayerUseEntity(PlayerInteractEvent.EntityInteract event) {
+        if (event.getEntity() instanceof ServerPlayer player) PlayerEventHooks.onUseEntity(player, event.getHand(), event.getTarget());
+    }
+
+    @SubscribeEvent(priority = EventPriority.HIGHEST)
+    public static void onPlayerUseItem(PlayerInteractEvent.RightClickItem event) {
+        if (event.getEntity() instanceof ServerPlayer player) PlayerEventHooks.onUseItem(player, event.getHand());
+    }
+
+    @SubscribeEvent(priority = EventPriority.HIGHEST)
+    public static void onPlayerAttackBlock(PlayerInteractEvent.LeftClickBlock event) {
+        if (event.getAction() != PlayerInteractEvent.LeftClickBlock.Action.START) return;
+        if (event.getEntity() instanceof ServerPlayer player) {
+            PlayerEventHooks.onAttackBlock(player, event.getPos(), Objects.requireNonNullElse(event.getFace(), Direction.UP));
+        }
+    }
+
+    @SubscribeEvent(priority = EventPriority.HIGHEST)
+    public static void onPlayerAttackEntity(AttackEntityEvent event) {
+        if (event.getEntity() instanceof ServerPlayer player) PlayerEventHooks.onAttackEntity(player, event.getTarget());
+    }
+
+    @SubscribeEvent
+    public static void onPlayerDamage(LivingDamageEvent.Post event) {
+        PlayerEventHooks.onDamage(event.getEntity(), event.getSource(), event.getNewDamage());
     }
 
     @SubscribeEvent

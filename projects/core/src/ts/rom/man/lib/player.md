@@ -10,9 +10,9 @@ hand's slot, the offhand's and the pocket computer's.
 ### What the player looks at
 
 `inspect()` describes the block or entity under the player's crosshair, within their reach, as they see it (other
-players are looked through): `{ kind: 'block', face, distance, block }`, `{ kind: 'entity', distance, entity }`, or
-`null`. There are no coordinates; `distance` is in blocks from the player's eyes. `use()` and an equipped tank's
-`pump` / `pour` act on the same target.
+players are looked through): `{ kind: 'block', face, distance, vector, block }`, `{ kind: 'entity', distance, vector,
+entity }`, or `null`. There are no coordinates; `distance` is in blocks from the player's eyes, `vector` the way there.
+`use()` and an equipped tank's `pump` / `pour` act on the same target.
 
 ### The player upgrade and the server
 
@@ -39,6 +39,24 @@ import player from 'player';
 
 // Burning: put on the fire protection chestplate from slot 20.
 if (player.getState().onFire) player.swapItems(20, 38);
+```
+
+### Events
+
+With the player upgrade (and `pocket.player_access` not `off`) the pocket computer hears its player:
+
+- `player_use` (hand, slot, item, sneaking, target): a right click; the target is `null` for the air;
+- `player_attack` (slot, item, sneaking, target): a left click; `null` for the air;
+- `player_inventory` (slots): items changed, at most once per tick;
+- `player_damage` (amount, source, attacker, health), `player_burning` (burning);
+- `player_effect` (name, change, amplifier, duration): `added`, `removed` or `changed`.
+
+A click gives one event; what the program does with `use()` gives none.
+
+```ts
+import system from 'system';
+
+system.on('player_inventory', (slots) => console.log(`changed: ${slots.join(', ')}`));
 ```
 
 ## See also

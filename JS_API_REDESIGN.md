@@ -645,6 +645,18 @@ only switches the gated functions on.
 | `getState`, `listContainer(slot)`, `getContainerItemDetail(slot, inner)` | + the player upgrade (`ERR_NO_PLAYER_UPGRADE`) | `PlayerState` (health, food, air, fire, effects, level); the items of a container item in a slot |
 | `moveItem(from, to, limit?)`, `swapItems(a, b)`, `dropItem(slot, count?)`, `pushToContainer(slot, from, limit?, inner?)`, `pullFromContainer(slot, inner, limit?, to?)`, `use(slot?, { sneak? })` | + `full` (`EPERM` under `read_only`) | counts / `boolean` (D9 outcomes); `ERR_PLAYER_SLOT` (armour, Curse of Binding), `EBUSY` (the pocket computer itself), `use`: `ERR_POCKET_NOT_HELD`, `ERR_PLAYER_CANNOT_USE` (items used over time), `ERR_POCKET_PROTECTED` |
 
+`PlayerTarget` has `vector`, the way from the eyes to the point looked at (P6). Events (P6), with the upgrade and the
+switch not `off`, to every pocket computer the player carries with the upgrade:
+
+| Event | Arguments | From |
+|---|---|---|
+| `player_use` | `hand` (`main` / `off`), `slot`, `item \| null`, `sneaking`, `target \| null` | the loaders' click hooks; one per hand and tick; none during `player.use` |
+| `player_attack` | `slot`, `item \| null`, `sneaking`, `target \| null` | hooks; the air from the client (`PlayerAttackAirServerMessage`, checked: alive, no spectator, empty crosshair) |
+| `player_inventory` | `slots` | a per-tick diff (`PlayerWatcher`), coalesced |
+| `player_damage` | `amount`, `source` (damage type), `attacker` (entity type \| null), `health` | hooks |
+| `player_burning` | `burning` | per-tick diff |
+| `player_effect` | `name`, `change` (`added` / `removed` / `changed`), `amplifier`, `duration` | per-tick diff |
+
 ### Generic storages: `inventory`, `fluid_storage`, `energy_storage` (#81)
 
 On NeoForge and Fabric alike (Fabric through the Transfer API and Tech Reborn Energy); fluids in mB, energy in FE /

@@ -12,6 +12,7 @@ import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.*;
 import net.neoforged.neoforge.client.event.sound.PlayStreamingSourceEvent;
+import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
 import net.neoforged.neoforge.event.level.LevelEvent;
 
 /**
@@ -25,6 +26,11 @@ public final class ForgeClientHooks {
     @SubscribeEvent
     public static void onTick(ClientTickEvent.Pre event) {
         ClientHooks.onTick();
+    }
+
+    @SubscribeEvent
+    public static void onEmptyLeftClick(PlayerInteractEvent.LeftClickEmpty event) {
+        ClientHooks.onEmptyLeftClick();
     }
 
     @SubscribeEvent

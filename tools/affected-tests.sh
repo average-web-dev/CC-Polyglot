@@ -7,6 +7,7 @@
 #
 #   tools/affected-tests.sh [<base>]        # files changed since <base> (default: origin/master), committed or not
 #   tools/affected-tests.sh --run [<base>]  # and run them through tools/gradle-agent.sh (--exclusive with gametests)
+#   tools/affected-tests.sh --run --rerun [<base>]  # the same, but run every test task again even if up to date
 #
 # The mapping is coarse on purpose: a path it does not know runs everything, and anything that can change what a
 # computer or turtle does in the game (Java of core, core-api, common, the loaders, the ROM's device programs, the
@@ -15,10 +16,15 @@
 set -euo pipefail
 
 run=0
-if [[ ${1:-} == --run ]]; then
-    run=1
+rerun=0
+while [[ ${1:-} == --* ]]; do
+    case $1 in
+        --run) run=1 ;;
+        --rerun) rerun=1 ;;
+        *) echo "Unknown option $1" >&2; exit 2 ;;
+    esac
     shift
-fi
+done
 base=${1:-origin/master}
 
 mapfile -t files < <({
@@ -86,6 +92,20 @@ if ((!run)); then
     exit 0
 fi
 
+# Gradle's --rerun is an option of the task named before it, so the aggregate runGametest becomes the loaders' tasks.
+args=()
+for task in "${list[@]}"; do
+    if ((rerun)); then
+        if [[ $task == runGametest ]]; then
+            args+=(:fabric:runGametest --rerun :forge:runGametest --rerun)
+        else
+            args+=("$task" --rerun)
+        fi
+    else
+        args+=("$task")
+    fi
+done
+
 exclusive=()
 ((gametest)) && exclusive=(--exclusive)
-exec "$(dirname "$0")/gradle-agent.sh" "${exclusive[@]}" "${list[@]}" --continue
+exec "$(dirname "$0")/gradle-agent.sh" "${exclusive[@]}" "${args[@]}" --continue

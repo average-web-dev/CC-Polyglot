@@ -150,6 +150,7 @@ public class CCPolyglot {
             CommonHooks.onChunkTicketLevelChanged(level, chunk.getPos().toLong(), ChunkLevel.byStatus(oldStatus), ChunkLevel.byStatus(newStatus)));
 
         PlayerBlockBreakEvents.BEFORE.register(FabricCommonHooks::onBlockDestroy);
+        FabricCommonHooks.registerPlayerEvents();
         UseBlockCallback.EVENT.register(CommonHooks::onUseBlock);
 
         ItemGroupEvents.MODIFY_ENTRIES_ALL.register((tab, entries) -> CommonHooks.onBuildCreativeTab(
