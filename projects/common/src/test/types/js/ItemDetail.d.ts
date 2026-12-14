@@ -23,6 +23,8 @@ interface ItemDetail {
      * energy_storage device.
      */
     holds?: ItemHolds;
+    /** The block the item places, if it places one. */
+    block?: ItemBlock;
     /** Every tag id the item has. */
     tags: Set<string>;
     /** The creative tabs the item appears on. */
