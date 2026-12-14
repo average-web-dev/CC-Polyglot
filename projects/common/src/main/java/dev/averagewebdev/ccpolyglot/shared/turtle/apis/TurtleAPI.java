@@ -926,34 +926,36 @@ public class TurtleAPI implements IComputerAPI {
     }
 
     /**
-     * Get the server-configured maximum charge rate (FE/t). A per-side {@link #setChargeRate charge rate} above
-     * this is capped to it, so this is the fastest a turtle can actually be charged.
+     * Get this turtle's maximum charge rate (FE/t), from the server config for its kind (normal or advanced). A
+     * per-side {@link #setChargeRate charge rate} above this is capped to it, so this is the fastest it can actually
+     * be charged.
      *
      * @return The maximum charge rate in FE/t.
      * @see #setChargeRate(ComputerSide, int)
      */
     @ScriptFunction
     public final int getMaxChargeRate() {
-        return Config.turtleMaxChargeRate;
+        return turtle.getMaxChargeRate();
     }
 
     /**
-     * Get the server-configured maximum discharge rate (FE/t). A per-side {@link #setDischargeRate discharge rate}
-     * above this is capped to it, so this is the fastest a turtle can actually be discharged.
+     * Get this turtle's maximum discharge rate (FE/t), from the server config for its kind (normal or advanced). A
+     * per-side {@link #setDischargeRate discharge rate} above this is capped to it, so this is the fastest it can
+     * actually be discharged.
      *
      * @return The maximum discharge rate in FE/t.
      * @see #setDischargeRate(ComputerSide, int)
      */
     @ScriptFunction
     public final int getMaxDischargeRate() {
-        return Config.turtleMaxDischargeRate;
+        return turtle.getMaxDischargeRate();
     }
 
     /**
      * Push energy out of this turtle into the energy store of the block on the given side.
      * <p>
      * This is a one-shot transfer: it moves at most {@code amount} FE, further capped by the turtle's stored energy
-     * and the server's {@link #getMaxDischargeRate() maximum discharge rate}, and by however much the neighbour
+     * and the turtle's {@link #getMaxDischargeRate() maximum discharge rate}, and by however much the neighbour
      * accepts. Every FE delivered is taken from the turtle's energy.
      * <p>
      * The per-side {@link #setDischargeRate discharge rate} is <em>not</em> applied: it only governs energy which
@@ -967,7 +969,7 @@ public class TurtleAPI implements IComputerAPI {
      */
     @ScriptFunction(mainThread = true)
     public final int transferEnergy(ComputerSide side, int amount) {
-        var available = Math.min(Math.min(amount, Config.turtleMaxDischargeRate), turtle.getEnergyLevel());
+        var available = Math.min(Math.min(amount, turtle.getMaxDischargeRate()), turtle.getEnergyLevel());
         if (available <= 0) return 0;
         var handle = neighbourEnergy(side);
         if (handle == null) return 0;
@@ -983,7 +985,7 @@ public class TurtleAPI implements IComputerAPI {
      * Pull energy from the energy store of the block on the given side into this turtle.
      * <p>
      * This is a one-shot transfer: it moves at most {@code amount} FE, further capped by the turtle's free capacity
-     * and the server's {@link #getMaxChargeRate() maximum charge rate}, and by however much the neighbour supplies.
+     * and the turtle's {@link #getMaxChargeRate() maximum charge rate}, and by however much the neighbour supplies.
      * <p>
      * The per-side {@link #setChargeRate charge rate} is <em>not</em> applied: it only governs energy which adjacent
      * blocks push into that side.
@@ -996,7 +998,7 @@ public class TurtleAPI implements IComputerAPI {
      */
     @ScriptFunction(mainThread = true)
     public final int absorbEnergy(ComputerSide side, int amount) {
-        var space = Math.min(Math.min(amount, Config.turtleMaxChargeRate), turtle.getEnergyCapacity() - turtle.getEnergyLevel());
+        var space = Math.min(Math.min(amount, turtle.getMaxChargeRate()), turtle.getEnergyCapacity() - turtle.getEnergyLevel());
         if (space <= 0) return 0;
         var handle = neighbourEnergy(side);
         if (handle == null) return 0;

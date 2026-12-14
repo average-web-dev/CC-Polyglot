@@ -5,6 +5,8 @@
     "minecraft:lava_bucket",
     "minecraft:milk_bucket",
     "minecraft:powder_snow_bucket",
+    "cc_polyglot:turtle_normal",
+    "cc_polyglot:turtle_advanced",
     {"id": "#c:buckets", "required": false}
   ]
 }

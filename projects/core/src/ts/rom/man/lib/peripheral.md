@@ -116,8 +116,9 @@ Other mods' fluid pipes and tanks see the tank item as a fluid container.
 
 - `getEnergy()`, `getEnergyCapacity()`, `getEnergyLimits()`;
 - `pushEnergyToTurtle(limit?)` charges the turtle from the item, `pullEnergyFromTurtle(limit?)` charges the item from
-  the turtle's energy. Both return the energy moved, `0` when the turtle needs no energy. `refuel --battery` charges
-  the turtle from every equipped battery.
+  the turtle's energy. Both return the energy moved, `0` when the turtle needs no energy, and move at most the
+  turtle's `getMaxChargeRate()` / `getMaxDischargeRate()` in one call. `refuel --battery` charges the turtle from every
+  equipped battery.
 
 Nothing is charged on its own: energy moves only when a program asks.
 

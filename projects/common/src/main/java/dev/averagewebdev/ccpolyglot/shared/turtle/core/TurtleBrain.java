@@ -30,6 +30,7 @@ import dev.averagewebdev.ccpolyglot.shared.computer.core.ServerComputer;
 import dev.averagewebdev.ccpolyglot.shared.config.Config;
 import dev.averagewebdev.ccpolyglot.shared.container.InventoryDelegate;
 import dev.averagewebdev.ccpolyglot.shared.platform.PlatformHelper;
+import dev.averagewebdev.ccpolyglot.shared.turtle.TurtleEnergyLimits;
 import dev.averagewebdev.ccpolyglot.shared.turtle.TurtleOverlay;
 import dev.averagewebdev.ccpolyglot.shared.turtle.blocks.TurtleBlockEntity;
 import dev.averagewebdev.ccpolyglot.shared.turtle.upgrades.GenericTurtleTool;
@@ -423,6 +424,16 @@ public class TurtleBrain implements TurtleAccessInternal {
     }
 
     @Override
+    public int getMaxChargeRate() {
+        return TurtleEnergyLimits.maxChargeRate(getFamily());
+    }
+
+    @Override
+    public int getMaxDischargeRate() {
+        return TurtleEnergyLimits.maxDischargeRate(getFamily());
+    }
+
+    @Override
     public boolean consumeEnergy(int fuel) {
         if (getLevel().isClientSide) throw new UnsupportedOperationException("Cannot consume fuel on the client");
 
@@ -469,7 +480,7 @@ public class TurtleBrain implements TurtleAccessInternal {
         var facing = getDirection();
         var pos = getPosition();
         for (var side : ComputerSide.values()) {
-            var rate = Math.min(dischargeRate[side.ordinal()], Config.turtleMaxDischargeRate);
+            var rate = Math.min(dischargeRate[side.ordinal()], getMaxDischargeRate());
             var available = Math.min(rate, getEnergyLevel());
             if (available <= 0) continue;
             var dir = DirectionUtil.toWorld(facing, side);

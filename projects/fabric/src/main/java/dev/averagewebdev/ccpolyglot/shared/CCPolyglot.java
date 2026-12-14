@@ -27,8 +27,10 @@ import dev.averagewebdev.ccpolyglot.shared.platform.FabricTankStorage;
 import dev.averagewebdev.ccpolyglot.shared.recipe.function.RecipeFunction;
 import dev.averagewebdev.ccpolyglot.shared.turtle.TurtleEnergyStorage;
 import dev.averagewebdev.ccpolyglot.shared.turtle.TurtleFluidStorage;
+import dev.averagewebdev.ccpolyglot.shared.turtle.TurtleItemEnergy;
 import dev.averagewebdev.ccpolyglot.shared.turtle.TurtleOverlay;
 import dev.averagewebdev.ccpolyglot.shared.turtle.core.TurtleAccessInternal;
+import dev.averagewebdev.ccpolyglot.shared.turtle.items.TurtleItem;
 import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerChunkEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
@@ -105,6 +107,11 @@ public class CCPolyglot {
             );
         }
 
+        // Only a single turtle: the energy of a stack would be split between its items.
+        EnergyStorage.ITEM.registerForItems(
+            (stack, context) -> context.getAmount() == 1 && stack.getItem() instanceof TurtleItem turtle ? new TurtleItemEnergy(context, turtle) : null,
+            ModRegistry.Items.TURTLE_NORMAL.get(), ModRegistry.Items.TURTLE_ADVANCED.get()
+        );
         FluidStorage.ITEM.registerForItems((stack, context) -> new FabricTankStorage(context), ModRegistry.Items.TANK.get());
         FluidStorage.ITEM.registerForItems((stack, context) -> new FabricMultiTankStorage(context), ModRegistry.Items.MULTI_TANK.get());
         FluidStorage.SIDED.registerForBlockEntity((tank, side) -> tank.fluidStorage(FabricTankBlockStorage::new), ModRegistry.BlockEntities.TANK.get());

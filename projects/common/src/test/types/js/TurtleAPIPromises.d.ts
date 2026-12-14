@@ -92,9 +92,9 @@ interface TurtleAPIPromises {
     setDischargeRate(side: ComputerSide, rate: number): Promise<void>;
     /** Get how much Forge Energy (FE/t) this turtle emits to the given side. */
     getDischargeRate(side: ComputerSide): Promise<number>;
-    /** Get the server-configured maximum charge rate (FE/t). */
+    /** Get this turtle's maximum charge rate (FE/t), from the server config for its kind (normal or advanced). */
     getMaxChargeRate(): Promise<number>;
-    /** Get the server-configured maximum discharge rate (FE/t). */
+    /** Get this turtle's maximum discharge rate (FE/t), from the server config for its kind (normal or advanced). */
     getMaxDischargeRate(): Promise<number>;
     /** Push energy out of this turtle into the energy store of the block on the given side. */
     transferEnergy(side: ComputerSide, amount: number): Promise<number>;

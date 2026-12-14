@@ -147,9 +147,11 @@ class TagProvider {
             .add(Items.GLASS_BOTTLE)
             .addTag(ItemTags.BOATS);
 
-        // A bucket is a fluid container, but a turtle places and fills buckets with turtle.place().
+        // A bucket is a fluid container, but a turtle places and fills buckets with turtle.place(). A turtle holds
+        // energy as an item (to be charged in a charger), but is not a battery for another turtle.
         tags.tag(CCPolyglotTags.Items.TURTLE_EQUIPMENT_EXCLUDED)
             .add(Items.BUCKET, Items.WATER_BUCKET, Items.LAVA_BUCKET, Items.MILK_BUCKET, Items.POWDER_SNOW_BUCKET)
+            .add(ModRegistry.Items.TURTLE_NORMAL.get(), ModRegistry.Items.TURTLE_ADVANCED.get())
             .addOptionalTag(ResourceLocation.fromNamespaceAndPath("c", "buckets"));
 
         // Items in c:tools a turtle cannot wield (it neither aims nor blocks): ranged weapons, fishing rods and shields.

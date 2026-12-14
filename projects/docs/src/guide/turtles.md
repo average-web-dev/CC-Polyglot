@@ -23,7 +23,9 @@ tooltip. `refuel` burns a fuel item from the selected slot (as a furnace does), 
 there, which it equips for a moment and puts back. `refuel all` fills the turtle up from everything it has: fuel
 items, batteries and other energy items in the inventory, equipped batteries and lava from equipped tanks (energy
 tools are left alone). `refuel --battery` and `refuel --tank` take from one source only. Energy blocks of other mods can charge a
-turtle too, and `turtle.absorbEnergy` pulls energy from the block next to it.
+turtle too, and `turtle.absorbEnergy` pulls energy from the block next to it. A turtle is also an energy item: a
+charger of another mod (a Mekanism energy cube, say) charges or empties it in its slot, and it keeps that energy when
+it is placed.
 
 An equipped tank is reachable from outside: pipes and pumps fill it through the turtle's sides, and a bucket fills or
 empties it with a right click on the turtle. Which side may fill or drain a tank, and how fast, its device decides
@@ -31,8 +33,9 @@ empties it with a right click on the turtle. Which side may fill or drain a tank
 
 By default a turtle holds 400,000 FE and an advanced turtle 2,000,000 FE, and a move costs 20 FE: 20,000 and 100,000
 moves on a full charge. Burning fuel is the emergency generator for the road: a coal gives 8,000 FE (400 moves), a
-third of what a generator of another mod makes of it, so charging from an energy network pays off. Turtles take and
-give at most 1,000 FE a tick, so an empty turtle is full after 20 seconds, an advanced one after 100. These are only
+third of what a generator of another mod makes of it, so charging from an energy network pays off. A turtle takes
+and gives at most 2,000 FE a tick, an advanced one 10,000, so either is full after about 10 seconds; that holds placed,
+as an item and for an equipped battery's `pushEnergyToTurtle` / `pullEnergyFromTurtle`. These are only
 defaults: a server can change every one of them, and how fast a new turtle charges and discharges on each side, in
 the `turtle` section of `cc_polyglot-server.toml`. With `need_fuel = false` only moving is free: a turtle still
 stores energy and uses it for everything else, such as charging its tools.

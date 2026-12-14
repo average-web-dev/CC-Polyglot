@@ -326,11 +326,11 @@ How much energy per tick the turtle gives out on a side.
 
 ## getMaxChargeRate {#getMaxChargeRate}
 
-The server's maximum charge rate, in FE per tick (1,000 by default, server option `max_charge_rate`): the fastest a turtle can be charged.
+This turtle's maximum charge rate, in FE per tick, from the server's options per kind of turtle (`normal_max_charge_rate`, 2,000 by default; `advanced_max_charge_rate`, 10,000): the fastest it can be charged, about 10 seconds from empty to full. It also caps each `absorbEnergy` call, an equipped item's `pushEnergyToTurtle` and the turtle as an item in a charger.
 
 ## getMaxDischargeRate {#getMaxDischargeRate}
 
-The server's maximum discharge rate, in FE per tick (1,000 by default, server option `max_discharge_rate`).
+This turtle's maximum discharge rate, in FE per tick, from the server's options per kind of turtle (`normal_max_discharge_rate`, 2,000 by default; `advanced_max_discharge_rate`, 10,000). It also caps each `transferEnergy` call, an equipped item's `pullEnergyFromTurtle` and the turtle as an item.
 
 ## transferEnergy {#transferEnergy}
 

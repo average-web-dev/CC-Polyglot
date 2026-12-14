@@ -33,6 +33,7 @@ import dev.averagewebdev.ccpolyglot.shared.peripheral.modem.wired.CableBlock
 import dev.averagewebdev.ccpolyglot.shared.peripheral.modem.wired.CableModemVariant
 import dev.averagewebdev.ccpolyglot.shared.peripheral.monitor.MonitorBlock
 import dev.averagewebdev.ccpolyglot.shared.peripheral.monitor.MonitorEdgeState
+import dev.averagewebdev.ccpolyglot.shared.platform.EnergyHandle
 import dev.averagewebdev.ccpolyglot.shared.platform.PlatformHelper
 import dev.averagewebdev.ccpolyglot.shared.platform.FluidContainer
 import dev.averagewebdev.ccpolyglot.shared.turtle.TurtleOverlay
@@ -1634,6 +1635,53 @@ class Turtle_Test {
     }
 
     /**
+     * An equipped battery's `pushEnergyToTurtle` / `pullEnergyFromTurtle` move at most the turtle's charge and
+     * discharge rate in one call, and `refuel --battery` calls them until the battery is empty
+     * (`turtle_test.equipment_energy_rate.ts`).
+     */
+    @GameTest(timeoutTicks = Timeouts.COMPUTER_TIMEOUT)
+    fun Equipment_energy_rate(helper: GameTestHelper) = helper.sequence {
+        thenComputerOk()
+        thenExecute { assertEquals(9000, helper.turtleAt(BlockPos(2, 2, 2)).energyLevel) }
+    }
+
+    /**
+     * A turtle as an item holds energy: a charger (here a test battery) charges and empties it at the placed
+     * turtle's rates, per kind of turtle; a stack of turtles holds none, as its energy would be split.
+     */
+    @GameTest(template = Structures.DEFAULT, batch = "turtle_item_energy")
+    fun Item_energy(helper: GameTestHelper) = helper.sequence {
+        thenExecute {
+            helper.overrideConfig(Config::turtleMaxChargeRate, 300)
+            helper.overrideConfig(Config::turtleMaxDischargeRate, 200)
+            helper.overrideConfig(Config::advancedTurtleMaxChargeRate, 700)
+        }
+        thenExecute {
+            val battery = StackReference(ItemStack(BuiltInRegistries.ITEM.get(ResourceLocation.fromNamespaceAndPath("cctest", "battery"))))
+            val cell = PlatformHelper.get().getEnergyStorage(battery)!!
+            assertEquals(10_000, cell.receiveEnergy(10_000, false), "Fill the battery")
+
+            val normal = StackReference(ItemStack(ModRegistry.Items.TURTLE_NORMAL.get()))
+            val energy = PlatformHelper.get().getEnergyStorage(normal)!!
+            assertEquals(300, EnergyHandle.move(cell, energy, Int.MAX_VALUE), "Charged at a normal turtle's rate")
+            assertEquals(300, normal.stack.get(ModRegistry.DataComponents.FUEL.get()))
+            assertEquals(200, EnergyHandle.move(energy, cell, Int.MAX_VALUE), "Emptied at its discharge rate")
+            assertEquals(100, normal.stack.get(ModRegistry.DataComponents.FUEL.get()))
+
+            val advanced = StackReference(ItemStack(ModRegistry.Items.TURTLE_ADVANCED.get()))
+            val advancedEnergy = PlatformHelper.get().getEnergyStorage(advanced)!!
+            assertEquals(700, EnergyHandle.move(cell, advancedEnergy, Int.MAX_VALUE), "Charged at an advanced turtle's rate")
+
+            val stack = StackReference(ItemStack(ModRegistry.Items.TURTLE_NORMAL.get(), 2))
+            assertNull(PlatformHelper.get().getEnergyStorage(stack), "A stack of turtles holds no energy")
+            assertTrue(
+                normal.stack.`is`(CCPolyglotTags.Items.TURTLE_EQUIPMENT_EXCLUDED),
+                "A turtle is no battery for another turtle",
+            )
+        }
+    }
+
+    /**
      * A turtle item shows the energy it holds (its `fuel` component) in its tooltip, out of its kind's capacity.
      */
     @GameTest(template = "default")
@@ -2558,6 +2606,14 @@ private suspend fun ScriptTaskContext.transferEnergy(side: ComputerSide, amount:
 /** Call the main-thread `turtle.absorbEnergy` function. */
 private suspend fun ScriptTaskContext.absorbEnergy(side: ComputerSide, amount: Int): Any? =
     context.executeMainThreadTask { turtle.absorbEnergy(side, amount) }.awaitValue()
+
+/** A reference to a stack for [PlatformHelper]'s item lookups, which writes the changes back. */
+private class StackReference(var stack: ItemStack) : PlatformHelper.ItemReference {
+    override fun get() = stack
+    override fun set(stack: ItemStack) {
+        this.stack = stack
+    }
+}
 
 /** The turtle under test in the energy tests. */
 /** The turtle of the tool tests, at the centre of the structure, and the block in front of it. */
