@@ -42,6 +42,7 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.component.DyedItemColor;
+import net.minecraft.world.item.component.ItemContainerContents;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
@@ -96,7 +97,10 @@ public class TurtleBlockEntity extends AbstractComputerBlockEntity implements Ba
     protected void unload() {
         // A command running over several ticks (a dig, an item in use) ends with the turtle, without a result.
         if (!getLevel().isClientSide) brain.abortActive();
-        if (!hasMoved()) super.unload();
+        if (!hasMoved()) {
+            if (!getLevel().isClientSide) brain.getUpgradeSlots().unload();
+            super.unload();
+        }
     }
 
     @Override
@@ -169,6 +173,7 @@ public class TurtleBlockEntity extends AbstractComputerBlockEntity implements Ba
 
         brain.setOwnEnergy(component.getOrDefault(ModRegistry.DataComponents.FUEL.get(), 0));
         brain.getBurner().load(component.getOrDefault(ModRegistry.DataComponents.TURTLE_BURNER.get(), BurnerContents.EMPTY));
+        brain.getUpgradeSlots().load(component.getOrDefault(ModRegistry.DataComponents.TURTLE_UPGRADES.get(), ItemContainerContents.EMPTY));
         brain.setOverlay(component.get(ModRegistry.DataComponents.OVERLAY.get()));
         brain.setUpgrade(TurtleSide.LEFT, component.get(ModRegistry.DataComponents.LEFT_TURTLE_UPGRADE.get()));
         brain.setUpgrade(TurtleSide.RIGHT, component.get(ModRegistry.DataComponents.RIGHT_TURTLE_UPGRADE.get()));
@@ -183,6 +188,8 @@ public class TurtleBlockEntity extends AbstractComputerBlockEntity implements Ba
         builder.set(ModRegistry.DataComponents.FUEL.get(), brain.getOwnEnergy());
         var burner = brain.getBurner().contents();
         builder.set(ModRegistry.DataComponents.TURTLE_BURNER.get(), burner.isEmpty() ? null : burner);
+        var upgrades = brain.getUpgradeSlots().contents();
+        builder.set(ModRegistry.DataComponents.TURTLE_UPGRADES.get(), upgrades.equals(ItemContainerContents.EMPTY) ? null : upgrades);
         builder.set(ModRegistry.DataComponents.LEFT_TURTLE_UPGRADE.get(), withPersistedData(brain.getUpgradeWithData(TurtleSide.LEFT)));
         builder.set(ModRegistry.DataComponents.RIGHT_TURTLE_UPGRADE.get(), withPersistedData(brain.getUpgradeWithData(TurtleSide.RIGHT)));
     }
@@ -198,6 +205,7 @@ public class TurtleBlockEntity extends AbstractComputerBlockEntity implements Ba
         tag.remove(TurtleBrain.NBT_COLOUR);
         tag.remove(TurtleBrain.NBT_FUEL);
         tag.remove(TurtleBrain.NBT_BURNER);
+        tag.remove(TurtleBrain.NBT_UPGRADE_SLOTS);
         tag.remove(TurtleBrain.NBT_OVERLAY);
         tag.remove(TurtleBrain.NBT_LEFT_UPGRADE);
         tag.remove(TurtleBrain.NBT_RIGHT_UPGRADE);

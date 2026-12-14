@@ -141,3 +141,12 @@ path = [
     "projects/types-package/src/package/**",
     "projects/types-package/src/test/example/tsconfig.json",
 ]
+
+[[annotations]]
+# Test data of the gametest mod written for CC: Polyglot (JSON has no comments).
+SPDX-FileCopyrightText = "2026 average-web-dev"
+SPDX-License-Identifier = "CC0-1.0"
+path = [
+    "projects/common/src/testMod/resources/data/cctest/cc_polyglot/upgrade/**",
+    "projects/common/src/testMod/resources/data/cctest/tags/**",
+]

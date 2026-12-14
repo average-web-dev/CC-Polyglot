@@ -35,6 +35,7 @@ import dev.averagewebdev.ccpolyglot.shared.platform.PlatformHelper;
 import dev.averagewebdev.ccpolyglot.shared.turtle.TurtleOverlay;
 import dev.averagewebdev.ccpolyglot.shared.turtle.blocks.TurtleBlockEntity;
 import dev.averagewebdev.ccpolyglot.shared.turtle.upgrades.GenericTurtleTool;
+import dev.averagewebdev.ccpolyglot.shared.upgrade.CarrierAttributeValues;
 import dev.averagewebdev.ccpolyglot.shared.util.BlockEntityHelpers;
 import dev.averagewebdev.ccpolyglot.shared.util.DirectionUtil;
 import dev.averagewebdev.ccpolyglot.shared.util.Holiday;
@@ -52,6 +53,7 @@ import net.minecraft.world.Container;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.MoverType;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.component.ItemContainerContents;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.material.PushReaction;
@@ -81,6 +83,7 @@ public class TurtleBrain implements TurtleAccessInternal {
 
     private static final String NBT_SLOT = "Slot";
     public static final String NBT_BURNER = "Burner";
+    public static final String NBT_UPGRADE_SLOTS = "Upgrades";
     private static final String NBT_BURNER_FEEDER = "BurnerFeeder";
 
     private static final int ANIM_DURATION = 8;
@@ -103,6 +106,7 @@ public class TurtleBrain implements TurtleAccessInternal {
     private int selectedSlot = 0;
     private final TurtleBurner burner = new TurtleBurner(this, () -> owner.onTileEntityChange(), this::queueEvent);
     private final TurtleEnergy energy = new TurtleEnergy(this);
+    private final TurtleUpgradeSlots upgradeSlots = new TurtleUpgradeSlots(this);
     // Battery items written by the energy's tick reach clients at most this often (#133), other changes at once.
     private static final int BATTERY_SYNC_INTERVAL = 20;
     private boolean quietUpgradeChange;
@@ -162,6 +166,21 @@ public class TurtleBrain implements TurtleAccessInternal {
         if (computer != null) computer.queueEvent(event);
     }
 
+    @Override
+    public TurtleUpgradeSlots getUpgradeSlots() {
+        return upgradeSlots;
+    }
+
+    @Override
+    public CarrierAttributeValues getAttributes() {
+        return upgradeSlots.attributes();
+    }
+
+    /** An upgrade slot changed: save the turtle. */
+    void upgradeSlotsChanged() {
+        owner.setChanged();
+    }
+
     public void setupComputer(ServerComputer computer) {
         for (var side : TurtleSide.values()) {
             computer.setPeripheral(toDirection(side), getPeripheral(side));
@@ -189,6 +208,7 @@ public class TurtleBrain implements TurtleAccessInternal {
             pushEnergy(world);
 
             burner.tick();
+            upgradeSlots.tick();
         }
 
         // Advance animation
@@ -243,6 +263,8 @@ public class TurtleBrain implements TurtleAccessInternal {
         selectedSlot = nbt.getInt(NBT_SLOT);
         var burnerContents = NBTUtil.decodeFrom(BurnerContents.CODEC, registries, nbt, NBT_BURNER);
         burner.load(burnerContents == null ? BurnerContents.EMPTY : burnerContents);
+        var upgradeContents = NBTUtil.decodeFrom(ItemContainerContents.CODEC, registries, nbt, NBT_UPGRADE_SLOTS);
+        upgradeSlots.load(upgradeContents == null ? ItemContainerContents.EMPTY : upgradeContents);
         if (nbt.contains(NBT_BURNER_FEEDER, Tag.TAG_STRING)) {
             var feeder = nbt.getString(NBT_BURNER_FEEDER).equals("left") ? TurtleSide.LEFT : TurtleSide.RIGHT;
             burner.restoreFeed(feeder);
@@ -267,6 +289,8 @@ public class TurtleBrain implements TurtleAccessInternal {
         nbt.putInt(NBT_SLOT, selectedSlot);
         var burnerContents = burner.contents();
         if (!burnerContents.isEmpty()) NBTUtil.encodeTo(BurnerContents.CODEC, registries, nbt, NBT_BURNER, burnerContents);
+        var upgradeContents = upgradeSlots.contents();
+        if (!upgradeContents.equals(ItemContainerContents.EMPTY)) NBTUtil.encodeTo(ItemContainerContents.CODEC, registries, nbt, NBT_UPGRADE_SLOTS, upgradeContents);
         var feeder = burner.getFeeder();
         if (feeder != null) nbt.putString(NBT_BURNER_FEEDER, feeder == TurtleSide.LEFT ? "left" : "right");
 

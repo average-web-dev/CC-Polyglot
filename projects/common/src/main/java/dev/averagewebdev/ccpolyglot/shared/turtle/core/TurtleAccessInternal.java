@@ -9,6 +9,7 @@ import dev.averagewebdev.ccpolyglot.api.turtle.TurtleSide;
 import dev.averagewebdev.ccpolyglot.core.computer.ComputerSide;
 import dev.averagewebdev.ccpolyglot.shared.computer.core.ComputerFamily;
 import dev.averagewebdev.ccpolyglot.shared.turtle.burner.TurtleBurner;
+import dev.averagewebdev.ccpolyglot.shared.upgrade.CarrierAttributeValues;
 import net.minecraft.world.item.ItemStack;
 
 /**
@@ -70,6 +71,20 @@ public interface TurtleAccessInternal extends ITurtleAccess {
      * @return The turtle's energy.
      */
     TurtleEnergy getEnergy();
+
+    /**
+     * The turtle's upgrade slots (#97).
+     *
+     * @return Its slots.
+     */
+    TurtleUpgradeSlots getUpgradeSlots();
+
+    /**
+     * The turtle's attribute values, with its upgrades (#97).
+     *
+     * @return Its values.
+     */
+    CarrierAttributeValues getAttributes();
 
     /**
      * Get the maximum Forge Energy a turtle-relative {@code side} will accept per tick (passive charging).

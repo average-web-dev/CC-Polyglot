@@ -136,6 +136,7 @@ import net.minecraft.world.flag.FeatureFlags;
 import net.minecraft.world.inventory.MenuType;
 import net.minecraft.world.item.*;
 import net.minecraft.world.item.component.DyedItemColor;
+import net.minecraft.world.item.component.ItemContainerContents;
 import net.minecraft.world.item.crafting.CustomRecipe;
 import net.minecraft.world.item.crafting.Recipe;
 import net.minecraft.world.item.crafting.RecipeSerializer;
@@ -404,6 +405,13 @@ public final class ModRegistry {
          */
         public static final RegistryEntry<DataComponentType<BurnerContents>> TURTLE_BURNER = register("turtle_burner", b -> b
             .persistent(BurnerContents.CODEC).networkSynchronized(BurnerContents.STREAM_CODEC)
+        );
+
+        /**
+         * The items in a turtle's upgrade slots (#97).
+         */
+        public static final RegistryEntry<DataComponentType<ItemContainerContents>> TURTLE_UPGRADES = register("turtle_upgrades", b -> b
+            .persistent(ItemContainerContents.CODEC).networkSynchronized(ItemContainerContents.STREAM_CODEC)
         );
 
         /**

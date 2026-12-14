@@ -5,6 +5,7 @@
 package dev.averagewebdev.ccpolyglot.gametest.core;
 
 import dev.averagewebdev.ccpolyglot.export.Exporter;
+import dev.averagewebdev.ccpolyglot.shared.upgrade.UpgradeHook;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.IEventBus;
@@ -35,6 +36,11 @@ public class TestMod {
     private static final DeferredRegister.Items ITEMS = DeferredRegister.createItems("cctest");
     private static final DeferredRegister.Blocks BLOCKS = DeferredRegister.createBlocks("cctest");
     private static final DeferredRegister<BlockEntityType<?>> BLOCK_ENTITIES = DeferredRegister.create(Registries.BLOCK_ENTITY_TYPE, "cctest");
+    private static final DeferredRegister<UpgradeHook> UPGRADE_HOOKS = DeferredRegister.create(UpgradeHook.REGISTRY, "cctest");
+
+    static {
+        UPGRADE_HOOKS.register(TestUpgradeHook.ID, TestUpgradeHook::new);
+    }
 
     private static final DeferredBlock<StorageTestBlock> STORAGE_TEST = BLOCKS.registerBlock("storage_test", StorageTestBlock::new, BlockBehaviour.Properties.of());
     private static final DeferredHolder<BlockEntityType<?>, BlockEntityType<StorageTestBlockEntity>> STORAGE_TEST_ENTITY = BLOCK_ENTITIES.register(
@@ -70,6 +76,7 @@ public class TestMod {
         ITEMS.register(modBus);
         BLOCKS.register(modBus);
         BLOCK_ENTITIES.register(modBus);
+        UPGRADE_HOOKS.register(modBus);
         modBus.addListener((RegisterCapabilitiesEvent e) -> {
             StorageTestCapabilities.register(e, STORAGE_TEST_ENTITY.get());
             e.registerItem(Capabilities.EnergyStorage.ITEM, (stack, context) -> new BatteryEnergy(stack), BATTERY.get(), ENERGY_CELL.get(), ENERGY_DRILL.get());
