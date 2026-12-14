@@ -40,7 +40,7 @@ The TTYs of the virtual consoles, in order.
 
 ## getConsole {#getConsole}
 
-The TTY of a virtual console, counted from 0.
+The TTY of a virtual console, counted from 0 (from 1 in Lua).
 
 ## getConsoleCount {#getConsoleCount}
 
@@ -48,7 +48,7 @@ The number of virtual consoles.
 
 ## getVisible {#getVisible}
 
-The console that is shown, counted from 0.
+The console that is shown, counted from 0 (from 1 in Lua).
 
 ## show {#show}
 

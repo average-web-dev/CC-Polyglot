@@ -142,6 +142,12 @@ class StdioLuaLibraryTest {
         run("child_process.lua");
     }
 
+    /** The twin of the redstone part of StdioLibraryTest (bundled cables), with rs and the screen's consoles. */
+    @Test
+    void redstone() {
+        run("redstone.lua");
+    }
+
     /** The twin of the peripheral part of StdioLibraryTest, with a device whose slots count from 1 in Lua. */
     @Test
     void peripheral() {

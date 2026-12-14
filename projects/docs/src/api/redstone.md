@@ -14,7 +14,8 @@ SPDX-License-Identifier: MPL-2.0
 The computer's redstone signals on its six sides (also as `rs`): plain signals, which are on or off, analogue
 strengths from 0 to 15, and bundled cables, whose 16 channels are named by [dye](./color.md#Dye). A change of an input
 is announced on the `system` bus as `redstone`. The module comes in a blocking and a promise flavour
-(`redstone/promises`).
+(`redstone/promises`; Lua has the blocking one only, as the calls return at once). A dye is Minecraft's id (white 0 …
+black 15) in every language: in Lua the channels are a table keyed by those numbers (`{ [14] = true }`), not a list.
 
 ## getSides {#getSides}
 

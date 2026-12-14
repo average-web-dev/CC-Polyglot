@@ -1252,7 +1252,11 @@ CC: Tweaked code: an OS / program of its own, run as `craftos` or booted (20.8),
     data shape of `peripheral` for Lua too (`extract-lua.mjs`). A twin of `stdio/peripheral.ts`
     (`src/test/lua/stdio/peripheral.lua`, run with the OS's device registry in the root process, a device with slots,
     and a JS child counting them from 0).
-  - [ ] **L4b, `redstone`, `rs`, `screen`.**
+  - [x] **L4b, `redstone`, `rs`, `screen`:** wrappers of the natives. Bundled channels are tables keyed by dye id
+    (0–15, Minecraft's ids, not positions: no `@Index`); `redstone.lua` sends their keys as strings, as JS's object
+    keys, so that a table keyed 1..n does not reach the native as a list, and gives them back as numbers. `rs` is
+    `redstone`. Consoles count from 1 (`screen`'s `@Index`). A twin of `stdio/redstone.ts` with `rs` and the
+    consoles (`src/test/lua/stdio/redstone.lua`).
   - [ ] **L4c, `pocket`, `commands`** (+ `commands/async`; Lua gametests).
   - [ ] **L4d, `turtle`:** after #118 (the turtle API changes there).
   - Positions in a string get `@Index` with the module that has them in Lua (`snbt`'s error position, `util`;
