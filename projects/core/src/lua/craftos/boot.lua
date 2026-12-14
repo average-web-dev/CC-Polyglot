@@ -532,6 +532,8 @@ end
 -- ── The globals CC's bios expects, then the bios ──────────────────────────────────
 
 local globals = _G
+-- The process's streams, which io.write and print write to, are made before their globals go.
+local _ = process.stdout, process.stderr
 globals.fs, globals.term, globals.redstone, globals.rs, globals.peripheral = fs, term, redstone, redstone, peripheral
 globals._HOST = system.getHost()
 -- Our runtime's helpers that CC has no counterpart of.

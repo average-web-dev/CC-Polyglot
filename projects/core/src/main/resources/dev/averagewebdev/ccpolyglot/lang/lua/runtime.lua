@@ -766,17 +766,6 @@ local function exitNow(code)
     host.exitNow(finalCode or code or exitCode())
 end
 
-local function stream(fd)
-    return {
-        fd = fd,
-        isTTY = false,
-        write = function(_, chunk)
-            write(fd, tostring(chunk))
-            return true
-        end,
-    }
-end
-
 local argv = {}
 for i, value in ipairs(info.argv) do argv[i] = value end
 local env = {}
@@ -823,8 +812,6 @@ process = {
     env = env,
     platform = "computercraft",
     exitCode = nil,
-    stdout = stream(1),
-    stderr = stream(2),
     cwd = function() return info.cwd end,
     --- Change the working directory; raises ENOENT / ENOTDIR as Node does.
     chdir = function(directory)
@@ -904,6 +891,8 @@ _G.process = process
 
 local internalProcess = {
     exit = function(code) exitNow(code) end,
+    --- Write to the process's stdout (1) or stderr (2) as it is, whatever they are (internal/stream's file output).
+    write = function(fd, text) write(fd == 2 and 2 or 1, tostring(text)) end,
     --- The names of the computer's native modules.
     natives = function() return host.natives() end,
 }
@@ -1019,7 +1008,7 @@ end
 
 --- Write the arguments to standard output, separated by tabs, with a newline.
 function print(...)
-    write(1, joined("\t", ...) .. "\n")
+    process.stdout:write(joined("\t", ...) .. "\n")
 end
 
 local function writer(fd)
@@ -1030,7 +1019,7 @@ local function writer(fd)
             if kind ~= "string" and kind ~= "number" then
                 error("bad argument #" .. i .. " to 'write' (string expected, got " .. kind .. ")", 2)
             end
-            write(fd, tostring(value))
+            process[fd == 2 and "stderr" or "stdout"]:write(tostring(value))
         end
     end
 end
@@ -1045,9 +1034,107 @@ local function file(fd)
     return handle
 end
 
+-- ── Input: io.read, io.lines ────────────────────────────────────────────────────
+
+-- What standard input delivered and no read took yet: a read takes chunks (a line in cooked mode, what a pipe
+-- buffered) until its format is satisfied.
+local pending, inputEnded = "", false
+
+local function fill()
+    if inputEnded then return false end
+    local chunk = process.stdin:readSync()
+    if chunk == nil then
+        inputEnded = true
+        return false
+    end
+    pending = pending .. chunk
+    return true
+end
+
+local function take(count)
+    local taken = pending:sub(1, count)
+    pending = pending:sub(count + 1)
+    return taken
+end
+
+local function readLine(keepNewline)
+    while true do
+        local newline = pending:find("\n", 1, true)
+        if newline ~= nil then
+            local line = take(newline)
+            return keepNewline and line or line:sub(1, -2)
+        end
+        if not fill() then
+            if pending == "" then return nil end
+            return take(#pending)
+        end
+    end
+end
+
+local function readNumber()
+    while true do
+        pending = pending:gsub("^%s+", "")
+        if pending ~= "" or not fill() then break end
+    end
+    local numeral = pending:match("^[%+%-]?[%w%.]+") or pending:match("^[%+%-]?") or ""
+    take(#numeral)
+    return tonumber(numeral)
+end
+
+local function readFormat(format, i)
+    if type(format) == "number" then
+        while #pending < format and fill() do end
+        if format > 0 and pending == "" then return nil end
+        return take(math.floor(format))
+    end
+    if type(format) ~= "string" then
+        error("bad argument #" .. i .. " to 'read' (invalid format)", 3)
+    end
+    local kind = format:gsub("^%*", ""):sub(1, 1)
+    if kind == "l" then return readLine(false) end
+    if kind == "L" then return readLine(true) end
+    if kind == "n" then return readNumber() end
+    if kind == "a" then
+        while fill() do end
+        return take(#pending)
+    end
+    error("bad argument #" .. i .. " to 'read' (invalid format)", 3)
+end
+
+--- Read standard input in the formats ("l" a line, "L" with its newline, "n" a number, "a" all, a count of
+--- characters; "l" by default); nil for the first one that finds nothing, and none after it. Blocks the process.
+local function read(...)
+    local count = select("#", ...)
+    if count == 0 then return readLine(false) end
+    local results = {}
+    for i = 1, count do
+        local value = readFormat((select(i, ...)), i)
+        results[i] = value
+        if value == nil then return unpack(results, 1, i) end
+    end
+    return unpack(results, 1, count)
+end
+
+local function lines(...)
+    local formats = pack(...)
+    return function() return read(unpack(formats, 1, formats.n)) end
+end
+
 io = {
     --- Write strings and numbers to standard output.
     write = writer(1),
+    read = read,
+    --- An iterator over standard input: each call reads in the formats ("l" by default).
+    lines = function(filename, ...)
+        if filename ~= nil then
+            error("bad argument #1 to 'lines' (io.lines reads standard input; use fs for files)", 2)
+        end
+        return lines(...)
+    end,
+    stdin = {
+        read = function(_, ...) return read(...) end,
+        lines = function(_, ...) return lines(...) end,
+    },
     stdout = file(1),
     stderr = file(2),
 }
@@ -1184,6 +1271,16 @@ requireTable = setmetatable({
     end,
 })
 require = requireTable
+
+-- The standard streams are made on first use (internal/stream): a program that never touches them pays nothing.
+setmetatable(process, {
+    __index = function(_, key)
+        if key ~= "stdin" and key ~= "stdout" and key ~= "stderr" then return nil end
+        local stream = requireTable("internal/stream").stdio(key)
+        rawset(process, key, stream)
+        return stream
+    end,
+})
 
 -- ── Entry points of the loop (LuaGuest) ─────────────────────────────────────────────────
 

@@ -20,6 +20,42 @@ Makes a vector from x, y and z. A vector can also be made from anything with x, 
 as the vector between two points. The zero vector and the six directions (up, down, north, south, east, west) are at
 hand.
 
+## ZERO {#Vector.ZERO}
+
+The zero vector: no displacement.
+
+## UP {#Vector.UP}
+
+One block up (+y).
+
+## DOWN {#Vector.DOWN}
+
+One block down (-y).
+
+## NORTH {#Vector.NORTH}
+
+One block north (-z).
+
+## SOUTH {#Vector.SOUTH}
+
+One block south (+z).
+
+## EAST {#Vector.EAST}
+
+One block east (+x).
+
+## WEST {#Vector.WEST}
+
+One block west (-x).
+
+## from {#Vector.from}
+
+A vector from anything with x, y and z, or a list of three numbers; a vector is returned as it is.
+
+## between {#Vector.between}
+
+The vector from one point to another: the first point moved by it is the second.
+
 ## add {#Vector.add}
 
 The sum of two vectors.

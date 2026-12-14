@@ -92,7 +92,8 @@ device types (`devices/<type>.md`).
 `scripts/extract-ts.mjs` (`:docs:extractApi`) reads the `@cc-polyglot/types` package with the TypeScript compiler,
 the same types an editor sees. It groups the forms of one operation under one member: `fs.readFileSync`, the
 callback form `fs.readFile` and `fs/promises.readFile` are all `readFile`. The id of a form is its `@docId` JSDoc tag
-if it has one, else its name without `Sync`. It follows the members' parameter and return types, and the properties
+if it has one, else its name without `Sync`. A class's static members, what its constructor interface declares
+besides `new` (`TTY.from`, `Vector.UP`), are members of the class like its methods. It follows the members' parameter and return types, and the properties
 of what it finds, to the object types of the package that are no class and no module value. One with fields only
 (and methods that only answer a question about it) is a data shape; any other (`ChildProcess`, `TtyHandle`,
 `StoredValue`) is described like a class: a section for the type, one per member (`{#ChildProcess.kill}`), and a page

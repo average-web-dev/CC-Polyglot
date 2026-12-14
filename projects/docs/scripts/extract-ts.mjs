@@ -9,7 +9,8 @@
 //
 // A module's forms of one operation share a member id: `readFileSync`, the callback `readFile` and
 // `fs/promises.readFile` are all `readFile`. The id is a member's `@docId` tag, else its name without `Sync`.
-// Members of a class are `<Class>.<member>`. The data shapes a member takes or returns (`FsStats`, `ReadFileOptions`)
+// Members of a class are `<Class>.<member>`, its static members (what its constructor interface declares besides
+// `new`: `TTY.from`, `Vector.UP`) too. The data shapes a member takes or returns (`FsStats`, `ReadFileOptions`)
 // are members of kind `shape` with their fields, other object types (`ChildProcess`) members of kind `object` with
 // members like a class's, on the module that declares them.
 
@@ -175,7 +176,16 @@ const roots = [];
 const classInstances = [];
 let currentModule;
 
-function classMembers(classId, constructs, members) {
+function classMembers(classId, constructs, members, constructor) {
+    // The static members a constructor interface declares besides its construct signature (`TTY.from`); not what a
+    // class inherits from its base's statics.
+    for (const prop of constructor?.getProperties() ?? []) {
+        if (prop.getName() === 'prototype' || prop.getName().startsWith('__')) continue;
+        if (!(prop.getDeclarations() ?? []).some((d) => ts.isInterfaceDeclaration(d.parent))) continue;
+        const { form, type } = describe(prop, node, { form: 'static' });
+        if (form.kind === 'function') roots.push({ type, module: currentModule });
+        addForm(members, `${classId}.${prop.getName()}`, form);
+    }
     const instance = constructs[0].getReturnType();
     const own = new Set((instance.getSymbol()?.getDeclarations() ?? [])
         .map((d) => ('name' in d && d.name !== undefined ? d.name.getText() : undefined)));
@@ -211,7 +221,7 @@ for (const [name, symbol] of [...byName].sort(([a], [b]) => a.localeCompare(b)))
             addForm(members, id, form);
             if (form.kind === 'function' || form.kind === 'class') roots.push({ type, module: name });
             if (form.kind === 'class' && flavour === undefined) {
-                classMembers(id, constructs, members);
+                classMembers(id, constructs, members, type);
                 const instance = constructs[0].getReturnType().getSymbol();
                 if (instance !== undefined && !known.has(instance)) known.set(instance, `${name}.${id}`);
                 classInstances.push(constructs[0].getReturnType());

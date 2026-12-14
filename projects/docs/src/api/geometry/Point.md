@@ -20,6 +20,14 @@ way and how far.
 Makes a point from x, y and z. A point can also be made from anything with x, y and z or a list of three numbers; the
 origin (0, 0, 0) is at hand, and two points can be compared.
 
+## ORIGIN {#Point.ORIGIN}
+
+The point (0, 0, 0).
+
+## from {#Point.from}
+
+A point from anything with x, y and z, or a list of three numbers; a point is returned as it is.
+
 ## add {#Point.add}
 
 The point moved by a vector.

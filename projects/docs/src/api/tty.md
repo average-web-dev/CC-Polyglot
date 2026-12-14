@@ -83,8 +83,8 @@ the program turned them on (`CSI.mouse`); they are in cells, or in pixels when i
 - `button` (string, optional): the button pressed, released or dragged with: `left`, `middle` or `right`; none for a
   scroll, a move and a release the terminal does not name.
 - `direction` (number): for a scroll, -1 up and 1 down; otherwise 0.
-- `x` (number): the column, counted from 0; with `pixels`, the pixel column (6 pixels per cell).
-- `y` (number): the row, counted from 0; with `pixels`, the pixel row (9 pixels per cell).
+- `x` (number): the column, counted from 0 (from 1 in Lua); with `pixels`, the pixel column (6 pixels per cell).
+- `y` (number): the row, counted from 0 (from 1 in Lua); with `pixels`, the pixel row (9 pixels per cell).
 - `pixels` (boolean): whether `x` and `y` are pixels.
 - `ctrlKey` (boolean): whether Ctrl was held.
 - `shiftKey` (boolean): whether Shift was held.

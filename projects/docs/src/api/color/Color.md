@@ -20,6 +20,11 @@ Makes a colour from its red, green, blue and opacity. A colour can also be made 
 `#rgb`, `#rgba`), from a number `0xRRGGBB` (opaque), from anything with the channels, or from a list of them; two
 colours can be compared.
 
+## from {#Color.from}
+
+A colour from a hex string (`#rrggbb`, `#rrggbbaa`, `#rgb`, `#rgba`), a `0xRRGGBB` number (opaque), a table or object
+with r, g, b and an optional a, or a list of them; a colour is returned as it is.
+
 ## a {#Color.a}
 
 The opacity: 0 transparent to 1 opaque.

@@ -15,6 +15,25 @@ const home = new Point(120, 64, -38);
 console.log(`home is at ${home}`);
 ```
 
+## Point.ORIGIN {#Point.ORIGIN}
+
+```ts
+import { Point } from 'geometry';
+
+const here = new Point(3, 4, 0);
+console.log(here.distance(Point.ORIGIN));   // 5
+```
+
+## Point.from {#Point.from}
+
+```ts
+import { Point } from 'geometry';
+
+const spawn = Point.from({ x: 0, y: 64, z: 0 });
+const target = Point.from([10, 70, -5]);
+console.log(spawn.manhattan(target));
+```
+
 ## Point.x {#Point.x}
 
 ```ts
@@ -170,6 +189,81 @@ import { Vector } from 'geometry';
 
 const step = new Vector(1, 0, 0);
 console.log(step.toString());
+```
+
+## Vector.ZERO {#Vector.ZERO}
+
+```ts
+import { Vector } from 'geometry';
+
+let velocity = Vector.ZERO;   // standing still
+```
+
+## Vector.UP {#Vector.UP}
+
+```ts
+import { Point, Vector } from 'geometry';
+
+const above = new Point(10, 64, -3).add(Vector.UP);
+```
+
+## Vector.DOWN {#Vector.DOWN}
+
+```ts
+import { Point, Vector } from 'geometry';
+
+const below = new Point(10, 64, -3).add(Vector.DOWN);
+```
+
+## Vector.NORTH {#Vector.NORTH}
+
+```ts
+import { Point, Vector } from 'geometry';
+
+const ahead = new Point(0, 64, 0).relative(Vector.NORTH, 5);   // five blocks north
+```
+
+## Vector.SOUTH {#Vector.SOUTH}
+
+```ts
+import { Point, Vector } from 'geometry';
+
+const back = new Point(0, 64, 0).relative(Vector.SOUTH, 2);
+```
+
+## Vector.EAST {#Vector.EAST}
+
+```ts
+import { Point, Vector } from 'geometry';
+
+const right = new Point(0, 64, 0).add(Vector.EAST.mul(3));
+```
+
+## Vector.WEST {#Vector.WEST}
+
+```ts
+import { Vector } from 'geometry';
+
+console.log(Vector.WEST.negate().equals(Vector.EAST));   // true
+```
+
+## Vector.from {#Vector.from}
+
+```ts
+import { Vector } from 'geometry';
+
+const step = Vector.from([1, 0, -1]);
+console.log(step.length());
+```
+
+## Vector.between {#Vector.between}
+
+```ts
+import { Point, Vector } from 'geometry';
+
+const home = new Point(0, 64, 0);
+const mine = new Point(12, 40, -7);
+console.log(Vector.between(home, mine).manhattanLength(), 'blocks to walk');
 ```
 
 ## Vector.x {#Vector.x}

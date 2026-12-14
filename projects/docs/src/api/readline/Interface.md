@@ -43,7 +43,7 @@ The line being typed, as far as it is.
 
 ## cursor {#Interface.cursor}
 
-The position of the cursor in the line being typed.
+The position of the cursor in the line being typed, counted from 0 (from 1 in Lua).
 
 ## history {#Interface.history}
 
@@ -55,7 +55,7 @@ How many lines the history keeps (0: none).
 
 ## historyIndex {#Interface.historyIndex}
 
-Which line of the history is shown while browsing it (-1: the line being typed).
+Which line of the history is shown while browsing it, counted from 0 (from 1 in Lua); -1 (0 in Lua) for the line being typed.
 
 ## removeHistoryDuplicates {#Interface.removeHistoryDuplicates}
 

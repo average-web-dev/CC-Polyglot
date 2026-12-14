@@ -79,6 +79,25 @@ class StdioLuaTest {
                 print("call " .. tostring(failed) .. " " .. data)
                 """)
             .addFile("lib/mod.lua", "return { name = 'mod' }")
+            .addFile("sum.lua", """
+                local first = io.read("n")
+                local rest = io.read("l")
+                print("first " .. first .. " rest [" .. rest .. "]")
+                local total = 0
+                for line in io.lines() do total = total + tonumber(line) end
+                print("total " .. total .. " eof " .. tostring(io.read("a")) .. " " .. tostring(io.read()))
+                print("tty " .. tostring(process.stdin.isTTY) .. " " .. tostring(process.stdout.isTTY))
+                """)
+            .addFile("ask.lua", """
+                io.write("name? ")
+                local name = io.stdin:read()
+                print("hello " .. name)
+                process.stdin:setRawMode(true)
+                process.stdin:on("keydown", function(key)
+                    print("key " .. key.code .. " columns " .. process.stdout.columns)
+                    process.exit(0)
+                end)
+                """)
             .addFile("spin.lua", """
                 print("spinning")
                 while true do pcall(function() while true do end end) end
@@ -151,6 +170,25 @@ class StdioLuaTest {
             h.waitForText("call nil some data");
             h.waitForText("exit listener 0");
             h.waitForText("status 0");
+            waitForPrompt(h);
+        }
+    }
+
+    @Test
+    void lua_programs_read_standard_input() {
+        try (var h = TerminalHarness.boot(files(), 51, 30)) {
+            waitForPrompt(h);
+            h.enter("echo -e '12 apples\\n3\\n4' | /sum.lua | cat");
+            h.waitForText("first 12 rest [ apples]");
+            h.waitForText("total 7 eof  nil");
+            h.waitForText("tty false false");
+            waitForPrompt(h);
+            h.enter("/ask.lua");
+            h.waitForText("name?");
+            h.enter("Ada");
+            h.waitForText("hello Ada");
+            h.type("x");
+            h.waitForText("key KeyX columns 51");
             waitForPrompt(h);
         }
     }

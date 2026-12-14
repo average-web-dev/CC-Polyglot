@@ -36,11 +36,11 @@ Whether the terminal shows colours.
 
 ## getCursorPos {#Term.getCursorPos}
 
-The position of the cursor: its column and row, counted from 0.
+The position of the cursor: its column and row, counted from 0 (from 1 in Lua).
 
 ## setCursorPos {#Term.setCursorPos}
 
-Moves the cursor to a column and row, counted from 0.
+Moves the cursor to a column and row, counted from 0 (from 1 in Lua).
 
 ## getCursorBlink {#Term.getCursorBlink}
 

@@ -3,7 +3,9 @@
 // SPDX-License-Identifier: MPL-2.0
 
 // /rom/lib/internal/readline.ts — the `readline` module (/rom/lib/readline.ts re-exports it): a port of Node's readline (lib/internal/readline/interface.js): line input with editing,
-// history and tab completion on top of a terminal stream (process.stdin / process.stdout).
+// history and tab completion on top of a terminal stream (process.stdin / process.stdout). The line editor itself is
+// Java's (`internal/lineeditor`, shared with Lua's readline); this module keeps the streams, events, the history list
+// and the completer.
 //
 //   const rl = readline.createInterface({ input: process.stdin, output: process.stdout });
 //   const name = rl.question('Name? ');          // blocks the process (CC: Polyglot's default)
@@ -17,7 +19,8 @@
 
 import { EventEmitter } from '/rom/lib/internal/emitter';
 import * as tty from '/rom/lib/tty';
-import { InputDecoder, InputType, isModifierKey, Key, SEQUENCE_TIMEOUT_MS } from '/rom/lib/internal/keys';
+import { InputDecoder, InputType, isModifierKey, SEQUENCE_TIMEOUT_MS } from '/rom/lib/internal/keys';
+import lineEditor from 'internal/lineeditor';
 import * as timers from '/rom/lib/timers';
 import * as util from '/rom/lib/internal/util/inspect';
 import { callable } from '/rom/lib/internal/callable';
@@ -25,10 +28,6 @@ import events from 'internal/events';
 import { AbortError, ERR_INVALID_ARG_TYPE, ERR_INVALID_ARG_VALUE, ERR_USE_AFTER_CLOSE } from '/rom/lib/internal/errors';
 
 const kHistorySize = 30;
-const kMaxLengthOfKillRing = 32;   // (unused, kept for reference to Node's defaults)
-void kMaxLengthOfKillRing;
-
-const lineEnding = /\r?\n|\r(?!\n)/g;
 
 // ── Cursor helpers (module functions in Node) ────────────────────────────────────
 
@@ -132,7 +131,7 @@ function setRawMode(self: InterfaceImpl, mode: boolean): boolean | undefined {
 }
 
 function writeToOutput(self: InterfaceImpl, text: string): void {
-    if (self.output !== null && self.output !== undefined) self.output.write(text);
+    if (text !== '' && self.output !== null && self.output !== undefined) self.output.write(text);
 }
 
 function columns(self: InterfaceImpl): number {
@@ -141,192 +140,10 @@ function columns(self: InterfaceImpl): number {
     return Infinity;
 }
 
-/** Rows and columns a string occupies when written from the start of a row (Node's _getDisplayPos). */
-function displayPos(self: InterfaceImpl, str: string): CursorPos {
-    let offset = 0;
-    let col = columns(self);
-    let rows = 0;
-    str = util.stripVTControlCharacters(str);
-    for (let i = 0; i < str.length; i++) {
-        let ch = str.charAt(i);
-        if (ch === '\n') {
-            rows += Math.ceil(offset / col) || 1;
-            offset = 0;
-            continue;
-        }
-        if (ch === '\t') {
-            offset += self.tabSize - (offset % self.tabSize);
-            continue;
-        }
-        offset += 1;
-    }
-    let cols = offset % col;
-    rows += (offset - cols) / col;
-    return { cols, rows };
-}
-
-function cursorPos(self: InterfaceImpl): CursorPos {
-    return displayPos(self, self._prompt + self.line.slice(0, self.cursor));
-}
-
-function refreshLine(self: InterfaceImpl): void {
-    let line = self._prompt + self.line;
-    let dispPos = displayPos(self, line);
-    let lineCols = dispPos.cols;
-    let lineRows = dispPos.rows;
-    let pos = cursorPos(self);
-
-    let prevRows = self.prevRows || 0;
-    if (prevRows > 0) moveCursor(self.output, 0, -prevRows);
-    cursorTo(self.output, 0);
-    clearScreenDown(self.output);
-    writeToOutput(self, line);
-    // Make the terminal allocate the next row when the line exactly fills the last one.
-    if (lineCols === 0) writeToOutput(self, ' ');
-    cursorTo(self.output, pos.cols);
-    let diff = lineRows - pos.rows;
-    if (diff > 0) moveCursor(self.output, 0, -diff);
-    self.prevRows = pos.rows;
-}
-
-function insertString(self: InterfaceImpl, c: string): void {
-    if (c === '') return;
-    if (self.cursor < self.line.length) {
-        self.line = self.line.slice(0, self.cursor) + c + self.line.slice(self.cursor);
-        self.cursor += c.length;
-        refreshLine(self);
-    } else {
-        let oldPos = cursorPos(self);
-        self.line += c;
-        self.cursor += c.length;
-        let newPos = cursorPos(self);
-        if (oldPos.rows < newPos.rows) refreshLine(self);
-        else writeToOutput(self, c);
-    }
-}
-
-function moveCursorBy(self: InterfaceImpl, dx: number): void {
-    if (dx === 0) return;
-    let oldPos = cursorPos(self);
-    self.cursor += dx;
-    if (self.cursor < 0) self.cursor = 0;
-    else if (self.cursor > self.line.length) self.cursor = self.line.length;
-    let newPos = cursorPos(self);
-    if (oldPos.rows === newPos.rows) moveCursor(self.output, newPos.cols - oldPos.cols, 0);
-    else refreshLine(self);
-}
-
-function reverse(str: string): string {
-    return str.split('').reverse().join('');
-}
-
-function wordLeft(self: InterfaceImpl): void {
-    if (self.cursor > 0) {
-        let match = /^\s*(?:[^\w\s]+|\w+)?/.exec(reverse(self.line.slice(0, self.cursor)));
-        moveCursorBy(self, -(match ? match[0].length : 0));
-    }
-}
-
-function wordRight(self: InterfaceImpl): void {
-    if (self.cursor < self.line.length) {
-        let match = /^(?:\s+|[^\w\s]+|\w+)\s*/.exec(self.line.slice(self.cursor));
-        moveCursorBy(self, match ? match[0].length : 0);
-    }
-}
-
-function deleteLeft(self: InterfaceImpl): void {
-    if (self.cursor > 0 && self.line.length > 0) {
-        self.line = self.line.slice(0, self.cursor - 1) + self.line.slice(self.cursor);
-        self.cursor -= 1;
-        refreshLine(self);
-    }
-}
-
-function deleteRight(self: InterfaceImpl): void {
-    if (self.cursor < self.line.length) {
-        self.line = self.line.slice(0, self.cursor) + self.line.slice(self.cursor + 1);
-        refreshLine(self);
-    }
-}
-
-function deleteWordLeft(self: InterfaceImpl): void {
-    if (self.cursor > 0) {
-        let leading = self.line.slice(0, self.cursor);
-        let match = /^\s*(?:[^\w\s]+|\w+)?/.exec(reverse(leading));
-        leading = leading.slice(0, leading.length - (match ? match[0].length : 0));
-        self.line = leading + self.line.slice(self.cursor);
-        self.cursor = leading.length;
-        refreshLine(self);
-    }
-}
-
-function deleteWordRight(self: InterfaceImpl): void {
-    if (self.cursor < self.line.length) {
-        let trailing = self.line.slice(self.cursor);
-        let match = /^(?:\s+|\W+|\w+)\s*/.exec(trailing);
-        self.line = self.line.slice(0, self.cursor) + trailing.slice(match ? match[0].length : 0);
-        refreshLine(self);
-    }
-}
-
-function deleteLineLeft(self: InterfaceImpl): void {
-    self.line = self.line.slice(self.cursor);
-    self.cursor = 0;
-    refreshLine(self);
-}
-
-function deleteLineRight(self: InterfaceImpl): void {
-    self.line = self.line.slice(0, self.cursor);
-    refreshLine(self);
-}
-
-function addHistory(self: InterfaceImpl): string {
-    if (self.line.length === 0) return '';
-    if (self.historySize === 0) return self.line;
-    if (self.line.trim().length === 0) return self.line;
-    if (self.history.length === 0 || self.history[0] !== self.line) {
-        if (self.removeHistoryDuplicates) {
-            let dupIndex = self.history.indexOf(self.line);
-            if (dupIndex !== -1) self.history.splice(dupIndex, 1);
-        }
-        self.history.unshift(self.line);
-        if (self.history.length > self.historySize) self.history.pop();
-    }
-    self.historyIndex = -1;
-    // A 'history' listener may change the history (e.g. drop a password), so return what it holds now.
-    let line = self.history[0];
-    self.emit('history', self.history);
-    return line;
-}
-
-/** Up: the previous history entry starting with what was typed before browsing (Node's substring search). */
-function historyPrev(self: InterfaceImpl): void {
-    if (self.historyIndex < self.history.length && self.history.length) {
-        let search = self._substringSearch || '';
-        let index = self.historyIndex + 1;
-        while (index < self.history.length &&
-            (!self.history[index].startsWith(search) || self.line === self.history[index])) {
-            index++;
-        }
-        self.line = index === self.history.length ? search : self.history[index];
-        self.historyIndex = index;
-        self.cursor = self.line.length;
-        refreshLine(self);
-    }
-}
-
-function historyNext(self: InterfaceImpl): void {
-    if (self.historyIndex >= 0) {
-        let search = self._substringSearch || '';
-        let index = self.historyIndex - 1;
-        while (index >= 0 && (!self.history[index].startsWith(search) || self.line === self.history[index])) {
-            index--;
-        }
-        self.line = index === -1 ? search : self.history[index];
-        self.historyIndex = index;
-        self.cursor = self.line.length;
-        refreshLine(self);
-    }
+/** Tell the editor the output's width (it draws the line wrapped at it). */
+function syncColumns(self: InterfaceImpl): void {
+    let width = columns(self);
+    self._editor.setColumns(width === Infinity ? 0 : width);
 }
 
 function onLine(self: InterfaceImpl, line: string): void {
@@ -341,48 +158,68 @@ function onLine(self: InterfaceImpl, line: string): void {
     }
 }
 
-function acceptLine(self: InterfaceImpl): void {
-    let line = addHistory(self);
+/** An entered line: into the history (whose listeners may change it), then a new line, then handed on. */
+function acceptLine(self: InterfaceImpl, line: string): void {
+    let entries = self._editor.remember(self.history, self.historySize, self.removeHistoryDuplicates);
+    if (entries !== null) {
+        self.history.splice(0, self.history.length, ...entries);
+        self.emit('history', self.history);
+    }
     self.clearLine();
     onLine(self, line);
 }
 
-function normalWrite(self: InterfaceImpl, text: string): void {
-    if (text === '') return;
-    // A \r\n split across two chunks is one line ending.
-    if (self._sawReturnAt !== 0 && Date.now() - self._sawReturnAt <= self.crlfDelay && text.charAt(0) === '\n') {
-        text = text.slice(1);
+/** Do what the editor asks for after a key: write its output, then accept, complete, browse the history … */
+function handle(self: InterfaceImpl, step: LineEditorStep): void {
+    for (;;) {
+        writeToOutput(self, step.output);
+        switch (step.action) {
+            case 'accept':
+                acceptLine(self, step.line as string);
+                if (step.rest === null) return;
+                // The rest of typed text after its line ending.
+                step = self._editor.type(step.rest);
+                continue;
+            case 'interrupt':
+                if (self.listenerCount('SIGINT') > 0) self.emit('SIGINT');
+                else self.close();
+                return;
+            case 'close':
+                self.close();
+                return;
+            case 'previous':
+            case 'next':
+                writeToOutput(self, self._editor.recall(self.history, step.action));
+                return;
+            case 'complete':
+                tabComplete(self, step.line as string, step.repeated);
+                return;
+            default:
+                return;
+        }
     }
-    self._sawReturnAt = text.charAt(text.length - 1) === '\r' ? Date.now() : 0;
-    let lines = (self._lineBuffer + text).split(lineEnding);
-    self._lineBuffer = lines.pop() as string;
-    for (let line of lines) onLine(self, line);
 }
 
-function commonPrefix(strings: string[]): string {
-    if (strings.length === 0) return '';
-    let prefix = strings[0];
-    for (let s of strings) {
-        let i = 0;
-        while (i < prefix.length && prefix.charAt(i) === s.charAt(i)) i++;
-        prefix = prefix.slice(0, i);
-        if (prefix === '') break;
-    }
-    return prefix;
+function completes(self: InterfaceImpl): boolean {
+    return typeof self.completer === 'function' && self.isCompletionEnabled;
 }
 
-function tabComplete(self: InterfaceImpl, lastKeypressWasTab: boolean): void {
+function tabCompletionError(self: InterfaceImpl, err: unknown): void {
+    writeToOutput(self, `\r\nTab completion error: ${util.inspect(err)}\r\n`);
+    writeToOutput(self, self._editor.refresh());
+}
+
+function tabComplete(self: InterfaceImpl, text: string, repeated: boolean): void {
     let completer = self.completer as Completer;
-    let text = self.line.slice(0, self.cursor);
     let apply = (value: CompleterResult | undefined) => {
-        if (value === undefined || value === null) return;
-        tabCompleter(self, lastKeypressWasTab, value);
+        if (value === undefined || value === null || !value[0] || value[0].length === 0) return;
+        writeToOutput(self, self._editor.complete(value[0], value[1], repeated));
     };
     if (completer.length === 2) {
         // Node's callback form: completer(line, (err, result) => …).
         (completer as (line: string, cb: (err: Error | null, result?: CompleterResult) => void) => void)(text, (err, result) => {
-            if (err) { writeToOutput(self, `\r\nTab completion error: ${util.inspect(err)}\r\n`); refreshLine(self); return; }
-            apply(result);
+            if (err) tabCompletionError(self, err);
+            else apply(result);
         });
         return;
     }
@@ -390,180 +227,13 @@ function tabComplete(self: InterfaceImpl, lastKeypressWasTab: boolean): void {
     try {
         value = (completer as (line: string) => CompleterResult | Promise<CompleterResult>)(text);
     } catch (err) {
-        writeToOutput(self, `\r\nTab completion error: ${util.inspect(err)}\r\n`);
-        refreshLine(self);
+        tabCompletionError(self, err);
         return;
     }
     if (value !== null && typeof value === 'object' && typeof (value as Promise<CompleterResult>).then === 'function') {
-        (value as Promise<CompleterResult>).then(apply, (err) => {
-            writeToOutput(self, `\r\nTab completion error: ${util.inspect(err)}\r\n`);
-            refreshLine(self);
-        });
+        (value as Promise<CompleterResult>).then(apply, (err) => tabCompletionError(self, err));
     } else {
         apply(value as CompleterResult);
-    }
-}
-
-function tabCompleter(self: InterfaceImpl, lastKeypressWasTab: boolean, result: CompleterResult): void {
-    let completions = result[0];
-    let completeOn = result[1];
-    if (!completions || completions.length === 0) return;
-
-    let nonEmpty: string[] = [];
-    for (let c of completions) if (c !== '') nonEmpty.push(c);
-    let prefix = commonPrefix(nonEmpty);
-    if (prefix.startsWith(completeOn) && prefix.length > completeOn.length) {
-        insertString(self, prefix.slice(completeOn.length));
-        return;
-    } else if (!completeOn.startsWith(prefix)) {
-        self.line = self.line.slice(0, self.cursor - completeOn.length) + prefix + self.line.slice(self.cursor);
-        self.cursor = self.cursor - completeOn.length + prefix.length;
-        refreshLine(self);
-        return;
-    }
-    if (!lastKeypressWasTab) return;
-
-    // Second Tab: list the candidates in columns below the line, then redraw it.
-    let maxWidth = 0;
-    for (let c of completions) if (c.length > maxWidth) maxWidth = c.length;
-    let width = maxWidth + 2;
-    let maxColumns = Math.floor(columns(self) / width) || 1;
-    if (maxColumns === Infinity) maxColumns = 1;
-    let output = '\r\n';
-    let lineIndex = 0;
-    let whitespace = 0;
-    for (let i = 0; i < completions.length; i++) {
-        let completion = completions[i];
-        if (completion === '' || lineIndex === maxColumns) {
-            output += '\r\n';
-            lineIndex = 0;
-            whitespace = 0;
-        } else {
-            output += ' '.repeat(whitespace);
-        }
-        if (completion !== '') {
-            output += completion;
-            whitespace = width - completion.length;
-            lineIndex++;
-        } else {
-            output += '\r\n';
-        }
-    }
-    if (lineIndex !== 0) output += '\r\n\r\n';
-    // Move below the edited line first, so a line spanning several rows is not overwritten.
-    moveCursorBy(self, Infinity);
-    writeToOutput(self, output);
-    self.prevRows = 0;
-    refreshLine(self);
-}
-
-/** The text a key press types, or undefined (keys like Enter or the arrows, and Ctrl/Alt combinations). */
-function typedText(key: TtyKeyInput): string | undefined {
-    return key.key.length === 1 && !key.ctrlKey && !key.altKey && !key.metaKey ? key.key : undefined;
-}
-
-/**
- * Edit the line for a key press (`key`, compared by its physical key `code`) or for typed text `s` (rl.write(data)).
- * Enter as `'\r'` accepts the line, as `'\n'` (or on the keypad) too, but `'\r\n'` counts as one line ending.
- */
-function ttyWrite(self: InterfaceImpl, s: string | undefined, key: Partial<TtyKeyInput> | undefined): void {
-    let previousKey = self._previousKey;
-    key = key || {};
-    self._previousKey = key;
-    let code = key.code;
-    let lineFeed = code === Key.NUMPAD_ENTER || (code === Key.ENTER && key.sequence === '\n');
-
-    if ((code === Key.ARROW_UP || code === Key.ARROW_DOWN) && !key.ctrlKey && !key.altKey && !key.shiftKey) {
-        if (self._substringSearch === null) self._substringSearch = self.line.slice(0, self.cursor);
-    } else if (self._substringSearch !== null) {
-        self._substringSearch = null;
-        if (self.history.length === self.historyIndex) self.historyIndex = -1;
-    }
-
-    if (code === Key.ESCAPE) return;
-
-    if (key.ctrlKey && key.shiftKey) {
-        switch (code) {
-            case Key.BACKSPACE: deleteLineLeft(self); break;
-            case Key.DELETE: deleteLineRight(self); break;
-        }
-    } else if (key.ctrlKey) {
-        switch (code) {
-            case Key.KEY_C:
-                if (self.listenerCount('SIGINT') > 0) self.emit('SIGINT');
-                else self.close();
-                break;
-            case Key.KEY_H: deleteLeft(self); break;
-            case Key.KEY_D:
-                if (self.cursor === 0 && self.line.length === 0) self.close();
-                else if (self.cursor < self.line.length) deleteRight(self);
-                break;
-            case Key.KEY_U: deleteLineLeft(self); break;
-            case Key.KEY_K: deleteLineRight(self); break;
-            case Key.KEY_A: moveCursorBy(self, -Infinity); break;
-            case Key.KEY_E: moveCursorBy(self, Infinity); break;
-            case Key.KEY_B: moveCursorBy(self, -1); break;
-            case Key.KEY_F: moveCursorBy(self, 1); break;
-            case Key.KEY_L:
-                cursorTo(self.output, 0, 0);
-                clearScreenDown(self.output);
-                self.prevRows = 0;
-                refreshLine(self);
-                break;
-            case Key.KEY_N: historyNext(self); break;
-            case Key.KEY_P: historyPrev(self); break;
-            case Key.KEY_W: case Key.BACKSPACE: deleteWordLeft(self); break;
-            case Key.DELETE: deleteWordRight(self); break;
-            case Key.ARROW_LEFT: wordLeft(self); break;
-            case Key.ARROW_RIGHT: wordRight(self); break;
-        }
-    } else if (key.altKey) {
-        switch (code) {
-            case Key.KEY_B: case Key.ARROW_LEFT: wordLeft(self); break;
-            case Key.KEY_F: case Key.ARROW_RIGHT: wordRight(self); break;
-            case Key.KEY_D: case Key.DELETE: deleteWordRight(self); break;
-            case Key.BACKSPACE: deleteWordLeft(self); break;
-        }
-    } else {
-        if (self._sawReturnAt && !lineFeed) self._sawReturnAt = 0;
-        switch (lineFeed ? Key.NUMPAD_ENTER : code) {
-            case Key.ENTER:
-                self._sawReturnAt = Date.now();
-                acceptLine(self);
-                break;
-            case Key.NUMPAD_ENTER:
-                // \r\n counts as one line ending.
-                if (self._sawReturnAt === 0 || Date.now() - self._sawReturnAt > self.crlfDelay) acceptLine(self);
-                self._sawReturnAt = 0;
-                break;
-            case Key.BACKSPACE: deleteLeft(self); break;
-            case Key.DELETE: deleteRight(self); break;
-            case Key.ARROW_LEFT: moveCursorBy(self, -1); break;
-            case Key.ARROW_RIGHT: moveCursorBy(self, 1); break;
-            case Key.HOME: moveCursorBy(self, -Infinity); break;
-            case Key.END: moveCursorBy(self, Infinity); break;
-            case Key.ARROW_UP: historyPrev(self); break;
-            case Key.ARROW_DOWN: historyNext(self); break;
-            case Key.TAB:
-                if (typeof self.completer === 'function' && self.isCompletionEnabled) {
-                    tabComplete(self, previousKey !== null && previousKey.code === Key.TAB);
-                    break;
-                }
-            // falls through
-            default:
-                if (typeof s === 'string' && s) {
-                    lineEnding.lastIndex = 0;
-                    let lastIndex = 0;
-                    let match: RegExpExecArray | null;
-                    while ((match = lineEnding.exec(s)) !== null) {
-                        insertString(self, s.slice(lastIndex, match.index));
-                        lastIndex = lineEnding.lastIndex;
-                        acceptLine(self);
-                        lineEnding.lastIndex = lastIndex;
-                    }
-                    insertString(self, s.slice(lastIndex));
-                }
-        }
     }
 }
 
@@ -593,7 +263,7 @@ function askQuestion(self: InterfaceImpl, query: string, callback: (answer: stri
         self.prompt();
         return;
     }
-    self._oldPrompt = self._prompt;
+    self._oldPrompt = self.getPrompt();
     self.setPrompt(query);
     self._questionCallback = callback;
     self._questionCancel = cancel;
@@ -610,22 +280,14 @@ class Interface extends EventEmitter {
     declare crlfDelay: number;
     declare tabSize: number;
     declare terminal: boolean;
-    declare line: string;
-    declare cursor: number;
-    declare historyIndex: number;
     declare closed: boolean;
     declare paused: boolean;
     declare isCompletionEnabled: boolean;
-    declare _prompt: string;
+    declare _editor: LineEditor;
     declare _oldPrompt: string;
     declare _questionCallback: ((answer: string) => void) | null;
     declare _questionCancel: ((reason: Error) => void) | null;
-    declare _substringSearch: string | null;
-    declare _previousKey: Partial<TtyKeyInput> | null;
-    declare _sawReturnAt: number;
-    declare _lineBuffer: string;
     declare _listeners: { event: string; fn: (...args: any[]) => void; target: 'input' | 'output' }[];
-    declare prevRows: number;
 
     constructor(input: ReadableInput | InterfaceOptions, output?: Writable | null, completer?: Completer, terminal?: boolean) {
         super();
@@ -671,22 +333,15 @@ class Interface extends EventEmitter {
         this.crlfDelay = crlfDelay ? Math.max(100, crlfDelay) : 100;
         this.tabSize = tabSize;
         this.terminal = !!terminal;
-        this.line = '';
-        this.cursor = 0;
-        this.historyIndex = -1;
         this.closed = false;
         this.paused = false;
         this.isCompletionEnabled = true;
-        this._prompt = prompt;
+        this._editor = lineEditor.create({ prompt, tabSize, crlfDelay: this.crlfDelay });
+        syncColumns(this);
         this._oldPrompt = '';
         this._questionCallback = null;
         this._questionCancel = null;
-        this._substringSearch = null;
-        this._previousKey = null;
-        this._sawReturnAt = 0;
-        this._lineBuffer = '';
         this._listeners = [];
-        this.prevRows = 0;
 
         let self = this;
         let listen = (target: 'input' | 'output', event: string, fn: (...args: any[]) => void) => {
@@ -697,14 +352,12 @@ class Interface extends EventEmitter {
         if (!this.terminal) {
             listen('input', 'data', (data: string | Uint8Array) => {
                 if (self.paused) return;
-                normalWrite(self, typeof data === 'string' ? data : String.fromCharCode.apply(null, Array.prototype.slice.call(data)));
+                let text = typeof data === 'string' ? data : String.fromCharCode.apply(null, Array.prototype.slice.call(data));
+                for (let line of self._editor.lines(text)) onLine(self, line);
             });
             listen('input', 'end', () => {
-                if (self._lineBuffer.length > 0) {
-                    let line = self._lineBuffer;
-                    self._lineBuffer = '';
-                    onLine(self, line);
-                }
+                let rest = self._editor.rest();
+                if (rest.length > 0) onLine(self, rest);
                 self.close();
             });
         } else {
@@ -712,8 +365,8 @@ class Interface extends EventEmitter {
                 // process.stdin is shared with the shell: an interface that is paused does not take part.
                 if (self.paused || self.closed) return;
                 // A paste is inserted as it is (a Tab does not complete); its line endings accept lines.
-                if (input.type === InputType.PASTE) ttyWrite(self, input.text, undefined);
-                else ttyWrite(self, typedText(input), input);
+                if (input.type === InputType.PASTE) handle(self, self._editor.key(input.text, null, false));
+                else handle(self, self._editor.press(input, completes(self)));
             })) {
                 listen('input', event, listener);
             }
@@ -721,24 +374,37 @@ class Interface extends EventEmitter {
             setRawMode(this, true);
             bracketedPaste(this, true);
             if (output !== null && output !== undefined && typeof output.on === 'function') {
-                listen('output', 'resize', () => { refreshLine(self); });
+                listen('output', 'resize', () => {
+                    syncColumns(self);
+                    writeToOutput(self, self._editor.refresh());
+                });
             }
         }
 
         if (typeof inputStream.resume === 'function') inputStream.resume();
     }
 
-    setPrompt(prompt: string): void { this._prompt = prompt; }
-    getPrompt(): string { return this._prompt; }
+    setPrompt(prompt: string): void { this._editor.setPrompt(prompt); }
+    getPrompt(): string { return this._editor.getPrompt(); }
+
+    /** The line being edited. */
+    get line(): string { return this._editor.getLine(); }
+    set line(line: string) { this._editor.setLine(line); }
+    /** The cursor within the line. */
+    get cursor(): number { return this._editor.getCursor(); }
+    set cursor(cursor: number) { this._editor.setCursor(cursor); }
+    /** The history entry being shown, -1 for none. */
+    get historyIndex(): number { return this._editor.getHistoryIndex(); }
+    set historyIndex(index: number) { this._editor.setHistoryIndex(index); }
 
     prompt(preserveCursor?: boolean): void {
         if (this.closed) throw useAfterClose();
         if (this.paused) this.resume();
         if (this.terminal) {
-            if (!preserveCursor) this.cursor = 0;
-            refreshLine(this);
+            syncColumns(this);
+            writeToOutput(this, this._editor.prompt(!!preserveCursor));
         } else {
-            writeToOutput(this, this._prompt);
+            writeToOutput(this, this.getPrompt());
         }
     }
 
@@ -777,19 +443,18 @@ class Interface extends EventEmitter {
     write(data: string | null | undefined, key?: Partial<TtyKeyInput>): void {
         if (this.closed) throw useAfterClose();
         if (this.paused) this.resume();
-        if (this.terminal) ttyWrite(this, data === null ? undefined : data, key);
-        else if (typeof data === 'string') normalWrite(this, data);
+        if (this.terminal) {
+            handle(this, this._editor.key(data ?? null, key ?? null, completes(this)));
+        } else if (typeof data === 'string') {
+            for (let line of this._editor.lines(data)) onLine(this, line);
+        }
     }
 
     clearLine(): void {
-        moveCursorBy(this, Infinity);
-        writeToOutput(this, '\r\n');
-        this.line = '';
-        this.cursor = 0;
-        this.prevRows = 0;
+        writeToOutput(this, this._editor.clearLine());
     }
 
-    getCursorPos(): CursorPos { return cursorPos(this); }
+    getCursorPos(): CursorPos { return this._editor.getCursorPos(); }
 
     close(): void {
         if (this.closed) return;

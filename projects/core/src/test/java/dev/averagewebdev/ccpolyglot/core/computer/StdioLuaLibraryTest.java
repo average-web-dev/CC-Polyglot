@@ -95,4 +95,24 @@ class StdioLuaLibraryTest {
     void command() {
         run("command.lua");
     }
+
+    @Test
+    void tty() {
+        run("tty.lua");
+    }
+
+    @Test
+    void term() {
+        run("term.lua");
+    }
+
+    @Test
+    void readline() {
+        run("readline.lua");
+    }
+
+    @Test
+    void childProcess() {
+        run("child_process.lua");
+    }
 }

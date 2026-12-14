@@ -14,8 +14,9 @@
 ---@field env table<string, string> The environment.
 ---@field platform "computercraft"
 ---@field exitCode integer|nil The code the process ends with (0 if nil).
----@field stdout { write: fun(self, chunk: string): boolean } Standard output.
----@field stderr { write: fun(self, chunk: string): boolean } Standard error.
+---@field stdin tty.ReadStream Standard input: a TTY's input stream, or a pipe's (the same methods, `isTTY` false).
+---@field stdout tty.WriteStream Standard output: a TTY's output stream, or a pipe's or file's (`write`, `close`).
+---@field stderr tty.WriteStream Standard error.
 local process = {}
 
 ---The working directory.

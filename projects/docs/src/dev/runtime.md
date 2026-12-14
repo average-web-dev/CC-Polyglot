@@ -257,8 +257,9 @@ goes through Java and back keeps its kind.
 ## Values and errors (19.3a)
 
 Arguments reach Java as plain values: a JS object is a read-only `ScriptObject` (a `Map<String,
-Object>`), a JS `Map` a `Map`, a JS `Set` a `Set`, an array an unmodifiable 0-based `List<Object>` (holes `null`; `IArguments.getList` / `optList`, a `List`
-parameter), binary data a read-only `ByteBuffer`. A `ScriptValue` parameter (`IArguments.getValue`, typed
+Object>`), a JS `Map` a `Map`, a JS `Set` a `Set`, an array an unmodifiable 0-based `List<Object>` (holes `null`; `IArguments.getList` / `optList`, a `List<?>`
+parameter; a `List<E>` parameter of strings, numbers, booleans, records or unions has each item converted, a bad item
+failing at `name[i]`; an empty map, Lua's empty table, is an empty list), binary data a read-only `ByteBuffer`. A `ScriptValue` parameter (`IArguments.getValue`, typed
 `unknown`) gets the immutable value model, used where a value is kept or crosses processes (modem payloads,
 `system.emit`, kernel messages, `kernel.start` data). `ScriptValue.from(Object)` converts Java (records, maps,
 collections, arrays, `Optional`, other objects as `Handle`s) within `ScriptValue.Limits` (depth, count; `LIMIT`)
@@ -321,7 +322,10 @@ against the `Key` constants); no Node `'keypress'`. In raw mode on a device TTY 
 protocol, while `'data'` / `readSync` still get legacy bytes. The decoding (keys, mouse reports, pastes, input in
 pieces, back to the legacy encoding) is Java's `KeyDecoder` behind the native `internal/input`, shared by every
 language (Q21); `/rom/lib/internal/keys` holds the constants and wraps it. `readline.Interface#question` without a
-callback blocks; `readline/promises` returns a promise.
+callback blocks; `readline/promises` returns a promise. readline's line editor (the line, the editing keys, history
+browsing, Tab completion's insertion and listing, the drawing) is Java's `LineEditor` behind `internal/lineeditor`,
+shared with Lua's `readline`; each call returns what to write and what the wrapper does next (accept the line, ask
+the completer, browse the history the wrapper keeps …).
 
 ## TTYs (#50)
 
@@ -438,7 +442,10 @@ Lua is the second built-in language (other languages come from addon mods). It r
   - its arguments as `...` and `arg` (`arg[0]` is the program); a chunk that returns a table with `main` has
     `main(args, cwd)` called, as in JS;
   - `process` (`pid`, `ppid`, `argv`, `env`, `exitCode`, `cwd()`, `exit`, `kill`, `nextTick`, `on` / `off` for
-    `'exit'` and signals), `print`, `io.write` / `io.stdout` / `io.stderr` (no `console`: it is JS's), and the timers
+    `'exit'` and signals; `stdin` / `stdout` / `stderr`, the streams of `tty`, made on first use), `print`,
+    `io.write` / `io.stdout` / `io.stderr` (through `process.stdout` / `stderr`), `io.read` / `io.lines` /
+    `io.stdin:read` (standard input in Lua's formats, `"l"` by default; blocking; `io.lines` takes no file name) (no
+    `console`: it is JS's), and the timers
     (`setTimeout` & co. in milliseconds, `Timeout` objects with `:ref()`, `:unref()`, `:refresh()`, `:close()`);
   - `os`: `exit`, `getenv` (from `process.env`), `time` / `date` / `clock`. Dates are in UTC (`LuaDates`): a
     computer has no time zone;
@@ -459,7 +466,11 @@ Lua is the second built-in language (other languages come from addon mods). It r
     libraries' sources are `projects/core/src/lua/rom/lib/`, copied to `/rom/lib` beside the JS ones;
   - the ROM libraries (20.L, L2) are the JS modules in Lua, same names and members (checked by `:docs:checkParity`):
     `path`, `env`, `os`, `system`, `fs` + `fs/async`, `events`, `timers` + `timers/async`, `process` and `util`
-    (L2). `console` is JS-specific (the user's decision): Lua prints with `print` / `io.write`. A JS module's
+    (L2), `tty` (L3b: the streams of `internal/stream.lua`; positions from 1, a stream's `end` is `close`; one
+    program per process, so no job control of listeners; CraftOS makes the streams before it removes the
+    globals), `term` (L3c: `Term.new([tty])`, positions from 1, palette colours as `{ r, g, b, a? }` tables),
+    `readline` (L3d: over the same `LineEditor`; positions from 1, `readline/async`'s `question` waits in the task),
+    `child_process` (L3e: over `internal/kernel`; children in any language, no job control: one program per process). `console` is JS-specific (the user's decision): Lua prints with `print` / `io.write`. A JS module's
     `/promises` flavour is `/async` in Lua, whose functions wait in a task (`async.await`) and return the value or
     raise the error; the callback forms keep
     Node's error-first callbacks (`internal/loop.call`, which passes even an argument error to the callback, later).

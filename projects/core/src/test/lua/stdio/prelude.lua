@@ -51,4 +51,23 @@ function prelude.throws(fn, code, ...)
     return err
 end
 
+--- A writable terminal-like sink: what is written collects in `out`; with `columns` it is a TTY of that width.
+function prelude.sink(columns)
+    local s = { out = "", isTTY = columns ~= nil, columns = columns }
+    function s:write(chunk) self.out = self.out .. chunk return true end
+    function s:on() return self end
+    function s:off() return self end
+    return s
+end
+
+--- A readable terminal-like source: `emit("data", text)` feeds it.
+function prelude.source()
+    local e = require("events").EventEmitter.new()
+    e.isTTY, e.isRaw, e.paused = true, false, false
+    function e:setRawMode(mode) self.isRaw = mode return self end
+    function e:pause() self.paused = true return self end
+    function e:resume() self.paused = false return self end
+    return e
+end
+
 return prelude

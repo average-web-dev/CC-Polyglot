@@ -240,6 +240,40 @@ class SignatureTest {
         assertEquals(Int.of(2), missing.fields().get("argument"));
     }
 
+    public static final class Lists {
+        @ScriptFunction
+        public final String join(List<String> words, Optional<List<Integer>> counts) {
+            return String.join(",", words) + counts.map(c -> ":" + c.stream().mapToInt(Integer::intValue).sum()).orElse("");
+        }
+
+        @ScriptFunction
+        public final int count(List<?> items) {
+            return items.size();
+        }
+    }
+
+    @Test
+    void list_parameters_convert_their_items() throws ScriptException {
+        var target = new Lists();
+        assertEquals("a,b", call(target, "join", List.of("a", "b")));
+        assertEquals("a:6", call(target, "join", List.of("a"), List.of(1, 2.0, 3L)));
+        // An empty table of a language without arrays is an empty list.
+        assertEquals(":0", call(target, "join", Map.of(), Map.of()));
+        assertEquals(0, call(target, "count", Map.of()));
+
+        var error = fail(target, "join", List.of("a", 2));
+        assertEquals(ScriptError.Kind.ARGUMENT_TYPE, error.kind());
+        assertEquals(Text.of("words[1]"), error.fields().get("name"));
+        assertEquals(List.of("string"), names(error.fields().get("expected")));
+
+        var count = fail(target, "join", List.of(), List.of(1, "x"));
+        assertEquals(Text.of("counts[1]"), count.fields().get("name"));
+        assertEquals(List.of("number"), names(count.fields().get("expected")));
+
+        var notList = fail(target, "join", "a");
+        assertEquals(ScriptError.Kind.ARGUMENT_TYPE, notList.kind());
+    }
+
     public static final class Rest {
         @ScriptFunction
         public final String sum(String label, @Range(min = 0) double... values) {

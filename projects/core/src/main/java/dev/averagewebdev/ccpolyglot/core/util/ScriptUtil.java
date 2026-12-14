@@ -52,14 +52,11 @@ public class ScriptUtil {
     @SuppressWarnings("unchecked")
     private static <T> T getField(Map<?, ?> table, String key, Class<T> type, ArgumentError.@Nullable Position at) throws ScriptException {
         var value = table.get(key);
-        if (type.isRecord() && value instanceof Map<?, ?> sub) return toRecord(sub, type, at);
+        if (at != null) return convert(value, type, at);
+        if (type.isRecord() && value instanceof Map<?, ?> sub) return toRecord(sub, type, null);
         if (ScriptUnion.isUnion(type)) {
             var union = ScriptUnion.of(type);
             var actual = ScriptValue.typeOf(value);
-            if (at != null) {
-                if (actual == ScriptValue.Type.NOTHING) throw ArgumentError.type(at, union.shape(), actual);
-                return (T) union.convert(value, actual, at);
-            }
             if (union.shape().contains(actual)) return (T) union.convert(value, actual, ArgumentError.Position.of(0, key));
             throw ScriptValues.badField(key, union.shape().stream().map(ScriptValue.Type::displayName)
                 .collect(java.util.stream.Collectors.joining(" or ")), ScriptValues.getType(value));
@@ -72,7 +69,37 @@ public class ScriptUtil {
             if (wrapped == Double.class) return (T) Double.valueOf(number.doubleValue());
         }
         if (wrapped.isInstance(value)) return (T) value;
-        if (at == null) throw ScriptValues.badField(key, expectedTypeName(wrapped), ScriptValues.getType(value));
+        throw ScriptValues.badField(key, expectedTypeName(wrapped), ScriptValues.getType(value));
+    }
+
+    /**
+     * Convert one value (a field, a list's item) to {@code type}, as {@link #getField(Map, String, Class)} does, failing
+     * with an {@link ArgumentError} at {@code at}.
+     *
+     * @param value The value, as the arguments hold it.
+     * @param type  The expected type.
+     * @param at    Where the value is, for errors.
+     * @param <T>   The expected type.
+     * @return The value, coerced to {@code type}.
+     * @throws ScriptException If the value is missing or not of the expected type.
+     */
+    @SuppressWarnings("unchecked")
+    public static <T> T convert(@Nullable Object value, Class<T> type, ArgumentError.Position at) throws ScriptException {
+        if (type.isRecord() && value instanceof Map<?, ?> sub) return toRecord(sub, type, at);
+        if (ScriptUnion.isUnion(type)) {
+            var union = ScriptUnion.of(type);
+            var actual = ScriptValue.typeOf(value);
+            if (actual == ScriptValue.Type.NOTHING) throw ArgumentError.type(at, union.shape(), actual);
+            return (T) union.convert(value, actual, at);
+        }
+
+        var wrapped = Primitives.wrap(type);
+        if (value instanceof Number number) {
+            if (wrapped == Integer.class) return (T) Integer.valueOf((int) number.longValue());
+            if (wrapped == Long.class) return (T) Long.valueOf(number.longValue());
+            if (wrapped == Double.class) return (T) Double.valueOf(number.doubleValue());
+        }
+        if (wrapped.isInstance(value)) return (T) value;
         throw ArgumentError.type(at, List.of(expectedType(wrapped)), ScriptValue.typeOf(value));
     }
 
