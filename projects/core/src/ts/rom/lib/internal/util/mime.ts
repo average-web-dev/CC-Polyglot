@@ -3,27 +3,30 @@
 // SPDX-License-Identifier: MPL-2.0
 
 // /rom/lib/internal/util/mime.ts — Node's util.MIMEType / util.MIMEParams: the WHATWG MIME Sniffing standard's
-// "parse a MIME type" and "serialize a MIME type".
+// "parse a MIME type" (Java's, `internal/url`, shared with Lua's `http.parseContentType`) and "serialize a MIME type".
 //
 //   const mime = new MIMEType('text/html; charset="utf-8"');
 //   mime.essence;               // 'text/html'
 //   mime.params.get('charset'); // 'utf-8'
 //   String(mime);               // 'text/html;charset=utf-8'
 
+import native from 'internal/url';
 import { ERR_INVALID_ARG_TYPE } from '/rom/lib/internal/errors';
 
 const TOKEN = /^[!#$%&'*+\-.^_`|~0-9A-Za-z]+$/;
 const QUOTED_STRING_CHARS = /^[\t\u0020-\u007e\u0080-\u00ff]*$/;
-const WHITESPACE = /^[\t\n\r ]+|[\t\n\r ]+$/g;
 
 class ERR_INVALID_MIME_SYNTAX extends TypeError {
     readonly code = 'ERR_INVALID_MIME_SYNTAX';
-    constructor(production: string, input: string, invalidIndex: number) {
+    constructor(production: string, input: string, invalidIndex: number, message?: string) {
         let at = invalidIndex !== -1 ? ` at ${invalidIndex}` : '';
-        super(`The MIME syntax for a ${production} in "${input}" is invalid${at}`);
+        super(message ?? `The MIME syntax for a ${production} in "${input}" is invalid${at}`);
         this.name = 'TypeError';
     }
 }
+
+/** Fills a new `MIMEParams` from parsed (already checked) parameters, without a public way to do so. */
+let fillParams: (params: MIMEParams, pairs: readonly UrlNativePair[]) => void;
 
 /** The parameters of a MIME type, in order; names are lower-case. */
 export class MIMEParams {
@@ -79,51 +82,10 @@ export class MIMEParams {
         return this.toString();
     }
 
-    /** Parse the parameters after the essence (from the first ';'), as the standard does: bad ones are skipped. */
-    static parseInto(params: MIMEParams, text: string): void {
-        let position = 0;
-        while (position < text.length) {
-            // Skip the ';' and whitespace.
-            position++;
-            while (position < text.length && /[\t\n\r ]/.test(text[position]!)) position++;
-            let nameEnd = position;
-            while (nameEnd < text.length && text[nameEnd] !== ';' && text[nameEnd] !== '=') nameEnd++;
-            let name = text.slice(position, nameEnd).toLowerCase();
-            position = nameEnd;
-            if (position < text.length && text[position] === ';') continue;
-            if (position >= text.length) break;
-            position++; // '='
-            let value: string;
-            if (text[position] === '"') {
-                value = '';
-                position++;
-                while (position < text.length) {
-                    let c = text[position]!;
-                    if (c === '\\') {
-                        position++;
-                        if (position >= text.length) { value += '\\'; break; }
-                        value += text[position];
-                        position++;
-                    } else if (c === '"') {
-                        position++;
-                        break;
-                    } else {
-                        value += c;
-                        position++;
-                    }
-                }
-                while (position < text.length && text[position] !== ';') position++;
-            } else {
-                let valueEnd = text.indexOf(';', position);
-                if (valueEnd < 0) valueEnd = text.length;
-                value = text.slice(position, valueEnd).replace(/[\t\n\r ]+$/, '');
-                position = valueEnd;
-                if (value === '') continue;
-            }
-            if (name.length > 0 && TOKEN.test(name) && QUOTED_STRING_CHARS.test(value) && !params.has(name)) {
-                params.#map.set(name, value);
-            }
-        }
+    static {
+        fillParams = (params, pairs) => {
+            for (let pair of pairs) params.#map.set(pair.name, pair.value);
+        };
     }
 }
 
@@ -131,27 +93,22 @@ export class MIMEParams {
 export class MIMEType {
     #type: string;
     #subtype: string;
-    #params = new MIMEParams();
+    #params: MIMEParams;
 
     constructor(input: string | { toString(): string }) {
         if (typeof input !== 'string' && (typeof input !== 'object' || input === null)) {
             throw new ERR_INVALID_ARG_TYPE('input', ['string', 'object'], input);
         }
-        let text = `${input}`.replace(WHITESPACE, '');
-        let slash = text.indexOf('/');
-        let type = (slash < 0 ? text : text.slice(0, slash)).toLowerCase();
-        if (slash < 0 || type.length === 0 || !TOKEN.test(type)) {
-            throw new ERR_INVALID_MIME_SYNTAX('type', text, slash < 0 ? -1 : 0);
+        let parsed;
+        try {
+            parsed = native.parseMimeType(`${input}`);
+        } catch (e) {
+            throw new ERR_INVALID_MIME_SYNTAX('', '', -1, (e as Error).message);
         }
-        let semicolon = text.indexOf(';', slash + 1);
-        let subtype = text.slice(slash + 1, semicolon < 0 ? text.length : semicolon).replace(/[\t\n\r ]+$/, '')
-            .toLowerCase();
-        if (subtype.length === 0 || !TOKEN.test(subtype)) {
-            throw new ERR_INVALID_MIME_SYNTAX('subtype', text, slash + 1);
-        }
-        this.#type = type;
-        this.#subtype = subtype;
-        if (semicolon >= 0) MIMEParams.parseInto(this.#params, text.slice(semicolon));
+        this.#type = parsed.type;
+        this.#subtype = parsed.subtype;
+        this.#params = new MIMEParams();
+        fillParams(this.#params, parsed.params);
     }
 
     get type(): string { return this.#type; }

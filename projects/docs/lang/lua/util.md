@@ -60,6 +60,17 @@ local after = { x = 1, items = { 'coal' } }
 print(util.isDeepStrictEqual(before, after))   -- true
 ```
 
+## deepcopy {#deepcopy}
+
+```lua
+local util = require('util')
+
+local defaults = { torches = true, depth = { min = 1, max = 64 } }
+local mine = util.deepcopy(defaults)
+mine.depth.max = 16
+print(defaults.depth.max)   -- 64: the copy has tables of its own
+```
+
 ## callbackify {#callbackify}
 
 ```lua

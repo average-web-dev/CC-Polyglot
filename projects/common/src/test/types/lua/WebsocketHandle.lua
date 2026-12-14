@@ -23,3 +23,11 @@ function WebsocketHandle:close(code, reason) end
 ---Get an object containing the headers from the handshake response, in a format similar to that required by HTTPAPI.request.
 ---@return table[]
 function WebsocketHandle:getResponseHeaders() end
+
+---The oldest received message kept for this connection, without waiting: for connections opened with the queue option (Lua's websocket/async waits for the events and then takes the message here).
+---@return WebsocketReceiveResult|nil
+function WebsocketHandle:tryReceive() end
+
+---How the connection ended: what its websocket_closed event says.
+---@return WebsocketCloseStatus|nil
+function WebsocketHandle:getCloseStatus() end

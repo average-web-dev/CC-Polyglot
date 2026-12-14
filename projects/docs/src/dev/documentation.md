@@ -162,7 +162,12 @@ the program's definition or its man page (`projects/core/src/ts/rom/man/<program
   `projects/core/src/lua/types/`). Mapping: Lua's `x/async` is the async form of `x`, `C.new` is the class `C`, a
   property is a field. Differences need an entry with its reason in `parity-exceptions.json` (a module, a member
   `<module>#<member>`, which for a class also covers its members, a type `types#<Type>[.<member>]`), a member Lua
-  names differently (`end` → `close`) an entry in `renamed`; the list may only shrink, a stale entry fails.
+  names differently (`end` → `close`) an entry in `renamed`; the list may only shrink, a stale entry fails. Since L6
+  Lua gives JavaScript's capabilities in Lua's form (the user's guideline of 2026-12-14): a JS member that Lua covers
+  with members of other names or modules (`globals#structuredClone` → `util#deepcopy`) has a `mapped` entry with the
+  Lua members and a sentence. The JS member then counts as present, the Lua members as JS's (a Lua module whose
+  members are all targets needs no exception); every target must exist, and a key or target naming a class or type
+  covers its members. The page of such a member says "In Lua:" with the Lua members instead of "Not available".
 - The build itself fails on a link to a page that does not exist.
 
 ## Publishing

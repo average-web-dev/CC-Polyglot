@@ -1126,8 +1126,8 @@ CC: Tweaked code: an OS / program of its own, run as `craftos` or booted (20.8),
   - `fs` handle positions are byte offsets, not indices: no `@Index`, 0 in Lua too (Lua's own `file:seek` and CC
     count from 0). Positions in a string (`snbt`'s error position, `readline`'s cursor, `util`) count from 1 in Lua,
     as `string.find` / `string.sub`: they get `@Index` when their module comes to Lua (L3 / L4).
-- **Q26, errors:**
-  - Always thrown, never `nil, msg` (that stays in CraftOS).
+- **Q26, errors** (overruled on 2026-12-14, see L6 Q1 below: `nil, err` for failures a program must expect):
+  - ~~Always thrown, never `nil, msg` (that stays in CraftOS).~~
   - Error objects as in Q12: `code`, `name`, `message`, fields, and a `traceback`.
   - The ROM's errors have the same codes and messages as in JS. `tostring` gives `name: message`.
 - **Q27, objects:**
@@ -1327,7 +1327,58 @@ CC: Tweaked code: an OS / program of its own, run as `craftos` or booted (20.8),
     public class (`events.EventEmitter`) as the TS extractor does, so they need no section of their own. Found on the
     way: `runGametest` did not have the compiled test programs as an input (a changed one did not run again after a
     green run); it has now.
-- [ ] **L6, later:** `canvas`, `image`, `audio`, `color`, `geometry`, `snbt`; Lua's answer to the web globals.
+- [ ] **L6:** Lua's answer to the web globals, then `color`, `geometry`, `snbt`, `image`, `canvas`, `audio`. The plan
+  is `p20-L6-plan.md` of the coordinating session.
+  - **Guideline (user, 2026-12-14): the same capabilities as JS, in Lua's form.** Functions, names and results follow
+    the common Lua libraries, not JS / Node, as `json` follows lua-cjson. Shared logic stays in Java; only the shell is
+    Lua. The parity check compares capabilities through mapping entries (`mapped` in `parity-exceptions.json`), not
+    equal names. The models: LuaSocket and lua-http (`http`), lua-http and lua-websockets (`websocket`), `socket.url`
+    and net-url (`url`), lbase64 / basexx (`base64`, `hex`), lua-iconv (`iconv`), `vim.deepcopy` / Penlight
+    (`util.deepcopy`), LÖVE and CC (`color`, `geometry` after CC's `vector`, `image` after `paintutils` / `nft`,
+    `canvas` after `love.graphics`, `audio` after `love.audio`, `audio/dfpwm` after `cc.audio.dfpwm`), lua-cjson
+    (`snbt`).
+  - **Decisions (user, 2026-12-14, as recommended):**
+    - **Q1, errors (overrules Q26):** `nil, err` for failures a program must expect (network, invalid input such as
+      `url.parse` or `base64.decode`), `error()` for misuse (wrong argument types). `err` is our error object (`code`,
+      `name`, `message`; `tostring` gives `name: message`), so `assert(http.request(u))` raises it whole. The modules
+      of L1–L5 follow in L7.
+    - **Q2, names:** camelCase for names of our own; the model's spelling where a known API is copied whole
+      (`cc.audio.dfpwm`'s `make_encoder`, as `json` kept cjson's `array_mt`).
+    - **Q3, URL:** the WHATWG parser moves to Java; JS's `URL` / `URLSearchParams` become wrappers over it, Lua's
+      `url` a table-shaped shell, so both languages agree on every input.
+    - **Q4, `MIMEType`:** its parser moves to Java with the URL parser; Lua gets `http.parseContentType`.
+    - **Q5, parity by capability:** `mapped` entries (a JS member → Lua members and a sentence); the check fails when
+      a target does not exist. The `globals` module exception goes once the web globals are mapped.
+    - **Q6, waiting:** blocking in the module, yielding in `/async`; no callbacks.
+    - **Q7, `websocket`:** no events; a receive loop in a task.
+    - No `AbortController` in Lua: timeouts and closing the task (`task:close()`, `async.timeout`).
+  - Order, one commit each: L6a parity mapping + `util.deepcopy`, L6b `base64` / `hex` / `iconv`, L6c `url`, L6d
+    `http`, L6e `websocket`, a merge candidate; L6f `color` / `geometry`, L6g `snbt`, L6h `image` / `canvas`, L6i
+    `audio`, a merge candidate.
+  - [x] L6a: parity by capability (`mapped` entries), `util.deepcopy` (`internal/clone`), AbortSignal's uses
+    mapped to closing a task.
+  - [x] L6b: `base64` (lbase64 / basexx), `hex`, `iconv` (lua-iconv: UTF-8, ISO-8859-1, windows-1252, a streaming
+    converter) over `internal/codec`; `atob` / `btoa` / `TextDecoder` / `TextEncoder` mapped. Test `encoding.lua`.
+  - [x] L6c: the WHATWG URL parser in Java (`core/url/WhatwgUrl`, native `internal/url`, types `internal_url.d.ts`);
+    JS's `URL` keeps the native's parts and sets through `href`, `URLSearchParams` stays JS over the native form
+    functions; Lua's `url` after `socket.url` (`parse`, `build`, `absolute`, `escape`, `unescape`, `parseQuery`,
+    `buildQuery`). Tests `WhatwgUrlTest`, `url.lua`, `url.ts`.
+  - [x] L6d: `http` / `http/async` (LuaSocket's results, lua-http's streams), the blocking native
+    `HttpRequestHandle.await()` (the request keeps its outcome, so an early end is not missed), the MIME parser in
+    Java (`core/url/MimeType`, `internal/url.parseMimeType`; `util.MIMEType` wraps it), `http.parseContentType`. Not
+    done: `checkURL` (JS has none); `response:saveTo` comes with L7 (`io.open`).
+  - [x] L6e: `websocket` / `websocket/async` (lua-websockets, lua-http): `connect`, `send`, `receive`, `close`, no
+    events. Native: the `queue` option keeps a connection's last 256 messages (`receive` takes them first,
+    `tryReceive` without waiting), `getCloseStatus()`, `WebsocketRequestHandle.await()`. Test `websocket.lua`.
+  - [ ] **Open: `Set-Cookie`** (JS and Lua, to be solved in Java): the HTTP client joins repeated response headers
+    with `, `, which breaks `Set-Cookie` (a cookie's `Expires` has a comma). Keep them apart in Java (a list per
+    name, or `Set-Cookie` alone), then `Headers.getSetCookie()` and Lua's headers can give them one by one.
+- [ ] **L7, after L6 (the coordinator's decision, 2026-12-14):** L1–L5 in Lua's form, after the review
+  `p20-lua-form-review.md` of the coordinating session. First the error style of Q1 in `fs`, `storage`, `dns`,
+  `child_process`; then the small items (callbacks out, `events` trimmed, `arg`, `dns`, `rednet`, `path`, `util`, the
+  callbacks of `commands`); then the middle ones (timers, `readline`, `dgram`); last the big ones (`fs` with `io.open`
+  / lfs names, stdio as files, `io.popen` / `os.execute`). The middle and big ones get a plan each before they are
+  built.
 
 ### 20.3 — Translating the APIs onto our native APIs
 - [ ] `fs` with CC handles.

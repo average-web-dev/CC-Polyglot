@@ -595,3 +595,27 @@ system.on('websocket_success', (id, url, websocket) => {
     console.log(websocket.getResponseHeaders());
 });
 ```
+
+## WebsocketHandle.tryReceive {#WebsocketHandle.tryReceive}
+
+```ts
+import system from 'system';
+
+// For a connection opened with { queue: true }, received messages are kept until taken.
+system.on('websocket_success', (id, url, websocket) => {
+    const kept = websocket.tryReceive();
+    if (kept) console.log(kept.success && kept.message);
+});
+```
+
+## WebsocketHandle.getCloseStatus {#WebsocketHandle.getCloseStatus}
+
+```ts
+import system from 'system';
+
+system.on('websocket_success', (id, url, websocket) => {
+    system.on('websocket_closed', (closedId) => {
+        if (closedId === id) console.log(websocket.getCloseStatus());   // e.g. { code: 1000, reason: 'bye' }
+    });
+});
+```

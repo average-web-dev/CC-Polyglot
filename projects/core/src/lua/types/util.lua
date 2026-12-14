@@ -69,6 +69,14 @@ function util.styleText(format, text) end
 ---@return boolean
 function util.isDeepStrictEqual(a, b) end
 
+---A deep copy of `value` (Lua's form of JS's structuredClone, after vim.deepcopy and Penlight's tablex.deepcopy):
+---tables are copied with their keys, values and metatables, a table reached twice (also through a cycle) is copied
+---once, and functions, coroutines and userdata are kept as they are. json.null and json.empty_array stay themselves.
+---@generic T
+---@param value T
+---@return T
+function util.deepcopy(value) end
+
 ---The callback form of a function that may wait: the returned function takes `function(err, ...)` last and runs
 ---`fn` with the other arguments as a task of its own.
 ---@param fn fun(...: any): ...

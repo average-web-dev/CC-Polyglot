@@ -124,11 +124,15 @@ public class HTTPAPI implements IComputerAPI {
      * @param url     The WebSocket URL to connect to.
      * @param headers Additional headers for the handshake request.
      * @param timeout The connection timeout, in seconds.
+     * @param queue   Keep received messages for {@code receive()} / {@code tryReceive()} of the connected handle
+     *                (the last 256), for programs that do not listen to {@code websocket_message} events (Lua's
+     *                {@code websocket}). The events are queued as well.
      * @cc-r.interface
      */
     @ScriptOptions
     public record WebsocketOptions(
-        String url, @Nullable Map<String, String> headers, @Nullable @Range(min = 0, max = MAX_TIMEOUT) Double timeout
+        String url, @Nullable Map<String, String> headers, @Nullable @Range(min = 0, max = MAX_TIMEOUT) Double timeout,
+        @Nullable Boolean queue
     ) {
     }
 
@@ -240,7 +244,7 @@ public class HTTPAPI implements IComputerAPI {
     @ScriptFunction
     public final WebsocketRequestHandle websocket(WebsocketOptions options) throws ScriptException {
         return websocket(options.url(), options.headers() == null ? Map.of() : options.headers(),
-            options.timeout() == null ? DEFAULT_TIMEOUT : options.timeout());
+            options.timeout() == null ? DEFAULT_TIMEOUT : options.timeout(), Boolean.TRUE.equals(options.queue()));
     }
 
     /**
@@ -255,10 +259,10 @@ public class HTTPAPI implements IComputerAPI {
      */
     @ScriptFunction("websocket")
     public final WebsocketRequestHandle websocketUrl(String url, Optional<Map<?, ?>> headers) throws ScriptException {
-        return websocket(url, headers.orElse(Map.of()), DEFAULT_TIMEOUT);
+        return websocket(url, headers.orElse(Map.of()), DEFAULT_TIMEOUT, false);
     }
 
-    private WebsocketRequestHandle websocket(String address, Map<?, ?> headerTable, double timeout) throws ScriptException {
+    private WebsocketRequestHandle websocket(String address, Map<?, ?> headerTable, double timeout, boolean queue) throws ScriptException {
         if (!CoreConfig.httpWebsocketEnabled) {
             throw new ScriptException("Websocket connections are disabled");
         }
@@ -266,7 +270,7 @@ public class HTTPAPI implements IComputerAPI {
         var headers = getHeaders(headerTable);
         try {
             var uri = WebsocketClient.parseUri(address);
-            var websocket = new Websocket(websockets, apiEnvironment, nextId.incrementAndGet(), uri, address, headers, millis(timeout));
+            var websocket = new Websocket(websockets, apiEnvironment, nextId.incrementAndGet(), uri, address, headers, millis(timeout), queue);
             if (!websocket.queue(Websocket::connect)) {
                 throw new ScriptException("Too many websockets already open");
             }

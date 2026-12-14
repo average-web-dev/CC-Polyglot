@@ -199,6 +199,16 @@ class StdioLuaLibraryTest {
         run("json.lua");
     }
 
+    @Test
+    void encoding() {
+        run("encoding.lua");
+    }
+
+    @Test
+    void url() {
+        run("url.lua");
+    }
+
     /** The twin of the redstone part of StdioLibraryTest (bundled cables), with rs and the screen's consoles. */
     @Test
     void redstone() {

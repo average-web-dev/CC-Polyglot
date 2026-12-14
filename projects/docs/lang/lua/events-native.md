@@ -583,3 +583,30 @@ local util = require('util')
 
 system.on('websocket_success', function(id, url, websocket) print(util.inspect(websocket:getResponseHeaders())) end)
 ```
+
+## WebsocketHandle.tryReceive {#WebsocketHandle.tryReceive}
+
+```lua
+local system = require('system')
+
+-- For a connection opened with { queue = true }, received messages are kept until taken.
+system.on('websocket_success', function(id, url, websocket)
+    local kept = websocket:tryReceive()
+    if kept then print(kept.message) end
+end)
+```
+
+## WebsocketHandle.getCloseStatus {#WebsocketHandle.getCloseStatus}
+
+```lua
+local system = require('system')
+
+system.on('websocket_success', function(id, url, websocket)
+    system.on('websocket_closed', function(closedId)
+        if closedId == id then
+            local status = websocket:getCloseStatus()
+            print(status.code, status.reason)
+        end
+    end)
+end)
+```

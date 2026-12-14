@@ -2,7 +2,7 @@
     "modules": {
         "async": "Language-specific (Q23 of 20.L): Lua's async is after Neovim's vim.async, JS keeps run(generatorFn) and has async / await, Promise.all and AbortSignal.",
         "console": "JS-specific: Lua prints with print / io.write (io.stderr:write for errors); util.format and util.inspect write values in Lua's syntax.",
-        "globals": "L2 (Q20): Lua's globals are its standard library plus process, require and the timers; the web globals wait for L6.",
+        "globals": "Lua's globals are its standard library plus process, require and the timers (L2, Q20). The web globals are mapped one by one to Lua's modules (L6: base64, iconv, url, http, websocket, util.deepcopy); the rest (events, AbortController, Audio) follow with L6i, when this exception goes.",
         "canvas": "L6: not written in Lua yet.",
         "image": "L6: not written in Lua yet.",
         "audio": "L6: not written in Lua yet.",
@@ -10,26 +10,19 @@
         "color": "L6: not written in Lua yet.",
         "geometry": "L6: not written in Lua yet.",
         "snbt": "L6: not written in Lua yet.",
-        "json": "Lua only: JavaScript has its built-in JSON (JSON.parse, JSON.stringify); Lua's json follows lua-cjson."
+        "json": "Lua only: JavaScript has its built-in JSON (JSON.parse, JSON.stringify); Lua's json follows lua-cjson.",
+        "hex": "Lua only: JavaScript has Uint8Array's toHex and fromHex (ES2026), built into the language, which the type model places under no module; Lua's hex follows basexx.",
+        "url": "Lua only beyond URL and URLSearchParams: escape and unescape are JavaScript's encodeURIComponent and decodeURIComponent, built into the language, which the type model places under no module."
     },
     "members": {
         "types#FsError.cause": "Lua's error objects have no cause (Q26 of 20.L): an error raised while handling another one is raised as it is.",
         "events#prototype": "JS's module is the EventEmitter class itself (with its prototype); Lua's is a table holding the class, as the class's methods (emitter:once) and the helpers (events.once) would share one table.",
-        "types#AbortSignalLike": "L6: AbortSignal comes with Lua's answer to the web globals; until then the helpers take no signal.",
-        "types#StaticEventEmitterOptions": "L6: its only option is the AbortSignal (see AbortSignalLike).",
-        "types#TimerOptions.signal": "L6: AbortSignal comes with Lua's answer to the web globals.",
-        "types#SocketOptions.signal": "L6: AbortSignal comes with Lua's answer to the web globals; until then a socket is closed with close().",
         "types#EventIterator": "Lua's form of events.on: an iterator for a for loop (with close), where JS returns an async iterator (for await).",
         "types#IntervalIterator": "Lua's form of timers.async.setInterval: an iterator for a for loop (with close), where JS returns an async iterator (for await).",
         "util#inherits": "JS's prototypes: a Lua class inherits with setmetatable(Sub, { __index = Base }).",
         "util#promisify": "Lua has no promises (Q22 of 20.L): async.await(argc, fn, ...) waits for an error-first callback function.",
         "util#types": "Checks of JS's built-in types (Date, Promise, typed arrays, Map, ...), which Lua does not have; type() tells a Lua value's type.",
         "util#toUSVString": "Lua's strings are bytes: JS's lone UTF-16 surrogates have no counterpart.",
-        "util#aborted": "L6: AbortSignal comes with Lua's answer to the web globals.",
-        "util#TextEncoder": "L6: the web globals; Lua's strings are bytes already.",
-        "util#TextDecoder": "L6: the web globals; Lua's strings are bytes already.",
-        "util#MIMEType": "L6: with the web globals (fetch's companions).",
-        "util#MIMEParams": "L6: with the web globals (fetch's companions).",
         "types#DebugLogger": "TS declares it as a callable interface, which its type model lists as no type; Lua's stub names the callable table.",
         "types#ParseArgsToken": "TS declares it as a union alias, which its type model lists as no type; Lua's stub names the token table.",
         "types#InspectOptions.compact": "Lua's tables break over lines by breakLength alone.",
@@ -76,6 +69,145 @@
         "types#CommandError.stack": {
             "lua": "traceback",
             "reason": "Lua's error objects carry Lua's stack traceback as traceback (Q26 of 20.L); stack is JS's name for it."
+        }
+    },
+    "mapped": {
+        "types#AbortSignalLike": {
+            "lua": [
+                "types#Task.close",
+                "async#timeout"
+            ],
+            "reason": "Lua has no AbortSignal: a wait ends when its task is closed (task:close() closes the operation it waits in) or with async.timeout(ms, task)."
+        },
+        "types#StaticEventEmitterOptions": {
+            "lua": [
+                "types#Task.close",
+                "async#timeout"
+            ],
+            "reason": "Its only option is the AbortSignal: events.once and events.on in a task end when the task is closed, or with async.timeout(ms, task)."
+        },
+        "types#TimerOptions.signal": {
+            "lua": [
+                "types#Task.close",
+                "async#timeout"
+            ],
+            "reason": "A wait of timers.async runs in a task: closing the task (task:close()) ends it, async.timeout(ms, task) bounds it."
+        },
+        "types#SocketOptions.signal": {
+            "lua": [
+                "dgram#Socket.close"
+            ],
+            "reason": "A socket is closed with socket:close(), Lua has no AbortSignal."
+        },
+        "util#aborted": {
+            "lua": [
+                "types#Task.onComplete"
+            ],
+            "reason": "What util.aborted waits for in JS (a signal's abort) is a task's end in Lua: task:onComplete(fn)."
+        },
+        "globals#structuredClone": {
+            "lua": [
+                "util#deepcopy"
+            ],
+            "reason": "Lua's form of a deep copy, after vim.deepcopy and Penlight's tablex.deepcopy: tables copied with their metatables, cycles kept."
+        },
+        "globals#atob": {
+            "lua": [
+                "base64#decode",
+                "types#Base64Options"
+            ],
+            "reason": "Lua's form after lbase64 and basexx: base64.encode / base64.decode on strings of bytes (decode gives nil and an error for invalid text)."
+        },
+        "globals#btoa": {
+            "lua": [
+                "base64#encode",
+                "types#Base64Options"
+            ],
+            "reason": "Lua's form after lbase64 and basexx: base64.encode / base64.decode on strings of bytes (decode gives nil and an error for invalid text)."
+        },
+        "globals#TextDecoder": {
+            "lua": [
+                "iconv#new",
+                "iconv#convert",
+                "types#IconvConverter",
+                "types#IconvOptions"
+            ],
+            "reason": "A Lua string is bytes and Lua's text is UTF-8: iconv converts UTF-8 from and to ISO-8859-1 and windows-1252 and checks or repairs UTF-8 that arrives in chunks (after lua-iconv)."
+        },
+        "globals#TextEncoder": {
+            "lua": [
+                "iconv#new",
+                "iconv#convert"
+            ],
+            "reason": "A Lua string is bytes and Lua's text UTF-8 already, so encoding as UTF-8 is the string itself; iconv.new(to, 'utf-8') encodes into ISO-8859-1 or windows-1252 (after lua-iconv)."
+        },
+        "util#TextDecoder": {
+            "lua": [
+                "iconv#new",
+                "iconv#convert",
+                "types#IconvConverter",
+                "types#IconvOptions"
+            ],
+            "reason": "A Lua string is bytes and Lua's text is UTF-8: iconv converts UTF-8 from and to ISO-8859-1 and windows-1252 and checks or repairs UTF-8 that arrives in chunks (after lua-iconv)."
+        },
+        "util#TextEncoder": {
+            "lua": [
+                "iconv#new",
+                "iconv#convert"
+            ],
+            "reason": "A Lua string is bytes and Lua's text UTF-8 already, so encoding as UTF-8 is the string itself; iconv.new(to, 'utf-8') encodes into ISO-8859-1 or windows-1252 (after lua-iconv)."
+        },
+        "globals#URL": {
+            "lua": [
+                "url#parse",
+                "url#build",
+                "url#absolute",
+                "types#UrlParts"
+            ],
+            "reason": "Lua's form after LuaSocket's socket.url: a URL is a table of its parts (url.parse, url.build, url.absolute), with the same WHATWG parser."
+        },
+        "globals#URLSearchParams": {
+            "lua": [
+                "url#parseQuery",
+                "url#buildQuery"
+            ],
+            "reason": "Query text as a table of names and values (url.parseQuery, url.buildQuery); a repeated name has a list."
+        },
+        "util#MIMEType": {
+            "lua": [
+                "http#parseContentType"
+            ],
+            "reason": "A Content-Type as its type, subtype and a table of parameters (http.parseContentType), parsed by the same Java parser."
+        },
+        "util#MIMEParams": {
+            "lua": [
+                "http#parseContentType"
+            ],
+            "reason": "The parameters are a plain table of http.parseContentType's."
+        },
+        "globals#fetch": {
+            "lua": [
+                "http#request",
+                "http/async#request",
+                "types#HttpOptions",
+                "types#HttpResponse"
+            ],
+            "reason": "Lua's form after LuaSocket's http.request: body, status, headers and status text, or nil and an error; lua-http's streams for reading the body in parts; http/async waits in a task."
+        },
+        "globals#Response": {
+            "lua": [
+                "types#HttpResponse"
+            ],
+            "reason": "A response is http.request's results, or an HttpResponse with stream = true."
+        },
+        "globals#WebSocket": {
+            "lua": [
+                "websocket#connect",
+                "websocket/async#connect",
+                "types#WebSocketConnection",
+                "types#WebSocketOptions"
+            ],
+            "reason": "Lua's form after lua-websockets and lua-http's websocket: websocket.connect gives a connection with send, receive and close and no events; websocket/async waits in a task."
         }
     }
 }

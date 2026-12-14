@@ -62,11 +62,14 @@ class WebsocketHandler extends SimpleChannelInboundHandler<Object> {
             var data = NetworkUtils.toBytes(textFrame.content());
 
             websocket.environment().observe(Metrics.WEBSOCKET_INCOMING, data.length);
-            websocket.environment().queueEvent(CoreEvents.WebsocketMessage.text(websocket.id(), websocket.address(), new String(data, StandardCharsets.UTF_8)));
+            var text = new String(data, StandardCharsets.UTF_8);
+            websocket.received(WebsocketReceiveResult.message(text, false));
+            websocket.environment().queueEvent(CoreEvents.WebsocketMessage.text(websocket.id(), websocket.address(), text));
         } else if (frame instanceof BinaryWebSocketFrame) {
             var data = NetworkUtils.toBytes(frame.content());
 
             websocket.environment().observe(Metrics.WEBSOCKET_INCOMING, data.length);
+            websocket.received(WebsocketReceiveResult.message(data, true));
             websocket.environment().queueEvent(CoreEvents.WebsocketMessage.binary(websocket.id(), websocket.address(), data));
         } else if (frame instanceof CloseWebSocketFrame closeFrame) {
             // A close frame without a status code counts as 1005 (RFC 6455, section 7.1.5).
