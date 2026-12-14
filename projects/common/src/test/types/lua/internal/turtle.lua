@@ -175,10 +175,27 @@ function turtle.getEnergy() end
 ---@return boolean
 function turtle.isEnergyNeeded() end
 
----Refuel this turtle.
+---Light one item in the turtle's burner.
+---@return number
+function turtle.burn() end
+
+---Move items from the selected slot into the turtle's burner.
 ---@param count? number
----@return boolean
-function turtle.refuel(count) end
+---@return number
+function turtle.fillBurner(count) end
+
+---Move items from the turtle's burner into the selected slot: an empty bucket that a lava bucket left, a charged battery, fuel that is not needed.
+---@param count? number
+---@return number
+function turtle.emptyBurner(count) end
+
+---Get what the turtle's burner holds and does: the item in its slot, the flame, the mode for energy items.
+---@return BurnerState
+function turtle.getBurner() end
+
+---Set what the burner does with an item that holds energy (a battery) in its slot: "charge" charges it from the turtle (at most the turtle's discharge rate per tick), "discharge" empties it into the turtle (at most the turtle's charge rate), "off" (the default) leaves it alone.
+---@param mode "charge"|"discharge"|"off"
+function turtle.setBurnerMode(mode) end
 
 ---Compare the item in the currently selected slot to the item in another slot.
 ---@param slot number Counts from 1.

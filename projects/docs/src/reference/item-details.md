@@ -197,7 +197,7 @@ A half-used wooden pickaxe:
 An item that holds energy (a battery, an energy tool; Forge Energy or Tech Reborn Energy) shows what it stores:
  - `energy?: { stored: number, capacity: number }`: The energy it stores, and how much it holds at most, in FE.
 
-A turtle charges from such an item through `refuel`, which equips it for a moment.
+A turtle charges from such an item in its burner (`turtle.setBurnerMode('discharge')`, or `refuel`).
 
 ## What an item holds
 An item that holds items, fluids or energy (a shulker box, another mod's backpack, a bucket, a tank, a battery) says

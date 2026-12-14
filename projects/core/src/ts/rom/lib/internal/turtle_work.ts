@@ -2,8 +2,8 @@
 //
 // SPDX-License-Identifier: MPL-2.0
 
-// /rom/lib/internal/turtle_work.ts — what the digging programs (tunnel, excavate) share: fuel from the inventory,
-// finding a free slot, digging through obstacles.
+// /rom/lib/internal/turtle_work.ts — what the digging programs (tunnel, excavate) share: fuel from the inventory
+// burnt in the turtle's burner, finding a free slot, digging through obstacles.
 
 import system from 'system';
 
@@ -31,10 +31,14 @@ export function turtleErrorCode(error: unknown): string | undefined {
     return typeof code === 'string' && code.startsWith('ERR_TURTLE_') ? code : undefined;
 }
 
-/** Whether the items in the selected slot are fuel (an empty slot is not). */
+/**
+ * Whether the items in the selected slot are fuel (an empty slot is not): the burner takes them and they hold no
+ * energy (a battery goes into the burner too, but does not burn).
+ */
 export function isFuel(turtle: TurtleModule): boolean {
+    if (turtle.getItemCount() === 0 || turtle.getItemDetail()?.energy !== undefined) return false;
     try {
-        turtle.refuel(0);
+        turtle.fillBurner(0);
         return true;
     } catch (e) {
         if (turtleErrorCode(e) === 'ERR_TURTLE_NOT_FUEL') return false;
@@ -62,21 +66,100 @@ export function canAfford(turtle: TurtleModule, moves: number): boolean {
     return !turtle.isEnergyNeeded() || turtle.getEnergy() >= moves * turtle.getEnergyPerMovement();
 }
 
+/** Whether the burner is busy: a flame burns or a tank feeds it. */
+export function isBurning(turtle: TurtleModule): boolean {
+    let burner = turtle.getBurner();
+    return burner.burning || burner.feeding;
+}
+
 /**
- * Burn fuel items from the inventory until the turtle holds `moves` movements' worth of energy (or is full).
- * Restores the selected slot. Returns whether the turtle can now afford `moves`.
+ * Move what the burner holds that is no fuel (the empty bucket a lava bucket left, a battery) into a free slot.
+ * Returns false if there is none. Restores the selected slot.
  */
-export function refuelFor(turtle: TurtleModule, moves: number): boolean {
-    if (canAfford(turtle, moves)) return true;
+export function clearBurner(turtle: TurtleModule): boolean {
+    if (turtle.getBurner().item === null) return true;
+    let free = emptySlot(turtle);
+    if (free === -1) return false;
     let selected = turtle.getSelectedSlot();
     try {
-        for (let slot = 0; slot < SLOTS && !canAfford(turtle, moves); slot++) {
+        turtle.select(free);
+        turtle.emptyBurner();
+    } finally {
+        turtle.select(selected);
+    }
+    return true;
+}
+
+/**
+ * Light the next fuel: what the burner holds, else one item from the first fuel slot of the inventory. What is in the
+ * burner and no fuel is set aside into a free slot first. Returns whether a flame burns now (also when one burnt
+ * already). Restores the selected slot.
+ */
+export function lightNext(turtle: TurtleModule): boolean {
+    if (isBurning(turtle)) return true;
+    let held = turtle.getBurner().item;
+    if (held !== null) {
+        try {
+            if (held.energy === undefined) {
+                turtle.burn();
+                return isBurning(turtle);
+            }
+        } catch (e) {
+            if (turtleErrorCode(e) !== 'ERR_TURTLE_NOT_FUEL') throw e;
+        }
+        if (!clearBurner(turtle)) return false;
+    }
+
+    let selected = turtle.getSelectedSlot();
+    try {
+        for (let slot = 0; slot < SLOTS; slot++) {
             if (turtle.getItemCount(slot) === 0) continue;
             turtle.select(slot);
-            if (isFuel(turtle)) turtle.refuel();
+            if (!isFuel(turtle)) continue;
+            turtle.fillBurner(1);
+            turtle.burn();
+            if (isBurning(turtle)) return true;
         }
     } finally {
         turtle.select(selected);
+    }
+    return false;
+}
+
+/**
+ * Keep fuel from the inventory in the burner instead of dropping it: fuel items go into the burner while it is empty
+ * or holds the same item and has room. Nothing is lit. Restores the selected slot.
+ */
+export function stockBurner(turtle: TurtleModule): void {
+    let selected = turtle.getSelectedSlot();
+    try {
+        for (let slot = 0; slot < SLOTS; slot++) {
+            if (turtle.getItemCount(slot) === 0) continue;
+            turtle.select(slot);
+            if (!isFuel(turtle)) continue;
+            try {
+                turtle.fillBurner();
+            } catch (e) {
+                if (turtleErrorCode(e) !== 'ERR_TURTLE_NO_SPACE') throw e;
+            }
+        }
+    } finally {
+        turtle.select(selected);
+    }
+}
+
+/**
+ * Make sure the turtle can afford `moves` movements (or is full): light fuel from the burner and the inventory, one
+ * item at a time, and wait while it burns. Restores the selected slot. Returns whether the turtle can now afford
+ * `moves`.
+ */
+export function refuelFor(turtle: TurtleModule, moves: number, wait: Wait = sleep): boolean {
+    if (canAfford(turtle, moves)) return true;
+    let target = Math.min(moves * turtle.getEnergyPerMovement(), turtle.getEnergyCapacity());
+    while (turtle.getEnergy() < target) {
+        if (!lightNext(turtle)) break;
+        // The flame gives its energy over time; wait for it, and light the next one once it is out.
+        while (turtle.getEnergy() < target && isBurning(turtle)) wait(1);
     }
     return canAfford(turtle, moves);
 }

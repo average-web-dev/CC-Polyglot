@@ -41,7 +41,7 @@ test.eq(1500, battery.getEnergy());
 
 let until = refuel('--battery', '--until', '1000');
 test.eq(0, until.status, until.err);
-test.eq('Charged 500 from the batteries; fuel level is 1000 / ' + turtle.getEnergyCapacity() + '\n', until.out);
+test.eq('Charged 500 from the batteries; energy is 1000 / ' + turtle.getEnergyCapacity() + '\n', until.out);
 test.eq(1000, battery.getEnergy());
 
 let all = refuel('-b');

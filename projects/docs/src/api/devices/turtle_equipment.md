@@ -156,9 +156,13 @@ Fills a fluid container in a slot of the turtle (by default the selected one) fr
 
 Empties a fluid container in a slot of the turtle into the tank: a full bucket becomes an empty one. Gives the amount moved, 0 when the item or the slot is empty. Fails when the slot holds no fluid container or the tank has no room.
 
-## refuel {#refuel}
+## burn {#burn}
 
-Burns fluid from the tank (of a multi-tank the first fluid that is fuel) as the turtle's fuel, at most a limit (by default as much as the turtle has room for): 1000 millibuckets of lava give what a lava bucket gives. Gives the amount burnt. Fails with `ERR_TURTLE_NOT_FUEL` for a fluid that does not burn.
+Burns fluid from the tank in the turtle's burner as one flame: the fluid (by default 1000 mB; of a multi-tank the first fluid that is fuel, or the one named) is drained at once, and its energy comes in over time at the turtle's burn rate, as a bucket in the burner burns. A millibucket gives a thousandth of what its bucket gives (lava: 100 FE). Gives the amount drained, 0 when the tank holds none. Fails with `ERR_TURTLE_NOT_FUEL` for a fluid that does not burn, and with `ERR_TURTLE_BUSY` while a flame burns or a tank feeds the burner.
+
+## feedBurner {#feedBurner}
+
+Lets the tank feed the turtle's burner a millibucket of its fuel at a time whenever the turtle has room for more energy, or stops it. The feed pauses while the turtle is full and ends when the tank holds no more fuel or is unequipped; meanwhile `turtle.burn()` fails with `ERR_TURTLE_BUSY`. Fails with `ERR_TURTLE_NOT_FUEL` when the tank holds no fuel, and with `ERR_TURTLE_BUSY` while another flame burns or the other tank feeds.
 
 ## setFillRate {#setFillRate}
 

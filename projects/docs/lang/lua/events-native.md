@@ -239,6 +239,22 @@ local system = require('system')
 system.on('tty_suspend', function(tty) print('Ctrl+Z on TTY ' .. tty) end)
 ```
 
+## turtle_burner {#turtle_burner}
+
+```lua
+local system = require('system')
+
+system.on('turtle_burner', function() print('Something went into the burner.') end)
+```
+
+## turtle_burnt {#turtle_burnt}
+
+```lua
+local system = require('system')
+
+system.on('turtle_burnt', function(fuel, energy, source) print(fuel .. ' from the ' .. source .. ' gave ' .. energy .. ' FE.') end)
+```
+
 ## turtle_inventory {#turtle_inventory}
 
 ```lua

@@ -69,6 +69,25 @@ public final class PeripheralEvents {
     }
 
     /**
+     * Something was put into the turtle's burner, by a player in the turtle's screen or by a script
+     * ({@code turtle.fillBurner}).
+     */
+    @Event("turtle_burner")
+    public record TurtleBurner() {
+    }
+
+    /**
+     * A flame in the turtle's burner went out: everything it gives has come in. {@code fuel} is what burnt (an item's
+     * or a fluid's id), {@code energy} the energy (FE) it gave, {@code source} where it came from: {@code "burner"}
+     * (an item from the burner's slot) or the side of the equipped tank that burnt or fed it.
+     *
+     * @cc-r.param source "burner" | "left" | "right"
+     */
+    @Event("turtle_burnt")
+    public record TurtleBurnt(String fuel, long energy, String source) {
+    }
+
+    /**
      * A tool equipped on the turtle broke while digging or attacking and was removed. {@code side} is
      * {@code "left"} or {@code "right"}, {@code item} the tool's item id (e.g. {@code "minecraft:diamond_pickaxe"}).
      *

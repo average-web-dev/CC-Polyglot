@@ -183,7 +183,8 @@
         "pourDown",
         "fill",
         "drain",
-        "refuel"
+        "burn",
+        "feedBurner"
       ],
       "devices/workbench": [
         "craft"

@@ -39,12 +39,17 @@ public final class Config {
     // Turtle power is measured in Forge Energy (FE). The defaults (#118) put a turtle next to other mods' machines: the
     // normal turtle holds an AE2 energy cell (400,000 FE), the advanced one a Flux Storage or Create C&A accumulator
     // (2,000,000 FE). A move costs 20 FE, so the turtles keep CC: Tweaked's 20,000 / 100,000 moves.
-    public static int turtleEnergieLimit = 400_000;
-    public static int advancedTurtleEnergieLimit = 2_000_000;
+    public static int turtleEnergyCapacity = 400_000;
+    public static int advancedTurtleEnergyCapacity = 2_000_000;
     public static int turtleEnergyPerMovement = 20;
     // Burning fuel in the turtle is the emergency generator for the road: a third of what a generator makes of it
     // (Thermal's Stirling Dynamo: 24,000 FE per coal), so coal (1600 burn ticks * 5) gives 8,000 FE = 400 moves.
     public static int turtleFuelToEnergyFactor = 5;
+    // Fuel burns in the turtle's burner over time, not at once: 10x a furnace's speed for a normal turtle, 20x for an
+    // advanced one (coal in 160 / 80 ticks). Burning without pause, a turtle is as fast as a Stirling Dynamo
+    // (40-80 FE/t) at a third of its yield.
+    public static int turtleBurnRate = 50;
+    public static int advancedTurtleBurnRate = 100;
     // Server caps (FE/t) per kind of turtle on its charge and discharge: from and to its neighbours, each
     // absorbEnergy / transferEnergy call, an equipped item's pushEnergyToTurtle / pullEnergyFromTurtle and the turtle
     // as an item (in a charger). Both kinds fill in about 10 seconds: 2,000 FE/t (a Mekanism energy cube's or an

@@ -1,6 +1,6 @@
 ---@meta
 
----The turtle's verbs of an item with fluids equipped on it (a tank): it pumps fluids from the world, from tanks and cauldrons in front of, above or below the turtle, and from buckets and other fluid containers in the turtle's inventory; it pours them back the same ways, and burns fuel fluids (lava).
+---The turtle's verbs of an item with fluids equipped on it (a tank): it pumps fluids from the world, from tanks and cauldrons in front of, above or below the turtle, and from buckets and other fluid containers in the turtle's inventory; it pours them back the same ways, and burns fuel fluids (lava) in the turtle's burner.
 ---@class EquipmentTankExtras
 local EquipmentTankExtras = {}
 
@@ -46,7 +46,12 @@ function EquipmentTankExtras:fill(slot, limit) end
 ---@return number
 function EquipmentTankExtras:drain(slot, limit) end
 
----Burn fluid from this tank as the turtle's fuel.
----@param limit? number
+---Burn fluid from this tank in the turtle's burner, as one flame: the fluid is drained at once, as a bucket in the burner burns, and its energy comes in over time at the turtle's burn rate.
+---@param mb? number
+---@param fluid? string
 ---@return number
-function EquipmentTankExtras:refuel(limit) end
+function EquipmentTankExtras:burn(mb, fluid) end
+
+---Let this tank feed the turtle's burner, or stop it.
+---@param on boolean
+function EquipmentTankExtras:feedBurner(on) end

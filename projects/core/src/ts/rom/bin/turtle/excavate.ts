@@ -16,7 +16,7 @@
 import { defineCommand } from 'util';
 import { fail, requireTurtle } from '/rom/lib/internal/program';
 import { Stash, holdsItems } from '/rom/lib/internal/turtle_stash';
-import { SLOTS, Stop, canAfford, dropAll, emptySlot, move, refuelFor } from '/rom/lib/internal/turtle_work';
+import { SLOTS, Stop, canAfford, dropAll, emptySlot, move, refuelFor, stockBurner } from '/rom/lib/internal/turtle_work';
 
 export const command = defineCommand({
     name: 'excavate',
@@ -112,7 +112,8 @@ class Pit {
      */
     unload(): boolean {
         let selected = this.turtle.getSelectedSlot();
-        let burn = () => void refuelFor(this.turtle, Number.MAX_SAFE_INTEGER);
+        // Fuel found is kept in the burner rather than dropped into the chest.
+        let burn = () => stockBurner(this.turtle);
         burn();
         this.face(2);
         let ok = true;

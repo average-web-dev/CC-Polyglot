@@ -24,6 +24,7 @@ import os from 'os';
 import rednet from 'rednet';
 import rednetPromises from 'rednet/promises';
 import storage from 'storage';
+import systemPromises from 'system/promises';
 import turtle from 'turtle/promises';
 import { defineCommand } from 'util';
 
@@ -61,6 +62,14 @@ const job = storage.open<Job>('mine/job');
 let request: 'stop' | 'home' | undefined;
 // The ores found on the way, one line each in /var/lib/mine/finds.log.
 const finds = storage.journal<{ ore: string; at: Position | null }>('mine/finds', { json: true, limit: 1000 });
+
+/** Burn one fuel item from the fuel slot in the burner and wait until its energy is in (a coal: 8 seconds). */
+async function refuel(): Promise<void> {
+    await turtle.select(FUEL_SLOT);
+    await turtle.fillBurner(1);   // fails with ERR_TURTLE_NOT_FUEL if the slot holds no fuel
+    await turtle.burn();
+    while ((await turtle.getBurner()).burning) await systemPromises.sleep(1);
+}
 
 async function forward(): Promise<void> {
     while (true) {
@@ -154,7 +163,7 @@ export async function main(argv: string[]): Promise<void> {
 
     while (state.done < state.length && request === undefined) {
         if (await turtle.getEnergy() < MOVE_COST * (state.done + 2)) {
-            await turtle.refuel();   // enough to go on and to come back
+            await refuel();   // enough to go on and to come back
         }
         await noteOres(state);
         await turtle.dig();

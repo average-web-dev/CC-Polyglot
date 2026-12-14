@@ -42,6 +42,8 @@ import dev.averagewebdev.ccpolyglot.shared.turtle.core.TurtleAccessInternal
 import dev.averagewebdev.ccpolyglot.shared.turtle.core.TurtleCraftCommand
 import dev.averagewebdev.ccpolyglot.shared.turtle.core.TurtlePlayer
 import dev.averagewebdev.ccpolyglot.shared.turtle.core.TimedDig
+import dev.averagewebdev.ccpolyglot.shared.turtle.core.TurtleBrain
+import dev.averagewebdev.ccpolyglot.shared.turtle.inventory.TurtleMenu
 import dev.averagewebdev.ccpolyglot.shared.turtle.equipment.TurtleEquipmentCarrier
 import dev.averagewebdev.ccpolyglot.shared.turtle.items.MultiTankContents
 import dev.averagewebdev.ccpolyglot.shared.turtle.items.TankContents
@@ -61,6 +63,7 @@ import net.minecraft.core.component.DataComponents
 import net.minecraft.core.registries.BuiltInRegistries
 import net.minecraft.core.registries.Registries
 import net.minecraft.gametest.framework.GameTest
+import net.minecraft.gametest.framework.GameTestAssertException
 import net.minecraft.gametest.framework.GameTestHelper
 import net.minecraft.resources.ResourceLocation
 import net.minecraft.world.InteractionHand
@@ -1078,84 +1081,261 @@ class Turtle_Test {
     }
 
     /**
-     * Test calling `turtle.refuel` on solid fuels (coal, blaze powder)
+     * Nothing burns by itself: `turtle.burn()` lights one item from the burner, and its energy comes in over its burn
+     * time at the burn rate (a coal: 8000 FE at 50 FE per tick, 160 ticks). The turtle's commands and other computers
+     * run meanwhile, and a second item only lights once the first is out.
+     *
+     * @see [#118](https://github.com/average-web-dev/CC-Polyglot/issues/118)
      */
-    @GameTest
-    fun Refuel_basic(helper: GameTestHelper) = helper.sequence {
+    @GameTest(timeoutTicks = Timeouts.COMPUTER_TIMEOUT)
+    fun Burner_burns_over_time(helper: GameTestHelper) = helper.sequence {
         val turtlePos = BlockPos(2, 2, 2)
+        var lit = 0L
 
-        // Test refueling from slot 1 with no limit.
         thenOnComputer {
+            assertEquals(1, fillBurner(1), "One coal into the burner")
             assertEquals(0, turtle.energy)
-            turtle.refuel(Optional.empty()).awaitValue().assertResult(true)
-            assertEquals(2 * COAL_ENERGY, turtle.energy)
         }
-        thenExecute {
-            helper.assertContainerExactly(turtlePos, listOf(ItemStack.EMPTY, ItemStack(Items.BLAZE_ROD, 2)))
-        }
-
-        // Test refueling from slot 2 with a limit.
+        thenIdle(10)
         thenOnComputer {
-            // select is a main-thread function, so must be run there rather than called directly.
-            context.executeMainThreadTask { turtle.select(1) }.await()
-            turtle.refuel(Optional.of(1)).awaitValue().assertResult(true)
-            assertEquals(2 * COAL_ENERGY + BLAZE_POWDER_ENERGY, turtle.energy)
+            assertEquals(0, turtle.energy, "Nothing burns unasked")
+            val energy = context.executeMainThreadTask {
+                lit = helper.level.gameTime
+                turtle.burn()
+            }.awaitValue()
+            assertEquals(COAL_ENERGY.toLong(), (energy as Number).toLong(), "The coal's energy")
+            assertFails("ERR_TURTLE_BUSY", "The burner is burning") { burn() }
+            turtle.turnLeft().awaitValue().assertResult(true, message = "The turtle's commands run while it burns")
+        }
+        thenOnComputer("other") {
+            turtle.turnLeft().awaitValue().assertResult(true, message = "Other computers run while it burns")
         }
         thenExecute {
-            helper.assertContainerExactly(turtlePos, listOf(ItemStack.EMPTY, ItemStack(Items.BLAZE_ROD, 1)))
+            val burner = helper.burnerAt(turtlePos)
+            assertNotNull(burner.flame, "Still burning")
+            assertTrue(helper.turtleAt(turtlePos).energyLevel in 1..<COAL_ENERGY, "Part of the energy came in")
+            assertTrue(burner.item.isEmpty, "The coal left the slot")
+        }
+        thenWaitUntil {
+            if (helper.turtleAt(turtlePos).energyLevel != COAL_ENERGY) throw GameTestAssertException("Still burning")
+            val took = helper.level.gameTime - lit
+            assertTrue(took in 159..163, "The coal burnt for $took ticks")
+            assertNull(helper.burnerAt(turtlePos).flame, "The flame is out")
+        }
+        thenOnComputer {
+            context.executeMainThreadTask { turtle.select(1) }.await()
+            assertEquals(1, fillBurner(1))
+            assertEquals(BLAZE_ROD_ENERGY.toLong(), burn(), "The blaze rod lights")
+        }
+        thenExecute {
+            helper.assertContainerExactly(turtlePos, listOf(ItemStack(Items.COAL), ItemStack(Items.BLAZE_ROD)))
         }
     }
 
     /**
-     * A fuel that stays in its slot (like Blood Magic's Lava Crystal) burns again and again: its burn time is asked as
-     * a furnace asks (NeoForge: for smelting) once per item, and the item it leaves goes back into its slot (#99).
+     * A fuel that stays in the burner (like Blood Magic's Lava Crystal) burns again and again: its burn time is asked
+     * as a furnace asks (NeoForge: for smelting) once per item, and the item it leaves stays in the burner (#99). Each
+     * flame reports `turtle_burnt` when it is out.
      */
-    @GameTest
-    fun Refuel_reusable(helper: GameTestHelper) = helper.sequence {
+    @GameTest(timeoutTicks = Timeouts.COMPUTER_TIMEOUT)
+    fun Burner_reusable(helper: GameTestHelper) = helper.sequence {
         val turtlePos = BlockPos(2, 2, 2)
         val crystal = BuiltInRegistries.ITEM.get(ResourceLocation.fromNamespaceAndPath("cctest", "fuel_crystal"))
+        val energy = 200 * Config.turtleFuelToEnergyFactor
 
         thenOnComputer {
-            assertEquals(0, turtle.energy)
-            turtle.refuel(Optional.of(3)).awaitValue().assertResult(true)
-            assertEquals(3 * 200 * Config.turtleFuelToEnergyFactor, turtle.energy)
+            assertEquals(1, fillBurner(1))
+            repeat(3) {
+                assertEquals(energy.toLong(), burn(), "Burn ${it + 1}")
+                val event = pullEvent("turtle_burnt")
+                assertEquals("cctest:fuel_crystal", event[1])
+                assertEquals(energy.toLong(), (event[2] as Number).toLong())
+                assertEquals("burner", event[3])
+            }
+            assertEquals(3 * energy, turtle.energy)
         }
+        thenExecute {
+            assertThat("The crystal stays in the burner", helper.burnerAt(turtlePos).item, isStack(crystal, 1))
+            helper.assertContainerExactly(turtlePos, listOf())
+        }
+        thenOnComputer { assertEquals(1, emptyBurner(), "Take the crystal back") }
         thenExecute { helper.assertContainerExactly(turtlePos, listOf(ItemStack(crystal))) }
     }
 
     /**
-     * Test calling `turtle.refuel` on non-fuels
+     * The burner takes no item that is neither fuel nor holds energy, and an empty burner does not light.
      */
     @GameTest
-    fun Refuel_fail(helper: GameTestHelper) = helper.sequence {
+    fun Burner_fail(helper: GameTestHelper) = helper.sequence {
         val turtlePos = BlockPos(2, 2, 2)
 
         thenOnComputer {
-            assertEquals(0, turtle.energy)
-            assertFails("ERR_TURTLE_NOT_FUEL", "Items not combustible") { turtle.refuel(Optional.empty()).awaitValue() }
+            assertFails("ERR_TURTLE_NOT_FUEL", "Items not combustible") { fillBurner(null) }
+            assertFails("ERR_TURTLE_NOT_FUEL", "The burner is empty") { burn() }
             assertEquals(0, turtle.energy)
         }
         thenExecute {
             helper.assertContainerExactly(turtlePos, listOf(ItemStack(Items.DIRT, 32)))
+            assertTrue(helper.burnerAt(turtlePos).item.isEmpty)
         }
     }
 
     /**
-     * Test calling `turtle.refuel` with a bucket of lava
+     * A bucket of lava burns in the burner and leaves its empty bucket there.
      */
     @GameTest
-    fun Refuel_container(helper: GameTestHelper) = helper.sequence {
+    fun Burner_container(helper: GameTestHelper) = helper.sequence {
         val turtlePos = BlockPos(2, 2, 2)
 
-        // Test refueling from slot 1 with no limit.
         thenOnComputer {
-            assertEquals(0, turtle.energy)
-            turtle.refuel(Optional.empty()).awaitValue().assertResult(true)
-            assertEquals(LAVA_BUCKET_ENERGY, turtle.energy)
+            assertEquals(1, fillBurner(null))
+            assertEquals(LAVA_BUCKET_ENERGY.toLong(), burn())
         }
         thenExecute {
-            helper.assertContainerExactly(turtlePos, listOf(ItemStack(Items.BUCKET)))
+            assertThat("The empty bucket stays in the burner", helper.burnerAt(turtlePos).item, isStack(Items.BUCKET, 1))
+            assertEquals(ResourceLocation.withDefaultNamespace("lava_bucket"), helper.burnerAt(turtlePos).flame?.fuel())
         }
+        thenOnComputer { assertEquals(1, emptyBurner()) }
+        thenExecute { helper.assertContainerExactly(turtlePos, listOf(ItemStack(Items.BUCKET))) }
+    }
+
+    /**
+     * A broken turtle keeps its burner and the flame in it (as the item, which does not burn, #134), and the flame
+     * burns on once the turtle is placed again.
+     */
+    @GameTest(timeoutTicks = Timeouts.COMPUTER_TIMEOUT)
+    fun Burner_survives_breaking(helper: GameTestHelper) = helper.sequence {
+        val turtlePos = BlockPos(2, 2, 2)
+        var item = ItemStack.EMPTY
+
+        thenOnComputer {
+            assertEquals(1, fillBurner(null))
+            burn()
+        }
+        thenIdle(20)
+        thenExecute {
+            val energy = helper.turtleAt(turtlePos).energyLevel
+            assertTrue(energy in 1..<COAL_ENERGY, "Part of the coal burnt")
+            helper.level.destroyBlock(helper.absolutePos(turtlePos), true)
+
+            val drops = helper.getEntities(EntityType.ITEM).filter { it.item.`is`(ModRegistry.Items.TURTLE_NORMAL.get()) }
+            assertEquals(1, drops.size, "The turtle dropped")
+            item = drops[0].item.copy()
+            for (it in helper.getEntities(EntityType.ITEM)) it.discard()
+
+            val flame = item.get(ModRegistry.DataComponents.TURTLE_BURNER.get())?.flame()?.orElse(null)
+            assertNotNull(flame, "The item keeps the flame")
+            assertEquals((COAL_ENERGY - energy).toLong(), flame!!.energyLeft(), "The item keeps what is left to burn")
+            assertEquals(energy, item.get(ModRegistry.DataComponents.FUEL.get()), "The item keeps the energy")
+        }
+        thenIdle(10)
+        thenExecute {
+            helper.placeItemAt(item, BlockPos(2, 0, 2), Direction.UP)
+            helper.assertBlockPresent(ModRegistry.Blocks.TURTLE_NORMAL.get(), turtlePos)
+            assertNotNull(helper.burnerAt(turtlePos).flame, "The placed turtle burns on")
+        }
+        thenWaitUntil {
+            if (helper.turtleAt(turtlePos).energyLevel != COAL_ENERGY) throw GameTestAssertException("Still burning")
+        }
+    }
+
+    /**
+     * An item holding energy in the burner is discharged into the turtle or charged from it as the burner's mode says,
+     * at the turtle's charge and discharge rates; it does not burn.
+     */
+    @GameTest(timeoutTicks = Timeouts.COMPUTER_TIMEOUT, batch = "turtle_burner_modes")
+    fun Burner_modes(helper: GameTestHelper) = helper.sequence {
+        val turtlePos = BlockPos(2, 2, 2)
+
+        thenExecute {
+            helper.overrideConfig(Config::turtleMaxChargeRate, 1000)
+            helper.overrideConfig(Config::turtleMaxDischargeRate, 500)
+            val battery = StackReference(ItemStack(BuiltInRegistries.ITEM.get(ResourceLocation.fromNamespaceAndPath("cctest", "battery"))))
+            assertEquals(10_000, PlatformHelper.get().getEnergyStorage(battery)!!.receiveEnergy(10_000, false), "Fill the battery")
+            helper.turtleAt(turtlePos).inventory.setItem(0, battery.stack)
+        }
+        thenOnComputer {
+            assertEquals(1, fillBurner(null), "A battery goes into the burner")
+            assertFails("ERR_TURTLE_NOT_FUEL", "Items not combustible") { burn() }
+        }
+        thenIdle(5)
+        thenExecute { assertEquals(20_000, helper.turtleAt(turtlePos).energyLevel, "Nothing moves while the mode is off") }
+        thenOnComputer { setBurnerMode("discharge") }
+        thenIdle(3)
+        thenExecute {
+            val energy = helper.turtleAt(turtlePos).energyLevel
+            assertTrue(energy in 21_000..<30_000, "Discharged at the turtle's charge rate (energy $energy)")
+        }
+        thenWaitUntil { helper.assertValueEqual(helper.turtleAt(turtlePos).energyLevel, 30_000, "energy") }
+        thenExecute { assertEquals(0L, helper.burnerEnergy(turtlePos), "The battery is empty") }
+        thenOnComputer { setBurnerMode("charge") }
+        thenWaitUntil { helper.assertValueEqual(helper.burnerEnergy(turtlePos), 10_000L, "the battery's energy") }
+        thenExecute { assertEquals(20_000, helper.turtleAt(turtlePos).energyLevel) }
+    }
+
+    /**
+     * An equipped tank burns lava in the burner, one flame at a time, or feeds it a millibucket at a time until the
+     * turtle is full (`turtle_test.burner_tank_feed.ts`).
+     */
+    @GameTest(timeoutTicks = Timeouts.COMPUTER_TIMEOUT, batch = "turtle_burner_tank_feed")
+    fun Burner_tank_feed(helper: GameTestHelper) = helper.sequence {
+        thenExecute {
+            helper.overrideConfig(Config::turtleBurnRate, 100)
+            helper.overrideConfig(Config::turtleEnergyCapacity, 3000)
+        }
+        thenComputerOk()
+        thenExecute {
+            val tank = helper.turtleAt(BlockPos(2, 2, 2)).getUpgradeHandle(TurtleSide.LEFT)!!.item
+            assertEquals(1970, tank.get(ModRegistry.DataComponents.TANK_CONTENTS.get())?.amount(), "What the burner did not take")
+        }
+    }
+
+    /**
+     * The turtle's screen: shift-clicking puts fuel into the burner first (the rest and other items into the turtle's
+     * inventory) and takes it out into the player's inventory; the menu reports the energy and the flame.
+     */
+    @GameTest
+    fun Burner_screen(helper: GameTestHelper) = helper.sequence {
+        thenExecute {
+            val turtle = helper.turtleAt(BlockPos(2, 2, 2)) as TurtleBrain
+            val player = helper.makeMockPlayer(GameType.SURVIVAL)
+            val menu = TurtleMenu.ofBrain(0, player.inventory, turtle)
+            // Player inventory slot 9 + n is the menu's slot 16 + n; the burner is the menu's slot 54.
+            player.inventory.setItem(9, ItemStack(Items.COAL, 10))
+            player.inventory.setItem(10, ItemStack(Items.DIRT, 5))
+            player.inventory.setItem(11, ItemStack(Items.COAL, 60))
+
+            menu.quickMoveStack(player, 16)
+            assertEquals(Items.COAL, turtle.burner.item.item, "Coal goes into the burner")
+            assertEquals(10, turtle.burner.item.count)
+            menu.quickMoveStack(player, 17)
+            assertEquals(Items.DIRT, turtle.inventory.getItem(0).item, "Dirt goes into the turtle's inventory")
+            assertTrue(turtle.burner.item.`is`(Items.COAL), "The burner keeps its coal")
+            menu.quickMoveStack(player, 18)
+            assertEquals(64, turtle.burner.item.count, "The burner is filled up")
+            assertEquals(6, turtle.inventory.getItem(1).count, "The rest goes into the turtle's inventory")
+            assertFalse(menu.getSlot(54).mayPlace(ItemStack(Items.DIRT)), "The burner takes no dirt")
+
+            assertEquals(20_000, menu.energy)
+            assertEquals(turtle.energyCapacity, menu.energyCapacity)
+            assertEquals(0f, menu.flame, "No flame yet")
+            assertEquals(COAL_ENERGY.toLong(), turtle.burner.light())
+            assertEquals(1f, menu.flame, "A new flame")
+
+            menu.quickMoveStack(player, 54)
+            assertTrue(turtle.burner.item.isEmpty, "The burner is emptied into the player's inventory")
+            assertEquals(63, player.inventory.countItem(Items.COAL))
+        }
+    }
+
+    /**
+     * Hoppers and pipes reach the turtle's inventory, never its burner.
+     */
+    @GameTest
+    fun Burner_not_from_hopper(helper: GameTestHelper) = helper.sequence {
+        val turtlePos = BlockPos(2, 2, 2)
+        thenWaitUntil { helper.assertContainerExactly(turtlePos, listOf(ItemStack(Items.COAL))) }
+        thenExecute { assertTrue(helper.burnerAt(turtlePos).item.isEmpty, "The burner stays empty") }
     }
 
     /**
@@ -1437,8 +1617,10 @@ class Turtle_Test {
      *
      * @see [#81](https://github.com/average-web-dev/CC-Polyglot/issues/81)
      */
-    @GameTest(timeoutTicks = Timeouts.COMPUTER_TIMEOUT)
+    @GameTest(timeoutTicks = Timeouts.COMPUTER_TIMEOUT, batch = "turtle_tank_pump_pour")
     fun Tank_pump_pour(helper: GameTestHelper) = helper.sequence {
+        // A bucket of lava burns within a tick.
+        thenExecute { helper.overrideConfig(Config::turtleBurnRate, 100_000) }
         thenComputerOk()
         thenExecute {
             val turtle = helper.turtleAt(BlockPos(2, 2, 2))
@@ -1706,14 +1888,14 @@ class Turtle_Test {
         val normal = ItemStack(ModRegistry.Items.TURTLE_NORMAL.get())
         assertEquals(null, energyLine(normal), "No energy line without the component")
         normal.set(ModRegistry.DataComponents.FUEL.get(), 1234)
-        assertEquals(listOf(1234, Config.turtleEnergieLimit), energyLine(normal)?.args?.toList(), "Energy of a turtle")
+        assertEquals(listOf(1234, Config.turtleEnergyCapacity), energyLine(normal)?.args?.toList(), "Energy of a turtle")
 
         val advanced = ItemStack(ModRegistry.Items.TURTLE_ADVANCED.get())
         advanced.set(ModRegistry.DataComponents.FUEL.get(), 0)
-        assertEquals(listOf(0, Config.advancedTurtleEnergieLimit), energyLine(advanced)?.args?.toList(), "Energy of an advanced turtle")
+        assertEquals(listOf(0, Config.advancedTurtleEnergyCapacity), energyLine(advanced)?.args?.toList(), "Energy of an advanced turtle")
 
-        normal.set(ModRegistry.DataComponents.FUEL.get(), Config.turtleEnergieLimit + 1000)
-        assertEquals(listOf(Config.turtleEnergieLimit, Config.turtleEnergieLimit), energyLine(normal)?.args?.toList(), "Capped to the capacity")
+        normal.set(ModRegistry.DataComponents.FUEL.get(), Config.turtleEnergyCapacity + 1000)
+        assertEquals(listOf(Config.turtleEnergyCapacity, Config.turtleEnergyCapacity), energyLine(normal)?.args?.toList(), "Capped to the capacity")
     }
 
     /**
@@ -2591,6 +2773,25 @@ private fun GameTestHelper.turtleUpgrade(id: String): UpgradeData<ITurtleUpgrade
         .getHolder(ResourceLocation.fromNamespaceAndPath(CCPolyglotAPI.MOD_ID, id)).orElseThrow(),
 )
 
+private suspend fun ScriptTaskContext.fillBurner(count: Int?): Int =
+    (context.executeMainThreadTask { turtle.fillBurner(Optional.ofNullable(count)) }.awaitValue() as Number).toInt()
+
+private suspend fun ScriptTaskContext.emptyBurner(): Int =
+    (context.executeMainThreadTask { turtle.emptyBurner(Optional.empty()) }.awaitValue() as Number).toInt()
+
+private suspend fun ScriptTaskContext.burn(): Long =
+    (context.executeMainThreadTask { turtle.burn() }.awaitValue() as Number).toLong()
+
+private suspend fun ScriptTaskContext.setBurnerMode(mode: String) {
+    context.executeMainThreadTask { turtle.setBurnerMode(mode); null }.await()
+}
+
+private fun GameTestHelper.burnerAt(pos: BlockPos) = (turtleAt(pos) as TurtleAccessInternal).burner
+
+/** The energy held by the item in a turtle's burner. */
+private fun GameTestHelper.burnerEnergy(pos: BlockPos): Long =
+    PlatformHelper.get().getEnergyStorage(StackReference(burnerAt(pos).item.copy()))!!.energyStored
+
 /** Call the main-thread `turtle.setChargeRate` function. */
 private suspend fun ScriptTaskContext.setChargeRate(side: ComputerSide, rate: Int) {
     context.executeMainThreadTask { turtle.setChargeRate(side, rate); null }.await()
@@ -2647,9 +2848,9 @@ private fun GameTestHelper.getTestTurtle(): TurtleAccessInternal =
 private fun GameTestHelper.getNeighbourTurtle(): TurtleAccessInternal =
     getBlockEntity(BlockPos(2, 2, 2), ModRegistry.BlockEntities.TURTLE_NORMAL.get()).access as TurtleAccessInternal
 
-/** Energy (in FE) gained from burning an item, see [dev.averagewebdev.ccpolyglot.shared.turtle.FurnaceRefuelHandler]. */
+/** Energy (in FE) gained from burning an item, see [dev.averagewebdev.ccpolyglot.shared.turtle.FurnaceFuelHandler]. */
 private val COAL_ENERGY get() = 1600 * Config.turtleFuelToEnergyFactor
-private val BLAZE_POWDER_ENERGY get() = 2400 * Config.turtleFuelToEnergyFactor
+private val BLAZE_ROD_ENERGY get() = 2400 * Config.turtleFuelToEnergyFactor
 private val LAVA_BUCKET_ENERGY get() = 20000 * Config.turtleFuelToEnergyFactor
 
 /**

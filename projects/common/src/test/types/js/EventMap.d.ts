@@ -50,6 +50,10 @@ interface EventMap {
     tty_resize: [tty: number];
     /** Ctrl+Z was typed on a TTY in cooked mode: the foreground process group of the TTY should stop (SIGTSTP). */
     tty_suspend: [tty: number];
+    /** Something was put into the turtle's burner, by a player in the turtle's screen or by a script (turtle.fillBurner). */
+    turtle_burner: [];
+    /** A flame in the turtle's burner went out: everything it gives has come in. */
+    turtle_burnt: [fuel: string, energy: number, source: "burner" | "left" | "right"];
     /** The turtle's inventory changed. */
     turtle_inventory: [];
     /** A tool equipped on the turtle broke while digging or attacking and was removed. */

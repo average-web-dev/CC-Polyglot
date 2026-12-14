@@ -239,6 +239,25 @@ import system from 'system';
 system.on('tty_suspend', (tty) => console.log(`Ctrl+Z on TTY ${tty}`));
 ```
 
+## turtle_burner {#turtle_burner}
+
+```ts
+import system from 'system';
+import turtle from 'turtle';
+
+system.on('turtle_burner', () => {
+    if (!turtle.getBurner().burning) turtle.burn();
+});
+```
+
+## turtle_burnt {#turtle_burnt}
+
+```ts
+import system from 'system';
+
+system.on('turtle_burnt', (fuel, energy, source) => console.log(`${fuel} from the ${source} gave ${energy} FE.`));
+```
+
 ## turtle_inventory {#turtle_inventory}
 
 ```ts

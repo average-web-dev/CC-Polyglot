@@ -14,11 +14,11 @@ always dug.
 Junk (`--junk`, by default stone, cobblestone, deepslate, tuff, gravel, dirt, netherrack, calcite, dripstone and
 flint) is thrown away as soon as it is picked up. One stack of a block that does not fall (cobblestone, stone, dirt,
 netherrack) is kept: water and lava beside a tunnel are sealed with it. A lava source is taken with an empty bucket
-instead, if the turtle has room for the fuel.
+instead and lit in the burner at once, if the turtle has room for the fuel and no flame burns.
 
 At the end of a tunnel the turtle walks back to its entrance and goes on with the next one. It only walks to the chest
 when it is nearly full, so that the next tunnel might not fit, or when it runs out of room in a tunnel. Coal and other
-fuel it finds is burnt when the fuel runs low.
+fuel it finds is burnt in the burner when the fuel runs low.
 
 Filters are block or item ids (`minecraft:diamond_ore`) or tags (`c:ores`, `c:ores/diamond`; a leading `#` is
 allowed). Giving `--ore` or `--junk` replaces the default list; repeat the option for several.
@@ -32,8 +32,8 @@ When the box is full, the turtle swaps it for the next box it carries on the sam
 then empty ones), and it only walks to the chest once no box has room. There it empties its inventory and then every
 box into the chest; the boxes stay with the turtle. The chest is still needed.
 
-Buckets, the sealing stack and the boxes stay in the inventory. Fuel it finds is burnt as far as the way home and
-another tunnel need; the rest goes into the box, and the turtle takes it out again when its fuel runs low.
+Buckets, the sealing stack and the boxes stay in the inventory. Fuel it finds is burnt in the burner as far as the way
+home and another tunnel need; the rest goes into the box, and the turtle takes it out again when its fuel runs low.
 
 Without a free side (a modem or a compass beside the pickaxe) the turtle fills its inventory as usual. When it is
 nearly full, it takes the pickaxe off for a moment, equips a box in its place, empties the inventory into it and puts

@@ -1,8 +1,8 @@
 ## Setting up
 
 Place the turtle at a corner of the pit, facing along one of its sides, with a chest directly behind it. The pit lies
-ahead of and to the right of the turtle, starting at the layer below it. Give it fuel; fuel items it digs up are
-burnt when it runs low.
+ahead of and to the right of the turtle, starting at the layer below it. Give it fuel; fuel items it digs up go
+into its burner and are burnt when it runs low.
 
 ## What it does
 
@@ -19,8 +19,8 @@ When the box is full, the turtle swaps it for the next box it carries on the sam
 then empty ones), and it only walks to the chest once no box has room. There it empties its inventory and then every
 box into the chest; the boxes stay with the turtle. The chest is still needed.
 
-Fuel it digs up is burnt as far as the way home and another layer need; the rest goes into the box, and the turtle
-takes it out again when its fuel runs low.
+Fuel it digs up goes into the burner as far as it fits and is burnt as far as the way home and another layer need;
+the rest goes into the box, and the turtle takes it out again when its fuel runs low.
 
 Without a free side (a modem or a compass beside the pickaxe) the turtle fills its inventory as usual. When it is
 full, it takes the pickaxe off for a moment, equips a box in its place, empties the inventory into it and puts the

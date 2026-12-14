@@ -10,13 +10,18 @@ import dev.averagewebdev.ccpolyglot.api.scripting.ScriptException;
 import dev.averagewebdev.ccpolyglot.shared.equipment.EquippedItem;
 import dev.averagewebdev.ccpolyglot.api.scripting.ScriptFunction;
 import dev.averagewebdev.ccpolyglot.api.scripting.constraint.Index;
+import dev.averagewebdev.ccpolyglot.api.scripting.constraint.IntegerValued;
+import dev.averagewebdev.ccpolyglot.api.scripting.constraint.Range;
 import dev.averagewebdev.ccpolyglot.api.turtle.TurtleErrorCodes;
-import dev.averagewebdev.ccpolyglot.shared.config.Config;
 import dev.averagewebdev.ccpolyglot.shared.platform.FluidContainer;
 import dev.averagewebdev.ccpolyglot.shared.platform.PlatformHelper;
 import dev.averagewebdev.ccpolyglot.shared.turtle.TurtleUtil;
+import dev.averagewebdev.ccpolyglot.shared.turtle.burner.TurtleBurner;
+import dev.averagewebdev.ccpolyglot.shared.turtle.core.TurtleAccessInternal;
 import dev.averagewebdev.ccpolyglot.shared.turtle.core.TurtlePlayer;
 import net.minecraft.core.Direction;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.item.BucketItem;
@@ -24,14 +29,15 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.BucketPickup;
 import net.minecraft.world.level.gameevent.GameEvent;
 import net.minecraft.world.level.material.Fluid;
+import net.minecraft.world.level.material.Fluids;
 
 import java.util.Optional;
 
 /**
  * The turtle's verbs of an item with fluids equipped on it (a tank): it pumps fluids from the world, from tanks and
  * cauldrons in front of, above or below the turtle, and from buckets and other fluid containers in the turtle's
- * inventory; it pours them back the same ways, and burns fuel fluids (lava). Amounts are in millibuckets (mB): a bucket
- * is 1000 mB.
+ * inventory; it pours them back the same ways, and burns fuel fluids (lava) in the turtle's burner. Amounts are in
+ * millibuckets (mB): a bucket is 1000 mB.
  * <p>
  * A method that has nothing to move (an empty tank, no fluid in front, an empty slot) returns {@code 0}. A move the
  * world refuses throws an error with a {@code code}: {@code ERR_TURTLE_NO_SPACE} (the receiving side is full or holds
@@ -169,47 +175,91 @@ public final class EquipmentTankExtras {
     }
 
     /**
-     * Burn fluid from this tank as the turtle's fuel. A fluid is fuel when its bucket is (lava): 1000 mB give
-     * as much energy as the bucket. No more is burnt than the turtle has room for. A tank of several fluids (a
-     * multi-tank) burns the first one that is fuel.
+     * Burn fluid from this tank in the turtle's burner, as one flame: the fluid is drained at once, as a bucket in the
+     * burner burns, and its energy comes in over time at the turtle's burn rate. A fluid is fuel when its bucket is
+     * (lava): a millibucket gives a thousandth of what its bucket gives (lava: 100 FE).
      *
-     * @param limit The most to burn, in millibuckets. Defaults to as much as the turtle has room for.
-     * @return The amount burnt, {@code 0} if the tank is empty or the turtle is full.
-     * @throws ScriptException If the fluid is not a fuel.
+     * @param mb    How much to burn, in millibuckets; 1000 by default. Less burns if the tank holds less.
+     * @param fluid Which fluid to burn (an id, {@code "minecraft:lava"}); by default the first fuel in the tank.
+     * @return The amount drained, {@code 0} if the tank holds none of it.
+     * @throws ScriptException With code {@code ERR_TURTLE_NOT_FUEL} if the fluid is not a fuel, {@code ERR_TURTLE_BUSY}
+     *                         if a flame burns already or a tank feeds the burner.
+     * @see #feedBurner(boolean)
      */
     @ScriptFunction(mainThread = true)
-    public int refuel(Optional<Integer> limit) throws ScriptException {
+    public int burn(@IntegerValued @Range(min = 1) Optional<Integer> mb, Optional<String> fluid) throws ScriptException {
         var tank = item.fluids();
-        var max = limit(limit);
-        if (first(tank).isEmpty() || max == 0) return 0;
+        var wanted = fluid.isPresent() ? fluidOf(fluid.get()) : null;
 
-        var contents = FluidContainer.Amount.EMPTY;
-        var energyPerBucket = 0L;
-        for (var held : tank.tanks()) {
-            if (held.isEmpty()) continue;
-            energyPerBucket = energyPerBucket(held.fluid());
-            if (energyPerBucket > 0) {
-                contents = held;
+        FluidContainer.Amount held = FluidContainer.Amount.EMPTY;
+        for (var contents : tank.tanks()) {
+            if (contents.isEmpty()) continue;
+            if (wanted != null ? contents.fluid() == wanted : TurtleBurner.energyPerBucket(contents.fluid()) > 0) {
+                held = contents;
                 break;
             }
+            if (wanted == null && held.isEmpty()) held = contents;
         }
-        if (energyPerBucket <= 0) throw error("Fluid not combustible", NOT_FUEL);
+        if (held.isEmpty()) return 0;
 
-        var space = carrier.turtle().getEnergyCapacity() - carrier.turtle().getEnergyLevel();
-        if (space <= 0) return 0;
+        var perBucket = TurtleBurner.energyPerBucket(held.fluid());
+        if (perBucket <= 0) throw error("Fluid not combustible", NOT_FUEL);
+        var burner = burner();
+        try {
+            burner.checkIdle();
+        } catch (TurtleBurner.BurnerException e) {
+            throw e.toScript();
+        }
 
-        var wanted = Math.min(max, (long) Math.ceil(space * (double) FluidContainer.BUCKET / energyPerBucket));
-        var burnt = tank.extract(contents.fluid(), wanted, false);
-        if (burnt.isEmpty()) return 0;
-
-        carrier.turtle().addEnergy((int) Math.min(Integer.MAX_VALUE, burnt.amount() * energyPerBucket / FluidContainer.BUCKET));
-        return (int) burnt.amount();
+        var drained = tank.extract(held.fluid(), mb.orElse(FluidContainer.BUCKET), false);
+        if (drained.isEmpty()) return 0;
+        try {
+            burner.lightFluid(drained.fluid(), carrier.side(), drained.amount() * perBucket / FluidContainer.BUCKET);
+        } catch (TurtleBurner.BurnerException e) {
+            throw e.toScript();
+        }
+        return (int) drained.amount();
     }
 
-    private static long energyPerBucket(Fluid fluid) {
-        var bucket = new ItemStack(fluid.getBucket());
-        if (bucket.isEmpty()) return 0;
-        return (long) PlatformHelper.get().getBurnTime(bucket) * Config.turtleFuelToEnergyFactor;
+    /**
+     * Let this tank feed the turtle's burner, or stop it. While on, the tank feeds the flame a millibucket of its fuel
+     * at a time whenever the turtle has room for more energy (it pauses while the turtle is full), until it is switched
+     * off, holds no more fuel or is unequipped. Meanwhile {@code turtle.burn()} fails with {@code ERR_TURTLE_BUSY}.
+     *
+     * @param on Whether to feed.
+     * @throws ScriptException With code {@code ERR_TURTLE_NOT_FUEL} if the tank holds no fuel, {@code ERR_TURTLE_BUSY}
+     *                         if another flame burns or the other tank feeds the burner.
+     * @see #burn(Optional, Optional)
+     */
+    @ScriptFunction(mainThread = true)
+    public void feedBurner(boolean on) throws ScriptException {
+        var burner = burner();
+        if (!on) {
+            burner.stopFeed(carrier.side());
+            return;
+        }
+
+        var fuel = false;
+        for (var contents : item.fluids().tanks()) {
+            if (!contents.isEmpty() && TurtleBurner.energyPerBucket(contents.fluid()) > 0) fuel = true;
+        }
+        if (!fuel) throw error("The tank holds no fuel", NOT_FUEL);
+        try {
+            burner.startFeed(carrier.side());
+        } catch (TurtleBurner.BurnerException e) {
+            throw e.toScript();
+        }
+    }
+
+    private TurtleBurner burner() {
+        return ((TurtleAccessInternal) carrier.turtle()).getBurner();
+    }
+
+    private static Fluid fluidOf(String name) throws ScriptException {
+        var id = ResourceLocation.tryParse(name);
+        var fluid = id == null ? null : BuiltInRegistries.FLUID.getOptional(id).orElse(null);
+        if (fluid == null || fluid == Fluids.EMPTY) throw new ScriptException("Unknown fluid " + name);
+        return fluid;
     }
 
     private int pump(Direction direction, Optional<Integer> limit) throws ScriptException {
