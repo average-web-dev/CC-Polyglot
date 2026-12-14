@@ -19,7 +19,7 @@ import dev.averagewebdev.ccpolyglot.api.redstone.BundledRedstoneProvider;
 import dev.averagewebdev.ccpolyglot.api.scripting.GenericSource;
 import dev.averagewebdev.ccpolyglot.api.scripting.IComputerAPIFactory;
 import dev.averagewebdev.ccpolyglot.api.turtle.ITurtleUpgrade;
-import dev.averagewebdev.ccpolyglot.api.turtle.TurtleRefuelHandler;
+import dev.averagewebdev.ccpolyglot.api.turtle.TurtleFuelHandler;
 import dev.averagewebdev.ccpolyglot.api.upgrades.UpgradeType;
 import dev.averagewebdev.ccpolyglot.core.filesystem.WritableFileMount;
 import dev.averagewebdev.ccpolyglot.impl.detail.DetailRegistryImpl;
@@ -114,8 +114,8 @@ public abstract class AbstractCCPolyglotAPI implements CCPolyglotAPIService {
     }
 
     @Override
-    public final void registerRefuelHandler(TurtleRefuelHandler handler) {
-        TurtleRefuelHandlers.register(handler);
+    public final void registerFuelHandler(TurtleFuelHandler handler) {
+        TurtleFuelHandlers.register(handler);
     }
 
     @Override

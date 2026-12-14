@@ -31,18 +31,28 @@ says why and whose message gives the reason ("Movement obstructed"):
 | `ERR_TURTLE_TOOL` | No tool, or a tool or item that cannot do it |
 | `ERR_TURTLE_NO_SPACE` | No room for the items |
 | `ERR_TURTLE_NO_RECIPE` | No recipe (crafting) |
-| `ERR_TURTLE_NOT_FUEL` | Nothing to burn, or items that do not burn (refuelling) |
+| `ERR_TURTLE_NOT_FUEL` | Nothing to burn, or items that neither burn nor hold energy (the burner) |
 | `ERR_TURTLE_UPGRADE` | The item is no upgrade (equipping) |
 | `ERR_TURTLE_INTERRUPTED` | A dig stopped: the turtle moved, the block or the tool changed |
-| `ERR_TURTLE_BUSY` | More than 16 commands are waiting |
+| `ERR_TURTLE_BUSY` | More than 16 commands are waiting, or the burner is burning or fed by a tank |
 
 A program that does not handle the error stops with it, which is usually right: handle only the codes the program
 can do something about (a mob in the way).
 
 ### Fuel and energy
-Moving costs fuel; turning and everything else is free. Fuel is energy, counted in FE: refuelling burns items from the
-selected slot as a furnace does (by default 5 FE per tick of burn time, 8,000 FE for a coal; server option `fuel_to_energy_factor`), one at a time, so other mods' fuels work, and what an item leaves (an empty bucket)
-goes back into its slot. A turtle also exchanges energy with the blocks around it and with equipped batteries. When
+Moving costs fuel; turning and everything else is free. Fuel is energy, counted in FE. A turtle burns fuel in its
+burner, a slot of its own outside the inventory that hoppers and pipes never reach: `fillBurner` moves items from the
+selected slot into it (a player puts them in through the turtle's screen), and nothing burns until `burn` lights one
+item. Its energy then comes in over its burn time: a furnace's burn time times 5 FE (8,000 FE for a coal; server option
+`fuel_to_energy_factor`) at 50 FE per tick for a turtle and 100 for an advanced one (server options `normal_burn_rate`
+and `advanced_burn_rate`), so a coal burns for 160 ticks. The flame pauses while the turtle is full. Items burn as a
+furnace burns them, so other mods' fuels work, and what an item leaves (an empty bucket) stays in the burner. An item
+that holds energy in the burner is charged from the turtle or discharged into it as `setBurnerMode` says. The
+`turtle_burner` event says that something was put into the burner, `turtle_burnt` that a flame went out. An equipped
+tank burns fluid in the same burner (`burn`, `feedBurner`), one flame at a time. A broken turtle keeps its burner and
+a flame in it, which burns on once the turtle is placed again.
+
+A turtle also exchanges energy with the blocks around it and with equipped batteries. When
 the server lets turtles move without fuel (`need_fuel = false`), only moving is free: the turtle still stores energy
 and uses it for everything else (charging tools, exchanging it with blocks and equipped items), and `getEnergy()` is
 always a number.
@@ -277,11 +287,31 @@ The energy the turtle holds, in FE.
 Whether moving costs energy. False when the server lets turtles move without fuel: then only moving is free (see Fuel
 and energy).
 
-## refuel {#refuel}
+## burn {#burn}
 
-Burns fuel items of the selected slot (all of them, or a number) into energy, until the turtle is full or the items are
-used up. A count of 0 only checks that the items are fuel. Fails with `ERR_TURTLE_NOT_FUEL` when the slot is empty or
-holds no fuel.
+Lights one item in the burner and gives the energy it will give, which comes in over time at the burn rate. What the
+item leaves (an empty bucket) stays in the burner. Fails with `ERR_TURTLE_NOT_FUEL` when the burner is empty or holds
+no fuel, and with `ERR_TURTLE_BUSY` while a flame burns or a tank feeds the burner.
+
+## fillBurner {#fillBurner}
+
+Moves items (all, or a number) from the selected slot into the burner and gives the number moved, 0 for an empty slot.
+A count of 0 only checks the items. Fails with `ERR_TURTLE_NOT_FUEL` for items that neither burn nor hold energy, and
+with `ERR_TURTLE_NO_SPACE` when the burner holds another item or is full.
+
+## emptyBurner {#emptyBurner}
+
+Moves items (all, or a number) from the burner into the selected slot and gives the number moved, 0 for an empty
+burner. Fails with `ERR_TURTLE_NO_SPACE` when the selected slot holds another item or is full.
+
+## getBurner {#getBurner}
+
+What the burner holds and does, as a [`BurnerState`](#BurnerState).
+
+## setBurnerMode {#setBurnerMode}
+
+What happens to an item holding energy in the burner: `"charge"` charges it from the turtle, `"discharge"` charges the
+turtle from it, at most at the turtle's charge and discharge rates per tick, and `"off"` (the start) leaves it alone.
 
 ## compareTo {#compareTo}
 
@@ -299,7 +329,7 @@ The selected slot, from 0 to 15 (from 1 to 16 in Lua).
 ## getEnergyCapacity {#getEnergyCapacity}
 
 The most energy the turtle can hold, in FE: by default 400,000 for a turtle and 2,000,000 for an advanced one (server
-options `normal_fuel_limit` and `advanced_fuel_limit`).
+options `normal_energy_capacity` and `advanced_energy_capacity`).
 
 ## getEnergyPerMovement {#getEnergyPerMovement}
 
@@ -389,6 +419,20 @@ The block below, as `inspect` describes it.
 The items in a slot (by default the selected one), described as [item details](../reference/item-details.md), or
 nothing for an empty slot. It returns at once with everything but the components, the tooltip and the fields other
 mods add; the detailed description adds those and waits for the next server tick.
+
+## BurnerState {#BurnerState}
+
+The turtle's burner, as `getBurner` gives it.
+
+- `item` (item details or null): the items in the burner, as the basic [item details](../reference/item-details.md).
+- `burning` (boolean): whether a flame burns.
+- `fuel` (string or null): what burns, an item or fluid id (`"minecraft:coal"`, `"minecraft:lava"`).
+- `ticksLeft` (number): the ticks until the flame is out at the burn rate.
+- `energyLeft` (number): the energy still to come in, in FE.
+- `rate` (number): the burn rate, in FE per tick.
+- `mode` (string): `"charge"`, `"discharge"` or `"off"` (see `setBurnerMode`).
+- `source` (string or null): where the fuel came from: `"burner"`, or the side of the tank, `"left"` or `"right"`.
+- `feeding` (boolean): whether a tank feeds the burner.
 
 ## DirectionVector {#DirectionVector}
 

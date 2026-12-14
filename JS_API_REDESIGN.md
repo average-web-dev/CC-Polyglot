@@ -591,7 +591,10 @@ Java declares the kind (`TurtleCommandResult.nothing` / `failure(code, message)`
 | `getItemDetail` | `slot?, detailed?` | `ItemBasicDetail \| null` (`ItemDetail \| null` with `detailed`) |
 | `compareTo` | `slot` | `boolean` |
 | `transferTo` | `slot, count?` | the number of items moved, `0` for an empty slot; throws `NO_SPACE` |
-| `refuel` | `count?` | `true`; throws `NOT_FUEL` (an empty slot, items that do not burn; `refuel(0)` only checks). Burns as a furnace does (#99): the burn time asked per item (NeoForge: for smelting), an item's remainder back into its slot (a reusable fuel stays), stops once full |
+| `refuel` | – | removed (#118): the burner below |
+| `fillBurner` / `emptyBurner` | `count?` | the number of items moved into / out of the burner (a slot outside the inventory); `fillBurner` throws `NOT_FUEL` (items that neither burn nor hold energy; `fillBurner(0)` only checks) and `NO_SPACE`, `emptyBurner` `NO_SPACE` |
+| `burn` | – | the energy the item lit gives, over its burn time at the burn rate (`normal_burn_rate` / `advanced_burn_rate`; paused while full); burns as a furnace does (#99): the burn time asked per item (NeoForge: for smelting), the remainder stays in the burner; throws `NOT_FUEL`, `BUSY` (a flame burns or a tank feeds); events `turtle_burnt(fuel, energy, source)` when the flame is out, `turtle_burner` when something was put in |
+| `getBurner` / `setBurnerMode` | – / `'charge' \| 'discharge' \| 'off'` | `BurnerState` (item, burning, fuel, ticksLeft, energyLeft, rate, mode, source, feeding) / what happens to an energy item in the burner |
 | `getFuelLevel` / `getFuelLimit` | – | removed: `getEnergy` / `getEnergyCapacity`, always a `number` (never `"unlimited"`) |
 | `equipLeft` / `equipRight` | – | `true`; throws `UPGRADE` |
 | `getEquippedLeft` / `getEquippedRight` | – | `ItemDetail \| null` (`damage` / `maxDamage`: tools wear out when the server's `turtle.tool_durability` says so (default `when_enchanted`: only enchanted tools), #80 / #81; Mending repairs with the experience of digging / attacking; a broken tool is removed and queues `turtle_tool_broken(side, item)`) |
@@ -672,7 +675,8 @@ other devices by name; "push" out of the item, "pull" into it), plus the turtle'
 | `pump` / `pumpUp` / `pumpDown` | `fluid_storage` | `limit?` | mB taken from a fluid storage, or a source block (whole buckets only), `0` when none; throws `ERR_TURTLE_NO_SPACE`, `ERR_TURTLE_PROTECTED` |
 | `pour` / `pourUp` / `pourDown` | `fluid_storage` | `limit?` | mB put into a fluid storage, or placed as a source block (whole buckets), `0` when the item is empty; throws `ERR_TURTLE_NO_SPACE`, `ERR_TURTLE_PROTECTED`, `ERR_TURTLE_OBSTRUCTED` |
 | `fill` / `drain` | `fluid_storage` | `slot? = selected, limit?` | mB moved item → slot / slot → item (one item of a stack; the result back into the slot or the inventory), `0` for an empty slot; throws when the slot's item is no fluid container or out of range |
-| `refuel` | `fluid_storage` | `limit?` | mB burnt as energy (a fluid is fuel when its bucket is: 1000 mB = one bucket's burn time), at most what the turtle has room for; throws `ERR_TURTLE_NOT_FUEL` |
+| `burn` | `fluid_storage` | `mb? = 1000, fluid?` | mB drained and lit in the turtle's burner as one flame (a fluid is fuel when its bucket is: 1000 mB = one bucket's burn time); throws `ERR_TURTLE_NOT_FUEL`, `ERR_TURTLE_BUSY` |
+| `feedBurner` | `fluid_storage` | `on` | feeds the burner a mB at a time while the turtle has room; throws `ERR_TURTLE_NOT_FUEL`, `ERR_TURTLE_BUSY` |
 
 Energy moves only when a program asks (no charging on its own). Slots count from 1; a slot out of range throws, as
 with any `inventory`. Amounts in mB (Fabric's droplets are converted, 81 per mB). The mod's fluid tank

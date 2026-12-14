@@ -71,8 +71,16 @@ interface TurtleAPI {
     getEnergy(): number;
     /** Determine whether this turtle consumes energy to move. */
     isEnergyNeeded(): boolean;
-    /** Refuel this turtle. */
-    refuel(count?: number): boolean;
+    /** Light one item in the turtle's burner. */
+    burn(): number;
+    /** Move items from the selected slot into the turtle's burner. */
+    fillBurner(count?: number): number;
+    /** Move items from the turtle's burner into the selected slot: an empty bucket that a lava bucket left, a charged battery, fuel that is not needed. */
+    emptyBurner(count?: number): number;
+    /** Get what the turtle's burner holds and does: the item in its slot, the flame, the mode for energy items. */
+    getBurner(): BurnerState;
+    /** Set what the burner does with an item that holds energy (a battery) in its slot: "charge" charges it from the turtle (at most the turtle's discharge rate per tick), "discharge" empties it into the turtle (at most the turtle's charge rate), "off" (the default) leaves it alone. */
+    setBurnerMode(mode: "charge" | "discharge" | "off"): void;
     /** Compare the item in the currently selected slot to the item in another slot. */
     compareTo(slot: number): boolean;
     /** Move an item from the selected slot to another one. */

@@ -8,6 +8,7 @@
 // Slots at the start: 0 a tank, 1 two empty buckets, 2 and 4 a lava bucket.
 import { spawnSync } from 'child_process';
 import peripheral from 'peripheral';
+import system from 'system';
 import turtle from 'turtle';
 
 function refuel(...args: string[]) {
@@ -89,14 +90,15 @@ test.eq(0, tank.drain(water), 'an empty bucket has nothing to drain');
 test.eq(1000, tank.pour(), 'pour a water source');
 test.eq(null, contents(tank));
 
-// Lava: burnt as fuel; a tank of lava does not take water.
+// Lava: burnt in the turtle's burner (the gametest burns a bucket within a tick); a tank of lava does not take water.
 test.eq(1000, tank.drain(2), 'drain the lava bucket');
 test.eq('ERR_TURTLE_NO_SPACE', errorCode(() => tank.pump()), 'water into a tank of lava');
 let energy = turtle.getEnergy();
-test.eq(1000, tank.refuel(), 'burn the lava');
+test.eq(1000, tank.burn(), 'light the lava');
+while (turtle.getBurner().burning) system.sleep(1);
 let perBucket = turtle.getEnergy() - energy;
 test.assert(perBucket > 0, 'the turtle got energy');
-test.eq(0, tank.refuel(), 'nothing left to burn');
+test.eq(0, tank.burn(), 'nothing left to burn');
 
 // The refuel program burns from the tank: just what --until needs, a count of millibuckets, then the rest (a turtle
 // holds more than two buckets of lava).
@@ -107,17 +109,18 @@ test.eq('refuel: the tanks are empty\n', empty.err);
 test.eq(1000, tank.drain(4), 'drain the second lava bucket');
 let until = refuel('--tank', '--until', String(turtle.getEnergy() + 1));
 test.eq(0, until.status, until.err);
-test.assert(/^Refuelled with 1 mB; fuel level is \d+ \/ \d+\n$/.test(until.out), until.out);
+test.assert(/^Burnt 1 mB; energy is \d+ \/ \d+\n$/.test(until.out), until.out);
 let count = refuel('-t', '100');
 test.eq(0, count.status, count.err);
-test.assert(/^Refuelled with 100 mB;/.test(count.out), count.out);
+test.assert(/^Burnt 100 mB;/.test(count.out), count.out);
 let full = refuel('-t');
 test.eq(0, full.status, full.err);
 test.eq(2 * perBucket, turtle.getEnergy(), 'both buckets of lava burnt');
 test.eq(null, contents(tank), 'all the lava burnt (1 + 100 + 899 mB)');
 
 test.eq(1000, tank.pump(), 'pump the water source again');
-test.eq('ERR_TURTLE_NOT_FUEL', errorCode(() => tank.refuel()), 'water is no fuel');
+test.eq('ERR_TURTLE_NOT_FUEL', errorCode(() => tank.burn()), 'water is no fuel');
+test.eq('ERR_TURTLE_NOT_FUEL', errorCode(() => tank.feedBurner(true)), 'nor does water feed the burner');
 
 // Unequip into the empty slot 3: the tank keeps its water, and has it again once equipped.
 turtle.select(3);

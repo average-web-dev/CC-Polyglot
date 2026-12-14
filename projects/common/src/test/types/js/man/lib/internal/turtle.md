@@ -38,7 +38,11 @@ Generated from the declarations of the native module `internal/turtle`.
 - `suckDown(count?: number): number`: Suck an item from the inventory below the turtle, or from an item floating in the world.
 - `getEnergy(): number`: Get the amount of energy (Forge Energy) this turtle currently holds.
 - `isEnergyNeeded(): boolean`: Determine whether this turtle consumes energy to move.
-- `refuel(count?: number): boolean`: Refuel this turtle.
+- `burn(): number`: Light one item in the turtle's burner.
+- `fillBurner(count?: number): number`: Move items from the selected slot into the turtle's burner.
+- `emptyBurner(count?: number): number`: Move items from the turtle's burner into the selected slot: an empty bucket that a lava bucket left, a charged battery, fuel that is not needed.
+- `getBurner(): BurnerState`: Get what the turtle's burner holds and does: the item in its slot, the flame, the mode for energy items.
+- `setBurnerMode(mode: "charge" | "discharge" | "off"): void`: Set what the burner does with an item that holds energy (a battery) in its slot: "charge" charges it from the turtle (at most the turtle's discharge rate per tick), "discharge" empties it into the turtle (at most the turtle's charge rate), "off" (the default) leaves it alone.
 - `compareTo(slot: number): boolean`: Compare the item in the currently selected slot to the item in another slot.
 - `transferTo(slot: number, count?: number): number`: Move an item from the selected slot to another one.
 - `getSelectedSlot(): number`: Get the currently selected slot.

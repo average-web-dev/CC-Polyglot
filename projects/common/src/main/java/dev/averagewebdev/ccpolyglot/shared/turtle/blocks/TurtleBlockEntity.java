@@ -24,6 +24,7 @@ import dev.averagewebdev.ccpolyglot.shared.container.BasicContainer;
 import dev.averagewebdev.ccpolyglot.shared.peripheral.PeripheralEvents;
 import dev.averagewebdev.ccpolyglot.shared.platform.PlatformHelper;
 import dev.averagewebdev.ccpolyglot.shared.turtle.TurtleOverlay;
+import dev.averagewebdev.ccpolyglot.shared.turtle.burner.BurnerContents;
 import dev.averagewebdev.ccpolyglot.shared.turtle.core.TurtleBrain;
 import dev.averagewebdev.ccpolyglot.shared.turtle.inventory.TurtleMenu;
 import net.minecraft.core.BlockPos;
@@ -64,15 +65,15 @@ public class TurtleBlockEntity extends AbstractComputerBlockEntity implements Ba
     private final NonNullList<ItemStack> inventorySnapshot = NonNullList.withSize(INVENTORY_SIZE, ItemStack.EMPTY);
     private boolean inventoryChanged = false;
 
-    private final IntSupplier fuelLimit;
+    private final IntSupplier energyCapacity;
 
     private TurtleBrain brain = new TurtleBrain(this);
     private MoveState moveState = MoveState.NOT_MOVED;
     private @Nullable IPeripheral peripheral;
 
-    public TurtleBlockEntity(BlockEntityType<? extends TurtleBlockEntity> type, BlockPos pos, BlockState state, IntSupplier fuelLimit, ComputerFamily family) {
+    public TurtleBlockEntity(BlockEntityType<? extends TurtleBlockEntity> type, BlockPos pos, BlockState state, IntSupplier energyCapacity, ComputerFamily family) {
         super(type, pos, state, family);
-        this.fuelLimit = fuelLimit;
+        this.energyCapacity = energyCapacity;
     }
 
     boolean hasMoved() {
@@ -167,6 +168,7 @@ public class TurtleBlockEntity extends AbstractComputerBlockEntity implements Ba
         if (colour != null) brain.setColour(colour.rgb());
 
         brain.setEnergyLevel(component.getOrDefault(ModRegistry.DataComponents.FUEL.get(), 0));
+        brain.getBurner().load(component.getOrDefault(ModRegistry.DataComponents.TURTLE_BURNER.get(), BurnerContents.EMPTY));
         brain.setOverlay(component.get(ModRegistry.DataComponents.OVERLAY.get()));
         brain.setUpgrade(TurtleSide.LEFT, component.get(ModRegistry.DataComponents.LEFT_TURTLE_UPGRADE.get()));
         brain.setUpgrade(TurtleSide.RIGHT, component.get(ModRegistry.DataComponents.RIGHT_TURTLE_UPGRADE.get()));
@@ -179,6 +181,8 @@ public class TurtleBlockEntity extends AbstractComputerBlockEntity implements Ba
         builder.set(DataComponents.DYED_COLOR, brain.getColour() == -1 ? null : new DyedItemColor(brain.getColour(), false));
         builder.set(ModRegistry.DataComponents.OVERLAY.get(), brain.getOverlay());
         builder.set(ModRegistry.DataComponents.FUEL.get(), brain.getEnergyLevel());
+        var burner = brain.getBurner().contents();
+        builder.set(ModRegistry.DataComponents.TURTLE_BURNER.get(), burner.isEmpty() ? null : burner);
         builder.set(ModRegistry.DataComponents.LEFT_TURTLE_UPGRADE.get(), withPersistedData(brain.getUpgradeWithData(TurtleSide.LEFT)));
         builder.set(ModRegistry.DataComponents.RIGHT_TURTLE_UPGRADE.get(), withPersistedData(brain.getUpgradeWithData(TurtleSide.RIGHT)));
     }
@@ -193,6 +197,7 @@ public class TurtleBlockEntity extends AbstractComputerBlockEntity implements Ba
         super.removeComponentsFromTag(tag);
         tag.remove(TurtleBrain.NBT_COLOUR);
         tag.remove(TurtleBrain.NBT_FUEL);
+        tag.remove(TurtleBrain.NBT_BURNER);
         tag.remove(TurtleBrain.NBT_OVERLAY);
         tag.remove(TurtleBrain.NBT_LEFT_UPGRADE);
         tag.remove(TurtleBrain.NBT_RIGHT_UPGRADE);
@@ -303,7 +308,7 @@ public class TurtleBlockEntity extends AbstractComputerBlockEntity implements Ba
     // Privates
 
     public int getEnergyCapacity() {
-        return fuelLimit.getAsInt();
+        return energyCapacity.getAsInt();
     }
 
     private boolean hasPeripheralUpgradeOnSide(ComputerSide side) {

@@ -18,7 +18,7 @@
 // - Everything else is recomputed from the position and the phase (routes) or done again (looking around a block,
 //   throwing junk away); vein following keeps its stack of frames in the state.
 
-import { SLOTS, Stop, type Wait, dropAll, findItem, move, refuelFor, turtleErrorCode } from '/rom/lib/internal/turtle_work';
+import { SLOTS, Stop, type Wait, clearBurner, dropAll, findItem, isBurning, move, refuelFor, turtleErrorCode } from '/rom/lib/internal/turtle_work';
 import { Stash, type StashOptions, holdsItems } from '/rom/lib/internal/turtle_stash';
 import {
     type Pattern, type Pos, START, bandBase, bandOf, entrance, route, routeLength,
@@ -197,7 +197,7 @@ export class Miner {
         this.stash = Stash.create(this.turtle, {
             keep: (name) => name === BUCKET || name === LAVA_BUCKET || name === state.sealItem,
             refuel: () => void refuelFor(this.turtle, routeLength(this.pattern, this.tunnelCell(), START)
-                + state.frames.length + 2 * state.options.length + VEIN_RESERVE),
+                + state.frames.length + 2 * state.options.length + VEIN_RESERVE, this.wait),
             device: this.device,
             wait: this.wait,
         });
@@ -402,7 +402,7 @@ export class Miner {
         if (this.emptySlots() === 0) return; // No room: leave it.
         let depth = state.frames.length; // The vein depth after walking in.
         let home = routeLength(this.pattern, this.tunnelCell(), START);
-        if (state.options.veins && depth <= MAX_VEIN && refuelFor(this.turtle, 1 + depth + home)) {
+        if (state.options.veins && depth <= MAX_VEIN && refuelFor(this.turtle, 1 + depth + home, this.wait)) {
             let heading = dir < 4 ? dir : this.heading;
             let dirs = [UP, DOWN, heading, (heading + 1) % 4, (heading + 2) % 4, (heading + 3) % 4]
                 .filter((d) => d !== opposite(dir));
@@ -438,14 +438,23 @@ export class Miner {
         return this.withSlot(slot, () => this.attempt(() => this.place(dir)));
     }
 
+    /**
+     * Take a lava source into the burner and light it, while no flame burns: the lava bucket goes into the burner, which
+     * keeps the empty bucket; that comes back into its slot.
+     */
     private collectLava(dir: Dir): boolean {
         let turtle = this.turtle;
-        let slot = findItem(turtle, BUCKET);
-        if (slot === -1 || !turtle.isEnergyNeeded()) return false;
+        if (!turtle.isEnergyNeeded() || isBurning(turtle)) return false;
         if (turtle.getEnergyCapacity() - turtle.getEnergy() < LAVA_MOVES * turtle.getEnergyPerMovement()) return false;
+        // The burner must be empty for the lava bucket; a bucket left in it (a restart) comes out first.
+        if (!clearBurner(turtle)) return false;
+        let slot = findItem(turtle, BUCKET);
+        if (slot === -1) return false;
         return this.withSlot(slot, () => {
             if (!this.attempt(() => this.place(dir)) || turtle.getItemDetail(slot)?.name !== LAVA_BUCKET) return false;
-            turtle.refuel(1);
+            turtle.fillBurner(1);
+            turtle.burn();
+            turtle.emptyBurner();
             return true;
         });
     }
@@ -523,7 +532,7 @@ export class Miner {
         // Fuel for the next tunnel first, from what was found.
         let next = entrance(this.pattern, state.tunnel);
         let reserve = 2 * (routeLength(this.pattern, START, next) + state.options.length) + VEIN_RESERVE;
-        refuelFor(turtle, reserve);
+        refuelFor(turtle, reserve, this.wait);
         let sealSlot = state.sealItem === null ? -1 : findItem(turtle, state.sealItem);
         for (let slot = 0; slot < SLOTS; slot++) {
             if (turtle.getItemCount(slot) === 0 || slot === sealSlot) continue;
@@ -532,7 +541,7 @@ export class Miner {
             this.withSlot(slot, () => dropAll(turtle));
             if (turtle.getItemCount(slot) > 0) throw new Stop('the chest behind the start is full');
         }
-        if (this.stash !== undefined && !this.stash.emptyAll(() => void refuelFor(turtle, reserve))) {
+        if (this.stash !== undefined && !this.stash.emptyAll(() => void refuelFor(turtle, reserve, this.wait))) {
             throw new Stop('the chest behind the start is full');
         }
         this.face(0);
@@ -750,7 +759,7 @@ export class Miner {
     }
 
     private ensureFuel(moves: number): void {
-        if (!refuelFor(this.turtle, moves) && !(this.stash?.fuelFor(moves) ?? false)) throw new Stop('low fuel');
+        if (!refuelFor(this.turtle, moves, this.wait) && !(this.stash?.fuelFor(moves) ?? false)) throw new Stop('low fuel');
     }
 
     /** Walk to `target` along the job's routes, digging what is in the way. */

@@ -22,7 +22,17 @@ public final class TurtleEnergyLimits {
      * @return Its capacity in FE.
      */
     public static int capacity(ComputerFamily family) {
-        return family == ComputerFamily.ADVANCED ? Config.advancedTurtleEnergieLimit : Config.turtleEnergieLimit;
+        return family == ComputerFamily.ADVANCED ? Config.advancedTurtleEnergyCapacity : Config.turtleEnergyCapacity;
+    }
+
+    /**
+     * The energy a burning item gives a turtle of this kind per tick.
+     *
+     * @param family The kind of turtle.
+     * @return The rate in FE/t.
+     */
+    public static int burnRate(ComputerFamily family) {
+        return family == ComputerFamily.ADVANCED ? Config.advancedTurtleBurnRate : Config.turtleBurnRate;
     }
 
     /**

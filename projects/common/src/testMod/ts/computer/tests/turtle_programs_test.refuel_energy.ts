@@ -2,8 +2,8 @@
 //
 // SPDX-License-Identifier: MPL-2.0
 
-// refuel from energy items in the inventory: each is equipped for a moment and goes back into its slot, on a free
-// side or in place of the side that is no pickaxe; `energy` prints the level. turtle.isTool tells tools apart.
+// refuel from energy items in the inventory: each discharges into the turtle in the burner and goes back into its
+// slot (or a free one); the sides stay as they are. `energy` prints the level. turtle.isTool tells tools apart.
 // The turtle starts with 5000 fuel; slot 0 holds an empty cctest:battery, slot 1 two empty cctest:energy_cells,
 // slot 2 a diamond pickaxe, slot 3 a wireless modem.
 import { spawnSync } from 'child_process';
@@ -53,25 +53,24 @@ test.assert(tooltip.includes('minecraft:diamond_pickaxe'), tooltip.join('|'));
 test.assert(tooltip.some((line) => line.includes('Attack Damage')), tooltip.join('|'));
 test.log(tooltip.join('|'));
 
-// A free side: the battery goes on and comes back into slot 0, with `refuel` on the selected slot and with --slot.
+// The battery goes into the burner and comes back into slot 0, with `refuel` on the selected slot and with --slot.
 charge(0, 1000, 0);
 test.eq(4000, turtle.getEnergy());
 turtle.select(0);
 let selected = run('refuel');
 test.eq(0, selected.status, selected.err);
-test.eq(`Charged 1000 from slot 0; fuel level is 5000 / ${capacity}\n`, selected.out);
+test.eq(`Charged 1000 from slot 0; energy is 5000 / ${capacity}\n`, selected.out);
 charge(0, 1500, 0);
 test.eq(3500, turtle.getEnergy());
 test.eq(1500, stored(0));
 turtle.select(4);
+// A count stops it once that much came in; the burner moves up to the turtle's charge rate (2000 FE/t) in a tick.
 let slot = run('refuel', '--slot', '0', '1000');
 test.eq(0, slot.status, slot.err);
-test.eq(`Charged 1000 from slot 0; fuel level is 4500 / ${capacity}\n`, slot.out);
-test.eq(500, stored(0), 'a count is the energy to take');
-let rest = run('refuel', '-s', '0');
-test.eq(0, rest.status, rest.err);
-test.eq(`Charged 500 from slot 0; fuel level is 5000 / ${capacity}\n`, rest.out);
+test.eq(`Charged 1500 from slot 0; energy is 5000 / ${capacity}\n`, slot.out);
 test.eq('cctest:battery', turtle.getItemDetail(0)?.name, 'the battery is back in slot 0');
+test.eq(null, turtle.getBurner().item, 'the burner is empty again');
+test.eq('off', turtle.getBurner().mode, 'and off');
 test.eq(0, stored(0), 'and empty');
 test.eq(null, turtle.getEquippedLeft(), 'the side is free again');
 test.eq(4, turtle.getSelectedSlot(), 'the selected slot is kept');
@@ -81,7 +80,7 @@ let empty = run('refuel', '-s', '0');
 test.eq(1, empty.status);
 test.eq('refuel: slot 0: cctest:battery is empty\n', empty.err);
 
-// A stack of two charged cells, and both sides taken: the cells take the modem's place, one at a time.
+// A stack of two charged cells, and both sides taken: the cells discharge in the burner, one at a time.
 charge(1, 300, 5);
 charge(1, 300, 1);
 turtle.select(5);
@@ -97,7 +96,7 @@ test.eq(4400, turtle.getEnergy());
 
 let auto = run('refuel', 'all');
 test.eq(0, auto.status, auto.err);
-test.eq(`Refuelled with 600 from energy items; fuel level is 5000 / ${capacity}\n`, auto.out);
+test.eq(`Refuelled with 600 from energy items; energy is 5000 / ${capacity}\n`, auto.out);
 test.eq('minecraft:diamond_pickaxe', turtle.getEquippedLeft()?.name, 'the pickaxe stayed');
 test.eq('cc_polyglot:wireless_modem_normal', turtle.getEquippedRight()?.name, 'the modem is back');
 let cells = 0;

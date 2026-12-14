@@ -18,6 +18,7 @@ tutorial shows the TypeScript version. In Lua, slots will count from 1 to 16.
 </div>
 
 ```ts
+import system from 'system';
 import turtle from 'turtle';
 
 // Move forward, digging through blocks and hitting mobs that stand in the way.
@@ -37,7 +38,9 @@ export function main(): void {
     console.log(`Energy: ${turtle.getEnergy()} FE`);
     if (turtle.getEnergy() < 1000) {
         turtle.select(0);
-        turtle.refuel();   // burns the fuel in the first slot; fails with ERR_TURTLE_NOT_FUEL if it is none
+        turtle.fillBurner(1);   // one fuel item into the burner; fails with ERR_TURTLE_NOT_FUEL if it is none
+        turtle.burn();          // lights it: its energy comes in over the next seconds
+        while (turtle.getBurner().burning) system.sleep(1);
     }
     for (let i = 0; i < 10; i++) {
         turtle.dig();      // false if there was nothing to dig
@@ -66,12 +69,14 @@ hit if it cannot be dug (a mob). Any other error ends the program and is printed
 fix it.
 
 ## Energy
-Moving costs energy, 20 FE a block by default. `getEnergy()` says how much is left; `refuel()` burns the fuel in the
-selected slot, as a furnace does (a coal gives 8,000 FE, 400 blocks). `select(0)` selects the first slot: **slots count
+Moving costs energy, 20 FE a block by default. `getEnergy()` says how much is left. Fuel burns in the turtle's burner,
+a slot of its own: `fillBurner(1)` moves one item of the selected slot into it, and `burn()` lights it. Its energy
+then comes in over its burn time, as in a furnace (a coal gives 8,000 FE, 400 blocks, over 8 seconds), so the program
+waits while `getBurner().burning`; `system.sleep(1)` waits a tick. `select(0)` selects the first slot: **slots count
 from 0 to 15**.
 
 ## What you learnt
 - [`turtle`](../../api/turtle) actions return what they did and throw an error with a `code` when the world refuses.
-- [`getEnergy`](../../api/turtle#getEnergy) and [`refuel`](../../api/turtle#refuel) keep the turtle going.
+- [`getEnergy`](../../api/turtle#getEnergy), [`fillBurner`](../../api/turtle#fillBurner) and [`burn`](../../api/turtle#burn) keep the turtle going.
 
 Next: [a tunnel program](tunnel).

@@ -22,6 +22,7 @@ import '/rom/lib/internal/shell/settings';
 import '/rom/bin/edit';
 import '/rom/lib/internal/net';
 import '/rom/lib/internal/gps';
+import '/rom/lib/internal/auto_burn';
 
 const keys = (partial: string) => config.list().map((entry) => entry.path).filter((path) => path.startsWith(partial));
 const key = { name: 'key', required: true, placeholder: 'name.key', complete: keys } as const;

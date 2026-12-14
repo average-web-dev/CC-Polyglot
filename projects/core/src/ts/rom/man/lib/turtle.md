@@ -18,10 +18,10 @@ and whose message is the reason ("Movement obstructed"):
 | `ERR_TURTLE_TOOL` | No tool, or a tool or item that cannot do it |
 | `ERR_TURTLE_NO_SPACE` | No room for the items |
 | `ERR_TURTLE_NO_RECIPE` | No recipe (`craft`) |
-| `ERR_TURTLE_NOT_FUEL` | Nothing to burn, or items that do not burn (`refuel`) |
+| `ERR_TURTLE_NOT_FUEL` | Nothing to burn, or items that neither burn nor hold energy (the burner) |
 | `ERR_TURTLE_UPGRADE` | The item is no upgrade (`equipLeft`, `equipRight`) |
 | `ERR_TURTLE_INTERRUPTED` | A dig stopped: the turtle moved, the block or the tool changed |
-| `ERR_TURTLE_BUSY` | More than 16 commands are waiting |
+| `ERR_TURTLE_BUSY` | More than 16 commands are waiting, or the burner is burning or fed by a tank |
 
 A program that does not catch the error stops with it. Catch only what the program can handle:
 
@@ -50,8 +50,18 @@ The native functions are listed under "Functions" below. What they leave unsaid:
 then: the turtle still stores energy and uses it for everything else (charging tools, exchanging it with other blocks
 and equipped items), and `getEnergy()` is always a number.
 
-`refuel` burns items as a furnace does, one at a time, so other mods' fuels work: what an item leaves (an empty
-bucket, or the item itself for a fuel that is not used up) goes back into its slot.
+Fuel burns in the burner, a slot of its own outside the inventory (hoppers and pipes never reach it). Nothing burns by
+itself: `fillBurner(count?)` moves items from the selected slot into it, `burn()` lights one item and returns the
+energy it will give, which then comes in over its burn time at the burn rate (50 FE per tick for a turtle, 100 for an
+advanced one; a coal: 8,000 FE over 160 ticks). The flame pauses while the turtle is full, and `burn()` fails with
+`ERR_TURTLE_BUSY` while it burns. Items burn as a furnace burns them, so other mods' fuels work: what an item leaves
+(an empty bucket, or the item itself for a fuel that is not used up) stays in the burner, and `emptyBurner(count?)`
+takes items back into the selected slot. `getBurner()` describes the burner (item, flame, energy and ticks left,
+rate, mode). An item that holds energy in the burner is charged from the turtle or discharged into it as
+`setBurnerMode('charge' | 'discharge' | 'off')` says (off at first). The events `turtle_burner` (something was put
+in) and `turtle_burnt` (fuel, energy, source: a flame went out) follow it. An equipped tank burns lava in the same
+burner (`man peripheral`). With the OS setting `turtle.autoBurn` on, the `auto-burn` service lights the burner's fuel
+whenever it is idle (`turtle.autoBurnBelow`: only below that energy level in FE; by default the capacity).
 
 `require('turtle/promises')` returns promises instead of blocking; a failure rejects the promise.
 

@@ -24,6 +24,7 @@ import gps from 'gps/promises';
 import os from 'os';
 import rednet from 'rednet/promises';
 import storage from 'storage';
+import system from 'system';
 import turtle from 'turtle';
 import { defineCommand } from 'util';
 
@@ -58,6 +59,14 @@ interface Job {
 const job = storage.open<Job>('mine/job');
 // The ores found on the way, one line each in /var/lib/mine/finds.log.
 const finds = storage.journal<{ ore: string; at: Position | null }>('mine/finds', { json: true, limit: 1000 });
+
+/** Burn one fuel item from the fuel slot in the burner and wait until its energy is in (a coal: 8 seconds). */
+function refuel(): void {
+    turtle.select(FUEL_SLOT);
+    turtle.fillBurner(1);   // fails with ERR_TURTLE_NOT_FUEL if the slot holds no fuel
+    turtle.burn();
+    while (turtle.getBurner().burning) system.sleep(1);
+}
 
 function forward(): void {
     while (true) {
@@ -138,7 +147,7 @@ export async function main(argv: string[]): Promise<void> {
     if (length === undefined) console.log(`Going on at block ${state.done + 1} of ${state.length}.`);
 
     while (state.done < state.length) {
-        if (turtle.getEnergy() < MOVE_COST * (state.done + 2)) turtle.refuel();   // enough to go on and to come back
+        if (turtle.getEnergy() < MOVE_COST * (state.done + 2)) refuel();   // enough to go on and to come back
         noteOres(state);
         turtle.dig();
         forward();

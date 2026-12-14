@@ -325,10 +325,12 @@ public final class LanguageProvider implements DataProvider {
 
         addConfigGroup(ConfigSpec.serverSpec, "turtle", "Turtles");
         addConfigEntry(ConfigSpec.turtlesNeedFuel, "Enable fuel");
-        addConfigEntry(ConfigSpec.turtleEnergieLimit, "Turtle energy capacity");
-        addConfigEntry(ConfigSpec.advancedTurtleEnergieLimit, "Advanced Turtle energy capacity");
+        addConfigEntry(ConfigSpec.turtleEnergyCapacity, "Turtle energy capacity");
+        addConfigEntry(ConfigSpec.advancedTurtleEnergyCapacity, "Advanced Turtle energy capacity");
         addConfigEntry(ConfigSpec.turtleEnergyPerMovement, "Energy per movement");
         addConfigEntry(ConfigSpec.turtleFuelToEnergyFactor, "Fuel to energy factor");
+        addConfigEntry(ConfigSpec.turtleBurnRate, "Turtle burn rate");
+        addConfigEntry(ConfigSpec.advancedTurtleBurnRate, "Advanced Turtle burn rate");
         addConfigEntry(ConfigSpec.turtleMaxChargeRate, "Turtle maximum charge rate");
         addConfigEntry(ConfigSpec.turtleMaxDischargeRate, "Turtle maximum discharge rate");
         addConfigEntry(ConfigSpec.advancedTurtleMaxChargeRate, "Advanced Turtle maximum charge rate");

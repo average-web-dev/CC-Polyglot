@@ -58,6 +58,8 @@ export class World {
     pos = { x: 0, y: 0, z: 0 };
     facing = { x: 0, z: -1 };
     energy = 2000;
+    /** The burner's slot; a lit item gives its energy at once here (no ticks pass in these tests). */
+    burner: Stack | null = null;
     slots: (Stack | null)[] = new Array(16).fill(null);
     selected = 0;
     actions = 0;
@@ -246,15 +248,43 @@ export class World {
             getEnergy: () => w.energy,
             getEnergyCapacity: () => 20000,
             getEnergyPerMovement: () => 1,
-            refuel: (count = 64) => w.act(() => {
-                let stack = w.slots[w.selected];
-                if (stack === null || FUEL[stack.name] === undefined) return fail('ERR_TURTLE_NOT_FUEL', 'Items not combustible');
-                let n = Math.min(count, stack.count);
-                w.energy += n * FUEL[stack.name];
-                stack.count -= n;
-                if (stack.count === 0) w.slots[w.selected] = null;
-                if (stack.name === 'minecraft:lava_bucket' && n > 0) w.store('minecraft:bucket');
-                return true;
+            fillBurner: (count = 64) => w.act(() => {
+                let from = w.slots[w.selected];
+                if (from === null) return 0;
+                if (FUEL[from.name] === undefined) return fail('ERR_TURTLE_NOT_FUEL', 'Items not combustible');
+                if (w.burner !== null && w.burner.name !== from.name) return fail('ERR_TURTLE_NO_SPACE', 'The burner holds another item');
+                let n = Math.min(count, from.count, MAX_STACK(from.name) - (w.burner?.count ?? 0));
+                if (n <= 0) return 0;
+                if (w.burner === null) w.burner = { name: from.name, count: n };
+                else w.burner.count += n;
+                from.count -= n;
+                if (from.count === 0) w.slots[w.selected] = null;
+                return n;
+            }),
+            burn: () => w.act(() => {
+                let held = w.burner;
+                if (held === null || FUEL[held.name] === undefined) return fail('ERR_TURTLE_NOT_FUEL', 'Items not combustible');
+                let energy = FUEL[held.name];
+                w.energy = Math.min(20000, w.energy + energy);
+                held.count--;
+                w.burner = held.name === 'minecraft:lava_bucket' ? { name: 'minecraft:bucket', count: 1 } : held.count === 0 ? null : held;
+                return energy;
+            }),
+            emptyBurner: (count = 64) => w.act(() => {
+                let held = w.burner;
+                if (held === null) return 0;
+                let to = w.slots[w.selected];
+                if (to !== null && to.name !== held.name) return fail('ERR_TURTLE_NO_SPACE', 'The selected slot holds another item');
+                let n = Math.min(count, held.count, MAX_STACK(held.name) - (to?.count ?? 0));
+                if (to === null) w.slots[w.selected] = { name: held.name, count: n };
+                else to.count += n;
+                held.count -= n;
+                if (held.count === 0) w.burner = null;
+                return n;
+            }),
+            getBurner: () => ({
+                item: detail(w.burner, false), burning: false, fuel: null, ticksLeft: 0, energyLeft: 0, rate: 50,
+                mode: 'off', source: null, feeding: false,
             }),
             turnLeft: () => turn(false),
             turnRight: () => turn(true),

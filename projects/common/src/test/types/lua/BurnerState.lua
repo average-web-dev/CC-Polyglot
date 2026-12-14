@@ -1,0 +1,13 @@
+---@meta
+
+---What the turtle's burner holds and does.
+---@class BurnerState
+---@field item? ItemDetail The item in the burner's slot (its basic details), null if it is empty.
+---@field burning boolean Whether a flame burns. It pauses while the turtle is full.
+---@field fuel? string What burns: an item's or a fluid's id; null if no flame burns.
+---@field ticksLeft number The ticks until the flame goes out, at the burn rate (more while the turtle is full).
+---@field energyLeft number The energy (FE) still to come from the flame. getEnergy does not count it.
+---@field rate number The burn rate, in FE per tick.
+---@field mode "charge"|"discharge"|"off" What the burner does with an item that holds energy (see setBurnerMode).
+---@field source? "burner"|"left"|"right"|nil Where the flame's fuel comes from: "burner" (its slot) or the side of an equipped tank; null if no flame burns.
+---@field feeding boolean Whether an equipped tank feeds the flame.

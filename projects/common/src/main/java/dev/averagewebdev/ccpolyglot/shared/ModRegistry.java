@@ -86,7 +86,8 @@ import dev.averagewebdev.ccpolyglot.shared.recipe.function.CopyComponents;
 import dev.averagewebdev.ccpolyglot.shared.recipe.function.RecipeFunction;
 import dev.averagewebdev.ccpolyglot.shared.tank.TankBlock;
 import dev.averagewebdev.ccpolyglot.shared.tank.TankBlockEntity;
-import dev.averagewebdev.ccpolyglot.shared.turtle.FurnaceRefuelHandler;
+import dev.averagewebdev.ccpolyglot.shared.turtle.FurnaceFuelHandler;
+import dev.averagewebdev.ccpolyglot.shared.turtle.burner.BurnerContents;
 import dev.averagewebdev.ccpolyglot.shared.turtle.TurtleOverlay;
 import dev.averagewebdev.ccpolyglot.shared.turtle.apis.TurtleAPI;
 import dev.averagewebdev.ccpolyglot.shared.turtle.blocks.TurtleBlock;
@@ -257,9 +258,9 @@ public final class ModRegistry {
             ofBlock(Blocks.COMPUTER_COMMAND, (p, s) -> new ComputerBlockEntity(BlockEntities.COMPUTER_COMMAND.get(), p, s, ComputerFamily.COMMAND));
 
         public static final RegistryEntry<BlockEntityType<TurtleBlockEntity>> TURTLE_NORMAL =
-            ofBlock(Blocks.TURTLE_NORMAL, (p, s) -> new TurtleBlockEntity(BlockEntities.TURTLE_NORMAL.get(), p, s, () -> Config.turtleEnergieLimit, ComputerFamily.NORMAL));
+            ofBlock(Blocks.TURTLE_NORMAL, (p, s) -> new TurtleBlockEntity(BlockEntities.TURTLE_NORMAL.get(), p, s, () -> Config.turtleEnergyCapacity, ComputerFamily.NORMAL));
         public static final RegistryEntry<BlockEntityType<TurtleBlockEntity>> TURTLE_ADVANCED =
-            ofBlock(Blocks.TURTLE_ADVANCED, (p, s) -> new TurtleBlockEntity(BlockEntities.TURTLE_ADVANCED.get(), p, s, () -> Config.advancedTurtleEnergieLimit, ComputerFamily.ADVANCED));
+            ofBlock(Blocks.TURTLE_ADVANCED, (p, s) -> new TurtleBlockEntity(BlockEntities.TURTLE_ADVANCED.get(), p, s, () -> Config.advancedTurtleEnergyCapacity, ComputerFamily.ADVANCED));
 
         public static final RegistryEntry<BlockEntityType<SpeakerBlockEntity>> SPEAKER =
             ofBlock(Blocks.SPEAKER, (p, s) -> new SpeakerBlockEntity(BlockEntities.SPEAKER.get(), p, s));
@@ -392,6 +393,13 @@ public final class ModRegistry {
          */
         public static final RegistryEntry<DataComponentType<Integer>> FUEL = register("fuel", b -> b
             .persistent(Codec.INT).networkSynchronized(ByteBufCodecs.VAR_INT)
+        );
+
+        /**
+         * What a turtle's burner holds: the item in its slot and a burn in progress (#118).
+         */
+        public static final RegistryEntry<DataComponentType<BurnerContents>> TURTLE_BURNER = register("turtle_burner", b -> b
+            .persistent(BurnerContents.CODEC).networkSynchronized(BurnerContents.STREAM_CODEC)
         );
 
         /**
@@ -706,7 +714,7 @@ public final class ModRegistry {
 
         // Register bundled power providers
         CCPolyglotAPI.registerBundledRedstoneProvider(new DefaultBundledRedstoneProvider());
-        CCPolyglotAPI.registerRefuelHandler(new FurnaceRefuelHandler());
+        CCPolyglotAPI.registerFuelHandler(new FurnaceFuelHandler());
 
         // The storage methods of items equipped on turtles.
         CCPolyglotAPI.registerGenericSource(new EquipmentInventoryMethods());
