@@ -36,6 +36,8 @@ import java.util.*;
  */
 public class PeripheralAPI implements IComputerAPI, IAPIEnvironment.IPeripheralChangeListener {
     private static final Logger LOG = LoggerFactory.getLogger(PeripheralAPI.class);
+    private static final String DEV = "/dev/";
+    private static final String BY_UUID = "by-uuid";
     /** Where a device method's arguments start in {@link #call}'s. */
     private static final int FORWARDED_OFFSET = 2;
 
@@ -223,6 +225,11 @@ public class PeripheralAPI implements IComputerAPI, IAPIEnvironment.IPeripheralC
     private boolean running;
     /** {@code /dev}, filled by the OS (a fresh one every boot). */
     private DevMount devMount = new DevMount();
+    /** The devices the OS named in {@code /dev}, by id (guarded by {@link #devices}). */
+    private final Map<String, DeviceName> names = new HashMap<>();
+
+    private record DeviceName(String name, UUID uuid) {
+    }
 
     public PeripheralAPI(IAPIEnvironment environment, MethodSupplier<PeripheralMethod> peripheralMethods) {
         this.environment = environment;
@@ -327,6 +334,9 @@ public class PeripheralAPI implements IComputerAPI, IAPIEnvironment.IPeripheralC
     @Override
     public void startup() {
         devMount = new DevMount();
+        synchronized (devices) {
+            names.clear();
+        }
         try {
             environment.getFileSystem().mount("dev", "dev", devMount);
         } catch (FileSystemException e) {
@@ -398,30 +408,124 @@ public class PeripheralAPI implements IComputerAPI, IAPIEnvironment.IPeripheralC
     }
 
     /**
-     * Create or replace a device file in {@code /dev}. For the OS, which names the devices.
+     * Name an attached device in {@code /dev}: its file {@code /dev/<name>} and {@code /dev/by-uuid/<uuid>}, both
+     * {@code { id, uuid, types }} as JSON. For the OS, which picks the names.
      *
-     * @param name     The file's name ({@code monitor0}), or a name in a directory of {@code /dev}
-     *                 ({@code by-uuid/<uuid>}).
-     * @param contents Its contents.
-     * @throws ScriptException If the name is not a plain file name.
+     * @param id   The device's id.
+     * @param name The file's name ({@code monitor0}).
+     * @return Whether the device is attached (only then is it named).
+     * @throws ScriptException If the caller is not the OS, or the name is not a plain file name.
      */
     @ScriptFunction
-    public final void setDeviceFile(String name, String contents) throws ScriptException {
-        checkOs("setDeviceFile");
-        devMount.put(deviceFileName(name), contents);
+    public final boolean nameDevice(String id, String name) throws ScriptException {
+        checkOs("nameDevice");
+        if (name.isEmpty() || name.equals(".") || name.equals("..") || name.equals(BY_UUID) || name.contains("/")) {
+            throw new ScriptException("Bad device file name: " + name);
+        }
+        synchronized (devices) {
+            var attachments = devices.get(id);
+            if (attachments == null || attachments.isEmpty()) return false;
+            var device = attachments.getFirst();
+            var old = names.put(id, new DeviceName(name, device.uuid));
+            if (old != null) devMount.remove(old.name());
+            var file = deviceFile(id, device.uuid, device.getTypes());
+            devMount.put(name, file);
+            devMount.put(BY_UUID + "/" + device.uuid, file);
+            return true;
+        }
     }
 
     /**
-     * Remove a device file from {@code /dev}. For the OS.
+     * Remove a device's files from {@code /dev} (it was detached). For the OS.
      *
-     * @param name The file's name.
-     * @return Whether there was such a file.
-     * @throws ScriptException If the name is not a plain file name.
+     * @param id The device's id.
+     * @return The path it had, or {@code null} if it was not named.
+     * @throws ScriptException If the caller is not the OS.
      */
     @ScriptFunction
-    public final boolean removeDeviceFile(String name) throws ScriptException {
-        checkOs("removeDeviceFile");
-        return devMount.remove(deviceFileName(name));
+    public final @Nullable String unnameDevice(String id) throws ScriptException {
+        checkOs("unnameDevice");
+        synchronized (devices) {
+            var name = names.remove(id);
+            if (name == null) return null;
+            devMount.remove(name.name());
+            devMount.remove(BY_UUID + "/" + name.uuid());
+            return DEV + name.name();
+        }
+    }
+
+    /**
+     * The id of the attached device something names: its id, a side, its UUID, or its path in {@code /dev}
+     * ({@code /dev/monitor0}, {@code /dev/by-uuid/<uuid>}).
+     *
+     * @param idOrPath What names the device.
+     * @return The device's id, or {@code null} if no attached device has that name.
+     */
+    @ScriptFunction
+    public final @Nullable String resolve(String idOrPath) {
+        synchronized (devices) {
+            if (idOrPath.startsWith(DEV)) {
+                var name = idOrPath.substring(DEV.length());
+                if (name.startsWith(BY_UUID + "/")) {
+                    var device = find(name.substring(BY_UUID.length() + 1));
+                    return device == null ? null : device.id;
+                }
+                for (var entry : names.entrySet()) {
+                    if (entry.getValue().name().equals(name)) return devices.containsKey(entry.getKey()) ? entry.getKey() : null;
+                }
+                return null;
+            }
+            var device = find(idOrPath);
+            return device == null ? null : device.id;
+        }
+    }
+
+    /**
+     * A device's path in {@code /dev}, once the OS named it.
+     *
+     * @param id The device's id.
+     * @return Its path ({@code /dev/monitor0}), or {@code null}.
+     */
+    @ScriptFunction
+    public final @Nullable String getPath(String id) {
+        synchronized (devices) {
+            var name = names.get(id);
+            return name == null ? null : DEV + name.name();
+        }
+    }
+
+    private static String deviceFile(String id, UUID uuid, Collection<String> types) {
+        var out = new StringBuilder("{\"id\":");
+        jsonString(out, id);
+        out.append(",\"uuid\":");
+        jsonString(out, uuid.toString());
+        out.append(",\"types\":[");
+        var first = true;
+        for (var type : types) {
+            if (!first) out.append(',');
+            first = false;
+            jsonString(out, type);
+        }
+        return out.append("]}").toString();
+    }
+
+    private static void jsonString(StringBuilder out, String value) {
+        out.append('"');
+        for (var i = 0; i < value.length(); i++) {
+            var c = value.charAt(i);
+            switch (c) {
+                case '"' -> out.append("\\\"");
+                case '\\' -> out.append("\\\\");
+                case '\n' -> out.append("\\n");
+                case '\r' -> out.append("\\r");
+                case '\t' -> out.append("\\t");
+                default -> {
+                    if (c < 0x20) out.append(String.format("\\u%04x", (int) c));
+                    else out.append(c);
+                }
+            }
+        }
+        out.append('"');
     }
 
     /** {@code /dev} is the OS's (the root process): another program could spoof a device otherwise. */
@@ -429,18 +533,6 @@ public class PeripheralAPI implements IComputerAPI, IAPIEnvironment.IPeripheralC
         if (environment.callingProcess() != Kernel.ROOT) {
             throw ScriptError.of(ScriptError.Kind.PERMISSION, "EPERM", "EPERM: operation not permitted, peripheral." + operation).exception();
         }
-    }
-
-    /** A plain file name, or one in a directory of {@code /dev} ({@code by-uuid/<uuid>}). */
-    private static String deviceFileName(String name) throws ScriptException {
-        var parts = name.split("/", -1);
-        if (parts.length > 2) throw new ScriptException("Bad device file name: " + name);
-        for (var part : parts) {
-            if (part.isEmpty() || part.equals(".") || part.equals("..")) {
-                throw new ScriptException("Bad device file name: " + name);
-            }
-        }
-        return name;
     }
 
     /**

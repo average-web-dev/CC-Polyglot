@@ -1239,7 +1239,22 @@ CC: Tweaked code: an OS / program of its own, run as `craftos` or booted (20.8),
     control (one program per Lua process; the shell keeps it): a child with the parent's terminal does not take its
     modes. A pipe's `ReadStream` has `setRawMode` / `isRaw` and a `Writable` `hasColors` (as JS's pipe streams). A
     twin of `stdio/child_process.ts` (`src/test/lua/stdio/child_process.lua`, with a Lua child).
-- [ ] **L4, devices:** `peripheral`, `redstone`, `rs`, `turtle`, `pocket`, `commands`, `screen`.
+- [ ] **L4, devices:** `peripheral`, `redstone`, `rs`, `turtle`, `pocket`, `commands`, `screen`. `x/async` only for
+  `peripheral` and `commands`, whose calls wait (methods on the server's main thread, commands); the others return at
+  once, so Lua has no `redstone/async` & co. (JS has their `/promises`; the parity check does not compare these).
+  - [x] **L4a, `peripheral`:** `peripheral.lua` and `peripheral/async.lua` (calls wait in the task over `loop.call`).
+    A wrapped device's methods take a colon (`modem:open(1)`, as the generated device stubs and the handles), with
+    the fields `id`, `uuid`, `type` and `types`; positions (slots) count from 1 through `wrap` and `call` alike (the
+    index base travels with the arguments of `peripheral.call`; JS still counts from 0). The `/dev` lookup moved to
+    the native, so Lua needs no JSON: `internal/peripheral.resolve(idOrPath)` / `getPath(id)` answer it, the OS names
+    devices with `nameDevice` / `unnameDevice` (root only; they write the files) instead of `setDeviceFile` /
+    `removeDeviceFile`; JS's `peripheral` uses the same lookup (`stdio/peripheral.ts` unchanged). `IPeripheral` is a
+    data shape of `peripheral` for Lua too (`extract-lua.mjs`). A twin of `stdio/peripheral.ts`
+    (`src/test/lua/stdio/peripheral.lua`, run with the OS's device registry in the root process, a device with slots,
+    and a JS child counting them from 0).
+  - [ ] **L4b, `redstone`, `rs`, `screen`.**
+  - [ ] **L4c, `pocket`, `commands`** (+ `commands/async`; Lua gametests).
+  - [ ] **L4d, `turtle`:** after #118 (the turtle API changes there).
   - Positions in a string get `@Index` with the module that has them in Lua (`snbt`'s error position, `util`;
     `readline`'s cursor got it with L3d): Lua counts characters from 1, as `string.find` / `string.sub` (Q25). `fs` handle positions stay
     byte offsets without `@Index`, 0 in Lua too, as Lua's `file:seek` and CC.

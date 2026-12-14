@@ -4,13 +4,19 @@
 
 package dev.averagewebdev.ccpolyglot.core.computer;
 
+import dev.averagewebdev.ccpolyglot.api.peripheral.IPeripheral;
+import dev.averagewebdev.ccpolyglot.api.scripting.ScriptFunction;
+import dev.averagewebdev.ccpolyglot.api.scripting.constraint.Index;
+import dev.averagewebdev.ccpolyglot.core.apis.PeripheralAPITest;
 import dev.averagewebdev.ccpolyglot.core.filesystem.MemoryMount;
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.util.Objects;
+import java.util.function.Consumer;
 
 /**
  * The Lua ROM libraries (20.L), exercised by the Lua programs under {@code src/test/lua/stdio/}, the twins of
@@ -29,6 +35,22 @@ class StdioLuaLibraryTest {
         }
         """;
 
+    /**
+     * The runner of tests that need the OS's device registry (/dev): the root process names the devices and follows
+     * attaches, so it waits for test.lua without blocking.
+     */
+    private static final String DEVICES_RUNNER = """
+        import { spawn } from 'child_process';
+        require('/rom/lib/internal/devices').start();
+        const child = spawn('/test.lua', [], { stdio: 'pipe' });
+        let output = '';
+        child.stdout.on('data', (data) => { output += data; });
+        child.stderr.on('data', (data) => { output += data; });
+        child.on('close', (code, signal) => {
+            if (code !== 0) throw new Error(`test.lua ended with ${code ?? signal}\n${output}`);
+        });
+        """;
+
     private static String resource(String name) {
         try (var stream = StdioLuaLibraryTest.class.getClassLoader().getResourceAsStream("lua-fixtures/stdio/" + name)) {
             return new String(Objects.requireNonNull(stream, name).readAllBytes(), StandardCharsets.UTF_8);
@@ -38,12 +60,16 @@ class StdioLuaLibraryTest {
     }
 
     private static void run(String name) {
+        run(name, RUNNER, x -> {
+        });
+    }
+
+    private static void run(String name, String runner, Consumer<Computer> setup) {
         var mount = new MemoryMount()
-            .addFile("test.js", RUNNER)
+            .addFile("test.js", runner)
             .addFile("prelude.lua", resource("prelude.lua"))
             .addFile("test.lua", resource(name));
-        ComputerBootstrap.run(mount, x -> {
-        }, MAX_SECONDS);
+        ComputerBootstrap.run(mount, setup, MAX_SECONDS);
     }
 
     @Test
@@ -114,5 +140,38 @@ class StdioLuaLibraryTest {
     @Test
     void childProcess() {
         run("child_process.lua");
+    }
+
+    /** The twin of the peripheral part of StdioLibraryTest, with a device whose slots count from 1 in Lua. */
+    @Test
+    void peripheral() {
+        run("peripheral.lua", DEVICES_RUNNER, x -> {
+            x.getEnvironment().setPeripheral(ComputerSide.TOP, new PeripheralAPITest.Hub());
+            x.getEnvironment().setPeripheral(ComputerSide.LEFT, new PeripheralAPITest.Thing("left"));
+            x.getEnvironment().setPeripheral(ComputerSide.BOTTOM, new Slots());
+        });
+    }
+
+    /** A device with positions: slots count from 0 in Java and JS, from 1 in Lua. */
+    public static final class Slots implements IPeripheral {
+        @ScriptFunction
+        public final String item(@Index int slot) {
+            return "item in " + slot;
+        }
+
+        @ScriptFunction
+        public final @Index int lastSlot() {
+            return 8;
+        }
+
+        @Override
+        public String getType() {
+            return "slots";
+        }
+
+        @Override
+        public boolean equals(@Nullable IPeripheral other) {
+            return this == other;
+        }
     }
 }

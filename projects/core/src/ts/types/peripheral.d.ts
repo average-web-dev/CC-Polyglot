@@ -90,8 +90,11 @@ interface CustomEventMap {
     device_detach: [device: DeviceInfo];
 }
 
-/** The native functions for the OS (filling /dev), which `peripheral` does not pass on. */
-type PeripheralOsFunctions = 'setDeviceFile' | 'removeDeviceFile';
+/**
+ * The native functions `peripheral` does not pass on: naming the devices in /dev (the OS's), and the lookup its own
+ * functions use (`resolve`, `getPath`; `get(…)` has both).
+ */
+type PeripheralOsFunctions = 'nameDevice' | 'unnameDevice' | 'resolve' | 'getPath';
 
 interface PeripheralModule extends Omit<PeripheralAPI, PeripheralOsFunctions> {
     /** Every attached device, sorted by id. */

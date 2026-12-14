@@ -217,14 +217,14 @@ attempt('setCwd of the root', function () { kernel.setCwd(0, '/tmp'); });
 attempt('exit of the parent', function () { kernel.exit(process.ppid); });
 attempt('own cwd', function () { kernel.setCwd(process.pid, '/'); });
 attempt('handleSignals', function () { kernel.handleSignals(); });
-attempt('setDeviceFile', function () { peripheral.setDeviceFile('monitor9', '{}'); });
-attempt('removeDeviceFile', function () { peripheral.removeDeviceFile('monitor0'); });
+attempt('nameDevice', function () { peripheral.nameDevice('monitor_9', 'monitor9'); });
+attempt('unnameDevice', function () { peripheral.unnameDevice('monitor_0'); });
 fs.writeFileSync('/progs/intruder.out', results.join(','));
 `);
 let intruder = spawn('/progs/intruder.js', [], { stdio: 'ignore' });
 eq((await waitExit(intruder)), 0);
 eq(fs.readFileSync('/progs/intruder.out', 'utf8'), [
-    'setCwd of the root EPERM', 'exit of the parent EPERM', 'own cwd ok', 'handleSignals EPERM', 'setDeviceFile EPERM',
-    'removeDeviceFile EPERM',
+    'setCwd of the root EPERM', 'exit of the parent EPERM', 'own cwd ok', 'handleSignals EPERM', 'nameDevice EPERM',
+    'unnameDevice EPERM',
 ].join(','));
 eq(kernel.info(0)?.cwd, '/', 'the root is untouched');

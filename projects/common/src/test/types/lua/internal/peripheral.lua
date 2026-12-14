@@ -19,15 +19,26 @@ function peripheral.getDeviceOn(sideName) end
 ---@return string|nil
 function peripheral.getUuid(name) end
 
----Create or replace a device file in /dev.
----@param name string
----@param contents string
-function peripheral.setDeviceFile(name, contents) end
-
----Remove a device file from /dev.
+---Name an attached device in /dev: its file /dev/<name> and /dev/by-uuid/<uuid>, both { id, uuid, types } as JSON.
+---@param id string
 ---@param name string
 ---@return boolean
-function peripheral.removeDeviceFile(name) end
+function peripheral.nameDevice(id, name) end
+
+---Remove a device's files from /dev (it was detached).
+---@param id string
+---@return string|nil
+function peripheral.unnameDevice(id) end
+
+---The id of the attached device something names: its id, a side, its UUID, or its path in /dev (/dev/monitor0, /dev/by-uuid/<uuid>).
+---@param idOrPath string
+---@return string|nil
+function peripheral.resolve(idOrPath) end
+
+---A device's path in /dev, once the OS named it.
+---@param id string
+---@return string|nil
+function peripheral.getPath(id) end
 
 ---Whether a device is attached.
 ---@param name string

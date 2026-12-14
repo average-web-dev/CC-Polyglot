@@ -3,7 +3,6 @@
         "async": "Language-specific (Q23 of 20.L): Lua's async is after Neovim's vim.async, JS keeps run(generatorFn) and has async / await, Promise.all and AbortSignal.",
         "console": "JS-specific: Lua prints with print / io.write (io.stderr:write for errors); util.format and util.inspect write values in Lua's syntax.",
         "globals": "L2 (Q20): Lua's globals are its standard library plus process, require and the timers; the web globals wait for L6.",
-        "peripheral": "L4: not written in Lua yet.",
         "redstone": "L4: not written in Lua yet.",
         "rs": "L4: not written in Lua yet.",
         "turtle": "L4: not written in Lua yet.",
