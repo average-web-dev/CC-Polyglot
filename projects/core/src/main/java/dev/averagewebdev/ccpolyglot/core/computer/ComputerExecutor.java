@@ -198,6 +198,7 @@ final class ComputerExecutor implements ComputerScheduler.Worker {
         addApi(new InputAPI());
         addApi(new CommandLineAPI());
         addApi(new StorageAPI(environment));
+        addApi(new ConfigAPI());
         addApi(new LineEditorAPI());
         addApi(new ScreenAPI(environment));
         if (CoreConfig.httpEnabled) addApi(new HTTPAPI(environment));

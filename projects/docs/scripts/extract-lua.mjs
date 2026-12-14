@@ -133,7 +133,15 @@ function addForm(members, id, form) {
     (members[id] ??= { forms: [] }).forms.push(form);
 }
 
-/** A class's own members and those of the classes it extends (not `IPeripheral`'s `type`). */
+/** Whether a class is `IPeripheral` or extends it: its `type` field is the device type, not a member. */
+function isPeripheral(name, seen = new Set()) {
+    if (name === 'IPeripheral') return true;
+    if (seen.has(name)) return false;
+    seen.add(name);
+    return (classes.get(name)?.supers ?? []).some((parent) => isPeripheral(parent, seen));
+}
+
+/** A class's own members and those of the classes it extends (not a device's `type`). */
 function classMembers(name, members, module, prefix = '', seen = new Set()) {
     const entry = classes.get(name);
     if (entry === undefined || seen.has(name)) return;
@@ -142,7 +150,7 @@ function classMembers(name, members, module, prefix = '', seen = new Set()) {
         addForm(members, prefix + memberId(method.name, prefix), { ...method, module });
     }
     for (const field of entry.fields) {
-        if (field.name === 'type') continue;
+        if (field.name === 'type' && isPeripheral(name)) continue;
         addForm(members, prefix + field.name, { name: field.name, kind: 'property', module, type: field.type, doc: field.doc || undefined });
     }
     for (const parent of entry.supers) classMembers(parent, members, module, prefix, seen);

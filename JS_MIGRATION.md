@@ -1296,6 +1296,15 @@ CC: Tweaked code: an OS / program of its own, run as `craftos` or booted (20.8),
     generator-based flavours over it; Lua's `storage` / `storage/async` share `internal/storage_core.lua`, handles
     with colon methods, `StorageError` an error table (no class: a parity member exception). Tests: `stdio/storage.ts`
     unchanged, its twin `src/test/lua/stdio/storage.lua` with a JS process racing a Lua one.
+  - [x] **L5b, `config`:** the checks move to Java's `internal/config` (`ConfigAPI`, no state: names and keys, the
+    options a schema may have, whether a value fits an option, the `config` program's text → value); options and
+    values cross as JSON text (`core/json/JsonTree`, shared with `StorageAPI`). A key's own `validate` and the
+    finiteness of numbers stay in the language. Lua's `config` is the same module over Lua's `storage` and the
+    `config_change` bus event, so both languages share the files and hear each other's changes; handles with colon
+    methods, `config.Config.new`, keys sorted (a table has no order), an empty table is an empty list where the type
+    is one; `ConfigError` an error table (a parity member exception). `extract-lua.mjs` drops a `type` field only of
+    device classes now. Tests: `stdio/config.ts` unchanged, its twin `src/test/lua/stdio/config.lua` with the JS
+    `config` program and a JS listener.
 - [ ] **L6, later:** `canvas`, `image`, `audio`, `color`, `geometry`, `snbt`; Lua's answer to the web globals.
 
 ### 20.3 — Translating the APIs onto our native APIs

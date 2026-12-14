@@ -7,7 +7,6 @@
         "dns": "L5: not written in Lua yet.",
         "rednet": "L5: not written in Lua yet.",
         "gps": "L5: not written in Lua yet.",
-        "config": "L5: not written in Lua yet.",
         "service": "L5: not written in Lua yet.",
         "canvas": "L6: not written in Lua yet.",
         "image": "L6: not written in Lua yet.",
@@ -46,7 +45,8 @@
         "tty#ReadStream.removeListenersOf": "Job control's: a JS process holds the shell's jobs, whose listeners it removes per owner; a Lua process runs one program, whose listeners removeAllListeners removes.",
         "types#TtyReadStreamOptions.owner": "Job control's (see tty#ReadStream.removeListenersOf): a Lua process runs one program, the owner of every listener.",
         "types#CommandError.cause": "Lua's error objects have no cause (Q26 of 20.L): an error raised while handling another one is raised as it is.",
-        "storage#StorageError": "Lua's errors are tables with a name (Q26 of 20.L), not instances of a class: a StorageError has name \"StorageError\" and its code"
+        "storage#StorageError": "Lua's errors are tables with a name (Q26 of 20.L), not instances of a class: a StorageError has name \"StorageError\" and its code",
+        "config#ConfigError": "Lua's errors are tables with a name (Q26 of 20.L), not instances of a class: a ConfigError has name \"ConfigError\" and its code"
     },
     "renamed": {
         "types#PipeHandle.end": {

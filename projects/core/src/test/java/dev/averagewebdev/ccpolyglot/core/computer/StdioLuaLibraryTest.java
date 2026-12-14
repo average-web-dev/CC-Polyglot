@@ -142,6 +142,12 @@ class StdioLuaLibraryTest {
         run("child_process.lua");
     }
 
+    /** The twin of StdioLibraryTest.config, with the JS config program and a JS listener. */
+    @Test
+    void config() {
+        run("config.lua");
+    }
+
     /** The twin of StdioLibraryTest.storage, with a JS process racing a Lua one for the same files. */
     @Test
     void storage() {

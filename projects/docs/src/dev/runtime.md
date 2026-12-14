@@ -477,7 +477,8 @@ Lua is the second built-in language (other languages come from addon mods). It r
     `peripheral/async`), `redstone` / `rs` and `screen` (L4b: bundled channels keyed by dye id, consoles from 1),
     `pocket`, `commands` (+ `commands/async`; L4c: `spawn` gives a `CommandProcess`, an `EventEmitter`), `turtle`
     (L4d: slots from 1, `turtle/async`), `storage` (+ `storage/async`; L5a: the files are Java's `internal/storage`,
-    shared with JS), and `json` (Lua only, lua-cjson's API over Java's `core/json`; JS has
+    shared with JS), `config` (L5b: the checks are Java's `internal/config`, a key's `validate` stays in the language;
+    the files and `config_change` are shared with JS), and `json` (Lua only, lua-cjson's API over Java's `core/json`; JS has
     its built-in `JSON`). `console` is JS-specific (the user's decision): Lua prints with `print` / `io.write`. A JS
     module's
     `/promises` flavour is `/async` in Lua, whose functions wait in a task (`async.await`) and return the value or

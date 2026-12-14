@@ -12,7 +12,7 @@ import dev.averagewebdev.ccpolyglot.api.scripting.ScriptFunction;
 import dev.averagewebdev.ccpolyglot.core.filesystem.FileSystem;
 import dev.averagewebdev.ccpolyglot.core.filesystem.FileSystemException;
 import dev.averagewebdev.ccpolyglot.core.json.JsonException;
-import dev.averagewebdev.ccpolyglot.core.json.JsonReader;
+import dev.averagewebdev.ccpolyglot.core.json.JsonTree;
 import dev.averagewebdev.ccpolyglot.core.metrics.Metrics;
 import org.jspecify.annotations.Nullable;
 
@@ -190,9 +190,9 @@ public class StorageAPI implements IComputerAPI {
     public final synchronized Optional<String> get(String file) throws ScriptException {
         return run("open", file, fs -> {
             var text = read(fs, file);
-            if (text != null && isJson(text)) return Optional.of(text);
+            if (text != null && JsonTree.isJson(text)) return Optional.of(text);
             var temp = read(fs, tempOf(file));
-            if (temp != null && isJson(temp)) return Optional.of(temp);
+            if (temp != null && JsonTree.isJson(temp)) return Optional.of(temp);
             if (text == null) return Optional.empty();
             throw storageError("ERR_STORAGE_INVALID", file + ": not valid JSON", file);
         });
@@ -303,7 +303,13 @@ public class StorageAPI implements IComputerAPI {
     }
 
     private static @Nullable Owner ownerOf(String text) {
-        if (!(parse(text) instanceof Map<?, ?> object)) return null;
+        Object parsed;
+        try {
+            parsed = JsonTree.parse(text);
+        } catch (JsonException e) {
+            return null;
+        }
+        if (!(parsed instanceof Map<?, ?> object)) return null;
         var pid = integral(object.get("pid"));
         return pid == null ? null : new Owner(pid, integral(object.get("startTime")));
     }
@@ -414,7 +420,7 @@ public class StorageAPI implements IComputerAPI {
         if (text == null) return List.of();
         var entries = new ArrayList<String>();
         for (var line : Splitter.on('\n').split(text)) {
-            if (!line.isEmpty() && (!json || isJson(line))) entries.add(line);
+            if (!line.isEmpty() && (!json || JsonTree.isJson(line))) entries.add(line);
         }
         return entries;
     }
@@ -499,79 +505,4 @@ public class StorageAPI implements IComputerAPI {
         remove(fs, file);
         fs.move(temp, file);
     }
-
-    // ── JSON ──────────────────────────────────────────────────────────────────────────────────────────────────────────
-
-    private static boolean isJson(String text) {
-        return parse(text) != INVALID;
-    }
-
-    private static final Object INVALID = new Object();
-    private static final Object NULL = new Object();
-
-    /** The text as Java values (maps, lists, longs, doubles, strings, booleans, {@link #NULL}), or {@link #INVALID}. */
-    private static Object parse(String text) {
-        try {
-            return JsonReader.parse(text.getBytes(StandardCharsets.UTF_8), VALUES);
-        } catch (JsonException e) {
-            return INVALID;
-        }
-    }
-
-    private static final JsonReader.Builder<Object, List<Object>, Map<String, Object>> VALUES = new JsonReader.Builder<>() {
-        @Override
-        public Object nullValue() {
-            return NULL;
-        }
-
-        @Override
-        public Object bool(boolean value) {
-            return value;
-        }
-
-        @Override
-        public Object integer(long value) {
-            return value;
-        }
-
-        @Override
-        public Object number(double value) {
-            return value;
-        }
-
-        @Override
-        public Object string(byte[] utf8) {
-            return new String(utf8, StandardCharsets.UTF_8);
-        }
-
-        @Override
-        public List<Object> startArray() {
-            return new ArrayList<>();
-        }
-
-        @Override
-        public void add(List<Object> array, Object item) {
-            array.add(item);
-        }
-
-        @Override
-        public Object endArray(List<Object> array) {
-            return array;
-        }
-
-        @Override
-        public Map<String, Object> startObject() {
-            return new HashMap<>();
-        }
-
-        @Override
-        public void put(Map<String, Object> object, byte[] key, Object value) {
-            object.put(new String(key, StandardCharsets.UTF_8), value);
-        }
-
-        @Override
-        public Object endObject(Map<String, Object> object) {
-            return object;
-        }
-    };
 }
