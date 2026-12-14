@@ -25,6 +25,8 @@ import net.minecraft.world.item.enchantment.EnchantmentHelper;
 import net.minecraft.world.item.enchantment.ItemEnchantments;
 import net.minecraft.world.level.EmptyBlockGetter;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.Fallable;
 import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
@@ -65,6 +67,7 @@ public class ItemDetails {
      * @param energy            The energy the item holds, if it holds energy (FE).
      * @param holds             What the item holds (items, fluids, energy), if anything: equipped, it is the
      *                          {@code inventory}, {@code fluid_storage} or {@code energy_storage} device.
+     * @param block             The block the item places, if it places one.
      * @param tags              Every tag id the item has.
      * @param itemGroups        The creative tabs the item appears on.
      * @param lore              The lines of the item's lore.
@@ -89,7 +92,7 @@ public class ItemDetails {
     public record ItemDetail(
         String name, int count, @Nullable String nbt, String displayName, int maxCount, @Nullable Integer damage,
         @Nullable Integer maxDamage, @Nullable Double durability, @Nullable ItemEnergy energy, @Nullable ItemHolds holds,
-        Set<String> tags,
+        @Nullable ItemBlock block, Set<String> tags,
         List<ItemGroup> itemGroups, @Nullable List<String> lore, @Nullable List<ItemEnchantment> enchantments,
         @Nullable List<ItemPotionEffect> potionEffects, @Nullable Boolean unbreakable, @Nullable List<ItemAttribute> attributes,
         int componentCount, @Nullable Integer mapColor, @Nullable Integer mapColour,
@@ -115,6 +118,15 @@ public class ItemDetails {
      * @param energy Whether it holds energy.
      */
     public record ItemHolds(boolean items, boolean fluids, boolean energy) {
+    }
+
+    /**
+     * The block an item places: {@code minecraft:redstone_wire} for redstone dust.
+     *
+     * @param name  The block's id.
+     * @param falls Whether the block falls when nothing holds it up (sand, gravel, concrete powder, anvils).
+     */
+    public record ItemBlock(String name, boolean falls) {
     }
 
     /**
@@ -209,7 +221,8 @@ public class ItemDetails {
         var effects = getAllEffects(stack);
         var unbreakable = stack.get(DataComponents.UNBREAKABLE);
         var attributes = getAttributes(stack);
-        var mapColour = DetailHelpers.getMapColour(EmptyBlockGetter.INSTANCE, BlockPos.ZERO, Block.byItem(stack.getItem()).defaultBlockState());
+        var block = Block.byItem(stack.getItem());
+        var mapColour = DetailHelpers.getMapColour(EmptyBlockGetter.INSTANCE, BlockPos.ZERO, block.defaultBlockState());
         var components = detailed ? ItemComponentDetails.read(stack) : ItemComponentDetails.Components.NONE;
 
         return new ItemDetail(
@@ -220,6 +233,7 @@ public class ItemDetails {
             stack.getItem().isBarVisible(stack) ? stack.getItem().getBarWidth(stack) / 13.0 : null,
             energy == null ? null : new ItemEnergy(energy.getEnergyStored(), energy.getMaxEnergyStored()),
             holdsItems || holdsFluids || energy != null ? new ItemHolds(holdsItems, holdsFluids, energy != null) : null,
+            block == Blocks.AIR ? null : new ItemBlock(DetailHelpers.getId(BuiltInRegistries.BLOCK, block), block instanceof Fallable),
             DetailHelpers.getTags(stack.getTags()), getItemGroups(stack),
             lore == null || lore.lines().isEmpty() ? null : lore.lines().stream().map(Component::getString).toList(),
             enchants.isEmpty() ? null : enchants, effects.isEmpty() ? null : effects,

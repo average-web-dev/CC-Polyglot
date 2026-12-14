@@ -440,6 +440,13 @@ What an item holds, in [item details](../reference/item-details.md): equipped on
 - `fluids` (boolean): whether it holds fluids (a bucket, a tank).
 - `energy` (boolean): whether it holds energy (a battery, an energy tool).
 
+## ItemBlock {#ItemBlock}
+
+The block an item places, in [item details](../reference/item-details.md).
+
+- `name` (string): the block's id, which may differ from the item's (`minecraft:redstone_wire` for redstone dust).
+- `falls` (boolean): whether the block falls when nothing holds it up (sand, gravel, concrete powder, anvils).
+
 ## ItemGroup {#ItemGroup}
 
 A creative tab an item appears on, in [item details](../reference/item-details.md).

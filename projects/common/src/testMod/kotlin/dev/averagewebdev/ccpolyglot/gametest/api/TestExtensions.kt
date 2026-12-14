@@ -90,7 +90,11 @@ fun GameTestSequence.thenComputerOk(name: String? = null, marker: String = Compu
 
     thenWaitUntil {
         val computer = ComputerState.get(label)
-        if (computer == null || !computer.isDone(marker)) throw GameTestAssertException("Computer '$label' has not reached $marker yet.")
+        if (computer == null || !computer.isDone(marker)) {
+            // Without its marker a computer that shut down may still boot again, so the wait goes on.
+            if (ComputerState.hasShutDown(label)) throw GameTestAssertException("Computer '$label' shut down before it reached $marker.")
+            throw GameTestAssertException("Computer '$label' has not reached $marker yet.")
+        }
     }
     thenExecuteFailFast { ComputerState.get(label)!!.check(marker) }
     return this
@@ -132,6 +136,7 @@ fun GameTestHelper.sequence(run: GameTestSequence.() -> Unit) {
     // A test computer whose chunk is loaded again after its test finished boots again: it must not rerun the program.
     val info = (this as GameTestHelperAccessor).testInfo
     ComputerState.setFinished(info.testName, false)
+    ComputerState.forgetShutDown(info.testName)
     info.addListener(
         object : GameTestListener {
             override fun testStructureLoaded(info: GameTestInfo) {}
