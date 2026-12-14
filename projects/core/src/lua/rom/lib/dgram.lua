@@ -47,23 +47,7 @@ local function isPort(value, min)
     return type(value) == "number" and value == math.floor(value) and value >= min and value <= net.MAX_PORT
 end
 
---- A structured clone of a plain value: what another program (or computer) gets.
-local function clone(value, seen)
-    local kind = type(value)
-    if kind == "nil" or kind == "boolean" or kind == "number" or kind == "string" then return value end
-    if kind ~= "table" then
-        errors.raise(errors.new("DataCloneError", "ERR_DATA_CLONE", "a " .. kind .. " could not be cloned", 2))
-    end
-    seen = seen or {}
-    if seen[value] then
-        errors.raise(errors.new("DataCloneError", "ERR_DATA_CLONE", "a table that contains itself could not be cloned", 2))
-    end
-    seen[value] = true
-    local copy = {}
-    for k, v in pairs(value) do copy[clone(k, seen)] = clone(v, seen) end
-    seen[value] = nil
-    return setmetatable(copy, getmetatable(value) == json.array_mt and json.array_mt or nil)
-end
+local clone = require("internal/clone").data
 
 local function sizeOf(data)
     if type(data) == "string" then return #data end

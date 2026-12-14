@@ -67,6 +67,12 @@ Text wrapped in the escape sequences of one or more styles (a colour, bold, unde
 
 Whether two values are deeply and strictly equal: the same types, prototypes and contents, all the way down.
 
+## deepcopy {#deepcopy}
+
+A deep copy of a value, in Lua: tables are copied with their keys, values and metatables, a table reached twice (also
+through a cycle) is copied once, and functions are kept as they are. It is Lua's form of JavaScript's global
+`structuredClone`, after Neovim's `vim.deepcopy` and Penlight's `tablex.deepcopy`.
+
 ## types {#types}
 
 Checks of a value's built-in type: whether it is a promise, a date, a regular expression, a typed array, a map, a

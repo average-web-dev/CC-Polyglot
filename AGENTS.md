@@ -106,7 +106,9 @@ started by hand or by a published release).
   - Lua parity (20.L, Q31): `:docs:checkParity` fails when Lua lacks a module or member of JS without an entry in
     `projects/docs/parity-exceptions.json` (with its reason; the list may only shrink, a stale entry fails). A script
     name that is a Lua keyword (`end`) fails `generateLuaTypes`: give it a Lua name
-    (`@ScriptFunction(names = @ScriptName(language = "lua", value = "close"))`) and a `renamed` entry.
+    (`@ScriptFunction(names = @ScriptName(language = "lua", value = "close"))`) and a `renamed` entry. Since L6 Lua
+    gives JS's capabilities in Lua's form (the user's guideline: Lua libraries' names and results, shared logic in
+    Java): a JS member Lua covers differently gets a `mapped` entry (JS member → Lua members + reason).
   - The TypeScript backend fails `generateTsTypes` when a script method's type would be `unknown`. Prefer a
     declaration that says it (`Optional`, `@Nullable`, `@OneOf`, a union, `@ScriptOptions`); only then a `@cc-r.*`
     override (`@cc-r.return` / `@cc-r.params` / `@cc-r.overload`).

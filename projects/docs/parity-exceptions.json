@@ -15,17 +15,12 @@
     "members": {
         "types#FsError.cause": "Lua's error objects have no cause (Q26 of 20.L): an error raised while handling another one is raised as it is.",
         "events#prototype": "JS's module is the EventEmitter class itself (with its prototype); Lua's is a table holding the class, as the class's methods (emitter:once) and the helpers (events.once) would share one table.",
-        "types#AbortSignalLike": "L6: AbortSignal comes with Lua's answer to the web globals; until then the helpers take no signal.",
-        "types#StaticEventEmitterOptions": "L6: its only option is the AbortSignal (see AbortSignalLike).",
-        "types#TimerOptions.signal": "L6: AbortSignal comes with Lua's answer to the web globals.",
-        "types#SocketOptions.signal": "L6: AbortSignal comes with Lua's answer to the web globals; until then a socket is closed with close().",
         "types#EventIterator": "Lua's form of events.on: an iterator for a for loop (with close), where JS returns an async iterator (for await).",
         "types#IntervalIterator": "Lua's form of timers.async.setInterval: an iterator for a for loop (with close), where JS returns an async iterator (for await).",
         "util#inherits": "JS's prototypes: a Lua class inherits with setmetatable(Sub, { __index = Base }).",
         "util#promisify": "Lua has no promises (Q22 of 20.L): async.await(argc, fn, ...) waits for an error-first callback function.",
         "util#types": "Checks of JS's built-in types (Date, Promise, typed arrays, Map, ...), which Lua does not have; type() tells a Lua value's type.",
         "util#toUSVString": "Lua's strings are bytes: JS's lone UTF-16 surrogates have no counterpart.",
-        "util#aborted": "L6: AbortSignal comes with Lua's answer to the web globals.",
         "util#TextEncoder": "L6: the web globals; Lua's strings are bytes already.",
         "util#TextDecoder": "L6: the web globals; Lua's strings are bytes already.",
         "util#MIMEType": "L6: with the web globals (fetch's companions).",
@@ -76,6 +71,47 @@
         "types#CommandError.stack": {
             "lua": "traceback",
             "reason": "Lua's error objects carry Lua's stack traceback as traceback (Q26 of 20.L); stack is JS's name for it."
+        }
+    },
+    "mapped": {
+        "types#AbortSignalLike": {
+            "lua": [
+                "types#Task.close",
+                "async#timeout"
+            ],
+            "reason": "Lua has no AbortSignal: a wait ends when its task is closed (task:close() closes the operation it waits in) or with async.timeout(ms, task)."
+        },
+        "types#StaticEventEmitterOptions": {
+            "lua": [
+                "types#Task.close",
+                "async#timeout"
+            ],
+            "reason": "Its only option is the AbortSignal: events.once and events.on in a task end when the task is closed, or with async.timeout(ms, task)."
+        },
+        "types#TimerOptions.signal": {
+            "lua": [
+                "types#Task.close",
+                "async#timeout"
+            ],
+            "reason": "A wait of timers.async runs in a task: closing the task (task:close()) ends it, async.timeout(ms, task) bounds it."
+        },
+        "types#SocketOptions.signal": {
+            "lua": [
+                "dgram#Socket.close"
+            ],
+            "reason": "A socket is closed with socket:close(), Lua has no AbortSignal."
+        },
+        "util#aborted": {
+            "lua": [
+                "types#Task.onComplete"
+            ],
+            "reason": "What util.aborted waits for in JS (a signal's abort) is a task's end in Lua: task:onComplete(fn)."
+        },
+        "globals#structuredClone": {
+            "lua": [
+                "util#deepcopy"
+            ],
+            "reason": "Lua's form of a deep copy, after vim.deepcopy and Penlight's tablex.deepcopy: tables copied with their metatables, cycles kept."
         }
     }
 }

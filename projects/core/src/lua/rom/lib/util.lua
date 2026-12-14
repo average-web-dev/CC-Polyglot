@@ -4,6 +4,7 @@
 
 --- `util` in Lua: the subset of Node's util that means something for Lua (Q21 of 20.L). format / inspect print values
 --- in Lua's syntax (internal/inspect); JS-only parts (promisify, inherits, types, the web classes) are left out.
+--- `deepcopy` is Lua's form of JS's structuredClone (after vim.deepcopy).
 
 local inspect = require("internal/inspect")
 local errors = require("internal/errors")
@@ -18,6 +19,7 @@ util.inspect = inspect.inspect
 util.stripVTControlCharacters = inspect.stripVTControlCharacters
 util.parseArgs = parseArgs.parseArgs
 util.defineCommand = require("internal/define_command").defineCommand
+util.deepcopy = require("internal/clone").deepcopy
 
 --- ANSI codes per styleText format: { open, close }.
 local STYLES = {

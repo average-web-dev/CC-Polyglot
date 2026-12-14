@@ -13,7 +13,8 @@
 // - a member Lua names differently (`renamed` in the exceptions) gets JS's id and keeps Lua's name;
 // - a data shape or object is placed on the module where TypeScript has it; a type that is a data shape in TypeScript
 //   is one in Lua too (its methods become fields `name()`, as in TypeScript).
-// What Lua does not have is listed under `missing` with the reason of its exception, for the site's notes.
+// What Lua does not have is listed under `missing` with the reason of its exception, for the site's notes; a member
+// Lua gives in its own form (`mapped`) is listed there too, with the Lua members that give it.
 
 import fs from 'node:fs';
 import path from 'node:path';
@@ -162,6 +163,18 @@ for (const [key, reason] of Object.entries(exceptions.members ?? {})) {
     } else {
         missing.members[key] = note(reason, 'member');
     }
+}
+
+// A capability Lua gives in its own form (`mapped`, L6 Q5): the member's note names the Lua members.
+const luaName = (target) => {
+    const [where, member] = target.split('#');
+    return where === 'types' ? member : `${where}.${member}`;
+};
+for (const [key, { lua: targets, reason }] of Object.entries(exceptions.mapped ?? {})) {
+    const [where, member] = key.split('#');
+    const module = where === 'types' ? tsTypes.get(member.split('.')[0])?.module : where;
+    if (module === undefined) continue;
+    missing.members[`${module}#${member}`] = { ...note(reason, 'member'), mapped: targets.map(luaName) };
 }
 
 fs.mkdirSync(path.dirname(outFile), { recursive: true });

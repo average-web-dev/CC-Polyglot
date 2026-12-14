@@ -74,6 +74,34 @@ local a, b = { n = 1 }, { n = 1 }
 a.self, b.self = a, b
 eq(util.isDeepStrictEqual(a, b), true, "cycles")
 
+-- deepcopy (Lua's form of structuredClone, after vim.deepcopy)
+do
+    local json = require("json")
+    local mt = { __index = { kind = "point" } }
+    local shared = { 1, 2 }
+    local original = setmetatable({ x = 1, list = shared, again = shared, nested = { deep = { "y" } },
+        fn = print, null = json.null, empty = json.empty_array }, mt)
+    original.self = original
+    local key = { "key" }
+    original[key] = "value"
+    local copy = util.deepcopy(original)
+    ok(copy ~= original and copy.nested ~= original.nested and copy.nested.deep ~= original.nested.deep, "tables copied")
+    eq(util.isDeepStrictEqual(copy.nested, original.nested), true)
+    eq(getmetatable(copy), mt, "metatable kept")
+    eq(copy.kind, "point")
+    eq(copy.self, copy, "cycle kept")
+    ok(copy.list == copy.again and copy.list ~= shared, "a shared table is copied once")
+    eq(copy.fn, print, "functions kept")
+    eq(copy.null, json.null, "json.null stays itself")
+    eq(copy.empty, json.empty_array)
+    local copiedKey
+    for k, v in pairs(copy) do if type(k) == "table" then copiedKey = k; eq(v, "value") end end
+    ok(copiedKey ~= nil and copiedKey ~= key and copiedKey[1] == "key", "table keys copied")
+    eq(util.deepcopy(5), 5)
+    eq(util.deepcopy("s"), "s")
+    eq(util.deepcopy(nil), nil)
+end
+
 -- callbackify: awaitable again through async.await
 local doubled = util.callbackify(function(x)
     async.sleep(1)
