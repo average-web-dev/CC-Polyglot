@@ -5,6 +5,7 @@
 package dev.averagewebdev.ccpolyglot.gametest
 
 import dev.averagewebdev.ccpolyglot.gametest.api.*
+import dev.averagewebdev.ccpolyglot.gametest.core.EnergyDrillItem
 import dev.averagewebdev.ccpolyglot.shared.ModRegistry
 import dev.averagewebdev.ccpolyglot.shared.config.Config
 import dev.averagewebdev.ccpolyglot.api.turtle.TurtleSide
@@ -47,10 +48,19 @@ class Turtle_Programs_Test {
 
     /**
      * `refuel` discharges energy items of the inventory into the turtle in its burner (a battery, a stack of cells one by
-     * one) and puts them back; `energy` prints the level (`turtle_programs_test.refuel_energy.ts`).
+     * one) and puts them back; `energy` prints the level (`turtle_programs_test.refuel_energy.ts`). The items are charged
+     * here, before the program runs: a turtle has no way to charge an item to an amount since #133.
      */
     @GameTest(timeoutTicks = LONG)
     fun Refuel_energy(helper: GameTestHelper) = helper.sequence {
+        thenExecute {
+            val inventory = helper.getBlockEntity(at(2, 1, 2), ModRegistry.BlockEntities.TURTLE_NORMAL.get()).access.inventory
+            EnergyDrillItem.energy.set(inventory.getItem(0), 1000)
+            EnergyDrillItem.energy.set(inventory.getItem(1), 300)
+            val battery = inventory.getItem(0).copy()
+            EnergyDrillItem.energy.set(battery, 1500)
+            inventory.setItem(6, battery)
+        }
         thenComputerOk()
     }
 

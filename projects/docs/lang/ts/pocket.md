@@ -24,6 +24,23 @@ import pocket from 'pocket';
 if (pocket.unequip('bottom')) console.log('The bottom upgrade is back in your inventory.');
 ```
 
+## getEnergy {#getEnergy}
+
+```ts
+import pocket from 'pocket';
+
+console.log(`energy ${pocket.getEnergy()} / ${pocket.getEnergyCapacity()} FE`);
+```
+
+## getEnergyCapacity {#getEnergyCapacity}
+
+```ts
+import pocket from 'pocket';
+
+const capacity = pocket.getEnergyCapacity();
+if (capacity === 0) console.log('no battery equipped');
+```
+
 ## getFacing {#getFacing}
 
 ```ts

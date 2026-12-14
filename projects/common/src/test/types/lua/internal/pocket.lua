@@ -36,4 +36,12 @@ function pocket.unregisterAction(action) end
 ---@return PocketActionRegistration[]
 function pocket.getActions() end
 
+---The energy the pocket computer carries: the sum of its batteries, the items with energy equipped in its slots (energy tools do not count).
+---@return number
+function pocket.getEnergy() end
+
+---The most energy the pocket computer can carry: the summed capacity of its batteries.
+---@return number
+function pocket.getEnergyCapacity() end
+
 return pocket

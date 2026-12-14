@@ -254,8 +254,8 @@ that dig and fight, `Stop`), `internal/equip.ts`.
     for (#118; an energy item discharges in the burner); `all` and `--until` use every slot (`--until` burns only what
     the level needs). `-n` / `--no-wait` lights one item and returns, `--status` shows the burner. Prints the level; `Turtle does not need fuel` when the
     config disables fuel. `-t` / `--tank` burns fluid (lava) from the equipped tanks instead (a count is in mB;
-    `refuel: the tanks are empty`, `refuel: <fluid> is not a fuel`, `refuel: no tank equipped`; #81). `-b` / `--battery` charges
-    from the equipped batteries (`refuel: the batteries are empty`, `refuel: no battery equipped`).
+    `refuel: the tanks are empty`, `refuel: <fluid> is not a fuel`, `refuel: no tank equipped`; #81). Equipped batteries are
+    part of the turtle's energy (#133), no source of refuel's.
   - `tunnel <length> [-t|--torches]`: 1 wide, 2 high, burns fuel items when low; a torch every 6 blocks behind the
     turtle with `-t`. Stops with `tunnel: reached bedrock | inventory full | out of fuel after N of L blocks`
     (exit code 1); "inventory full" means no empty slot is left.

@@ -13,9 +13,12 @@ import dev.averagewebdev.ccpolyglot.api.upgrades.UpgradeData;
 import dev.averagewebdev.ccpolyglot.impl.TurtleUpgrades;
 import dev.averagewebdev.ccpolyglot.shared.ModRegistry;
 import dev.averagewebdev.ccpolyglot.shared.computer.core.ComputerFamily;
+import dev.averagewebdev.ccpolyglot.shared.energy.EnergyPool;
+import dev.averagewebdev.ccpolyglot.shared.platform.PlatformHelper;
 import dev.averagewebdev.ccpolyglot.shared.turtle.TurtleEnergyLimits;
 import dev.averagewebdev.ccpolyglot.shared.turtle.TurtleOverlay;
 import dev.averagewebdev.ccpolyglot.shared.turtle.blocks.TurtleBlock;
+import dev.averagewebdev.ccpolyglot.shared.turtle.upgrades.TurtleEquipment;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.cauldron.CauldronInteraction;
 import net.minecraft.core.component.DataComponents;
@@ -27,6 +30,7 @@ import net.minecraft.world.item.TooltipFlag;
 import net.minecraft.world.level.block.LayeredCauldronBlock;
 import org.jspecify.annotations.Nullable;
 
+import java.util.ArrayList;
 import java.util.List;
 
 public class TurtleItem extends BlockItem {
@@ -56,12 +60,114 @@ public class TurtleItem extends BlockItem {
     @Override
     public void appendHoverText(ItemStack stack, TooltipContext context, List<Component> tooltip, TooltipFlag flag) {
         super.appendHoverText(stack, context, tooltip, flag);
-        var energy = stack.get(ModRegistry.DataComponents.FUEL.get());
-        if (energy != null) {
-            // An item from before a lower capacity holds more; the turtle is capped to its capacity once placed.
-            var capacity = getEnergyCapacity();
-            tooltip.add(Component.translatable(ENERGY_TOOLTIP, Math.min(energy, capacity), capacity).withStyle(ChatFormatting.GRAY));
+        var stores = energyStores(stack);
+        if (stack.has(ModRegistry.DataComponents.FUEL.get()) || stores.size() > 1) {
+            // The turtle's own energy with its batteries' (#133), as the placed turtle shows it.
+            var energy = EnergyPool.clamp(EnergyPool.stored(stores));
+            var capacity = EnergyPool.clamp(EnergyPool.capacity(stores));
+            tooltip.add(Component.translatable(ENERGY_TOOLTIP, energy, capacity).withStyle(ChatFormatting.GRAY));
         }
+    }
+
+    /**
+     * The energy of a turtle item as stores (#133): its own, then its batteries (equipment with energy on the left and
+     * the right). A charger shares energy over them by capacity ({@link EnergyPool}); the turtle's own store takes and
+     * gives at most the placed turtle's rate per call, a battery that shows no rate as well. Changes are written into
+     * the stack. Not for use inside a transaction (Fabric): reading is.
+     *
+     * @param stack The turtle item, a stack of one.
+     * @return The stores, its own first.
+     */
+    public List<EnergyPool.Store> energyStores(ItemStack stack) {
+        var stores = new ArrayList<EnergyPool.Store>(3);
+        stores.add(ownEnergyStore(stack));
+        for (var side : TurtleSide.values()) {
+            var battery = getBattery(stack, side);
+            if (battery.isEmpty()) continue;
+            var reference = new PlatformHelper.ItemReference() {
+                private ItemStack item = battery;
+
+                @Override
+                public ItemStack get() {
+                    return item;
+                }
+
+                @Override
+                public void set(ItemStack item) {
+                    this.item = item;
+                    setBattery(stack, side, item);
+                }
+            };
+            var energy = PlatformHelper.get().getEnergyStorage(reference);
+            if (energy != null) stores.add(EnergyPool.capped(EnergyPool.of(energy), getMaxChargeRate(), getMaxDischargeRate()));
+        }
+        return stores;
+    }
+
+    /**
+     * The turtle item's own energy as a store: at most the placed turtle's rate per call.
+     *
+     * @param stack The turtle item, changed in place.
+     * @return The store.
+     */
+    public EnergyPool.Store ownEnergyStore(ItemStack stack) {
+        return new EnergyPool.Store() {
+            @Override
+            public long stored() {
+                return getEnergy(stack);
+            }
+
+            @Override
+            public long capacity() {
+                return getEnergyCapacity();
+            }
+
+            @Override
+            public long receive(long amount, boolean simulate) {
+                var stored = getEnergy(stack);
+                var accepted = Math.max(0, Math.min(Math.min(amount, getMaxChargeRate()), getEnergyCapacity() - stored));
+                if (!simulate && accepted > 0) setEnergy(stack, stored + (int) accepted);
+                return accepted;
+            }
+
+            @Override
+            public long extract(long amount, boolean simulate) {
+                var stored = getEnergy(stack);
+                var given = Math.max(0, Math.min(Math.min(amount, getMaxDischargeRate()), stored));
+                if (!simulate && given > 0) setEnergy(stack, stored - (int) given);
+                return given;
+            }
+        };
+    }
+
+    /**
+     * The item equipped through {@code cc_polyglot:equipment} on a side of a turtle item, which may be a battery.
+     * Tools are not equipment, so never batteries.
+     *
+     * @param stack The turtle item.
+     * @param side  The side.
+     * @return A copy of the equipped item, or empty.
+     */
+    public static ItemStack getBattery(ItemStack stack, TurtleSide side) {
+        var upgrade = getUpgradeWithData(stack, side);
+        if (upgrade == null || !(upgrade.upgrade() instanceof TurtleEquipment)) return ItemStack.EMPTY;
+        return upgrade.getUpgradeItem().copy();
+    }
+
+    /**
+     * Replace the item equipped through {@code cc_polyglot:equipment} on a side of a turtle item.
+     *
+     * @param stack The turtle item, changed in place.
+     * @param side  The side.
+     * @param item  The new equipped item.
+     */
+    public static void setBattery(ItemStack stack, TurtleSide side, ItemStack item) {
+        var upgrade = getUpgradeWithData(stack, side);
+        if (upgrade == null) return;
+        stack.set(
+            side == TurtleSide.LEFT ? ModRegistry.DataComponents.LEFT_TURTLE_UPGRADE.get() : ModRegistry.DataComponents.RIGHT_TURTLE_UPGRADE.get(),
+            UpgradeData.of(upgrade.holder(), item.copy(), upgrade.data())
+        );
     }
 
     /**
@@ -94,7 +200,7 @@ public class TurtleItem extends BlockItem {
     }
 
     /**
-     * How much energy a turtle item takes in a tick: as much as the placed turtle.
+     * How much energy a turtle item's own store takes in a tick: as much as the placed turtle's.
      *
      * @return The rate in FE/t.
      */
@@ -103,7 +209,7 @@ public class TurtleItem extends BlockItem {
     }
 
     /**
-     * How much energy a turtle item gives out in a tick: as much as the placed turtle.
+     * How much energy a turtle item's own store gives out in a tick: as much as the placed turtle's.
      *
      * @return The rate in FE/t.
      */

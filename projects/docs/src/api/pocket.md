@@ -43,6 +43,17 @@ inventory. Fails with `ERR_POCKET_UPGRADE` when the player carries no upgrade th
 
 Takes the upgrade in a slot (`top` if left out) off, into the player's inventory. False when there was none.
 
+## getEnergy {#getEnergy}
+
+The energy the pocket computer carries, in FE: the sum of its batteries, the items with energy equipped in its slots.
+Energy tools do not count, and a pocket computer has no store of its own, so it is `0` without a battery. A charger
+charging the pocket computer shares the energy out over its batteries by capacity, and while it runs the pocket
+computer evens out their fill ratios.
+
+## getEnergyCapacity {#getEnergyCapacity}
+
+The most energy the pocket computer can carry: the summed capacity of its batteries, `0` without one.
+
 ## getFacing {#getFacing}
 
 Which way the pocket computer faces: the way its holder looks, as a direction and as yaw and pitch.

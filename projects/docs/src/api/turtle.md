@@ -52,7 +52,10 @@ that holds energy in the burner is charged from the turtle or discharged into it
 tank burns fluid in the same burner (`burn`, `feedBurner`), one flame at a time. A broken turtle keeps its burner and
 a flame in it, which burns on once the turtle is placed again.
 
-A turtle also exchanges energy with the blocks around it and with equipped batteries. When
+A turtle also exchanges energy with the blocks around it. Equipped batteries (equipment that holds energy, not
+energy tools) are part of the turtle: its energy, capacity and rates are the sums of its own and theirs, energy is
+shared out over them by capacity so that all keep the same fill ratio, and the turtle evens out what drifted (a
+battery just equipped) every tick: with a battery at the turtle's own rates, between batteries at theirs. When
 the server lets turtles move without fuel (`need_fuel = false`), only moving is free: the turtle still stores energy
 and uses it for everything else (charging tools, exchanging it with blocks and equipped items), and `getEnergy()` is
 always a number.
@@ -280,7 +283,7 @@ Takes items from below, as `suck` does.
 
 ## getEnergy {#getEnergy}
 
-The energy the turtle holds, in FE.
+The energy the turtle holds, in FE, with that of its equipped batteries.
 
 ## isEnergyNeeded {#isEnergyNeeded}
 
@@ -329,7 +332,7 @@ The selected slot, from 0 to 15 (from 1 to 16 in Lua).
 ## getEnergyCapacity {#getEnergyCapacity}
 
 The most energy the turtle can hold, in FE: by default 400,000 for a turtle and 2,000,000 for an advanced one (server
-options `normal_energy_capacity` and `advanced_energy_capacity`).
+options `normal_energy_capacity` and `advanced_energy_capacity`), plus the capacity of its equipped batteries.
 
 ## getEnergyPerMovement {#getEnergyPerMovement}
 
@@ -356,11 +359,11 @@ How much energy per tick the turtle gives out on a side.
 
 ## getMaxChargeRate {#getMaxChargeRate}
 
-This turtle's maximum charge rate, in FE per tick, from the server's options per kind of turtle (`normal_max_charge_rate`, 2,000 by default; `advanced_max_charge_rate`, 10,000): the fastest it can be charged, about 10 seconds from empty to full. It also caps each `absorbEnergy` call, an equipped item's `pushEnergyToTurtle` and the turtle as an item in a charger.
+This turtle's maximum charge rate, in FE per tick, from the server's options per kind of turtle (`normal_max_charge_rate`, 2,000 by default; `advanced_max_charge_rate`, 10,000): the fastest it can be charged, about 10 seconds from empty to full, plus the rates of its equipped batteries. A battery's rate is what its item shows: one that takes all it has room for shows none and counts with the turtle's own rate. It caps each side (with the side's own charge rate) and each `absorbEnergy` call; the turtle as an item in a charger takes the same.
 
 ## getMaxDischargeRate {#getMaxDischargeRate}
 
-This turtle's maximum discharge rate, in FE per tick, from the server's options per kind of turtle (`normal_max_discharge_rate`, 2,000 by default; `advanced_max_discharge_rate`, 10,000). It also caps each `transferEnergy` call, an equipped item's `pullEnergyFromTurtle` and the turtle as an item.
+This turtle's maximum discharge rate, in FE per tick, from the server's options per kind of turtle (`normal_max_discharge_rate`, 2,000 by default; `advanced_max_discharge_rate`, 10,000). Equipped batteries add their rates, as for [the charge rate](#getMaxChargeRate). It caps each side (with the side's own discharge rate) and each `transferEnergy` call; the turtle as an item gives the same.
 
 ## transferEnergy {#transferEnergy}
 
@@ -398,8 +401,8 @@ with it.
 ## isTool {#isTool}
 
 Whether the upgrade on a side, or the item in a slot once it is equipped, is a tool (a pickaxe, shears, another mod's
-drill) rather than equipment such as a battery or a peripheral such as a modem. `refuel` takes energy from equipped
-batteries but leaves energy tools alone, since they charge themselves from the turtle.
+drill) rather than equipment such as a battery or a peripheral such as a modem. An equipped battery is part of the
+turtle's energy, an energy tool is not: it charges itself from the turtle.
 
 ## inspect {#inspect}
 

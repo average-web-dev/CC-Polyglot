@@ -455,16 +455,18 @@ public final class ConfigSpec {
 
             turtleMaxChargeRate = builder
                 .comment("""
-                    The most Forge Energy (FE/t) a normal turtle takes in: from its neighbours (capping each per-side
-                    charge rate), with each turtle.absorbEnergy call, from an equipped item's pushEnergyToTurtle, and
-                    as an item in a charger. The default fills an empty turtle in about 10 seconds.""")
+                    The most Forge Energy (FE/t) a normal turtle's own store takes in: from its neighbours (capping
+                    each per-side charge rate), with each turtle.absorbEnergy call, and as an item in a charger.
+                    Equipped batteries add their own rates; one that shows none counts with this. The default fills an
+                    empty turtle in about 10 seconds.""")
                 .defineInRange("normal_max_charge_rate", Config.turtleMaxChargeRate, 0, Integer.MAX_VALUE);
 
             turtleMaxDischargeRate = builder
                 .comment("""
-                    The most Forge Energy (FE/t) a normal turtle gives out: to its neighbours (capping each per-side
-                    discharge rate), with each turtle.transferEnergy call, into an equipped item's
-                    pullEnergyFromTurtle, and as an item. The default matches normal_max_charge_rate.""")
+                    The most Forge Energy (FE/t) a normal turtle's own store gives out: to its neighbours (capping each
+                    per-side discharge rate), with each turtle.transferEnergy call, and as an item. Equipped batteries
+                    add their own rates; one that shows none counts with this. The default matches
+                    normal_max_charge_rate.""")
                 .defineInRange("normal_max_discharge_rate", Config.turtleMaxDischargeRate, 0, Integer.MAX_VALUE);
 
             advancedTurtleMaxChargeRate = builder

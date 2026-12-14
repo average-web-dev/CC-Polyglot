@@ -23,8 +23,8 @@ tooltip. Fuel burns in the turtle's burner, a slot of its own outside the invent
 reach. Nothing burns by itself: an item is lit, and its energy comes in over its burn time (a coal: 8,000 FE over 160
 ticks, 8 seconds; an advanced turtle burns twice as fast). `refuel` burns a fuel item from the selected slot that way
 and waits for it, or discharges a battery there into the turtle in the burner. `refuel all` fills the turtle up from
-everything it has: fuel items, batteries and other energy items in the inventory, equipped batteries and lava from
-equipped tanks (energy tools are left alone). `refuel --battery` and `refuel --tank` take from one source only,
+everything it has: fuel items, batteries and other energy items in the inventory and lava from equipped tanks
+(energy tools are left alone). `refuel --tank` takes from the tanks only,
 `refuel --status` shows the burner. In the turtle's screen the burner is the slot under the flame, below the
 upgrades: shift-clicking puts fuel and energy items there first, the flame shows what is left of the burning item and
 the bar next to the slots the turtle's energy. A program fills the burner with `turtle.fillBurner` and lights it with
@@ -42,11 +42,31 @@ empties it with a right click on the turtle. Which side may fill or drain a tank
 By default a turtle holds 400,000 FE and an advanced turtle 2,000,000 FE, and a move costs 20 FE: 20,000 and 100,000
 moves on a full charge. Burning fuel is the emergency generator for the road: a coal gives 8,000 FE (400 moves), a
 third of what a generator of another mod makes of it, so charging from an energy network pays off. A turtle takes
-and gives at most 2,000 FE a tick, an advanced one 10,000, so either is full after about 10 seconds; that holds placed,
-as an item and for an equipped battery's `pushEnergyToTurtle` / `pullEnergyFromTurtle`. These are only
+and gives at most 2,000 FE a tick, an advanced one 10,000, so either is full after about 10 seconds; that holds placed
+and as an item. These are only
 defaults: a server can change every one of them, and how fast a new turtle charges and discharges on each side, in
 the `turtle` section of `cc_polyglot-server.toml`. With `need_fuel = false` only moving is free: a turtle still
 stores energy and uses it for everything else, such as charging its tools.
+
+## Batteries
+
+An equipped battery (an item that holds energy, equipped like a tank) is part of the turtle: `getEnergy()` and
+`getEnergyCapacity()` are the sums of the turtle's own store and its batteries', and so are the charge and discharge
+rates. Energy coming in or going out is shared out by capacity, so the turtle and its batteries keep the same fill
+ratio; a battery just equipped is evened out over the next ticks (with the turtle at the turtle's own rate, with the
+other battery at the batteries' rates). The rate a program sets for a side (`setChargeRate`, `setDischargeRate`) caps
+that side only. Energy tools (another mod's drill) never count: they charge themselves from the turtle as they work.
+A turtle item shows the sum in its tooltip, and a charger fills its batteries along with it. A pocket computer has
+no store of its own: its energy is the sum of its batteries (`pocket.getEnergy()`), from which an equipped charger
+charges the player's items.
+
+A battery is as fast as its item says. Item energy APIs (NeoForge's `IEnergyStorage`, Tech Reborn Energy on Fabric)
+have no call for an item's rate, so the turtle offers the item everything and looks at what it takes: an item that
+takes less than it has room for (or gives less than it holds) shows its rate; one that takes all it has room for shows
+none, and counts with the turtle's own maximum rate (as an item that reports `Integer.MAX_VALUE` or no limit at all
+does). Tested with the test mod's `cctest:battery` and the stacking `cctest:energy_cell` (10,000 FE each; no limit on
+NeoForge, a rate of their capacity on Fabric, so both count with the turtle's rate). Batteries of other mods are yet to
+be tried.
 
 ## The turtle programs
 | Command | What it does |

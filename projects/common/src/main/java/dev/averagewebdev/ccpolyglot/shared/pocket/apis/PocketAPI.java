@@ -16,9 +16,11 @@ import dev.averagewebdev.ccpolyglot.api.scripting.constraint.OneOf;
 import dev.averagewebdev.ccpolyglot.api.scripting.constraint.Range;
 import dev.averagewebdev.ccpolyglot.api.upgrades.UpgradeData;
 import dev.averagewebdev.ccpolyglot.impl.PocketUpgrades;
+import dev.averagewebdev.ccpolyglot.shared.energy.EnergyPool;
 import dev.averagewebdev.ccpolyglot.shared.peripheral.compass.CompassPeripheral;
 import dev.averagewebdev.ccpolyglot.shared.pocket.core.PocketActions;
 import dev.averagewebdev.ccpolyglot.shared.pocket.core.PocketBrain;
+import dev.averagewebdev.ccpolyglot.shared.pocket.core.PocketEnergy;
 import dev.averagewebdev.ccpolyglot.shared.pocket.core.PocketSide;
 import dev.averagewebdev.ccpolyglot.shared.pocket.core.PocketServerComputer;
 import dev.averagewebdev.ccpolyglot.shared.pocket.peripherals.PocketCompass;
@@ -248,6 +250,38 @@ public class PocketAPI implements IComputerAPI {
     @ScriptFunction
     public final List<PocketActions.PocketActionRegistration> getActions() throws ScriptException {
         return computer().actions().list();
+    }
+
+    /**
+     * The energy the pocket computer carries: the sum of its batteries, the items with energy equipped in its slots
+     * (energy tools do not count). It has no store of its own.
+     *
+     * @return The energy in FE, {@code 0} without a battery.
+     * @throws ScriptException If the pocket computer is not one of CC: Polyglot's.
+     * @see #getEnergyCapacity()
+     */
+    @ScriptFunction(mainThread = true)
+    public final int getEnergy() throws ScriptException {
+        var energy = PocketEnergy.of(brain());
+        return energy == null ? 0 : EnergyPool.clamp(energy.getEnergyStored());
+    }
+
+    /**
+     * The most energy the pocket computer can carry: the summed capacity of its batteries.
+     *
+     * @return The capacity in FE, {@code 0} without a battery.
+     * @throws ScriptException If the pocket computer is not one of CC: Polyglot's.
+     * @see #getEnergy()
+     */
+    @ScriptFunction(mainThread = true)
+    public final int getEnergyCapacity() throws ScriptException {
+        var energy = PocketEnergy.of(brain());
+        return energy == null ? 0 : EnergyPool.clamp(energy.getMaxEnergyStored());
+    }
+
+    private PocketBrain brain() throws ScriptException {
+        if (!(pocket instanceof PocketBrain brain)) throw new ScriptException("Cannot find the pocket computer");
+        return brain;
     }
 
     private PocketServerComputer computer() throws ScriptException {

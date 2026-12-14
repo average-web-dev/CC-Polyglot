@@ -12,6 +12,10 @@ interface PocketAPIPromises {
     unregisterAction(action: number): Promise<boolean>;
     /** The registered action keys, by action: for each, the normal registration and the fallback, if there are any. */
     getActions(): Promise<PocketActionRegistration[]>;
+    /** The energy the pocket computer carries: the sum of its batteries, the items with energy equipped in its slots (energy tools do not count). */
+    getEnergy(): Promise<number>;
+    /** The most energy the pocket computer can carry: the summed capacity of its batteries. */
+    getEnergyCapacity(): Promise<number>;
 }
 declare function require(id: "internal/pocket/promises"): PocketAPIPromises;
 declare module "internal/pocket/promises" { const pocketPromises: PocketAPIPromises; export = pocketPromises; }
