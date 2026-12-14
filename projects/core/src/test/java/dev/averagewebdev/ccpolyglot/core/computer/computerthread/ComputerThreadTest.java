@@ -16,10 +16,12 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.util.Locale;
+import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 
 import static org.hamcrest.MatcherAssert.assertThat;
 import static org.hamcrest.Matchers.closeTo;
+import static org.hamcrest.Matchers.lessThan;
 import static org.hamcrest.Matchers.lessThanOrEqualTo;
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -91,5 +93,40 @@ public class ComputerThreadTest {
         manager.createLoopingComputer();
 
         manager.startAndWait(computer);
+    }
+
+    /** {@link ComputerThread#stop} returns once its workers ended, not at its timeout. */
+    @Test
+    public void testStopReturnsOnceWorkersEnded() throws Exception {
+        manager.startAndWait(manager.createWorker((executor, timeout) -> {
+        }));
+
+        assertStopsQuickly(manager.thread());
+    }
+
+    /** A worker that died is replaced, and {@link ComputerThread#stop} still returns once the replacement ended. */
+    @Test
+    public void testStopAfterAWorkerDied() throws Exception {
+        manager.createWorker((executor, timeout) -> {
+            throw new WorkerDeath();
+        }).executor().submit();
+
+        var ran = new CountDownLatch(1);
+        manager.createWorker((executor, timeout) -> ran.countDown()).executor().submit();
+        assertTrue(ran.await(5, TimeUnit.SECONDS), "the replacement worker ran the next task");
+
+        assertStopsQuickly(manager.thread());
+    }
+
+    private static void assertStopsQuickly(ComputerThread thread) throws InterruptedException {
+        var start = System.nanoTime();
+        assertTrue(thread.stop(5, TimeUnit.SECONDS), "the thread stopped");
+        assertThat("stop() took (s)", (System.nanoTime() - start) * 1e-9, lessThan(1.0));
+    }
+
+    /** An error that ends the worker thread running it. */
+    private static final class WorkerDeath extends Error {
+        @java.io.Serial
+        private static final long serialVersionUID = 1L;
     }
 }
