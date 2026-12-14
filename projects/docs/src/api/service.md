@@ -106,6 +106,8 @@ A service's unit: what runs and how. A system unit lies in `/rom/services/<name>
 - `type` (string, optional): `simple` (the default) is up once it started; `notify` is up once it reports that it is
   ready, within `startTimeout`, and the units after it wait for that.
 - `enabled` (boolean, optional): start it at boot, before the first shell.
+- `devices` (array of strings, optional): the kinds of computer it runs on, of `standard`, `turtle`, `pocket` and
+  `command`; every kind if not given. Elsewhere it is not started at boot, and starting it fails.
 - `startTimeout` (number, optional): the seconds a `notify` unit (or one it needs) may take to become ready; 5 if not
   given.
 - `stopTimeout` (number, optional): the seconds between `SIGTERM` and `SIGKILL` when it is stopped; 5 if not given.

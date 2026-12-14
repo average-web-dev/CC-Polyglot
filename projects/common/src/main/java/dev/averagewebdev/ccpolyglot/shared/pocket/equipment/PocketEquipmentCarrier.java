@@ -50,6 +50,6 @@ public record PocketEquipmentCarrier(IPocketAccess pocket) implements EquipmentC
 
     @Override
     public List<Object> extras(EquippedItem item, Set<String> types) {
-        return List.of();
+        return types.contains(EquipmentPeripheral.INVENTORY) ? List.of(new PocketInventoryExtras(item, this)) : List.of();
     }
 }

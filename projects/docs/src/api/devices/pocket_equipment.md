@@ -26,6 +26,15 @@ excluded). A pocket computer has two slots (`top` and `bottom`, for now), so it 
 stays the same device (type `minecraft:bucket`, the same id) when filling it swaps the item, as on a
 [turtle](./turtle_equipment.md).
 
+### Opening a box
+
+`openInventory()` opens an equipped shulker box on the screen of the player carrying the pocket computer, as a placed
+box opens. What the player moves changes the equipped box at once; the pocket computer cannot be moved, swapped or
+dropped while the box is open, and the box closes when the pocket computer leaves the player's inventory or the box is
+unequipped. The service `pocket-inventory` (enabled on pocket computers) offers it on the action key "Pocket Action 1"
+while a box is equipped, as a fallback that a program's own registration of that key replaces (see
+[`pocket.registerAction`](../pocket.md#registerAction)).
+
 ### Energy: a battery
 A pocket computer carrying an energy item is an energy item itself: a charger (another mod's energy cube, a charging
 station) charges and empties the equipped item through it.
@@ -57,6 +66,12 @@ As on an [inventory](./inventory.md#pushItems), for the equipped item.
 ## pullItems {#pullItems}
 
 As on an [inventory](./inventory.md#pullItems), for the equipped item.
+
+## openInventory {#openInventory}
+
+Opens the equipped shulker box on the screen of the player carrying the pocket computer. The pocket computer's own
+screen is closed for it. Fails with `ERR_POCKET_NO_PLAYER` when no player carries the pocket computer (on a lectern,
+dropped), `EBUSY` when the player has another screen open and `ENOTSUP` when the item is not a shulker box.
 
 ## tanks {#tanks}
 

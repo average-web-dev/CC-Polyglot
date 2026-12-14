@@ -27,7 +27,7 @@ import loop from 'internal/loop';
 import events from 'internal/events';
 import * as jobs from '/rom/lib/internal/tty';
 import { emptyInput, FileWriteStream } from '/rom/lib/internal/stream';
-import { resolveProgram } from '/rom/lib/internal/path';
+import { DEVICE_KINDS, deviceKind, resolveProgram } from '/rom/lib/internal/path';
 import { Dir } from '/rom/lib/internal/constants';
 import kernel from 'internal/kernel';
 
@@ -73,6 +73,18 @@ function stringArray(name: string, field: string, value: unknown): string[] {
     return value as string[];
 }
 
+function deviceKinds(name: string, value: unknown): ServiceDeviceKind[] {
+    let kinds = stringArray(name, 'devices', value);
+    let wrong = kinds.find((kind) => !(DEVICE_KINDS as readonly string[]).includes(kind));
+    if (wrong !== undefined) throw new UnitError(name, `devices: unknown kind ${wrong} (${DEVICE_KINDS.join(', ')})`);
+    return kinds as ServiceDeviceKind[];
+}
+
+/** Whether a unit runs on this computer: its `devices` name its kind, or it names none. */
+function runsHere(unit: LoadedUnit): boolean {
+    return unit.devices.length === 0 || unit.devices.includes(deviceKind());
+}
+
 /** Check a unit's fields and fill in the defaults. */
 export function normalize(name: string, raw: unknown, path: string, source: Source): LoadedUnit {
     if (!NAME.test(name)) throw new UnitError(name, 'invalid name (letters, digits, _ . @ - only)');
@@ -100,6 +112,7 @@ export function normalize(name: string, raw: unknown, path: string, source: Sour
         restartLimit: optional('restartLimit', (v) => Number.isInteger(v) && (v as number) >= 0, 5, 'an integer ≥ 0'),
         after: unit.after === undefined ? [] : stringArray(name, 'after', unit.after),
         requires: unit.requires === undefined ? [] : stringArray(name, 'requires', unit.requires),
+        devices: unit.devices === undefined ? [] : deviceKinds(name, unit.devices),
         type: optional('type', (v) => (TYPES as readonly unknown[]).includes(v), 'simple', "'simple' or 'notify'"),
         enabled: optional('enabled', (v) => typeof v === 'boolean', false, 'a boolean'),
         startTimeout: optional('startTimeout', isNumber(0), 5, 'a number ≥ 0'),
@@ -428,6 +441,7 @@ function isUp(service: Service): boolean {
 async function startUnit(unit: LoadedUnit, units: Map<string, LoadedUnit>, chain: string[] = []): Promise<void> {
     let service = serviceOf(unit.name);
     if (isActive(service)) return;
+    if (!runsHere(unit)) throw new UnitError(unit.name, `runs only on ${unit.devices.join(', ')} computers`);
     if (chain.indexOf(unit.name) >= 0) throw new Error(`Dependency cycle: ${[...chain, unit.name].join(' → ')}`);
     for (let dependency of unit.requires) {
         let required = units.get(dependency);
@@ -728,7 +742,7 @@ export async function bootAsync(log: BootLog): Promise<number> {
     for (let [name, error] of errors) log('fail', `Unit ${name}: ${error.message}`);
     let running = 0;
     for (let unit of dependencyOrder(units)) {
-        if (!unit.enabled || isActive(serviceOf(unit.name))) continue;
+        if (!unit.enabled || !runsHere(unit) || isActive(serviceOf(unit.name))) continue;
         try {
             await startUnit(unit, units);
             running++;

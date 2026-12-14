@@ -137,6 +137,18 @@ fs.writeFileSync('/etc/services/broken.json', '{ "exec": 3 }');
 eq(await rejectsMessage(servicePromises.start('broken')), 'unit broken: exec must be an array of strings');
 fs.rmSync('/etc/services/broken.json');
 
+// devices: a unit for other kinds of computer is not started here (the test runs on a standard computer).
+service.register({ name: 'turtle-only', exec: ['/srv/plain.js'], devices: ['turtle'] });
+eq(await rejectsMessage(servicePromises.start('turtle-only')), 'unit turtle-only: runs only on turtle computers');
+service.register({ name: 'here', exec: ['/srv/plain.js'], devices: ['standard', 'pocket'], enabled: false });
+await servicePromises.start('here');
+eq(service.status('here').state, 'running', 'its devices name this kind');
+await servicePromises.stop('here');
+fs.writeFileSync('/etc/services/oven.json', '{ "exec": "/srv/plain.js", "devices": ["oven"] }');
+eq(await rejectsMessage(servicePromises.start('oven')),
+    'unit oven: devices: unknown kind oven (standard, turtle, pocket, command)');
+for (let name of ['turtle-only', 'here', 'oven']) fs.rmSync(`/etc/services/${name}.json`);
+
 // systemctl: a program, which uses the blocking functions of `service`. The test does not wait for it with spawnSync,
 // as the manager runs in its own process (the root) on GraalJS.
 function systemctl(...args: string[]): Promise<{ status: number | null; out: string; err: string }> {

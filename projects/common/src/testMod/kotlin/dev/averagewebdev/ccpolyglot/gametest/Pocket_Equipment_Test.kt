@@ -27,6 +27,8 @@ import dev.averagewebdev.ccpolyglot.shared.pocket.core.PocketBrain
 import dev.averagewebdev.ccpolyglot.shared.pocket.core.PocketHolder
 import dev.averagewebdev.ccpolyglot.shared.pocket.core.PocketSide
 import dev.averagewebdev.ccpolyglot.shared.pocket.equipment.PocketEquipmentCarrier
+import dev.averagewebdev.ccpolyglot.shared.pocket.equipment.PocketInventoryExtras
+import dev.averagewebdev.ccpolyglot.shared.pocket.equipment.PocketInventoryMenu
 import dev.averagewebdev.ccpolyglot.shared.pocket.items.PocketComputerItem
 import dev.averagewebdev.ccpolyglot.shared.pocket.peripherals.PocketChargerPeripheral
 import dev.averagewebdev.ccpolyglot.shared.pocket.recipes.PocketComputerUpgradeRecipe
@@ -37,13 +39,17 @@ import net.minecraft.gametest.framework.GameTestHelper
 import net.minecraft.resources.ResourceLocation
 import net.minecraft.server.level.ServerPlayer
 import net.minecraft.world.entity.player.Inventory
+import net.minecraft.world.inventory.ChestMenu
+import net.minecraft.world.inventory.ClickType
 import net.minecraft.world.item.ItemStack
 import net.minecraft.world.item.Items
 import net.minecraft.world.item.component.ItemContainerContents
 import net.minecraft.world.item.crafting.CraftingBookCategory
 import net.minecraft.world.item.crafting.CraftingInput
+import net.minecraft.world.level.block.entity.ShulkerBoxBlockEntity
 import net.minecraft.world.level.material.Fluids
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNotEquals
 import org.junit.jupiter.api.Assertions.assertNotNull
 import org.junit.jupiter.api.Assertions.assertNull
@@ -174,6 +180,55 @@ class Pocket_Equipment_Test {
             pocket.tick()
             val saved = PocketSide.TOP.get(pocket.stack)!!.getUpgradeItem().get(DataComponents.CONTAINER)
             assertEquals(32, saved?.nonEmptyItems()?.sumOf { it.count }, "The saved box holds all the dirt")
+        }
+    }
+
+    /**
+     * `openInventory()` opens an equipped box for the player carrying the pocket computer (P8): not over another
+     * screen (EBUSY); items moved in go into the equipped box and are saved with the pocket computer; the pocket
+     * computer's slot cannot be clicked, swapped or thrown; the box closes when the pocket computer leaves the inventory.
+     * Fake players open no screens, so the test makes the menu through the same checks ([PocketInventoryExtras.menu]).
+     */
+    @GameTest(template = Structures.DEFAULT)
+    fun Open_inventory(helper: GameTestHelper) = helper.sequence {
+        thenExecute {
+            val player = PlatformHelper.get().createFakePlayer(helper.level, GAME_PROFILE)
+            val box = ItemStack(Items.SHULKER_BOX)
+            box.set(DataComponents.CONTAINER, ItemContainerContents.fromItems(listOf(ItemStack(Items.DIRT, 32))))
+            player.inventory.setItem(1, box)
+            player.inventory.setItem(2, ItemStack(Items.DIRT, 10))
+            val pocket = Pocket(player)
+            PocketAPI(pocket.brain).equip(Optional.empty())
+            val device = pocket.device()
+            val extras = PocketInventoryExtras(device.item(), PocketEquipmentCarrier(pocket.brain))
+
+            player.containerMenu = ChestMenu.threeRows(1, player.inventory)
+            val busy = assertThrows(ScriptException::class.java) { extras.menu() }
+            assertEquals("EBUSY", busy.error.code(), "Another screen is open")
+            player.containerMenu = player.inventoryMenu
+
+            val menu = extras.menu().createMenu(2, player.inventory, player) as PocketInventoryMenu
+            player.containerMenu = menu
+            // The box's 27 slots, the inventory's 27, then the hotbar.
+            val hotbar = 2 * ShulkerBoxBlockEntity.CONTAINER_SIZE
+            menu.clicked(hotbar + 2, 0, ClickType.QUICK_MOVE, player)
+            assertTrue(player.inventory.getItem(2).isEmpty, "The dirt left the inventory")
+            assertEquals(42, device.items()!!.contents().asSequence().sumOf { it.count }, "and went into the equipped box")
+
+            menu.clicked(hotbar, 0, ClickType.PICKUP, player)
+            menu.clicked(hotbar, 0, ClickType.THROW, player)
+            menu.clicked(0, 0, ClickType.SWAP, player)
+            assertTrue(menu.carried.isEmpty, "Nothing picked up")
+            assertTrue(PocketComputerItem.isServerComputer(pocket.brain.computer(), player.inventory.getItem(0)), "The pocket computer stays in its slot")
+            assertTrue(menu.stillValid(player), "The box stays open")
+
+            pocket.tick()
+            val saved = PocketSide.TOP.get(pocket.stack)!!.getUpgradeItem().get(DataComponents.CONTAINER)
+            assertEquals(42, saved?.nonEmptyItems()?.sumOf { it.count }, "The pocket computer's item holds the dirt")
+
+            player.inventory.setItem(0, ItemStack.EMPTY)
+            assertFalse(menu.stillValid(player), "The box closes when the pocket computer leaves the inventory")
+            player.containerMenu = player.inventoryMenu
         }
     }
 
