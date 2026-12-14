@@ -15,6 +15,7 @@ import dev.averagewebdev.ccpolyglot.core.computer.mainthread.MainThreadConfig;
 import dev.averagewebdev.ccpolyglot.shared.computer.core.TerminalSize;
 import dev.averagewebdev.ccpolyglot.shared.peripheral.monitor.MonitorRenderer;
 import dev.averagewebdev.ccpolyglot.shared.platform.PlatformHelper;
+import dev.averagewebdev.ccpolyglot.shared.pocket.core.PlayerAccessLevel;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.core.Filter;
 import org.apache.logging.log4j.core.filter.MarkerFilter;
@@ -92,6 +93,8 @@ public final class ConfigSpec {
     public static final ConfigFile.Value<TurtleToolDurability> turtleToolDurability;
     public static final ConfigFile.Value<Integer> turtleDigSpeed;
     public static final ConfigFile.Value<Integer> turtleToolCharge;
+
+    public static final ConfigFile.Value<PlayerAccessLevel> pocketPlayerAccess;
 
     public static final ConfigFile.Value<Integer> computerTermWidth;
     public static final ConfigFile.Value<Integer> computerTermHeight;
@@ -534,6 +537,19 @@ public final class ConfigSpec {
         }
 
         {
+            builder.comment("Options for pocket computers.").push("pocket");
+
+            pocketPlayerAccess = builder
+                .comment("""
+                    How far a pocket computer reaches into the player carrying it: "off" (nothing: its charger
+                    upgrade fails), "read_only" (the charger charges and discharges the player's items; no item is
+                    moved) or "full" (the default).""")
+                .defineEnum("player_access", Config.pocketPlayerAccess);
+
+            builder.pop();
+        }
+
+        {
             builder
                 .comment("""
                     Configure the size of various computer's terminals.
@@ -663,6 +679,7 @@ public final class ConfigSpec {
         Config.turtleToolDurability = turtleToolDurability.get();
         Config.turtleDigSpeed = turtleDigSpeed.get();
         Config.turtleToolCharge = turtleToolCharge.get();
+        Config.pocketPlayerAccess = pocketPlayerAccess.get();
 
         // Terminal size
         Config.monitorWidth = monitorWidth.get();

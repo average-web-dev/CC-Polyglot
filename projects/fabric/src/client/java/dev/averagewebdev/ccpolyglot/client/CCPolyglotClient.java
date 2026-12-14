@@ -7,6 +7,7 @@ package dev.averagewebdev.ccpolyglot.client;
 import dev.averagewebdev.ccpolyglot.api.CCPolyglotAPI;
 import dev.averagewebdev.ccpolyglot.api.client.FabricCCPolyglotAPIClient;
 import dev.averagewebdev.ccpolyglot.client.model.CustomModelLoader;
+import dev.averagewebdev.ccpolyglot.client.pocket.PocketActionKeys;
 import dev.averagewebdev.ccpolyglot.core.util.Nullability;
 import dev.averagewebdev.ccpolyglot.impl.Services;
 import dev.averagewebdev.ccpolyglot.shared.CommonHooks;
@@ -21,6 +22,7 @@ import net.fabricmc.fabric.api.client.command.v2.ClientCommandRegistrationCallba
 import net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.item.v1.ItemTooltipCallback;
+import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
 import net.fabricmc.fabric.api.client.model.loading.v1.PreparableModelLoadingPlugin;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.fabricmc.fabric.api.client.rendering.v1.ColorProviderRegistry;
@@ -67,6 +69,7 @@ public class CCPolyglotClient {
         BlockRenderLayerMap.INSTANCE.putBlock(ModRegistry.Blocks.MONITOR_ADVANCED.get(), RenderType.cutout());
         BlockRenderLayerMap.INSTANCE.putBlock(ModRegistry.Blocks.TANK.get(), RenderType.cutout());
 
+        PocketActionKeys.register(KeyBindingHelper::registerKeyBinding);
         ClientTickEvents.START_CLIENT_TICK.register(client -> ClientHooks.onTick());
         // This isn't 100% consistent with Forge, but not worth a mixin.
         WorldRenderEvents.START.register(context -> ClientHooks.onRenderTick());

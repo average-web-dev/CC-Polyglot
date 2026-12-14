@@ -1,10 +1,16 @@
 interface PocketAPI {
-    /** Search the player's inventory for another upgrade, replacing the existing one with that item if found. */
-    equipBack(): boolean;
-    /** Remove the pocket computer's current upgrade. */
-    unequipBack(): boolean;
+    /** Search the player's inventory for another upgrade, replacing the one in a slot with that item if found. */
+    equip(side?: "top" | "bottom"): boolean;
+    /** Remove the upgrade in one of the pocket computer's slots. */
+    unequip(side?: "top" | "bottom"): boolean;
     /** Which way the pocket computer faces: the way its holder looks. */
     getFacing(): PocketFacing;
+    /** Take one of the pocket computer's four action keys ("Pocket Action 1" to "4" in the game's controls) for the calling process. */
+    registerAction(action: number, label: string, options?: PocketActionOptions): void;
+    /** Give up an action key the calling process holds, as a normal registration or a fallback. */
+    unregisterAction(action: number): boolean;
+    /** The registered action keys, by action: for each, the normal registration and the fallback, if there are any. */
+    getActions(): PocketActionRegistration[];
 }
 /** Meant for ROM library code (`/rom/lib`); programs use the public module around it. */
 declare function require(id: "internal/pocket"): PocketAPI;

@@ -20,6 +20,7 @@ import dev.averagewebdev.ccpolyglot.shared.computer.core.ServerContext
 import dev.averagewebdev.ccpolyglot.shared.platform.PlatformHelper
 import dev.averagewebdev.ccpolyglot.shared.pocket.core.PocketServerComputer
 import dev.averagewebdev.ccpolyglot.shared.lectern.CustomLecternBlock
+import dev.averagewebdev.ccpolyglot.shared.network.server.PocketActionServerMessage
 import dev.averagewebdev.ccpolyglot.shared.peripheral.compass.CompassPeripheral
 import dev.averagewebdev.ccpolyglot.shared.pocket.apis.PocketAPI
 import dev.averagewebdev.ccpolyglot.shared.pocket.core.PocketHolder
@@ -32,6 +33,7 @@ import net.minecraft.core.Direction
 import net.minecraft.core.component.DataComponentPatch
 import net.minecraft.core.component.DataComponents
 import net.minecraft.gametest.framework.GameTest
+import net.minecraft.gametest.framework.GameTestAssertException
 import net.minecraft.gametest.framework.GameTestHelper
 import net.minecraft.gametest.framework.GameTestSequence
 import net.minecraft.network.chat.Component
@@ -77,9 +79,38 @@ class Pocket_Computer_Test {
             assertEquals(upgrade.holder(), actual.holder(), "Upgrade should be set")
             // The modem stores its device id in the upgrade's data, which needs a valid holder.
             context.assertFalse(actual.data().isEmpty, "The modem stored its device id")
-            assertNotNull(computer.getPeripheral(ComputerSide.BACK), "The upgrade's peripheral is on the back")
+            assertNotNull(computer.getPeripheral(ComputerSide.TOP), "The upgrade's peripheral is on the top")
             context.assertTrue(computer.isOn, "Pocket computer should be on")
         }
+    }
+
+    /**
+     * A press of an action key ([PocketActionServerMessage]) reaches the program that registered the action as
+     * `pocket_action`; a key nobody registered does nothing (`pocket_computer_test.action_key.ts`).
+     */
+    @GameTest(template = Structures.DEFAULT, timeoutTicks = Timeouts.COMPUTER_TIMEOUT)
+    fun Action_key(context: GameTestHelper) = context.sequence {
+        val player = PlatformHelper.get().createFakePlayer(context.level, GAME_PROFILE)
+        thenExecute {
+            val stack = ItemStack(ModRegistry.Items.POCKET_COMPUTER_ADVANCED.get())
+            stack.set(DataComponents.CUSTOM_NAME, Component.literal("pocket_computer_test.action_key"))
+            stack.set(ModRegistry.DataComponents.ON.get(), true)
+            // Computer 0 holds the test programs.
+            stack.set(ModRegistry.DataComponents.COMPUTER_ID.get(), NonNegativeId(0))
+            player.inventory.setItem(0, stack)
+            context.onEachTick { player.inventory.tick() }
+        }
+        thenWaitUntil {
+            val instance = player.inventory.getItem(0).get(ModRegistry.DataComponents.COMPUTER.get())
+                ?: throw GameTestAssertException("The pocket computer has not started yet")
+            val computer = instance.get(ServerContext.get(context.level.server).registry()) as PocketServerComputer
+            if (computer.actions().active(1) == null) throw GameTestAssertException("The program has not registered action 1 yet")
+        }
+        thenExecute {
+            PocketActionServerMessage(2).handle { player }
+            PocketActionServerMessage(1).handle { player }
+        }
+        thenComputerOk()
     }
 
     /**

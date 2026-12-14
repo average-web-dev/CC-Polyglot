@@ -459,11 +459,13 @@ public final class ComputerThread implements ComputerScheduler {
                 assert false : "workerFinished but inconsistent worker";
                 LOG.error("Worker {} closed, but new runner has been spawned.", worker.index);
             } else if (state.get() == RUNNING || (state.get() == STOPPING && hasPendingWork())) {
+                // addWorker counts the new worker itself.
                 addWorker(worker.index);
-                workerCount++;
             } else {
                 workers[worker.index] = null;
             }
+            // stop() waits for the last worker to finish.
+            if (workerCount == 0) shutdown.signalAll();
         } finally {
             threadLock.unlock();
         }

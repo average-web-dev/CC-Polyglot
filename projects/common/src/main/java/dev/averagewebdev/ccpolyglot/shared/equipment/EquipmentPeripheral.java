@@ -21,8 +21,14 @@ import dev.averagewebdev.ccpolyglot.shared.platform.FluidContainer;
 import dev.averagewebdev.ccpolyglot.shared.platform.ItemContainer;
 import dev.averagewebdev.ccpolyglot.shared.platform.PlatformHelper;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.tags.TagKey;
 import net.minecraft.world.item.BlockItem;
+import net.minecraft.world.item.BucketItem;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.MilkBucketItem;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -49,6 +55,10 @@ public final class EquipmentPeripheral implements IDynamicPeripheral {
     public static final String ENERGY_STORAGE = "energy_storage";
 
     private static final Logger LOG = LoggerFactory.getLogger(EquipmentPeripheral.class);
+
+    /** The type of every equipped bucket, empty or filled. */
+    public static final String BUCKET = "minecraft:bucket";
+    private static final TagKey<Item> BUCKETS = TagKey.create(Registries.ITEM, ResourceLocation.fromNamespaceAndPath("c", "buckets"));
 
     private record BoundMethod(Object target, PeripheralMethod method) {
     }
@@ -123,12 +133,14 @@ public final class EquipmentPeripheral implements IDynamicPeripheral {
 
     /**
      * The primary type of an equipped item: the type its placed block's device has (the block entity type, so every
-     * colour of shulker box is a {@code minecraft:shulker_box}), else the item's id.
+     * colour of shulker box is a {@code minecraft:shulker_box}), else the item's id. Every bucket is a
+     * {@code minecraft:bucket}: filling or emptying one swaps the item, and the device must keep its type and id.
      *
      * @param stack The item.
      * @return The type.
      */
     static String typeOf(ItemStack stack) {
+        if (isBucket(stack)) return BUCKET;
         if (stack.getItem() instanceof BlockItem blockItem) {
             var state = blockItem.getBlock().defaultBlockState();
             for (var type : BuiltInRegistries.BLOCK_ENTITY_TYPE) {
@@ -136,6 +148,11 @@ public final class EquipmentPeripheral implements IDynamicPeripheral {
             }
         }
         return BuiltInRegistries.ITEM.getKey(stack.getItem()).toString();
+    }
+
+    private static boolean isBucket(ItemStack stack) {
+        var item = stack.getItem();
+        return item instanceof BucketItem || item instanceof MilkBucketItem || stack.is(BUCKETS);
     }
 
     private static boolean hasType(@Nullable NamedMethod<PeripheralMethod> info, Set<String> types) {

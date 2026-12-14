@@ -12,13 +12,18 @@ import org.junit.jupiter.api.DynamicNode;
 import org.junit.jupiter.api.DynamicTest;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.TestFactory;
+import org.junit.jupiter.api.parallel.Execution;
+import org.junit.jupiter.api.parallel.ExecutionMode;
 import org.jspecify.annotations.Nullable;
 import org.opentest4j.AssertionFailedError;
 
 import java.util.ArrayList;
+import java.util.EnumSet;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.ServiceLoader;
+import java.util.Set;
+import java.util.concurrent.Semaphore;
 import java.util.stream.Stream;
 
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
@@ -32,10 +37,31 @@ import static org.junit.jupiter.api.Assertions.fail;
  * programs through a {@link ConformanceLanguage}; a language without one, or a case it supplies nothing for, fails.
  * A case the language declares {@linkplain ConformanceLanguage.NotApplicable not applicable} is skipped with its
  * reason. A new language counts as done when it passes.
+ *
+ * <p>The cases run concurrently: almost all of a case's time is its computer booting and stopping, and every case has a
+ * computer of its own. At most {@link #PARALLEL} run at once (system property {@value #PARALLEL_PROPERTY}, default 8);
+ * the cases in {@link #ALONE} run with no other case next to them.
  */
+@Execution(ExecutionMode.CONCURRENT)
 class ConformanceSuite {
     /** Where a language's files are put on the computer. */
     static final String DIRECTORY = "conformance";
+
+    static final String PARALLEL_PROPERTY = "cc-polyglot.conformance.parallel";
+    /** How many cases may run at once. */
+    static final int PARALLEL = Math.max(1, Integer.getInteger(PARALLEL_PROPERTY, 8));
+
+    /**
+     * Cases that run with no other case next to them: they allocate as much as a process may, or make the heap guard
+     * pick their program, and the cases of this JVM share its heap and its {@code HeapGuard}. Next to other cases, a
+     * real heap pressure could make the guard end another case's program.
+     */
+    static final Set<ConformanceCase> ALONE = EnumSet.of(
+        ConformanceCase.LIMIT_STRING, ConformanceCase.LIMIT_BUFFER, ConformanceCase.LIMIT_PROCESSES,
+        ConformanceCase.HEAPGUARD_KILL);
+
+    /** One permit per running case; a case of {@link #ALONE} takes them all. Fair, so it does not wait forever. */
+    private static final Semaphore SLOTS = new Semaphore(PARALLEL, true);
 
     @TestFactory
     Stream<DynamicNode> languages() {
@@ -68,8 +94,12 @@ class ConformanceSuite {
             case ConformanceLanguage.NotApplicable(var reason) -> Assumptions.abort("Not applicable to " + language.id() + ": " + reason);
             case ConformanceLanguage.Program(var path) -> {
                 assertTrue(files.containsKey(path), "the program " + path + " is one of the language's files");
+                var permits = ALONE.contains(conformanceCase) ? PARALLEL : 1;
+                SLOTS.acquire(permits);
                 try (var run = new CaseRun(files, path)) {
                     conformanceCase.drive(run);
+                } finally {
+                    SLOTS.release(permits);
                 }
             }
         }

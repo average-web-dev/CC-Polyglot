@@ -167,6 +167,14 @@ import system from 'system';
 system.on('pipe_readable', (pipe) => console.log(`pipe ${pipe} can be read`));
 ```
 
+## pocket_action {#pocket_action}
+
+```ts
+import system from 'system';
+
+system.on('pocket_action', (action, label) => console.log(`Action ${action}: ${label}`));
+```
+
 ## redstone {#redstone}
 
 ```ts

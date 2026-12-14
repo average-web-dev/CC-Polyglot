@@ -9,6 +9,7 @@ import dev.averagewebdev.ccpolyglot.shared.ModRegistry;
 import dev.averagewebdev.ccpolyglot.shared.integration.RecipeModHelpers;
 import dev.averagewebdev.ccpolyglot.shared.platform.RegistryEntry;
 import dev.averagewebdev.ccpolyglot.shared.pocket.items.PocketComputerItem;
+import dev.averagewebdev.ccpolyglot.shared.pocket.core.PocketSide;
 import dev.averagewebdev.ccpolyglot.shared.turtle.items.TurtleItem;
 import dev.architectury.event.EventResult;
 import me.shedaniel.rei.api.client.plugins.REIClientPlugin;
@@ -45,7 +46,10 @@ public class REICCPolyglot implements REIClientPlugin {
 
         registry.register((context, stack) -> {
             var upgrade = PocketComputerItem.getUpgradeWithData(stack);
-            return upgrade == null ? 1 : upgrade.holder().key().location().hashCode();
+            var hash = upgrade == null ? 1 : upgrade.holder().key().location().hashCode();
+            // TODO(#97): temporary second pocket slot.
+            var bottom = PocketSide.BOTTOM.get(stack);
+            return bottom == null ? hash : hash * 31 + bottom.holder().key().location().hashCode();
         }, ModRegistry.Items.POCKET_COMPUTER_NORMAL.get(), ModRegistry.Items.POCKET_COMPUTER_ADVANCED.get());
 
         registry.register((context, stack) -> DyedItemColor.getOrDefault(stack, -1), ModRegistry.Items.DISK.get());

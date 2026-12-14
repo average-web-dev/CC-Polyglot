@@ -167,6 +167,14 @@ local system = require('system')
 system.on('pipe_readable', function(pipe) print('pipe ' .. pipe .. ' can be read') end)
 ```
 
+## pocket_action {#pocket_action}
+
+```lua
+local system = require('system')
+
+system.on('pocket_action', function(action, label) print('Action ' .. action .. ': ' .. label) end)
+```
+
 ## redstone {#redstone}
 
 ```lua

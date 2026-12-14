@@ -6,21 +6,22 @@ SPDX-License-Identifier: MPL-2.0
 
 # pocket
 
-## equipBack {#equipBack}
+## equip {#equip}
 
 ```ts
 import pocket from 'pocket';
 
-// The wireless modem in the selected slot goes onto the pocket computer's back.
-if (!pocket.equipBack()) console.error('Nothing in the selected slot can be equipped.');
+// The wireless modem in the selected slot goes into the pocket computer's top slot, a battery into the bottom one.
+pocket.equip();
+pocket.equip('bottom');
 ```
 
-## unequipBack {#unequipBack}
+## unequip {#unequip}
 
 ```ts
 import pocket from 'pocket';
 
-if (pocket.unequipBack()) console.log('The upgrade is back in your inventory.');
+if (pocket.unequip('bottom')) console.log('The bottom upgrade is back in your inventory.');
 ```
 
 ## getFacing {#getFacing}
@@ -31,4 +32,36 @@ import pocket from 'pocket';
 const { yaw, pitch } = pocket.getFacing();   // needs a compass or a wireless modem
 const sides = ['south', 'west', 'north', 'east'];
 console.log(`facing ${sides[Math.round((((yaw % 360) + 360) % 360) / 90) % 4]}, looking ${pitch < 0 ? 'up' : 'down'}`);
+```
+
+## registerAction {#registerAction}
+
+```ts
+import pocket from 'pocket';
+import system from 'system';
+
+pocket.registerAction(1, 'Toggle the lights');
+system.on('pocket_action', (action) => {
+    if (action === 1) console.log('Lights!');
+});
+```
+
+## unregisterAction {#unregisterAction}
+
+```ts
+import pocket from 'pocket';
+
+pocket.registerAction(2, 'Take a note');
+// … later, when the program no longer needs the key:
+pocket.unregisterAction(2);
+```
+
+## getActions {#getActions}
+
+```ts
+import pocket from 'pocket';
+
+for (const { action, label, pid, active } of pocket.getActions()) {
+    console.log(`${action}: ${label} (process ${pid}${active ? '' : ', waiting'})`);
+}
 ```

@@ -61,9 +61,16 @@ public class CCPolyglotTags {
         public static final TagKey<Item> DYEABLE = make("dyeable");
 
         /**
-         * Items which are never turtle equipment, although they have an item, fluid or energy capability (buckets).
+         * Items which are never turtle equipment, although they have an item, fluid or energy capability (turtles and
+         * pocket computers, which hold energy as items).
          */
         public static final TagKey<Item> TURTLE_EQUIPMENT_EXCLUDED = make("turtle_equipment_excluded");
+
+        /**
+         * Items which are never pocket computer equipment, although they have an item, fluid or energy capability:
+         * turtles and pocket computers.
+         */
+        public static final TagKey<Item> POCKET_EQUIPMENT_EXCLUDED = make("pocket_equipment_excluded");
 
         /**
          * Items which a turtle never equips as a tool, although they are one (they have the {@code minecraft:tool}

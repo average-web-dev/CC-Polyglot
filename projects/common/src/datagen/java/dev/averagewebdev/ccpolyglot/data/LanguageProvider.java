@@ -21,6 +21,7 @@ import dev.averagewebdev.ccpolyglot.shared.computer.metrics.basic.Aggregate;
 import dev.averagewebdev.ccpolyglot.shared.computer.metrics.basic.AggregatedMetric;
 import dev.averagewebdev.ccpolyglot.shared.config.ConfigFile;
 import dev.averagewebdev.ccpolyglot.shared.config.ConfigSpec;
+import dev.averagewebdev.ccpolyglot.shared.pocket.core.PocketActions;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.data.CachedOutput;
@@ -136,6 +137,7 @@ public final class LanguageProvider implements DataProvider {
         add("upgrade.cc_polyglot.wireless_modem_normal.adjective", "Wireless");
         add("upgrade.cc_polyglot.wireless_modem_advanced.adjective", "Ender");
         add("upgrade.cc_polyglot.speaker.adjective", "Noisy");
+        add("upgrade.cc_polyglot.charger.adjective", "Charging");
         add("upgrade.cc_polyglot.compass.adjective", "Navigating");
         add("upgrade.cc_polyglot.recovery_compass.adjective", "Recovering");
         add(TurtleEquipment.ADJECTIVE, "Equipped");
@@ -232,6 +234,10 @@ public final class LanguageProvider implements DataProvider {
         add(AggregatedMetric.TRANSLATION_PREFIX + Aggregate.MAX.id(), "%s (max)");
         add(AggregatedMetric.TRANSLATION_PREFIX + Aggregate.AVG.id(), "%s (avg)");
         add(AggregatedMetric.TRANSLATION_PREFIX + Aggregate.COUNT.id(), "%s (count)");
+
+        // Key mappings
+        add(PocketActions.KEY_CATEGORY, "CC: Polyglot");
+        for (var action = 1; action <= PocketActions.COUNT; action++) add(PocketActions.keyName(action), "Pocket Action " + action);
 
         // Additional UI elements
         add("gui.cc_polyglot.terminal", "Computer terminal");
@@ -337,6 +343,9 @@ public final class LanguageProvider implements DataProvider {
         addConfigEntry(ConfigSpec.turtleToolDurability, "Tool durability");
         addConfigEntry(ConfigSpec.turtleDigSpeed, "Dig speed (%)");
         addConfigEntry(ConfigSpec.turtleToolCharge, "Energy tool charge (FE)");
+
+        addConfigGroup(ConfigSpec.serverSpec, "pocket", "Pocket Computers");
+        addConfigEntry(ConfigSpec.pocketPlayerAccess, "Player access");
 
         addConfigGroup(ConfigSpec.serverSpec, "term_sizes", "Terminal sizes");
         addConfigGroup(ConfigSpec.serverSpec, "term_sizes.computer", "Computer");

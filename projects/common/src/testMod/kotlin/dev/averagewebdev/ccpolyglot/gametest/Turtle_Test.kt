@@ -1453,6 +1453,20 @@ class Turtle_Test {
     }
 
     /**
+     * A bucket equipped on a turtle is a tank of 1000 mB that stays the same device when filling it swaps the item:
+     * one type and id, no detach / attach, the wrapped device works on.
+     */
+    @GameTest(timeoutTicks = Timeouts.COMPUTER_TIMEOUT)
+    fun Bucket_equipment(helper: GameTestHelper) = helper.sequence {
+        thenComputerOk()
+        thenExecute {
+            val turtle = helper.turtleAt(BlockPos(2, 2, 2))
+            assertEquals(Items.BUCKET, turtle.getUpgradeHandle(TurtleSide.LEFT)!!.item.item, "The bucket is empty again")
+            helper.assertBlockPresent(Blocks.WATER, BlockPos(2, 2, 1))
+        }
+    }
+
+    /**
      * A turtle places a tank like any block item and digs it back: the tank keeps its water both ways, and placed it is
      * a fluid storage.
      *

@@ -15,6 +15,7 @@ import dev.averagewebdev.ccpolyglot.shared.ModRegistry
 import dev.averagewebdev.ccpolyglot.shared.integration.RecipeModHelpers
 import dev.averagewebdev.ccpolyglot.shared.integration.UpgradeRecipeGenerator
 import dev.averagewebdev.ccpolyglot.shared.recipe.ConversionRecipe
+import dev.averagewebdev.ccpolyglot.shared.pocket.items.PocketComputerItem
 import dev.averagewebdev.ccpolyglot.shared.turtle.items.TurtleItem
 import net.minecraft.core.component.DataComponentPatch
 import net.minecraft.core.component.DataComponents
@@ -77,14 +78,25 @@ class Recipe_Test {
             val registries = context.level.registryAccess()
             val generator = UpgradeRecipeGenerator({ it }, registries)
 
-            // The drill and the battery are no upgrade's crafting item: the generic tool and the equipment take them.
+            // The drill and the battery are no upgrade's crafting item: the generic tool and the equipment take them. Both
+            // hold energy, so they are equipment for a pocket computer.
             for ((id, upgrade) in listOf("energy_drill" to "tool", "battery" to "equipment")) {
                 val item = ItemStack(BuiltInRegistries.ITEM.get(ResourceLocation.fromNamespaceAndPath("cctest", id)))
                 assertTrue(generator.isUpgrade(item), "$id is an upgrade")
 
-                val recipes = generator.findRecipesWithInput(item)
-                assertEquals(2, recipes.size, "A normal and an advanced turtle with $id")
-                val turtle = recipes[0].getResultItem(registries)
+                val (turtles, pockets) = generator.findRecipesWithInput(item)
+                    .map { it.getResultItem(registries) }
+                    .partition { it.item is TurtleItem }
+                assertEquals(2, turtles.size, "A normal and an advanced turtle with $id")
+                assertEquals(2, pockets.size, "A normal and an advanced pocket computer with $id")
+                for (pocket in pockets) {
+                    assertEquals(
+                        ResourceLocation.fromNamespaceAndPath(CCPolyglotAPI.MOD_ID, "equipment"),
+                        PocketComputerItem.getUpgradeWithData(pocket)?.holder()?.key()?.location(),
+                        "The pocket computer equips the $id",
+                    )
+                }
+                val turtle = turtles[0]
                 val right = TurtleItem.getUpgradeWithData(turtle, TurtleSide.RIGHT) ?: throw GameTestAssertException("No upgrade on $turtle")
                 assertEquals(ResourceLocation.fromNamespaceAndPath(CCPolyglotAPI.MOD_ID, upgrade), right.holder().key().location())
                 assertEquals(item.item, right.upgradeItem.item, "The turtle keeps the $id")

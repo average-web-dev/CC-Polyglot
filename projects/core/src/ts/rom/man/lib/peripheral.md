@@ -63,7 +63,15 @@ yet; mods will be able to add them through the API later.
 
 The item keeps what it holds when it is unequipped, and when the turtle is broken. Any item that holds something can be
 equipped, also from a stack (the turtle takes one item, with what it holds); a datapack excludes items with the item
-tag `cc_polyglot:turtle_equipment_excluded` (buckets are excluded).
+tag `cc_polyglot:turtle_equipment_excluded` (turtles and pocket computers are excluded).
+
+A bucket is equipment too, a tank of 1000 millibuckets: it takes and gives whole buckets only (250 millibuckets are
+refused). Filling or emptying it swaps the item (a bucket becomes a water bucket), but the device stays the same:
+its type is `minecraft:bucket` whether it is empty or full, it keeps its id, and a wrapped device keeps working.
+
+The same items go into a slot of a pocket computer (`pocket.equip(side?)`), one taken from a stack; there they are a
+`pocket_equipment` (item tag `cc_polyglot:pocket_equipment_excluded`: turtles, pocket computers). With an energy
+item there, the pocket computer is an energy item itself, which a charger charges.
 
 ### Items: a shulker box
 

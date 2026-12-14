@@ -147,12 +147,17 @@ class TagProvider {
             .add(Items.GLASS_BOTTLE)
             .addTag(ItemTags.BOATS);
 
-        // A bucket is a fluid container, but a turtle places and fills buckets with turtle.place(). A turtle holds
-        // energy as an item (to be charged in a charger), but is not a battery for another turtle.
+        // A turtle holds energy as an item (to be charged in a charger), but is not a battery for another turtle; nor
+        // is a pocket computer carrying a battery. A bucket is equipment, a tank of 1000 mB.
         tags.tag(CCPolyglotTags.Items.TURTLE_EQUIPMENT_EXCLUDED)
-            .add(Items.BUCKET, Items.WATER_BUCKET, Items.LAVA_BUCKET, Items.MILK_BUCKET, Items.POWDER_SNOW_BUCKET)
             .add(ModRegistry.Items.TURTLE_NORMAL.get(), ModRegistry.Items.TURTLE_ADVANCED.get())
-            .addOptionalTag(ResourceLocation.fromNamespaceAndPath("c", "buckets"));
+            .add(ModRegistry.Items.POCKET_COMPUTER_NORMAL.get(), ModRegistry.Items.POCKET_COMPUTER_ADVANCED.get());
+
+        // Turtles and pocket computers carrying a battery are no batteries for a pocket computer. A bucket is
+        // equipment, a tank of 1000 mB.
+        tags.tag(CCPolyglotTags.Items.POCKET_EQUIPMENT_EXCLUDED)
+            .add(ModRegistry.Items.TURTLE_NORMAL.get(), ModRegistry.Items.TURTLE_ADVANCED.get())
+            .add(ModRegistry.Items.POCKET_COMPUTER_NORMAL.get(), ModRegistry.Items.POCKET_COMPUTER_ADVANCED.get());
 
         // Items in c:tools a turtle cannot wield (it neither aims nor blocks): ranged weapons, fishing rods and shields.
         tags.tag(CCPolyglotTags.Items.TURTLE_TOOL_EXCLUDED)

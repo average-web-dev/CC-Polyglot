@@ -19,6 +19,7 @@
 ---| "pipe_data" # Data read from a flowing TTY pipe (see setFlowing): the streams of the ROM's tty module turn it into their 'data' and 'end' events. (pipe: number, data: string|nil, tty: number|nil)
 ---| "pipe_drain" # A full pipe drained below its capacity (or ended): its writers may go on. (pipe: number)
 ---| "pipe_readable" # A TTY pipe that a program is waiting on became readable (data, end of input or closed). (pipe: number)
+---| "pocket_action" # The player holding the pocket computer pressed one of the "Pocket Action" keys, and a process registered that action (pocket.registerAction). (action: number, label: string)
 ---| "redstone" # Fired when the redstone state on one of the computer's sides changes. (side: string, strength: number)
 ---| "speaker_audio_empty" # A speaker has room for more audio after playAudio filled its buffer. (side: string)
 ---| "task_complete" # A main-thread task finished: result is the task's value on success, or the error message on failure. (id: number, success: boolean, result: any)

@@ -25,6 +25,7 @@ import dev.averagewebdev.ccpolyglot.shared.platform.FabricMultiTankStorage;
 import dev.averagewebdev.ccpolyglot.shared.platform.FabricTankBlockStorage;
 import dev.averagewebdev.ccpolyglot.shared.platform.FabricTankStorage;
 import dev.averagewebdev.ccpolyglot.shared.recipe.function.RecipeFunction;
+import dev.averagewebdev.ccpolyglot.shared.pocket.PocketItemEnergy;
 import dev.averagewebdev.ccpolyglot.shared.turtle.TurtleEnergyStorage;
 import dev.averagewebdev.ccpolyglot.shared.turtle.TurtleFluidStorage;
 import dev.averagewebdev.ccpolyglot.shared.turtle.TurtleItemEnergy;
@@ -111,6 +112,9 @@ public class CCPolyglot {
         EnergyStorage.ITEM.registerForItems(
             (stack, context) -> context.getAmount() == 1 && stack.getItem() instanceof TurtleItem turtle ? new TurtleItemEnergy(context, turtle) : null,
             ModRegistry.Items.TURTLE_NORMAL.get(), ModRegistry.Items.TURTLE_ADVANCED.get()
+        );
+        EnergyStorage.ITEM.registerForItems(
+            PocketItemEnergy::of, ModRegistry.Items.POCKET_COMPUTER_NORMAL.get(), ModRegistry.Items.POCKET_COMPUTER_ADVANCED.get()
         );
         FluidStorage.ITEM.registerForItems((stack, context) -> new FabricTankStorage(context), ModRegistry.Items.TANK.get());
         FluidStorage.ITEM.registerForItems((stack, context) -> new FabricMultiTankStorage(context), ModRegistry.Items.MULTI_TANK.get());

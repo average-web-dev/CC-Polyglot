@@ -11,10 +11,16 @@ import dev.averagewebdev.ccpolyglot.api.scripting.Outcome;
 import dev.averagewebdev.ccpolyglot.api.scripting.ScriptError;
 import dev.averagewebdev.ccpolyglot.api.scripting.ScriptException;
 import dev.averagewebdev.ccpolyglot.api.scripting.ScriptFunction;
+import dev.averagewebdev.ccpolyglot.api.scripting.constraint.IntegerValued;
+import dev.averagewebdev.ccpolyglot.api.scripting.constraint.OneOf;
+import dev.averagewebdev.ccpolyglot.api.scripting.constraint.Range;
 import dev.averagewebdev.ccpolyglot.api.upgrades.UpgradeData;
 import dev.averagewebdev.ccpolyglot.impl.PocketUpgrades;
 import dev.averagewebdev.ccpolyglot.shared.peripheral.compass.CompassPeripheral;
+import dev.averagewebdev.ccpolyglot.shared.pocket.core.PocketActions;
 import dev.averagewebdev.ccpolyglot.shared.pocket.core.PocketBrain;
+import dev.averagewebdev.ccpolyglot.shared.pocket.core.PocketSide;
+import dev.averagewebdev.ccpolyglot.shared.pocket.core.PocketServerComputer;
 import dev.averagewebdev.ccpolyglot.shared.pocket.peripherals.PocketCompass;
 import dev.averagewebdev.ccpolyglot.shared.pocket.peripherals.PocketModem;
 import net.minecraft.core.Direction;
@@ -24,10 +30,13 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import org.jspecify.annotations.Nullable;
 
+import java.util.List;
 import java.util.Objects;
+import java.util.Optional;
 
 /**
- * Control the current pocket computer: add or remove its upgrade, and find out which way it faces.
+ * Control the current pocket computer: add or remove its upgrades, find out which way it faces, and take its action
+ * keys.
  * <p>
  * This module is only available on pocket computers: loading it elsewhere fails. As such, you may use it to determine
  * what kind of computer you are using:
@@ -68,20 +77,26 @@ public class PocketAPI implements IComputerAPI {
     }
 
     /**
-     * Search the player's inventory for another upgrade, replacing the existing one with that item if found.
+     * Search the player's inventory for another upgrade, replacing the one in a slot with that item if found.
      * <p>
      * This inventory search starts from the player's currently selected slot, allowing you to prioritise upgrades.
+     * <p>
+     * A pocket computer has two upgrade slots, {@code top} and {@code bottom}, each with its device on that side. The
+     * bottom slot is temporary: upgrade slots will be reworked (#97).
      *
+     * @param side The slot: {@code top} if left out.
      * @return {@code true} once the upgrade is equipped.
      * @throws ScriptException {@code ERR_POCKET_NO_PLAYER} if no player holds the pocket computer,
      *                         {@code ERR_POCKET_UPGRADE} if the player carries no upgrade it can equip.
      */
+    // TODO(#97): temporary second pocket slot.
     @ScriptFunction(mainThread = true)
-    public final Outcome<Boolean> equipBack() throws ScriptException {
-        var entity = pocket.getEntity();
+    public final Outcome<Boolean> equip(@OneOf({ "top", "bottom" }) Optional<String> side) throws ScriptException {
+        var slot = slot(side);
+        var entity = slot.getEntity();
         if (!(entity instanceof Player player)) throw noPlayer();
         var inventory = player.getInventory();
-        var previousUpgrade = pocket.getUpgrade();
+        var previousUpgrade = slot.getUpgrade();
 
         // Attempt to find the upgrade, starting in the main segment, and then looking in the opposite
         // one. We start from the position the item is currently in and loop round to the start.
@@ -95,35 +110,44 @@ public class PocketAPI implements IComputerAPI {
         if (previousUpgrade != null) storeItem(player, previousUpgrade.getUpgradeItem());
 
         // Set the new upgrade
-        pocket.setUpgrade(newUpgrade);
+        slot.setUpgrade(newUpgrade);
 
         return Outcome.done(true);
     }
 
     /**
-     * Remove the pocket computer's current upgrade.
+     * Remove the upgrade in one of the pocket computer's slots.
      *
+     * @param side The slot: {@code top} if left out.
      * @return Whether an upgrade was unequipped: {@code false} if there was none.
      * @throws ScriptException {@code ERR_POCKET_NO_PLAYER} if no player holds the pocket computer.
      */
+    // TODO(#97): temporary second pocket slot.
     @ScriptFunction(mainThread = true)
-    public final Outcome<Boolean> unequipBack() throws ScriptException {
-        var entity = pocket.getEntity();
+    public final Outcome<Boolean> unequip(@OneOf({ "top", "bottom" }) Optional<String> side) throws ScriptException {
+        var slot = slot(side);
+        var entity = slot.getEntity();
         if (!(entity instanceof Player player)) throw noPlayer();
-        var previousUpgrade = pocket.getUpgrade();
+        var previousUpgrade = slot.getUpgrade();
 
         if (previousUpgrade == null) return Outcome.nothing(false, "Nothing to unequip");
 
-        pocket.setUpgrade(null);
+        slot.setUpgrade(null);
 
         storeItem(player, previousUpgrade.getUpgradeItem());
 
         return Outcome.done(true);
     }
 
+    private IPocketAccess slot(Optional<String> side) {
+        var pocketSide = side.map(PocketSide::of).orElse(PocketSide.TOP);
+        if (pocketSide == null) pocketSide = PocketSide.TOP;
+        return pocket instanceof PocketBrain brain ? brain.slot(pocketSide).access() : pocket;
+    }
+
     /**
      * Which way the pocket computer faces: the way its holder looks. The pocket computer needs a compass or a wireless
-     * modem (which has a compass needle inside) on its back to know this.
+     * modem (which has a compass needle inside) in one of its slots to know this.
      * <p>
      * {@code x}, {@code y} and {@code z} are the nearest of north, south, east and west as a vector, like
      * {@code turtle.getFacing()} ({@code { x: 0, y: 0, z: -1 }} is north). {@code yaw} and {@code pitch} are the exact
@@ -135,11 +159,10 @@ public class PocketAPI implements IComputerAPI {
      */
     @ScriptFunction(mainThread = true)
     public final PocketFacing getFacing() throws ScriptException {
-        var upgrade = pocket.getUpgrade();
-        if (upgrade == null || !(upgrade.upgrade() instanceof PocketCompass || upgrade.upgrade() instanceof PocketModem)) {
-            throw CompassPeripheral.noCompass("pocket computer");
-        }
         if (!(pocket instanceof PocketBrain brain)) throw new ScriptException("Cannot find the pocket computer's holder");
+        var hasCompass = brain.slots().stream().map(PocketBrain.Slot::getUpgrade)
+            .anyMatch(upgrade -> upgrade != null && (upgrade.upgrade() instanceof PocketCompass || upgrade.upgrade() instanceof PocketModem));
+        if (!hasCompass) throw CompassPeripheral.noCompass("pocket computer");
 
         var rotation = brain.getRotation();
         var yaw = Mth.wrapDegrees(rotation.x);
@@ -158,6 +181,85 @@ public class PocketAPI implements IComputerAPI {
      * @cc-r.interface
      */
     public record PocketFacing(double x, double y, double z, double yaw, double pitch) {
+    }
+
+    /**
+     * Take one of the pocket computer's four action keys ("Pocket Action 1" to "4" in the game's controls) for the
+     * calling process. When the player holding the pocket computer presses the key, the computer gets a
+     * {@code pocket_action} event with the action and the label.
+     * <p>
+     * The process holds the action until it gives it up ({@link #unregisterAction}) or ends, or the computer reboots.
+     * Registering again changes the label or the kind of the registration. A process may hold an action as a
+     * fallback: it then gives way to a normal registration of another process, and has the action again once that
+     * one is gone.
+     *
+     * <pre>{@code
+     * pocket.registerAction(1, 'Toggle the lights');
+     * system.on('pocket_action', (action) => {
+     *     if (action === 1) toggleLights();
+     * });
+     * }</pre>
+     *
+     * @param action  The action key, from 1 to 4.
+     * @param label   What the action does, for the player.
+     * @param options Whether the registration is a fallback (see {@link PocketActionOptions}).
+     * @throws ScriptException {@code EBUSY} if another process holds the action the same way (normal or fallback).
+     */
+    @ScriptFunction
+    public final void registerAction(
+        @IntegerValued @Range(min = 1, max = PocketActions.COUNT) int action, String label, Optional<PocketActionOptions> options
+    ) throws ScriptException {
+        var fallback = options.map(PocketActionOptions::fallback).orElse(null);
+        var computer = computer();
+        computer.actions().register(caller(computer), action, label, fallback != null && fallback);
+    }
+
+    /**
+     * Options for {@link #registerAction}.
+     *
+     * @param fallback Give way to a normal registration of another process, and have the action again once it is
+     *                 gone. Defaults to {@code false}.
+     * @cc-r.interface
+     * @cc-r.options
+     */
+    public record PocketActionOptions(@Nullable Boolean fallback) {
+    }
+
+    /**
+     * Give up an action key the calling process holds, as a normal registration or a fallback.
+     *
+     * @param action The action key, from 1 to 4.
+     * @return Whether the process held it: {@code false} if nobody did.
+     * @throws ScriptException {@code EPERM} if another process holds it.
+     */
+    @ScriptFunction
+    public final boolean unregisterAction(@IntegerValued @Range(min = 1, max = PocketActions.COUNT) int action) throws ScriptException {
+        var computer = computer();
+        return computer.actions().unregister(caller(computer), action);
+    }
+
+    /**
+     * The registered action keys, by action: for each, the normal registration and the fallback, if there are any.
+     * A key press goes to the {@code active} one.
+     *
+     * @return The registrations.
+     * @throws ScriptException If the pocket computer is not one of CC: Polyglot's.
+     */
+    @ScriptFunction
+    public final List<PocketActions.PocketActionRegistration> getActions() throws ScriptException {
+        return computer().actions().list();
+    }
+
+    private PocketServerComputer computer() throws ScriptException {
+        if (!(pocket instanceof PocketBrain brain)) throw new ScriptException("Cannot find the pocket computer");
+        return brain.computer();
+    }
+
+    private static int caller(PocketServerComputer computer) throws ScriptException {
+        var kernel = computer.kernel();
+        if (kernel == null) throw new ScriptException("The pocket computer is not running");
+        computer.actions().watch(kernel);
+        return kernel.caller();
     }
 
     private static void storeItem(Player player, ItemStack stack) {

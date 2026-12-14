@@ -1,0 +1,14 @@
+{
+  "type": "cc_polyglot:impostor_shaped",
+  "category": "redstone",
+  "group": "cc_polyglot:pocket_normal",
+  "key": {"#": {"item": "cc_polyglot:tank"}, "P": {"item": "cc_polyglot:pocket_computer_normal"}},
+  "pattern": ["#", "P"],
+  "result": {
+    "components": {
+      "cc_polyglot:pocket_upgrade": {"id": "cc_polyglot:equipment", "item": {"count": 1, "id": "cc_polyglot:tank"}}
+    },
+    "count": 1,
+    "id": "cc_polyglot:pocket_computer_normal"
+  }
+}

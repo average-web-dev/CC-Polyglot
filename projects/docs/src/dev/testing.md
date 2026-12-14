@@ -43,6 +43,18 @@ does not know runs everything. The GitHub CI (started by hand or by a `v*` tag) 
 Most tests are written in Java with [JUnit](https://junit.org/junit5/), some properties with
 [jqwik](https://jqwik.net/); the gametests are Kotlin.
 
+## Running in parallel
+`:core:test` spreads its test classes over several JVMs: `-PtestForks=<n>` (default 3, each with a 1 GiB heap; three
+take about 2.5 GiB together, `-PtestForks=1` runs them all in one). Gradle hands the classes out round-robin, not by
+how long they take. Inside one JVM the classes run one after another, as they share static state: the GraalJS engine,
+`ComputerBootstrap`'s warm-up, the heap guard. Only `ConformanceSuite` (see [below](#conformance-suite)) and
+`ComputerThreadTest` run their tests concurrently. So a test must not depend on another class having run in the same
+JVM, nor on running alone on the machine:
+
+- A test server binds a free port (`HttpServer.runServer` binds port 0); never a fixed one.
+- Files go into a directory of their own: `@TempDir`, `Files.createTempDirectory`, or `TestFiles.get(name)` with a
+  name no other class uses.
+
 ## Conformance suite
 `ConformanceSuite` (`projects/core/src/test/java/dev/averagewebdev/ccpolyglot/conformance/`) runs one list of cases for
 every `LanguageProvider` installed in the test: JS, Lua and the test language `lang.test`. The cases are the constants of
@@ -65,6 +77,11 @@ are in the test resources next to `lang/lua/LuaConformance`: `lib.lua`, what the
 as Lua has no loader for its own files before CraftOS. The test language's are Java lambdas (`TestConformance`).
 
 A new case: a constant in `ConformanceCase` with its contract, and a program (or a reason) in every language.
+
+The cases run concurrently, at most 8 at once (`-PconformanceParallel=<n>`, the system property
+`cc-polyglot.conformance.parallel`): a case mostly waits for its computer and its program. A case that allocates as
+much as a process may, or makes the heap guard pick its program, runs alone (`ConformanceSuite.ALONE`), as the cases
+share the JVM's heap and its heap guard. A case whose computer does not stop fails.
 
 ## Test fixtures
 Some projects have a `testFixtures` source set next to `test` (`projects/core/src/testFixtures`): test code that the

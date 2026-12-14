@@ -131,6 +131,13 @@ tasks.processTestResources {
 
 tasks.test {
     systemProperty("cct.test-files", layout.buildDirectory.dir("tmp/testFiles").getAbsolutePath())
+
+    // The test classes are spread over several JVMs (-PtestForks, default 3; Gradle hands them out round-robin). They
+    // share static state within a JVM (the engine, ComputerBootstrap's warm-up, the heap guard), so classes run one
+    // after another inside one; only ConformanceSuite runs its cases concurrently (-PconformanceParallel, default 8).
+    maxParallelForks = providers.gradleProperty("testForks").map { it.toInt() }.getOrElse(3)
+    maxHeapSize = "1g"
+    providers.gradleProperty("conformanceParallel").orNull?.let { systemProperty("cc-polyglot.conformance.parallel", it) }
 }
 
 cct.linters(minecraft = false, loader = null)

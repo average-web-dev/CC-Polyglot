@@ -9,7 +9,6 @@ import dev.averagewebdev.ccpolyglot.annotations.ForgeOverride;
 import dev.averagewebdev.ccpolyglot.api.CCPolyglotAPI;
 import dev.averagewebdev.ccpolyglot.api.pocket.IPocketUpgrade;
 import dev.averagewebdev.ccpolyglot.api.upgrades.UpgradeData;
-import dev.averagewebdev.ccpolyglot.core.computer.ComputerSide;
 import dev.averagewebdev.ccpolyglot.impl.PocketUpgrades;
 import dev.averagewebdev.ccpolyglot.shared.ModRegistry;
 import dev.averagewebdev.ccpolyglot.shared.computer.core.*;
@@ -18,9 +17,11 @@ import dev.averagewebdev.ccpolyglot.shared.computer.items.ServerComputerReferenc
 import dev.averagewebdev.ccpolyglot.shared.config.ConfigSpec;
 import dev.averagewebdev.ccpolyglot.shared.network.container.ComputerContainerData;
 import dev.averagewebdev.ccpolyglot.shared.platform.PlatformHelper;
+import dev.averagewebdev.ccpolyglot.shared.pocket.core.PocketActions;
 import dev.averagewebdev.ccpolyglot.shared.pocket.core.PocketBrain;
 import dev.averagewebdev.ccpolyglot.shared.pocket.core.PocketHolder;
 import dev.averagewebdev.ccpolyglot.shared.pocket.core.PocketServerComputer;
+import dev.averagewebdev.ccpolyglot.shared.pocket.core.PocketSide;
 import dev.averagewebdev.ccpolyglot.shared.util.*;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
@@ -37,6 +38,7 @@ import net.minecraft.world.item.component.DyedItemColor;
 import net.minecraft.world.level.Level;
 import org.jspecify.annotations.Nullable;
 
+import java.util.HashSet;
 import java.util.Objects;
 
 public class PocketComputerItem extends Item {
@@ -55,9 +57,13 @@ public class PocketComputerItem extends Item {
      * @param brain  The pocket brain.
      */
     public void tick(ItemStack stack, PocketHolder holder, PocketBrain brain) {
-        // Update pocket upgrade
-        var upgrade = brain.getUpgrade();
-        if (upgrade != null) upgrade.upgrade().update(brain, brain.computer().getPeripheral(ComputerSide.BACK));
+        brain.updateFromItem(stack);
+
+        // Update pocket upgrades. TODO(#97): temporary second pocket slot.
+        for (var slot : brain.slots()) {
+            var upgrade = slot.getUpgrade();
+            if (upgrade != null) upgrade.upgrade().update(slot.access(), brain.computer().getPeripheral(slot.side().computerSide()));
+        }
 
         // Sync pocket state back to the item
         if (updateItem(stack, brain)) holder.setChanged();
@@ -130,11 +136,13 @@ public class PocketComputerItem extends Item {
             computer.turnOn();
 
             var stop = false;
-            var upgrade = getUpgrade(stack);
-            if (upgrade != null) {
-                stop = upgrade.onRightClick(world, brain, computer.getPeripheral(ComputerSide.BACK));
+            for (var slot : brain.slots()) {
+                var upgrade = slot.getUpgrade();
+                if (upgrade == null) continue;
+                stop = upgrade.upgrade().onRightClick(world, slot.access(), computer.getPeripheral(slot.side().computerSide()));
                 // Sync back just in case. We don't need to setChanged, as we'll return the item anyway.
                 updateItem(stack, brain);
+                if (stop) break;
             }
 
             if (!stop) openMenu(player, stack, holder, hand == InteractionHand.OFF_HAND, computer);
@@ -153,7 +161,12 @@ public class PocketComputerItem extends Item {
     @Override
     public Component getName(ItemStack stack) {
         var baseString = getDescriptionId(stack);
+        // TODO(#97): temporary second pocket slot: named after the top upgrade, else the bottom one.
         var upgrade = getUpgrade(stack);
+        if (upgrade == null) {
+            var bottom = PocketSide.BOTTOM.get(stack);
+            if (bottom != null) upgrade = bottom.upgrade();
+        }
         if (upgrade != null) {
             return Component.translatable(baseString + ".upgraded", upgrade.getAdjective());
         } else {
@@ -206,7 +219,7 @@ public class PocketComputerItem extends Item {
 
         var computerID = NonNegativeId.getOrCreate(server, stack, ModRegistry.DataComponents.COMPUTER_ID.get(), IDAssigner.COMPUTER);
         var brain = new PocketBrain(
-            holder, getUpgradeWithData(stack), DyedItemColor.getOrDefault(stack, -1),
+            holder, getUpgradeWithData(stack), PocketSide.BOTTOM.get(stack), DyedItemColor.getOrDefault(stack, -1),
             ServerComputer.properties(computerID, getFamily())
                 .label(getLabel(stack))
                 .storageCapacity(StorageCapacity.getOrDefault(stack.get(ModRegistry.DataComponents.STORAGE_CAPACITY.get()), -1))
@@ -222,7 +235,7 @@ public class PocketComputerItem extends Item {
         // Create the peripheral and turn the computer on only *after* the instance id is on the stack: only then is the
         // holder valid, so the upgrade can read its data.
         assert holder.isValid(computer);
-        brain.invalidatePeripheral();
+        brain.invalidatePeripherals();
         if (isMarkedOn(stack)) computer.turnOn();
 
         updateItem(stack, brain);
@@ -239,6 +252,26 @@ public class PocketComputerItem extends Item {
         var brain = computer.getBrain();
         brain.updateHolder(holder);
         return brain;
+    }
+
+    /**
+     * A player pressed an action key: each pocket computer they carry gets {@code pocket_action} if one of its processes
+     * registered the action.
+     *
+     * @param player The player.
+     * @param action The action, from 1 to {@link PocketActions#COUNT}; others are ignored.
+     */
+    public static void pressAction(ServerPlayer player, int action) {
+        if (action < 1 || action > PocketActions.COUNT) return;
+        var registry = ServerContext.get(player.server).registry();
+        var pressed = new HashSet<PocketServerComputer>();
+        var inventory = player.getInventory();
+        for (var i = 0; i < inventory.getContainerSize(); i++) {
+            var stack = inventory.getItem(i);
+            if (!(stack.getItem() instanceof PocketComputerItem)) continue;
+            var computer = getServerComputer(registry, stack);
+            if (computer != null && pressed.add(computer)) computer.pressAction(action);
+        }
     }
 
     public static boolean isServerComputer(ServerComputer computer, ItemStack stack) {
@@ -274,7 +307,7 @@ public class PocketComputerItem extends Item {
         // item. However, if we've just crafted the computer with an upgrade, we should sync the other way, and update
         // the computer.
         var brain = computer.getBrain();
-        brain.setUpgrade(getUpgradeWithData(stack));
+        for (var slot : brain.slots()) slot.setUpgrade(slot.side().get(stack));
         brain.setColour(DyedItemColor.getOrDefault(stack, -1));
     }
 
