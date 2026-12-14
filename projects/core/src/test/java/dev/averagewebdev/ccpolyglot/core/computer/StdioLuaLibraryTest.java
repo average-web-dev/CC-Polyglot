@@ -219,6 +219,11 @@ class StdioLuaLibraryTest {
         run("geometry.lua");
     }
 
+    @Test
+    void snbt() {
+        run("snbt.lua");
+    }
+
     /** The twin of the redstone part of StdioLibraryTest (bundled cables), with rs and the screen's consoles. */
     @Test
     void redstone() {

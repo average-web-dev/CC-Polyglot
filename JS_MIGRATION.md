@@ -1379,6 +1379,10 @@ CC: Tweaked code: an OS / program of its own, run as `craftos` or booted (20.8),
     ids) and `geometry` (CC's `vector` with cpml's operators: `geometry.vector` / `point` / `between`, the directions
     and `ORIGIN` as module constants, CC's `unm` / `tostring` beside JS's names, `p + v`, `b - a`, `2 * v`, `-v`).
     `term`'s palette colours are `color`s, `gps.locate` gives a `geometry` point. Tests `color.lua`, `geometry.lua`.
+  - [x] L6g: `snbt` (lua-cjson's form, as `json`: `decode`, `encode`, `byteArray` / `intArray` / `longArray` for the
+    arrays). The parser moved to Java (Q21; `core/snbt/SnbtParser`, native `internal/snbt`, the value as JSON text);
+    JS's `parse` wraps it, `stringify` stays JS (bigints, typed arrays). Nesting is limited to 512. Tests `snbt.lua`,
+    `snbt.ts` unchanged, `SnbtParserTest`.
 - [ ] **L7, after L6 (the coordinator's decision, 2026-12-14):** L1–L5 in Lua's form, after the review
   `p20-lua-form-review.md` of the coordinating session. First the error style of Q1 in `fs`, `storage`, `dns`,
   `child_process`; then the small items (callbacks out, `events` trimmed, `arg`, `dns`, `rednet`, `path`, `util`, the

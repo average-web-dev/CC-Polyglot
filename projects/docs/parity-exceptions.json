@@ -7,7 +7,6 @@
         "image": "L6: not written in Lua yet.",
         "audio": "L6: not written in Lua yet.",
         "audio/dfpwm": "L6: not written in Lua yet.",
-        "snbt": "L6: not written in Lua yet.",
         "json": "Lua only: JavaScript has its built-in JSON (JSON.parse, JSON.stringify); Lua's json follows lua-cjson.",
         "hex": "Lua only: JavaScript has Uint8Array's toHex and fromHex (ES2026), built into the language, which the type model places under no module; Lua's hex follows basexx.",
         "url": "Lua only beyond URL and URLSearchParams: escape and unescape are JavaScript's encodeURIComponent and decodeURIComponent, built into the language, which the type model places under no module."
@@ -247,6 +246,28 @@
                 "types#Point"
             ],
             "reason": "geometry.point(x, y, z) (or a table) makes a point with the same methods; p + v, p - v and b - a (a vector) as operators."
+        },
+        "snbt#parse": {
+            "lua": [
+                "snbt#decode"
+            ],
+            "reason": "Lua's form after lua-cjson, as json: snbt.decode, with the same Java parser."
+        },
+        "snbt#stringify": {
+            "lua": [
+                "snbt#encode",
+                "snbt#byteArray",
+                "snbt#intArray",
+                "snbt#longArray",
+                "types#SnbtArray"
+            ],
+            "reason": "snbt.encode after lua-cjson; Lua has no typed arrays, so byteArray, intArray and longArray mark a list as an array."
+        },
+        "snbt#SnbtSyntaxError": {
+            "lua": [
+                "snbt#decode"
+            ],
+            "reason": "Lua has no error classes: decode raises an error object of name SyntaxError with the code ERR_SNBT_SYNTAX and the position (a byte, from 1)."
         }
     }
 }

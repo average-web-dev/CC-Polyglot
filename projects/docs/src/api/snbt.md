@@ -49,3 +49,40 @@ where it failed, also named in its message.
 ## SnbtSyntaxError.position {#SnbtSyntaxError.position}
 
 Where in the text the parse failed, counted in characters from 0.
+
+## decode {#decode}
+
+SNBT text read as Minecraft 1.21.1 reads it, in Lua (Lua's form of `parse`, named after lua-cjson as `json` is):
+compounds are tables, lists and arrays tables with `json.array_mt`, every number a number, `true` / `false` the bytes
+1 / 0. Both languages use the same parser, so a text reads alike in each. Text Minecraft would reject raises a
+`SyntaxError` with the code `ERR_SNBT_SYNTAX` and the `position`, a byte from 1.
+
+## encode {#encode}
+
+A value written as SNBT that Minecraft reads back, in Lua (Lua's form of `stringify`): tables with the keys 1 to n
+(or `json.array_mt`, `json.empty_array`) as lists of one type, other tables as compounds with their keys sorted,
+strings quoted, booleans as bytes, the arrays of `byteArray`, `intArray` and `longArray` as arrays. A list's numbers
+are all written as ints, longs or doubles. `nil`, `json.null`, functions, cycles and lists of mixed types raise a
+`TypeError`, NaN and the infinities a `RangeError` (`ERR_SNBT_ENCODE`).
+
+## byteArray {#byteArray}
+
+A byte array for `encode` (`[B;…]`), in Lua, where JavaScript passes an `Int8Array` or `Uint8Array`: whole numbers
+from -128 to 255, 128 to 255 written as their signed byte.
+
+## intArray {#intArray}
+
+An int array for `encode` (`[I;…]`), in Lua, where JavaScript passes an `Int32Array`.
+
+## longArray {#longArray}
+
+A long array for `encode` (`[L;…]`), in Lua, where JavaScript passes a `BigInt64Array`; exact up to 2^53, as Lua's
+numbers are.
+
+## SnbtArray {#SnbtArray}
+
+What `byteArray`, `intArray` and `longArray` make, in Lua.
+
+- `kind` (string): `byte`, `int` or `long`.
+- `values` (table): the numbers.
+
