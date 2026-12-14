@@ -60,7 +60,8 @@ German keyboard keeps one of them for that.
 Programs that should run all the time, from the moment the computer boots, are *services*. `systemctl` starts and stops
 them, `systemctl enable` starts one at every boot, `systemctl status` shows how it is doing; its output goes to
 `/var/log/<name>.log`. The computer comes with a few, such as `gps-host` ([Setting up GPS](gps.md)) and
-`rednet-repeat`; your own are units in `/etc/services`. `man systemctl` has the details.
+`rednet-repeat`, and on a pocket computer `pocket-inventory` (an equipped shulker box opens with the key "Pocket
+Action 1"); your own are units in `/etc/services`. `man systemctl` has the details.
 
 ## Settings
 `config` shows and changes the settings of the computer's programs, kept as JSON files in `/etc`: `config list` shows

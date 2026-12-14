@@ -21,6 +21,21 @@ export const DEFAULT_PATH = ROM_PROGRAM_DIRS.join(':');
 /** The device kinds with their own program directory (`/rom/bin/<device>`), on PATH only on that device. */
 const DEVICE_DIRS: Record<string, string | undefined> = { turtle: '/rom/bin/turtle', command: '/rom/bin/command' };
 
+/** The kinds of computer: what the OS and the service units (`devices`) tell apart. */
+export const DEVICE_KINDS = ['standard', 'turtle', 'pocket', 'command'] as const;
+export type DeviceKind = typeof DEVICE_KINDS[number];
+
+/**
+ * This computer's kind. Native modules are only registered when the hardware is present, so a failed require means
+ * "not this kind".
+ */
+export function deviceKind(): DeviceKind {
+    try { require('turtle'); return 'turtle'; } catch {}
+    try { require('pocket'); return 'pocket'; } catch {}
+    try { require('commands'); return 'command'; } catch {}
+    return 'standard';
+}
+
 /** The PATH of a computer of kind `device` ('turtle', 'pocket', 'command', 'standard'). */
 export function pathFor(device: string): string {
     return [DEVICE_DIRS[device], ...ROM_PROGRAM_DIRS].filter((dir) => dir !== undefined).join(':');

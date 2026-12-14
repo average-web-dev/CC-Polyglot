@@ -71,6 +71,15 @@ const [chest] = peripheral.find('inventory');
 box.pullItems!(chest.id, 0, 64);
 ```
 
+## openInventory {#openInventory}
+
+```ts
+import peripheral from 'peripheral';
+
+const [box] = peripheral.find('pocket_equipment', (d) => d.types.includes('inventory'));   // an equipped shulker box
+box.openInventory!();   // the player holding the pocket computer sees the box's contents
+```
+
 ## tanks {#tanks}
 
 ```ts

@@ -15,7 +15,7 @@ import { spawn } from '/rom/lib/child_process';
 import { CSI } from '/rom/lib/tty';
 import * as devices from '/rom/lib/internal/devices';
 import peripheral from 'peripheral';
-import { DEFAULT_MANPATH, pathFor } from '/rom/lib/internal/path';
+import { DEFAULT_MANPATH, deviceKind, pathFor } from '/rom/lib/internal/path';
 import * as services from '/rom/lib/internal/services';
 import { hostname } from '/rom/lib/internal/hostname';
 import * as netd from '/rom/lib/internal/netd';
@@ -33,21 +33,12 @@ function klog(level: 'ok' | 'info' | 'fail', msg: string): void {
 }
 
 // ── Device detection ───────────────────────────────────────────────────────────
-// Native modules are only registered when the hardware is present, so a failed
-// require means "not this device type".
-
-function detectDevice(): 'turtle' | 'pocket' | 'command' | 'standard' {
-    try { require('turtle');   return 'turtle';   } catch {}
-    try { require('pocket');   return 'pocket';   } catch {}
-    try { require('commands'); return 'command';  } catch {}
-    return 'standard';
-}
 
 // ── Boot sequence ──────────────────────────────────────────────────────────────
 
 klog('info', 'CC: Polyglot  kernel  v1.21.0');
 
-const device = detectDevice();
+const device = deviceKind();
 klog('ok', `Computer ${system.getComputerID()} - ${device}`);
 
 const label = system.getComputerLabel();
