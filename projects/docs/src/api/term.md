@@ -47,5 +47,5 @@ The size of a terminal.
 
 A cursor position.
 
-- `x` (number): the column, counted from 0.
-- `y` (number): the row, counted from 0.
+- `x` (number): the column, counted from 0 (from 1 in Lua).
+- `y` (number): the row, counted from 0 (from 1 in Lua).

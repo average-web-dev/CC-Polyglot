@@ -136,6 +136,14 @@ function ReadStream:readSync()
     end
 end
 
+--- What can be read now, keys as the terminal reported them, without waiting ("" for nothing, nil at the end).
+function ReadStream:tryReadRawSync()
+    return self._pipe:tryRead()
+end
+
+--- Whether a key's sequence may arrive in pieces (a virtual TTY, a pipe).
+function ReadStream:mayArriveSplit() return self:_mayArriveSplit() end
+
 --- Like readSync, but on a TTY keys as the terminal reported them (kitty sequences included).
 function ReadStream:readRawSync()
     return self._pipe:read()

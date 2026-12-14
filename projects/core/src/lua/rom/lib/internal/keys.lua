@@ -82,6 +82,25 @@ function keys.toLegacy(data)
     return native.toLegacy(data)
 end
 
+--- The first input in `data` and how many characters it takes, or nil for no data (for readers that take one input
+--- at a time, like Term:readInput).
+function keys.decodeFirst(data, options)
+    local first = native.decodeFirst(data, options or {})
+    if first == nil then return nil end
+    return fromNative({ first.input })[1], #data - #first.rest
+end
+
+--- Whether `data` starts with a sequence whose rest may not have arrived yet: "sequence", "paste" or nil.
+function keys.incomplete(data)
+    return native.incomplete(data)
+end
+
+--- Mouse reports removed, pastes without their brackets (for readers that only want text).
+function keys.stripMouse(data)
+    if not string.find(data, "\27[", 1, true) then return data end
+    return native.stripMouse(data)
+end
+
 --- Whether `data` holds an SGR mouse report (the encoding that may be in pixels).
 function keys.hasSgrMouse(data)
     return string.find(data, "\27[<", 1, true) ~= nil

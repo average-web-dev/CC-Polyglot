@@ -100,4 +100,9 @@ class StdioLuaLibraryTest {
     void tty() {
         run("tty.lua");
     }
+
+    @Test
+    void term() {
+        run("term.lua");
+    }
 }

@@ -1220,6 +1220,10 @@ CC: Tweaked code: an OS / program of its own, run as `craftos` or booted (20.8),
     formats, blocking (`PipeHandle.read`; the coordinator's decision). One program per Lua process, so no job control
     of listeners (`removeListenersOf`, the `owner` option); `end` is `close` (a keyword). A twin of `stdio/tty.ts`
     (`src/test/lua/stdio/tty.lua`), `StdioLuaTest.lua_programs_read_standard_input`.
+  - [x] **L3c, `term`:** `term.lua`, `Term.new([tty])` over a `tty.TTY` or the process's streams; positions from 1
+    (`setCursorPos({ x = 1, y = 1 })` is the top left, mouse input from 1), colours the indices 0–15 as in JS, palette
+    colours as tables `{ r, g, b, a? }` until `color` comes to Lua (L6). On a pipe or a file `getPaletteColor` is nil
+    and the size a screen's (51 × 19). A twin of the Term part of `stdio/tty.ts` (`src/test/lua/stdio/term.lua`).
 - [ ] **L4, devices:** `peripheral`, `redstone`, `rs`, `turtle`, `pocket`, `commands`, `screen`.
   - Positions in a string get `@Index` with the module that has them in Lua (`snbt`'s error position, `readline`'s
     cursor, `util`): Lua counts characters from 1, as `string.find` / `string.sub` (Q25). `fs` handle positions stay
