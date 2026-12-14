@@ -23,7 +23,11 @@ equipped item has only what it holds); mods will be able to add them through the
 
 The item keeps what it holds when it is unequipped and when the turtle is broken. Any item that holds something can be
 equipped, also from a stack (the turtle takes one item, with what it holds); a data pack excludes items with the item
-tag `cc_polyglot:turtle_equipment_excluded` (buckets are excluded).
+tag `cc_polyglot:turtle_equipment_excluded` (turtles and pocket computers are excluded).
+
+A bucket is equipment too, a tank of 1000 millibuckets: it takes and gives whole buckets only (250 millibuckets are
+refused). Filling or emptying it swaps the item (a bucket becomes a water bucket), but the device stays the same:
+its type is `minecraft:bucket` whether it is empty or full, it keeps its id, and a wrapped device keeps working.
 
 ### Items: a shulker box
 27 slots, counted from 0 (from 1 in Lua), as in the turtle. Items move between the box and the turtle's slots (by default the

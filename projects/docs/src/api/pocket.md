@@ -19,6 +19,10 @@ yaw and pitch in degrees as the debug screen shows them (yaw 0 is south, 90 west
 up). That needs a compass or a wireless modem on the back (`ERR_NO_COMPASS` otherwise). A compass (or recovery compass)
 on the back is also a [`compass` device](./devices/compass.md), which tells where its needle points.
 
+Any item that holds items, fluids or energy (a shulker box, a tank, a battery) can be put on the back too, one taken
+from a stack; it keeps what it holds and is a [`pocket_equipment` device](./devices/pocket_equipment.md). Turtles
+and pocket computers cannot.
+
 ## equipBack {#equipBack}
 
 Puts the first other upgrade from the player's inventory on the back, and the old one into the inventory. Fails with

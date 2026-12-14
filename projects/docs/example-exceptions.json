@@ -85,6 +85,26 @@
         "getTextScale",
         "getTty"
       ],
+      "devices/pocket_equipment": [
+        "size",
+        "list",
+        "getItemDetail",
+        "getItemLimit",
+        "moveItems",
+        "pushItems",
+        "pullItems",
+        "tanks",
+        "getTanks",
+        "getCapacity",
+        "getFluidLimits",
+        "pushFluid",
+        "pullFluid",
+        "getEnergy",
+        "getEnergyCapacity",
+        "getEnergyLimits",
+        "pushEnergy",
+        "pullEnergy"
+      ],
       "devices/printer": [
         "write",
         "getCursorPos",

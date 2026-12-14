@@ -6,6 +6,7 @@ package dev.averagewebdev.ccpolyglot.api.pocket;
 
 import dev.averagewebdev.ccpolyglot.api.upgrades.UpgradeBase;
 import dev.averagewebdev.ccpolyglot.api.upgrades.UpgradeData;
+import dev.averagewebdev.ccpolyglot.api.upgrades.UpgradeHandle;
 import net.minecraft.core.component.DataComponentPatch;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
@@ -98,6 +99,17 @@ public interface IPocketAccess {
      * @see #getUpgrade()
      */
     void setUpgrade(@Nullable UpgradeData<IPocketUpgrade> upgrade);
+
+    /**
+     * Get a handle to the equipped upgrade, through which it can read and replace its item (an upgrade that keeps the
+     * item it was equipped with, such as a shulker box with its contents).
+     * <p>
+     * The handle is invalid once the upgrade is removed or replaced. This is not thread safe: use it from the server
+     * thread.
+     *
+     * @return The handle, or {@code null} if no upgrade is equipped.
+     */
+    @Nullable UpgradeHandle<IPocketUpgrade> getUpgradeHandle();
 
     /**
      * Get the upgrade-specific NBT.

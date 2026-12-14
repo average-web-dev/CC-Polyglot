@@ -55,6 +55,8 @@ public class PocketComputerItem extends Item {
      * @param brain  The pocket brain.
      */
     public void tick(ItemStack stack, PocketHolder holder, PocketBrain brain) {
+        brain.updateFromItem(stack);
+
         // Update pocket upgrade
         var upgrade = brain.getUpgrade();
         if (upgrade != null) upgrade.upgrade().update(brain, brain.computer().getPeripheral(ComputerSide.BACK));

@@ -7,11 +7,14 @@ package dev.averagewebdev.ccpolyglot.shared.pocket.core;
 import dev.averagewebdev.ccpolyglot.api.pocket.IPocketAccess;
 import dev.averagewebdev.ccpolyglot.api.pocket.IPocketUpgrade;
 import dev.averagewebdev.ccpolyglot.api.upgrades.UpgradeData;
+import dev.averagewebdev.ccpolyglot.api.upgrades.UpgradeHandle;
 import dev.averagewebdev.ccpolyglot.core.computer.ComputerSide;
+import dev.averagewebdev.ccpolyglot.impl.AbstractUpgradeHolder;
 import dev.averagewebdev.ccpolyglot.shared.computer.core.ServerComputer;
 import dev.averagewebdev.ccpolyglot.shared.network.client.PocketComputerDataMessage;
 import dev.averagewebdev.ccpolyglot.shared.network.server.ServerNetworking;
 import dev.averagewebdev.ccpolyglot.shared.pocket.items.PocketComputerItem;
+import dev.averagewebdev.ccpolyglot.shared.pocket.peripherals.PocketEquipment;
 import net.minecraft.core.component.DataComponentPatch;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.server.level.ServerLevel;
@@ -38,7 +41,7 @@ public final class PocketBrain implements IPocketAccess {
     private Vec3 position;
 
     private boolean dirty = false;
-    private @Nullable UpgradeData<IPocketUpgrade> upgrade;
+    private @Nullable UpgradeHolder upgrade;
     private int colour = -1;
     private int lightColour = -1;
 
@@ -46,7 +49,7 @@ public final class PocketBrain implements IPocketAccess {
         this.computer = new PocketServerComputer(this, holder, properties);
         this.holder = holder;
         this.position = holder.pos();
-        this.upgrade = upgrade;
+        this.upgrade = upgrade == null ? null : new UpgradeHolder(upgrade);
         this.colour = colour;
     }
 
@@ -94,8 +97,28 @@ public final class PocketBrain implements IPocketAccess {
         this.dirty = false;
 
         stack.set(DataComponents.DYED_COLOR, colour == -1 ? null : new DyedItemColor(colour, false));
-        PocketComputerItem.setUpgrade(stack, upgrade);
+        PocketComputerItem.setUpgrade(stack, getUpgrade());
         return true;
+    }
+
+    /**
+     * Take over a change made to the item of the equipped upgrade from outside, while the computer was not looking (an
+     * energy item equipped on the pocket computer, charged through the pocket computer's item by a charger).
+     *
+     * @param stack The pocket computer's item.
+     */
+    public void updateFromItem(ItemStack stack) {
+        var upgrade = this.upgrade;
+        if (dirty || upgrade == null || !(upgrade.getUpgrade() instanceof PocketEquipment)) return;
+
+        var stored = PocketComputerItem.getUpgradeWithData(stack);
+        if (stored == null || stored == upgrade.getUpgradeData() || stored.holder() != upgrade.getUpgradeHolder()) return;
+
+        var item = stored.getUpgradeItem();
+        if (ItemStack.isSameItemSameComponents(item, upgrade.getItem()) || !upgrade.getUpgrade().isUpgradeItem(item)) return;
+        upgrade.getHandle().setItem(item);
+        // The item is the same as the stack's again, so there is nothing to write back.
+        dirty = false;
     }
 
     @Override
@@ -150,26 +173,35 @@ public final class PocketBrain implements IPocketAccess {
     @Override
     public DataComponentPatch getUpgradeData() {
         var upgrade = this.upgrade;
-        return upgrade == null ? DataComponentPatch.EMPTY : upgrade.data();
+        return upgrade == null ? DataComponentPatch.EMPTY : upgrade.getData();
     }
 
     @Override
     public void setUpgradeData(DataComponentPatch data) {
         var upgrade = this.upgrade;
-        if (upgrade == null || upgrade.data().equals(data)) return;
-        this.upgrade = UpgradeData.of(upgrade.holder(), data);
+        if (upgrade == null || upgrade.getData().equals(data)) return;
+        upgrade.setData(data);
+        // An upgrade that keeps the item it was equipped with stores its data (a device id) beside it.
+        if (!(upgrade.getUpgrade() instanceof PocketEquipment)) upgrade.recomputeItem();
         dirty = true;
     }
 
     @Override
     public void invalidatePeripheral() {
-        var peripheral = upgrade == null ? null : upgrade.upgrade().createPeripheral(this);
+        var peripheral = upgrade == null ? null : upgrade.getUpgrade().createPeripheral(this);
         computer.setPeripheral(ComputerSide.BACK, peripheral);
     }
 
     @Override
     public @Nullable UpgradeData<IPocketUpgrade> getUpgrade() {
-        return upgrade;
+        var upgrade = this.upgrade;
+        return upgrade == null ? null : upgrade.getUpgradeData();
+    }
+
+    @Override
+    public @Nullable UpgradeHandle<IPocketUpgrade> getUpgradeHandle() {
+        var upgrade = this.upgrade;
+        return upgrade == null ? null : upgrade.getHandle();
     }
 
     /**
@@ -181,10 +213,31 @@ public final class PocketBrain implements IPocketAccess {
      */
     @Override
     public void setUpgrade(@Nullable UpgradeData<IPocketUpgrade> upgrade) {
-        if (Objects.equals(this.upgrade, upgrade)) return;
+        if (Objects.equals(getUpgrade(), upgrade)) return;
 
-        this.upgrade = upgrade;
+        this.upgrade = upgrade == null ? null : new UpgradeHolder(upgrade);
         dirty = true;
         invalidatePeripheral();
+    }
+
+    private final class UpgradeHolder extends AbstractUpgradeHolder<IPocketUpgrade> {
+        UpgradeHolder(UpgradeData<IPocketUpgrade> upgrade) {
+            super(upgrade);
+        }
+
+        @Override
+        protected void requireValid() {
+            if (upgrade != this) throw new IllegalStateException("Upgrade is no longer present");
+        }
+
+        @Override
+        protected void setChanged() {
+            dirty = true;
+        }
+
+        @Override
+        protected void remove() {
+            setUpgrade(null);
+        }
     }
 }

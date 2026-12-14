@@ -75,6 +75,7 @@ import dev.averagewebdev.ccpolyglot.shared.platform.RegistryEntry;
 import dev.averagewebdev.ccpolyglot.shared.pocket.apis.PocketAPI;
 import dev.averagewebdev.ccpolyglot.shared.pocket.items.PocketComputerItem;
 import dev.averagewebdev.ccpolyglot.shared.pocket.peripherals.PocketCompass;
+import dev.averagewebdev.ccpolyglot.shared.pocket.peripherals.PocketEquipment;
 import dev.averagewebdev.ccpolyglot.shared.pocket.peripherals.PocketModem;
 import dev.averagewebdev.ccpolyglot.shared.pocket.peripherals.PocketSpeaker;
 import dev.averagewebdev.ccpolyglot.shared.pocket.recipes.PocketComputerUpgradeRecipe;
@@ -504,6 +505,8 @@ public final class ModRegistry {
         public static final RegistryEntry<UpgradeType<PocketModem>> WIRELESS_MODEM = REGISTRY.register("wireless_modem", () -> UpgradeType.create(PocketModem.CODEC));
         public static final RegistryEntry<UpgradeType<PocketCompass>> COMPASS =
             REGISTRY.register("compass", () -> UpgradeType.simpleWithCustomItem(PocketCompass::new));
+        public static final RegistryEntry<UpgradeType<PocketEquipment>> EQUIPMENT =
+            REGISTRY.register("equipment", () -> UpgradeType.simpleWithCustomIngredient(PocketEquipment::new));
     }
 
     public static class Menus {
