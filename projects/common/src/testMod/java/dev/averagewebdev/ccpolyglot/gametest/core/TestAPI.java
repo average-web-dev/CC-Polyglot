@@ -47,13 +47,14 @@ public class TestAPI extends ComputerState implements IComputerAPI {
         LOG.info("Computer '{}' has turned on.", label);
         markers.clear();
         error = null;
+        shutDown.remove(label);
         lookup.put(label, this);
     }
 
     @Override
     public void shutdown() {
         LOG.info("Computer '{}' has shut down.", label);
-        if (lookup.get(label) == this) lookup.remove(label);
+        if (lookup.remove(label, this)) shutDown.put(label, this);
     }
 
     @Override
