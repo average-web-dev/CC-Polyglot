@@ -5,7 +5,7 @@
 // unequip — take the upgrade off a turtle or a pocket computer; it goes back into the inventory.
 //
 //   unequip [left|right]     turtle: the side that has an upgrade (when both do, you are asked); needs a free slot
-//   unequip [back]           pocket computer
+//   unequip [top|bottom]     pocket computer: the given slot, else the top one if it has an upgrade, else the bottom
 
 import { askSide, currentDevice, equipped, isSide, sidesWhere } from '/rom/lib/internal/equip';
 import { defineCommand } from 'util';
@@ -15,9 +15,10 @@ import { emptySlot } from '/rom/lib/internal/turtle_work';
 export const command = defineCommand({
     name: 'unequip',
     description: 'Take the upgrade off a turtle (the side that has one; when both do, you are asked; needs a free slot) '
-        + 'or a pocket computer; it goes back into the inventory.',
-    positionals: [{ name: 'side', choices: ['left', 'right', 'back'] }],
-    examples: ['unequip', 'unequip left'],
+        + 'or a pocket computer (the given slot, else the top one if it has an upgrade, else the bottom); it goes back '
+        + 'into the inventory.',
+    positionals: [{ name: 'side', choices: ['left', 'right', 'top', 'bottom'] }],
+    examples: ['unequip', 'unequip left', 'unequip bottom'],
 });
 
 export function main(argv: string[]): void {
@@ -27,20 +28,27 @@ export function main(argv: string[]): void {
     if (device === undefined) return fail('unequip', 'requires a turtle or a pocket computer');
 
     if (device.kind === 'pocket') {
-        if (side !== undefined && side !== 'back') return fail('unequip', `${side}: A pocket computer only has a back`);
-        let unequipped: boolean;
+        if (side !== undefined && side !== 'top' && side !== 'bottom') {
+            return fail('unequip', `${side}: A pocket computer has a top and a bottom slot`);
+        }
+        let unequipped: 'top' | 'bottom' | undefined;
         try {
-            unequipped = device.pocket.unequipBack();
+            for (let at of side === undefined ? (['top', 'bottom'] as const) : [side as 'top' | 'bottom']) {
+                if (device.pocket.unequip(at)) {
+                    unequipped = at;
+                    break;
+                }
+            }
         } catch (e) {
             return actionFailed('unequip', e);
         }
-        if (!unequipped) return fail('unequip', 'Nothing to unequip');
-        console.log('Unequipped the back');
+        if (unequipped === undefined) return fail('unequip', 'Nothing to unequip');
+        console.log(`Unequipped the ${unequipped}`);
         return;
     }
 
     let turtle = device.turtle;
-    if (side === 'back') return fail('unequip', 'back: A turtle has a left and a right side');
+    if (side === 'top' || side === 'bottom') return fail('unequip', `${side}: A turtle has a left and a right side`);
     if (side === undefined) {
         let used = sidesWhere(turtle, true);
         if (used.length === 0) return fail('unequip', 'Nothing to unequip');

@@ -12,6 +12,7 @@ import dev.averagewebdev.ccpolyglot.impl.PocketUpgrades;
 import dev.averagewebdev.ccpolyglot.impl.TurtleUpgrades;
 import dev.averagewebdev.ccpolyglot.shared.ModRegistry;
 import dev.averagewebdev.ccpolyglot.shared.pocket.items.PocketComputerItem;
+import dev.averagewebdev.ccpolyglot.shared.pocket.core.PocketSide;
 import dev.averagewebdev.ccpolyglot.shared.turtle.items.TurtleItem;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.core.NonNullList;
@@ -169,8 +170,14 @@ public class UpgradeRecipeGenerator<T> {
         } else if (stack.getItem() instanceof PocketComputerItem) {
             List<T> recipes = new ArrayList<>(0);
 
+            // TODO(#97): temporary second pocket slot: the bottom upgrade was crafted on last.
+            var bottom = PocketSide.BOTTOM.get(stack);
             var back = PocketComputerItem.getUpgradeWithData(stack);
-            if (back != null) {
+            if (bottom != null) {
+                var without = stack.copyWithCount(1);
+                PocketSide.BOTTOM.set(without, null);
+                recipes.add(pocket(Ingredient.of(bottom.getUpgradeItem()), Ingredient.of(without), stack));
+            } else if (back != null) {
                 recipes.add(pocket(Ingredient.of(back.getUpgradeItem()), Ingredient.of(pocketWith(stack, null)), stack));
             }
 

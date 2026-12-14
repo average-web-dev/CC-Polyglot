@@ -26,25 +26,28 @@ public record PocketItemEnergy(ItemStack pocket) implements IEnergyStorage {
      * @return The capability, or {@code null} if it carries no energy item.
      */
     public static @Nullable IEnergyStorage of(ItemStack pocket) {
-        if (pocket.getCount() != 1) return null;
-        var item = PocketEquipment.equippedItem(pocket);
-        return item == null || item.getCapability(Capabilities.EnergyStorage.ITEM) == null ? null : new PocketItemEnergy(pocket);
+        return pocket.getCount() == 1 && equipped(pocket) != null ? new PocketItemEnergy(pocket) : null;
+    }
+
+    // The first energy item, top before bottom. TODO(#97): temporary second pocket slot.
+    private static PocketEquipment.@Nullable Equipped equipped(ItemStack pocket) {
+        return PocketEquipment.equipped(pocket, item -> item.getCapability(Capabilities.EnergyStorage.ITEM) != null);
     }
 
     private int change(boolean simulate, ToIntFunction<IEnergyStorage> action) {
-        var item = PocketEquipment.equippedItem(pocket);
-        if (item == null) return 0;
-        var storage = item.getCapability(Capabilities.EnergyStorage.ITEM);
+        var equipped = equipped(pocket);
+        if (equipped == null) return 0;
+        var storage = equipped.item().getCapability(Capabilities.EnergyStorage.ITEM);
         if (storage == null) return 0;
 
         var moved = action.applyAsInt(storage);
-        if (!simulate && moved > 0) PocketEquipment.setEquippedItem(pocket, item);
+        if (!simulate && moved > 0) PocketEquipment.setEquippedItem(pocket, equipped.side(), equipped.item());
         return moved;
     }
 
     private @Nullable IEnergyStorage inner() {
-        var item = PocketEquipment.equippedItem(pocket);
-        return item == null ? null : item.getCapability(Capabilities.EnergyStorage.ITEM);
+        var equipped = equipped(pocket);
+        return equipped == null ? null : equipped.item().getCapability(Capabilities.EnergyStorage.ITEM);
     }
 
     @Override

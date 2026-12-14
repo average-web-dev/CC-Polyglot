@@ -77,7 +77,7 @@ class Pocket_Computer_Test {
             assertEquals(upgrade.holder(), actual.holder(), "Upgrade should be set")
             // The modem stores its device id in the upgrade's data, which needs a valid holder.
             context.assertFalse(actual.data().isEmpty, "The modem stored its device id")
-            assertNotNull(computer.getPeripheral(ComputerSide.BACK), "The upgrade's peripheral is on the back")
+            assertNotNull(computer.getPeripheral(ComputerSide.TOP), "The upgrade's peripheral is on the top")
             context.assertTrue(computer.isOn, "Pocket computer should be on")
         }
     }

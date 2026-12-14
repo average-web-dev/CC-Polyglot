@@ -35,8 +35,17 @@ public record PocketItemEnergy(ContainerItemContext context) implements EnergySt
     }
 
     private static @Nullable EnergyStorage inner(ItemStack pocket) {
-        var item = PocketEquipment.equippedItem(pocket);
-        return item == null ? null : EnergyStorage.ITEM.find(item, ContainerItemContext.withConstant(item));
+        var equipped = equipped(pocket);
+        return equipped == null ? null : find(equipped.item());
+    }
+
+    // The first energy item, top before bottom. TODO(#97): temporary second pocket slot.
+    private static PocketEquipment.@Nullable Equipped equipped(ItemStack pocket) {
+        return PocketEquipment.equipped(pocket, item -> find(item) != null);
+    }
+
+    private static @Nullable EnergyStorage find(ItemStack item) {
+        return EnergyStorage.ITEM.find(item, ContainerItemContext.withConstant(item));
     }
 
     private @Nullable EnergyStorage inner() {
@@ -46,10 +55,11 @@ public record PocketItemEnergy(ContainerItemContext context) implements EnergySt
     private long change(TransactionContext transaction, ToLongBiFunction<EnergyStorage, TransactionContext> action) {
         if (context.getAmount() != 1) return 0;
         var pocket = context.getItemVariant().toStack();
-        var item = PocketEquipment.equippedItem(pocket);
-        if (item == null) return 0;
+        var equipped = equipped(pocket);
+        if (equipped == null) return 0;
 
-        var slot = new Slot(item);
+        var slot = new Slot(equipped.item());
+        var item = equipped.item();
         var storage = EnergyStorage.ITEM.find(item, ContainerItemContext.ofSingleSlot(slot));
         if (storage == null) return 0;
 
@@ -57,7 +67,7 @@ public record PocketItemEnergy(ContainerItemContext context) implements EnergySt
             var moved = action.applyAsLong(storage, nested);
             if (moved <= 0) return 0;
 
-            PocketEquipment.setEquippedItem(pocket, slot.getStack());
+            PocketEquipment.setEquippedItem(pocket, equipped.side(), slot.getStack());
             if (context.exchange(ItemVariant.of(pocket), 1, nested) != 1) return 0;
             nested.commit();
             return moved;

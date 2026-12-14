@@ -12,12 +12,14 @@ import dev.averagewebdev.ccpolyglot.api.upgrades.UpgradeData;
 import dev.averagewebdev.ccpolyglot.api.upgrades.UpgradeType;
 import dev.averagewebdev.ccpolyglot.shared.ModRegistry;
 import dev.averagewebdev.ccpolyglot.shared.pocket.equipment.PocketEquipmentCarrier;
-import dev.averagewebdev.ccpolyglot.shared.pocket.items.PocketComputerItem;
+import dev.averagewebdev.ccpolyglot.shared.pocket.core.PocketSide;
 import dev.averagewebdev.ccpolyglot.shared.turtle.upgrades.TurtleEquipment;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.crafting.Ingredient;
 import org.jspecify.annotations.Nullable;
+
+import java.util.function.Predicate;
 
 /**
  * Any item that holds items, fluids or energy, equipped on the back of a pocket computer: a shulker box, a tank,
@@ -77,15 +79,32 @@ public final class PocketEquipment implements IPocketUpgrade {
     }
 
     /**
-     * The item equipped on a pocket computer's item through this upgrade, for the pocket computer's own capabilities
-     * (it is an energy item while it carries one).
+     * An item equipped on a pocket computer's item through this upgrade, and its slot.
      *
-     * @param pocket The pocket computer's item.
-     * @return A copy of the equipped item, or {@code null} if it carries none.
+     * @param side The slot.
+     * @param item A copy of the item.
      */
-    public static @Nullable ItemStack equippedItem(ItemStack pocket) {
-        var upgrade = PocketComputerItem.getUpgradeWithData(pocket);
-        return upgrade == null || !(upgrade.upgrade() instanceof PocketEquipment) ? null : upgrade.getUpgradeItem();
+    public record Equipped(PocketSide side, ItemStack item) {
+    }
+
+    /**
+     * The first item equipped on a pocket computer's item through this upgrade that matches, top before bottom, for
+     * the pocket computer's own capabilities (it is an energy item while it carries one).
+     * <p>
+     * TODO(#97): temporary second pocket slot.
+     *
+     * @param pocket  The pocket computer's item.
+     * @param matches Which item to take.
+     * @return The equipped item, or {@code null} if it carries none that matches.
+     */
+    public static @Nullable Equipped equipped(ItemStack pocket, Predicate<ItemStack> matches) {
+        for (var side : PocketSide.values()) {
+            var upgrade = side.get(pocket);
+            if (upgrade == null || !(upgrade.upgrade() instanceof PocketEquipment)) continue;
+            var item = upgrade.getUpgradeItem();
+            if (matches.test(item)) return new Equipped(side, item);
+        }
+        return null;
     }
 
     /**
@@ -93,12 +112,13 @@ public final class PocketEquipment implements IPocketUpgrade {
      * ({@link dev.averagewebdev.ccpolyglot.shared.pocket.core.PocketBrain#updateFromItem(ItemStack)}).
      *
      * @param pocket The pocket computer's item, changed in place.
+     * @param side   The slot of the equipped item.
      * @param item   The new equipped item.
      */
-    public static void setEquippedItem(ItemStack pocket, ItemStack item) {
-        var upgrade = PocketComputerItem.getUpgradeWithData(pocket);
+    public static void setEquippedItem(ItemStack pocket, PocketSide side, ItemStack item) {
+        var upgrade = side.get(pocket);
         if (upgrade == null) return;
-        PocketComputerItem.setUpgrade(pocket, UpgradeData.of(upgrade.holder(), item, upgrade.data()));
+        side.set(pocket, UpgradeData.of(upgrade.holder(), item, upgrade.data()));
     }
 
     @Override

@@ -9,6 +9,7 @@ import dev.averagewebdev.ccpolyglot.api.turtle.TurtleSide;
 import dev.averagewebdev.ccpolyglot.shared.ModRegistry;
 import dev.averagewebdev.ccpolyglot.shared.integration.RecipeModHelpers;
 import dev.averagewebdev.ccpolyglot.shared.pocket.items.PocketComputerItem;
+import dev.averagewebdev.ccpolyglot.shared.pocket.core.PocketSide;
 import dev.averagewebdev.ccpolyglot.shared.turtle.items.TurtleItem;
 import mezz.jei.api.IModPlugin;
 import mezz.jei.api.JeiPlugin;
@@ -93,6 +94,9 @@ public class JEICCPolyglot implements IModPlugin {
         // Add the upgrade to the identifier
         var upgrade = PocketComputerItem.getUpgradeWithData(stack);
         if (upgrade != null) name.append(upgrade.holder().key().location());
+        // TODO(#97): temporary second pocket slot.
+        var bottom = PocketSide.BOTTOM.get(stack);
+        if (bottom != null) name.append('|').append(bottom.holder().key().location());
 
         return name.toString();
     };

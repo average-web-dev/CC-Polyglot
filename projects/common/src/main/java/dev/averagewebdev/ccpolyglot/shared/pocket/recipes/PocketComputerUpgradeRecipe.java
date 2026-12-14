@@ -8,6 +8,7 @@ import dev.averagewebdev.ccpolyglot.api.pocket.IPocketUpgrade;
 import dev.averagewebdev.ccpolyglot.api.upgrades.UpgradeData;
 import dev.averagewebdev.ccpolyglot.impl.PocketUpgrades;
 import dev.averagewebdev.ccpolyglot.shared.ModRegistry;
+import dev.averagewebdev.ccpolyglot.shared.pocket.core.PocketSide;
 import dev.averagewebdev.ccpolyglot.shared.pocket.items.PocketComputerItem;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.world.item.ItemStack;
@@ -58,7 +59,9 @@ public final class PocketComputerUpgradeRecipe extends CustomRecipe {
 
         if (computer.isEmpty()) return ItemStack.EMPTY;
 
-        if (PocketComputerItem.getUpgradeWithData(computer) != null) return ItemStack.EMPTY;
+        // TODO(#97): temporary second pocket slot: the top slot first, then the bottom one.
+        var side = PocketSide.TOP.get(computer) == null ? PocketSide.TOP : PocketSide.BOTTOM.get(computer) == null ? PocketSide.BOTTOM : null;
+        if (side == null) return ItemStack.EMPTY;
 
         // Check for upgrades around the item
         UpgradeData<IPocketUpgrade> upgrade = null;
@@ -80,7 +83,7 @@ public final class PocketComputerUpgradeRecipe extends CustomRecipe {
 
         // Construct the new stack
         var result = computer.copyWithCount(1);
-        result.set(ModRegistry.DataComponents.POCKET_UPGRADE.get(), upgrade);
+        side.set(result, upgrade);
         return result;
     }
 

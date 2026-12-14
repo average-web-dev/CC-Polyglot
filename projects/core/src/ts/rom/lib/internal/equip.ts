@@ -19,10 +19,16 @@ export function currentDevice(): Device | undefined {
     return undefined;
 }
 
-export type Side = 'left' | 'right' | 'back';
+// TODO(#97): temporary second pocket slot: a pocket computer has a top and a bottom slot.
+export type Side = 'left' | 'right' | 'top' | 'bottom';
 
 export function isSide(text: string): text is Side {
-    return text === 'left' || text === 'right' || text === 'back';
+    return text === 'left' || text === 'right' || text === 'top' || text === 'bottom';
+}
+
+/** Whether a side is a pocket computer's slot. */
+export function isPocketSide(side: Side): side is 'top' | 'bottom' {
+    return side === 'top' || side === 'bottom';
 }
 
 /** The sides of a turtle with (`used`) or without an upgrade (a plain loop: the calls block). */

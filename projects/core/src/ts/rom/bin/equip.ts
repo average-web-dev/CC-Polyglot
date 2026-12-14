@@ -5,35 +5,35 @@
 // equip — put an item on a turtle or a pocket computer as its upgrade:
 //
 //   equip [slot] [left|right]     turtle: the item in <slot> (default: the selected one); the free side, or you are asked
-//   equip [back]                  pocket computer: the first other upgrade in your inventory
+//   equip [top|bottom]            pocket computer: the first other upgrade in your inventory (default: top)
 //
 // The upgrade that was there goes back into the inventory.
 
-import { askSide, currentDevice, equipped, isSide, sidesWhere } from '/rom/lib/internal/equip';
+import { askSide, currentDevice, equipped, isPocketSide, isSide, sidesWhere, type Side } from '/rom/lib/internal/equip';
 import { defineCommand } from 'util';
 import { actionFailed, fail } from '/rom/lib/internal/program';
 import { SLOTS } from '/rom/lib/internal/turtle_work';
 
-const sides = (partial: string) => ['left', 'right', 'back'].filter((side) => side.startsWith(partial));
+const sides = (partial: string) => ['left', 'right', 'top', 'bottom'].filter((side) => side.startsWith(partial));
 
 export const command = defineCommand({
     name: 'equip',
     description: 'Put an item on a turtle (the item in the slot, default the selected one; on the free side, or you '
-        + 'are asked) or a pocket computer (the first other upgrade in your inventory) as its upgrade. The upgrade that '
-        + 'was there goes back into the inventory.',
+        + 'are asked) or a pocket computer (the first other upgrade in your inventory, in its top slot or the bottom one) '
+        + 'as its upgrade. The upgrade that was there goes back into the inventory.',
     // Slot and side may come in either order.
     positionals: [
         { name: 'slot', description: 'Turtle: the slot, 0-15', complete: (partial: string) => sides(partial) },
-        { name: 'side', placeholder: 'left | right | back', complete: (partial: string) => sides(partial) },
+        { name: 'side', placeholder: 'left | right | top | bottom', complete: (partial: string) => sides(partial) },
     ],
-    examples: ['equip', 'equip 3 left', 'equip right'],
+    examples: ['equip', 'equip 3 left', 'equip right', 'equip bottom'],
 });
 
 export function main(argv: string[]): void {
     let { slot: first, side: second } = command.parse(argv).positionals;
     let args = [first, second].filter((arg): arg is string => arg !== undefined);
     let slot: number | undefined;
-    let side: string | undefined;
+    let side: Side | undefined;
     for (let arg of args) {
         if (/^\d+$/.test(arg) && slot === undefined) slot = Number(arg);
         else if (isSide(arg) && side === undefined) side = arg;
@@ -45,18 +45,21 @@ export function main(argv: string[]): void {
 
     if (device.kind === 'pocket') {
         if (slot !== undefined) return fail('equip', 'a pocket computer takes no slot');
-        if (side !== undefined && side !== 'back') return fail('equip', `${side}: A pocket computer only has a back`);
+        if (side !== undefined && !isPocketSide(side)) {
+            return fail('equip', `${side}: A pocket computer has a top and a bottom slot`);
+        }
+        let at = side ?? 'top';
         try {
-            device.pocket.equipBack();
+            device.pocket.equip(at);
         } catch (e) {
             return actionFailed('equip', e);
         }
-        console.log('Equipped the back');
+        console.log(`Equipped the ${at}`);
         return;
     }
 
     let turtle = device.turtle;
-    if (side === 'back') return fail('equip', 'back: A turtle has a left and a right side');
+    if (side !== undefined && isPocketSide(side)) return fail('equip', `${side}: A turtle has a left and a right side`);
     let selected = turtle.getSelectedSlot();
     let target = slot ?? selected;
     if (target >= SLOTS) return fail('equip', `${target}: No such slot`);

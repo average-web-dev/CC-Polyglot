@@ -7,9 +7,9 @@
 
 import native from 'internal/pocket/promises';
 
-export const equipBack = native.equipBack;
+export const equip = native.equip;
 export const getFacing = native.getFacing;
-export const unequipBack = native.unequipBack;
+export const unequip = native.unequip;
 
 // The exports implement the module's public type (types/pocket.d.ts).
 type Exports<T extends PocketModulePromises> = T;

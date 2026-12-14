@@ -69,7 +69,7 @@ A bucket is equipment too, a tank of 1000 millibuckets: it takes and gives whole
 refused). Filling or emptying it swaps the item (a bucket becomes a water bucket), but the device stays the same:
 its type is `minecraft:bucket` whether it is empty or full, it keeps its id, and a wrapped device keeps working.
 
-The same items go on the back of a pocket computer (`pocket.equipBack()`), one taken from a stack; there they are a
+The same items go into a slot of a pocket computer (`pocket.equip(side?)`), one taken from a stack; there they are a
 `pocket_equipment` (item tag `cc_polyglot:pocket_equipment_excluded`: turtles, pocket computers). With an energy
 item there, the pocket computer is an energy item itself, which a charger charges.
 

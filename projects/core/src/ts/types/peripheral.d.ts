@@ -31,13 +31,14 @@ type TurtleEquipmentDevice = IPeripheral & Partial<
 >;
 
 /**
- * An item equipped on the back of a pocket computer (a shulker box, a tank, a battery). Its methods depend on what the
+ * An item equipped on a pocket computer (a shulker box, a tank, a battery). Its methods depend on what the
  * item holds, as its `types` say: `inventory`, `fluid_storage`, `energy_storage`.
  */
 type PocketEquipmentDevice = IPeripheral & Partial<AbstractInventoryMethods & AbstractFluidMethods & AbstractEnergyMethods>;
 
 /** The device types the mod knows, for typed wrap() / find(). */
 interface PeripheralTypeMap {
+    charger: PocketChargerPeripheral;
     command: CommandBlockPeripheral;
     compass: CompassPeripheral;
     computer: ComputerPeripheral;

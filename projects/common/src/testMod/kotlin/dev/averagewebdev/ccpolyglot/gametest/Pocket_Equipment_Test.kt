@@ -5,18 +5,24 @@
 package dev.averagewebdev.ccpolyglot.gametest
 
 import com.mojang.authlib.GameProfile
+import dev.averagewebdev.ccpolyglot.api.scripting.ScriptException
 import dev.averagewebdev.ccpolyglot.core.computer.ComputerSide
 import dev.averagewebdev.ccpolyglot.gametest.api.Structures
+import dev.averagewebdev.ccpolyglot.gametest.api.overrideConfig
 import dev.averagewebdev.ccpolyglot.gametest.api.sequence
 import dev.averagewebdev.ccpolyglot.impl.PocketUpgrades
 import dev.averagewebdev.ccpolyglot.shared.ModRegistry
+import dev.averagewebdev.ccpolyglot.shared.config.Config
 import dev.averagewebdev.ccpolyglot.shared.equipment.EquipmentPeripheral
 import dev.averagewebdev.ccpolyglot.shared.platform.PlatformHelper
 import dev.averagewebdev.ccpolyglot.shared.pocket.apis.PocketAPI
+import dev.averagewebdev.ccpolyglot.shared.pocket.core.PlayerAccessLevel
 import dev.averagewebdev.ccpolyglot.shared.pocket.core.PocketBrain
 import dev.averagewebdev.ccpolyglot.shared.pocket.core.PocketHolder
+import dev.averagewebdev.ccpolyglot.shared.pocket.core.PocketSide
 import dev.averagewebdev.ccpolyglot.shared.pocket.equipment.PocketEquipmentCarrier
 import dev.averagewebdev.ccpolyglot.shared.pocket.items.PocketComputerItem
+import dev.averagewebdev.ccpolyglot.shared.pocket.peripherals.PocketChargerPeripheral
 import dev.averagewebdev.ccpolyglot.shared.pocket.recipes.PocketComputerUpgradeRecipe
 import net.minecraft.core.component.DataComponents
 import net.minecraft.core.registries.BuiltInRegistries
@@ -24,6 +30,7 @@ import net.minecraft.gametest.framework.GameTest
 import net.minecraft.gametest.framework.GameTestHelper
 import net.minecraft.resources.ResourceLocation
 import net.minecraft.server.level.ServerPlayer
+import net.minecraft.world.entity.player.Inventory
 import net.minecraft.world.item.ItemStack
 import net.minecraft.world.item.Items
 import net.minecraft.world.item.component.ItemContainerContents
@@ -31,19 +38,22 @@ import net.minecraft.world.item.crafting.CraftingBookCategory
 import net.minecraft.world.item.crafting.CraftingInput
 import net.minecraft.world.level.material.Fluids
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertNotEquals
 import org.junit.jupiter.api.Assertions.assertNotNull
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertSame
+import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Assertions.assertTrue
+import java.util.Optional
 import java.util.UUID
 
 /**
- * Items that hold items, fluids or energy on the back of a pocket computer (#104 P2).
+ * Items that hold items, fluids or energy on a pocket computer, its two slots and the charger (#104).
  */
 class Pocket_Equipment_Test {
     /**
      * A pocket computer equips a shulker box, keeping its contents through the device, unequipping and its own item;
-     * one energy cell of a stack; never a bucket, a turtle or another pocket computer.
+     * one energy cell of a stack; a bucket; never a turtle or another pocket computer.
      */
     @GameTest(template = Structures.DEFAULT)
     fun Equip_and_unequip(helper: GameTestHelper) = helper.sequence {
@@ -55,7 +65,7 @@ class Pocket_Equipment_Test {
             player.inventory.setItem(2, ItemStack(item("energy_cell"), 3))
             val pocket = Pocket(player)
 
-            assertTrue(PocketAPI(pocket.brain).equipBack().value() == true, "Equip the box")
+            assertTrue(PocketAPI(pocket.brain).equip(Optional.empty()).value() == true, "Equip the box")
             val device = pocket.device()
             assertEquals("minecraft:shulker_box", device.type, "The placed block's type")
             assertTrue(device.additionalTypes.containsAll(listOf(PocketEquipmentCarrier.TYPE, EquipmentPeripheral.INVENTORY)))
@@ -66,7 +76,7 @@ class Pocket_Equipment_Test {
             val stored = PocketComputerItem.getUpgradeWithData(pocket.stack)!!.getUpgradeItem()
             assertEquals(5, stored.get(DataComponents.CONTAINER)?.nonEmptyItems()?.sumOf { it.count }, "The pocket computer's item keeps the box's diamonds")
 
-            assertTrue(PocketAPI(pocket.brain).equipBack().value() == true, "Swap the box for an energy cell")
+            assertTrue(PocketAPI(pocket.brain).equip(Optional.empty()).value() == true, "Swap the box for an energy cell")
             assertEquals(2, player.inventory.getItem(2).count, "One cell of the stack is equipped")
             val cell = pocket.device()
             assertEquals("cctest:energy_cell", cell.type)
@@ -102,27 +112,27 @@ class Pocket_Equipment_Test {
             val player = PlatformHelper.get().createFakePlayer(helper.level, GAME_PROFILE)
             player.inventory.setItem(1, ItemStack(Items.BUCKET))
             val pocket = Pocket(player)
-            PocketAPI(pocket.brain).equipBack()
+            PocketAPI(pocket.brain).equip(Optional.empty())
 
             val computer = pocket.brain.computer()
             val device = pocket.device()
             assertEquals(EquipmentPeripheral.BUCKET, device.type)
             val types = device.additionalTypes
-            val id = computer.deviceId(ComputerSide.BACK, device)
+            val id = computer.deviceId(ComputerSide.TOP, device)
 
             val fluids = device.fluids()!!
             assertEquals(0L, fluids.insert(Fluids.WATER, 250, false), "A part of a bucket is refused")
             assertEquals(1000L, fluids.insert(Fluids.WATER, 1000, false), "Fill the bucket")
             assertEquals(Items.WATER_BUCKET, pocket.brain.upgradeHandle!!.item.item, "The item is a water bucket now")
             pocket.tick()
-            assertSame(device, computer.getPeripheral(ComputerSide.BACK), "The device was not replaced")
-            assertEquals(id, computer.deviceId(ComputerSide.BACK, device), "The same id")
+            assertSame(device, computer.getPeripheral(ComputerSide.TOP), "The device was not replaced")
+            assertEquals(id, computer.deviceId(ComputerSide.TOP, device), "The same id")
 
             pocket.brain.invalidatePeripheral()
             val again = pocket.device()
             assertEquals(EquipmentPeripheral.BUCKET, again.type, "A water bucket has the type of every bucket")
             assertEquals(types, again.additionalTypes)
-            assertEquals(id, computer.deviceId(ComputerSide.BACK, again), "The id is kept")
+            assertEquals(id, computer.deviceId(ComputerSide.TOP, again), "The id is kept")
             assertEquals(1000L, again.fluids()!!.extract(null, 1000, false).amount(), "Empty it")
             assertEquals(Items.BUCKET, pocket.brain.upgradeHandle!!.item.item)
         }
@@ -160,7 +170,7 @@ class Pocket_Equipment_Test {
             val slot = PocketSlot(player)
             assertNull(PlatformHelper.get().getEnergyStorage(slot), "Without a battery the pocket computer holds no energy")
 
-            PocketAPI(pocket.brain).equipBack()
+            PocketAPI(pocket.brain).equip(Optional.empty())
             pocket.tick()
             val device = pocket.device()
             val pocketEnergy = checkNotNull(PlatformHelper.get().getEnergyStorage(slot)) { "The pocket computer holds energy" }
@@ -168,16 +178,107 @@ class Pocket_Equipment_Test {
             assertEquals(2_500L, pocketEnergy.energyStored)
             pocket.tick()
             assertEquals(2_500L, device.energy()!!.energyStored, "The running computer sees the charge")
-            assertSame(device, pocket.brain.computer().getPeripheral(ComputerSide.BACK), "The device was not replaced")
+            assertSame(device, pocket.brain.computer().getPeripheral(ComputerSide.TOP), "The device was not replaced")
 
             assertEquals(1_000, pocketEnergy.extractEnergy(1_000, false), "A charger empties it")
             pocket.tick()
             assertEquals(1_500L, device.energy()!!.energyStored)
 
-            PocketAPI(pocket.brain).unequipBack()
+            PocketAPI(pocket.brain).unequip(Optional.empty())
             val unequipped = (0 until player.inventory.containerSize).map { player.inventory.getItem(it) }
                 .firstOrNull { it.`is`(item("battery")) && playerEnergy(it) == 1_500 }
             assertNotNull(unequipped, "The unequipped battery keeps its charge")
+        }
+    }
+
+    /**
+     * A pocket computer has a top and a bottom slot, each with its device on that side and an id of its own. Crafting
+     * fills the bottom slot once the top one is taken; its energy item makes the pocket computer an energy item.
+     * TODO(#97): temporary second pocket slot.
+     */
+    @GameTest(template = Structures.DEFAULT)
+    fun Two_slots(helper: GameTestHelper) = helper.sequence {
+        thenExecute {
+            val player = PlatformHelper.get().createFakePlayer(helper.level, GAME_PROFILE)
+            player.inventory.setItem(1, ItemStack(Items.SHULKER_BOX))
+            player.inventory.setItem(2, ItemStack(item("battery")))
+            val pocket = Pocket(player)
+            val api = PocketAPI(pocket.brain)
+
+            assertTrue(api.equip(Optional.of("bottom")).value() == true, "The box goes into the bottom slot")
+            assertTrue(api.equip(Optional.empty()).value() == true, "The battery into the top one")
+            val computer = pocket.brain.computer()
+            val box = pocket.device(ComputerSide.BOTTOM)
+            val battery = pocket.device(ComputerSide.TOP)
+            assertEquals("minecraft:shulker_box", box.type)
+            assertEquals("cctest:battery", battery.type)
+            assertNotEquals(computer.deviceId(ComputerSide.TOP, battery), computer.deviceId(ComputerSide.BOTTOM, box), "An id each")
+
+            pocket.tick()
+            val pocketEnergy = checkNotNull(PlatformHelper.get().getEnergyStorage(PocketSlot(player))) { "The battery makes it an energy item" }
+            assertEquals(700, pocketEnergy.receiveEnergy(700, false))
+            pocket.tick()
+            assertEquals(700L, battery.energy()!!.energyStored, "The battery took it")
+
+            assertTrue(api.unequip(Optional.empty()).value() == true, "Unequip the top")
+            assertNull(computer.getPeripheral(ComputerSide.TOP))
+            assertSame(box, computer.getPeripheral(ComputerSide.BOTTOM), "The bottom device stays")
+            assertTrue(api.unequip(Optional.of("bottom")).value() == true, "Unequip the bottom")
+            assertTrue(api.unequip(Optional.of("bottom")).value() == false, "Nothing left")
+
+            // Crafting: the top slot first, then the bottom one, then nothing.
+            val recipe = PocketComputerUpgradeRecipe(CraftingBookCategory.MISC)
+            val registries = helper.level.registryAccess()
+            fun craft(onto: ItemStack, upgrade: ItemStack) = recipe.assemble(CraftingInput.of(1, 2, listOf(upgrade, onto)), registries)
+            val once = craft(ItemStack(ModRegistry.Items.POCKET_COMPUTER_NORMAL.get()), ItemStack(Items.SHULKER_BOX))
+            val twice = craft(once, ItemStack(Items.LIGHTNING_ROD))
+            assertEquals(ModRegistry.PocketUpgradeTypes.EQUIPMENT.get(), PocketSide.TOP.get(twice)?.upgrade()?.type)
+            assertEquals(ModRegistry.PocketUpgradeTypes.CHARGER.get(), PocketSide.BOTTOM.get(twice)?.upgrade()?.type)
+            assertTrue(craft(twice, ItemStack(Items.COMPASS)).isEmpty, "Both slots are taken")
+        }
+    }
+
+    /**
+     * The charger charges the player's items from the battery in the other slot, by slot or in their hands every tick;
+     * without a battery it fails with ERR_NO_ENERGY, and with player access off with EPERM.
+     */
+    @GameTest(template = Structures.DEFAULT, batch = "pocket_player_access")
+    fun Charger(helper: GameTestHelper) = helper.sequence {
+        thenExecute {
+            val player = PlatformHelper.get().createFakePlayer(helper.level, GAME_PROFILE)
+            player.inventory.setItem(1, ItemStack(Items.LIGHTNING_ROD))
+            player.inventory.setItem(2, charged(ItemStack(item("battery")), 10_000))
+            player.inventory.setItem(3, ItemStack(item("battery")))
+            player.inventory.setItem(Inventory.SLOT_OFFHAND, ItemStack(item("battery")))
+            val pocket = Pocket(player)
+            val api = PocketAPI(pocket.brain)
+            val computer = pocket.brain.computer()
+
+            assertTrue(api.equip(Optional.empty()).value() == true, "The lightning rod is the charger")
+            val charger = computer.getPeripheral(ComputerSide.TOP) as PocketChargerPeripheral
+            assertEquals(PocketChargerPeripheral.TYPE, charger.type)
+            assertTrue(computer.deviceId(ComputerSide.TOP, charger).startsWith("charger"), "Its id names it")
+            val noEnergy = assertThrows(ScriptException::class.java) { charger.chargePlayerItem(3, Optional.empty()) }
+            assertEquals(PocketChargerPeripheral.NO_ENERGY, noEnergy.error.code(), "No battery in the other slot")
+
+            assertTrue(api.equip(Optional.of("bottom")).value() == true, "The charged battery goes into the bottom slot")
+            val battery = pocket.device(ComputerSide.BOTTOM)
+            assertEquals(1000, charger.chargePlayerItem(3, Optional.of(1000)), "Charge the battery in slot 3")
+            assertEquals(400, charger.dischargePlayerItem(3, Optional.of(400)), "Take some back")
+            assertEquals(0, charger.chargePlayerItem(0, Optional.empty()), "Not the pocket computer itself")
+            assertEquals(0, charger.chargePlayerItem(5, Optional.empty()), "Nothing in an empty slot")
+            assertEquals(9_400L, battery.energy()!!.energyStored, "The equipped battery")
+
+            charger.setAutoCharge(true)
+            pocket.tick()
+            assertEquals(9_400, playerEnergy(player.inventory.getItem(Inventory.SLOT_OFFHAND)), "Auto charging fills the offhand")
+            assertEquals(0L, battery.energy()!!.energyStored, "from the equipped battery")
+            assertEquals(600, playerEnergy(player.inventory.getItem(3)), "but not the other slots")
+
+            helper.overrideConfig(Config::pocketPlayerAccess, PlayerAccessLevel.OFF)
+            val denied = assertThrows(ScriptException::class.java) { charger.chargePlayerItem(3, Optional.empty()) }
+            assertEquals("EPERM", denied.error.code(), "The server does not let it reach into the player")
+            assertEquals("EPERM", assertThrows(ScriptException::class.java) { charger.setAutoCharge(true) }.error.code())
         }
     }
 
@@ -195,7 +296,7 @@ class Pocket_Equipment_Test {
             brain = (stack.item as PocketComputerItem).getOrCreateBrain(holder, stack)
         }
 
-        fun device() = brain.computer().getPeripheral(ComputerSide.BACK) as EquipmentPeripheral
+        fun device(side: ComputerSide = ComputerSide.TOP) = brain.computer().getPeripheral(side) as EquipmentPeripheral
 
         fun tick() = (stack.item as PocketComputerItem).tick(stack, holder, brain)
     }
@@ -210,7 +311,20 @@ class Pocket_Equipment_Test {
 
         private fun item(name: String) = BuiltInRegistries.ITEM.get(ResourceLocation.fromNamespaceAndPath("cctest", name))
 
+        private fun charged(stack: ItemStack, energy: Int): ItemStack {
+            val reference = PocketStackReference(stack)
+            assertEquals(energy, PlatformHelper.get().getEnergyStorage(reference)!!.receiveEnergy(energy, false))
+            return reference.stack
+        }
+
         private fun playerEnergy(stack: ItemStack) =
             PlatformHelper.get().getEnergyStorage(PlatformHelper.ItemReference.readOnly(stack))?.energyStored?.toInt() ?: 0
+    }
+}
+
+private class PocketStackReference(var stack: ItemStack) : PlatformHelper.ItemReference {
+    override fun get(): ItemStack = stack
+    override fun set(stack: ItemStack) {
+        this.stack = stack
     }
 }

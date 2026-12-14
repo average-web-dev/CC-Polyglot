@@ -6,21 +6,22 @@ SPDX-License-Identifier: MPL-2.0
 
 # pocket
 
-## equipBack {#equipBack}
+## equip {#equip}
 
 ```ts
 import pocket from 'pocket';
 
-// The wireless modem in the selected slot goes onto the pocket computer's back.
-if (!pocket.equipBack()) console.error('Nothing in the selected slot can be equipped.');
+// The wireless modem in the selected slot goes into the pocket computer's top slot, a battery into the bottom one.
+pocket.equip();
+pocket.equip('bottom');
 ```
 
-## unequipBack {#unequipBack}
+## unequip {#unequip}
 
 ```ts
 import pocket from 'pocket';
 
-if (pocket.unequipBack()) console.log('The upgrade is back in your inventory.');
+if (pocket.unequip('bottom')) console.log('The bottom upgrade is back in your inventory.');
 ```
 
 ## getFacing {#getFacing}

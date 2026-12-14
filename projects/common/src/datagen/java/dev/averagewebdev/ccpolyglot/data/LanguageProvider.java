@@ -136,6 +136,7 @@ public final class LanguageProvider implements DataProvider {
         add("upgrade.cc_polyglot.wireless_modem_normal.adjective", "Wireless");
         add("upgrade.cc_polyglot.wireless_modem_advanced.adjective", "Ender");
         add("upgrade.cc_polyglot.speaker.adjective", "Noisy");
+        add("upgrade.cc_polyglot.charger.adjective", "Charging");
         add("upgrade.cc_polyglot.compass.adjective", "Navigating");
         add("upgrade.cc_polyglot.recovery_compass.adjective", "Recovering");
         add(TurtleEquipment.ADJECTIVE, "Equipped");
@@ -337,6 +338,9 @@ public final class LanguageProvider implements DataProvider {
         addConfigEntry(ConfigSpec.turtleToolDurability, "Tool durability");
         addConfigEntry(ConfigSpec.turtleDigSpeed, "Dig speed (%)");
         addConfigEntry(ConfigSpec.turtleToolCharge, "Energy tool charge (FE)");
+
+        addConfigGroup(ConfigSpec.serverSpec, "pocket", "Pocket Computers");
+        addConfigEntry(ConfigSpec.pocketPlayerAccess, "Player access");
 
         addConfigGroup(ConfigSpec.serverSpec, "term_sizes", "Terminal sizes");
         addConfigGroup(ConfigSpec.serverSpec, "term_sizes.computer", "Computer");

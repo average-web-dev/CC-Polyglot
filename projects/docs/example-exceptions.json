@@ -17,6 +17,12 @@
   },
   "missing": {
     "lua": {
+      "devices/charger": [
+        "chargePlayerItem",
+        "dischargePlayerItem",
+        "setAutoCharge",
+        "isAutoCharge"
+      ],
       "devices/command": [
         "getCommand",
         "setCommand",
