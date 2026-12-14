@@ -206,6 +206,36 @@ which:
    `inventory`, `fluid_storage` or `energy_storage` device. `excavate` and `stripmine` put what they dig into the
    items that hold items.
 
+## Block
+An item that places a block (dirt, glass, a torch, redstone dust) names that block, also without the `detailed` flag:
+ - `block?: { name: string, falls: boolean }`: The block's id, which may differ from the item's (redstone dust places
+   `minecraft:redstone_wire`), and whether the block falls when nothing holds it up (sand, gravel, concrete powder,
+   anvils). Missing for an item that places no block: tools, buckets, food, spawn eggs.
+
+```js
+import turtle from 'turtle';
+
+// Build a pillar only from blocks that stay where they are put.
+let block = turtle.getItemDetail()?.block;
+if (block !== undefined && !block.falls) turtle.placeUp();
+```
+
+### Example
+Redstone dust and a stack of sand:
+
+```js no-check
+{
+    name: "minecraft:redstone",
+    count: 12,
+    block: { name: "minecraft:redstone_wire", falls: false },
+}
+{
+    name: "minecraft:sand",
+    count: 64,
+    block: { name: "minecraft:sand", falls: true },
+}
+```
+
 ## Attributes
 The attribute modifiers of an item (a sword's attack damage, armour's protection), as its tooltip shows them (`+7
 Attack Damage`), hidden ones too:
