@@ -13,7 +13,6 @@ import dev.averagewebdev.ccpolyglot.api.turtle.TurtleSide;
 import dev.averagewebdev.ccpolyglot.api.upgrades.UpgradeData;
 import dev.averagewebdev.ccpolyglot.shared.ModRegistry;
 import dev.averagewebdev.ccpolyglot.shared.computer.blocks.AbstractComputerBlockEntity;
-import dev.averagewebdev.ccpolyglot.shared.computer.blocks.ComputerPeripheral;
 import dev.averagewebdev.ccpolyglot.shared.computer.core.ComputerFamily;
 import dev.averagewebdev.ccpolyglot.shared.computer.core.ComputerState;
 import dev.averagewebdev.ccpolyglot.shared.computer.core.ServerComputer;
@@ -331,7 +330,7 @@ public class TurtleBlockEntity extends AbstractComputerBlockEntity implements Ba
     public IPeripheral peripheral() {
         if (hasMoved()) return null;
         if (peripheral != null) return peripheral;
-        return peripheral = new ComputerPeripheral("turtle", this);
+        return peripheral = new TurtlePeripheral(this);
     }
 
     @Nullable

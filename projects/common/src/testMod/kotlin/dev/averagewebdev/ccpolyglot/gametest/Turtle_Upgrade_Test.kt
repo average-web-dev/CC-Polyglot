@@ -8,11 +8,19 @@ import dev.averagewebdev.ccpolyglot.gametest.api.Structures
 import dev.averagewebdev.ccpolyglot.gametest.api.getBlockEntity
 import dev.averagewebdev.ccpolyglot.gametest.api.sequence
 import dev.averagewebdev.ccpolyglot.gametest.core.TestUpgradeHook
+import dev.averagewebdev.ccpolyglot.api.filesystem.Mount
+import dev.averagewebdev.ccpolyglot.api.filesystem.WritableMount
+import dev.averagewebdev.ccpolyglot.api.peripheral.IComputerAccess
+import dev.averagewebdev.ccpolyglot.api.peripheral.IPeripheral
+import dev.averagewebdev.ccpolyglot.api.peripheral.WorkMonitor
+import dev.averagewebdev.ccpolyglot.api.scripting.ScriptException
+import dev.averagewebdev.ccpolyglot.api.turtle.TurtleErrorCodes
 import dev.averagewebdev.ccpolyglot.api.turtle.TurtleAnimation
 import dev.averagewebdev.ccpolyglot.api.turtle.TurtleCommandResult
 import dev.averagewebdev.ccpolyglot.shared.ModRegistry
 import dev.averagewebdev.ccpolyglot.shared.config.Config
 import dev.averagewebdev.ccpolyglot.shared.turtle.blocks.TurtleBlockEntity
+import dev.averagewebdev.ccpolyglot.shared.turtle.blocks.TurtlePeripheral
 import dev.averagewebdev.ccpolyglot.shared.turtle.core.MoveDirection
 import dev.averagewebdev.ccpolyglot.shared.turtle.core.TurnDirection
 import dev.averagewebdev.ccpolyglot.shared.turtle.core.TurtleAccessInternal
@@ -27,9 +35,13 @@ import net.minecraft.world.item.ItemStack
 import net.minecraft.world.item.Items
 import net.minecraft.world.item.component.ItemContainerContents
 import net.minecraft.world.level.block.Blocks
+import net.minecraft.world.level.block.entity.BlockEntity
+import net.minecraft.world.level.block.entity.BlockEntityType
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Assertions.assertTrue
+import java.util.Optional
 
 /**
  * A turtle's upgrade slots and the attributes its upgrades change (#97 P1). The upgrades are the test mod's
@@ -198,4 +210,74 @@ class Turtle_Upgrade_Test {
             assertEquals(5_000_000, item.getEnergy(stack))
         }
     }
+
+    /**
+     * Another computer reaches a turtle's upgrade slots, module slots and burner through its `turtle` device, moving
+     * items to and from a chest: only what fits goes in, an upgrade whose module slots hold modules stays, and the
+     * turtle itself is refused. The amethyst shard is the test mod's upgrade that adds a module slot.
+     */
+    @GameTest(template = Structures.DEFAULT)
+    fun Outside_access(helper: GameTestHelper) = helper.sequence {
+        thenExecute {
+            val turtle = helper.placeTurtle()
+            val chestPos = BlockPos(1, 1, 2)
+            helper.setBlock(chestPos, Blocks.CHEST)
+            val chest = helper.getBlockEntity(chestPos, BlockEntityType.CHEST)
+            chest.setItem(0, ItemStack(Items.AMETHYST_SHARD))
+            chest.setItem(1, ItemStack(Items.COMPASS))
+            chest.setItem(2, ItemStack(Items.COAL, 10))
+            chest.setItem(3, ItemStack(Items.STONE))
+
+            val device = TurtlePeripheral(turtle)
+            val other = NeighbourAccess(99, mapOf("chest" to BlockTargetPeripheral(chest)))
+
+            assertEquals(1, device.pullUpgrade(other, "chest", 0, Optional.empty()), "The shard into the free slot")
+            assertEquals(Items.AMETHYST_SHARD, turtle.internal.upgradeSlots.get(0).item)
+            assertEquals(1, device.getUpgrades().items().size)
+            assertEquals(3, device.getModules().size(), "Two module slots and the shard's")
+            assertEquals(0, device.pullUpgrade(other, "chest", 3, Optional.empty()), "Stone is no upgrade")
+            assertEquals(0, device.pullModule(other, "chest", 3, Optional.empty()), "nor a module")
+
+            assertEquals(1, device.pullModule(other, "chest", 1, Optional.of(2)), "The compass into the third module slot")
+            assertEquals(Items.COMPASS, turtle.internal.modules.get(2)!!.item().item)
+            assertTrue(chest.getItem(1).isEmpty)
+            val error = assertThrows(ScriptException::class.java) { device.pushUpgrade(other, 0, "chest", Optional.empty()) }
+            assertEquals(TurtleErrorCodes.SLOTS_IN_USE, error.error.code())
+
+            assertEquals(1, device.pushModule(other, 2, "chest", Optional.of(5)))
+            assertEquals(Items.COMPASS, chest.getItem(5).item)
+            assertEquals(1, device.pushUpgrade(other, 0, "chest", Optional.empty()), "Without the module the shard may go")
+            assertTrue(turtle.internal.upgradeSlots.get(0).isEmpty)
+
+            assertEquals(4, device.pullBurner(other, "chest", 2, Optional.of(4)))
+            assertEquals(4, turtle.internal.burner.item.count)
+            assertEquals(0, device.pullBurner(other, "chest", 3, Optional.empty()), "Stone is no fuel")
+            assertEquals(4, device.pushBurner(other, "chest", Optional.empty(), Optional.empty()))
+            assertTrue(turtle.internal.burner.item.isEmpty)
+
+            val own = NeighbourAccess(turtle.createServerComputer().id, mapOf("chest" to BlockTargetPeripheral(chest)))
+            val denied = assertThrows(ScriptException::class.java) { device.pullModule(own, "chest", 5, Optional.empty()) }
+            assertEquals("EPERM", denied.error.code(), "The turtle never changes its own upgrades")
+        }
+    }
+}
+
+/** A computer with the given id that sees only the given devices, by name. */
+private class NeighbourAccess(private val id: Int, private val devices: Map<String, IPeripheral>) : IComputerAccess {
+    override fun getAvailablePeripherals(): Map<String, IPeripheral> = devices
+    override fun getAvailablePeripheral(name: String): IPeripheral? = devices[name]
+    override fun mount(desiredLocation: String, mount: Mount, driveName: String): String = throw UnsupportedOperationException()
+    override fun mountWritable(desiredLocation: String, mount: WritableMount, driveName: String): String = throw UnsupportedOperationException()
+    override fun unmount(location: String?) = throw UnsupportedOperationException()
+    override fun getID(): Int = id
+    override fun queueEvent(event: String, vararg arguments: Any?) = Unit
+    override fun getAttachmentName(): String = "top"
+    override fun getMainThreadMonitor(): WorkMonitor = throw UnsupportedOperationException()
+}
+
+/** A device whose target is a block entity, as an inventory device's is. */
+private class BlockTargetPeripheral(private val target: BlockEntity) : IPeripheral {
+    override fun getType(): String = "inventory"
+    override fun equals(other: IPeripheral?): Boolean = other === this
+    override fun getTarget(): Any = target
 }

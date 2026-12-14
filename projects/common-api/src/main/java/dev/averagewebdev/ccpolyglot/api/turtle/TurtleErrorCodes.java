@@ -29,6 +29,8 @@ public final class TurtleErrorCodes {
     public static final String NOT_FUEL = "ERR_TURTLE_NOT_FUEL";
     /** The item is no module, or no item is selected to plug in. */
     public static final String NOT_MODULE = "ERR_TURTLE_NOT_MODULE";
+    /** An upgrade cannot be taken out while the module slots it adds hold modules. */
+    public static final String SLOTS_IN_USE = "ERR_TURTLE_SLOTS_IN_USE";
     /** An action over several ticks stopped: the turtle moved, the block or the item changed. */
     public static final String INTERRUPTED = "ERR_TURTLE_INTERRUPTED";
     /** The turtle's command queue is full. */

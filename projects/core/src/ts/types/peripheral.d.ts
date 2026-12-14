@@ -56,6 +56,7 @@ interface PeripheralTypeMap {
     printer: PrinterPeripheral;
     redstone_relay: RedstoneRelayPeripheral;
     speaker: SpeakerPeripheral;
+    turtle: TurtlePeripheral;
     turtle_module: TurtleModuleDevice;
     workbench: CraftingTablePeripheral;
 }

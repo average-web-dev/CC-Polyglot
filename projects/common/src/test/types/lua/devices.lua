@@ -22,5 +22,6 @@
 ---@field printer PrinterPeripheral
 ---@field redstone_relay RedstoneRelayPeripheral
 ---@field speaker SpeakerPeripheral
+---@field turtle TurtlePeripheral
 ---@field turtle_module TurtleModuleDevice
 ---@field workbench CraftingTablePeripheral

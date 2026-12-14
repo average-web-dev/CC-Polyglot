@@ -913,6 +913,29 @@ public class TurtleAPI implements IComputerAPI {
         @Nullable ItemDetail item, boolean burning, @Nullable String fuel, long ticksLeft, long energyLeft, int rate,
         String mode, @Nullable String source, boolean feeding
     ) {
+        /**
+         * The state of a turtle's burner.
+         *
+         * @param burner The burner.
+         * @return Its state.
+         */
+        public static BurnerState of(TurtleBurner burner) {
+            var item = burner.getItem();
+            var flame = burner.getFlame();
+            var rate = burner.getRate();
+            var energyLeft = flame == null ? 0 : flame.energyLeft();
+            return new BurnerState(
+                item.isEmpty() ? null : ItemDetails.of(item, false),
+                flame != null,
+                flame == null ? null : flame.fuel().toString(),
+                (energyLeft + rate - 1) / rate,
+                energyLeft,
+                rate,
+                burner.getMode().getSerializedName(),
+                flame != null ? flame.source() : burner.getFeeder() != null ? burner.sourceOf(burner.getFeeder()) : null,
+                burner.getFeeder() != null
+            );
+        }
     }
 
     /**
@@ -928,22 +951,7 @@ public class TurtleAPI implements IComputerAPI {
      */
     @ScriptFunction(mainThread = true)
     public final BurnerState getBurner() {
-        var burner = turtle.getBurner();
-        var item = burner.getItem();
-        var flame = burner.getFlame();
-        var rate = burner.getRate();
-        var energyLeft = flame == null ? 0 : flame.energyLeft();
-        return new BurnerState(
-            item.isEmpty() ? null : ItemDetails.of(item, false),
-            flame != null,
-            flame == null ? null : flame.fuel().toString(),
-            (energyLeft + rate - 1) / rate,
-            energyLeft,
-            rate,
-            burner.getMode().getSerializedName(),
-            flame != null ? flame.source() : burner.getFeeder() != null ? burner.sourceOf(burner.getFeeder()) : null,
-            burner.getFeeder() != null
-        );
+        return BurnerState.of(turtle.getBurner());
     }
 
     /**
