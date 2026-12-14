@@ -5,6 +5,11 @@
 package dev.averagewebdev.ccpolyglot.gametest
 
 import com.mojang.authlib.GameProfile
+import dev.averagewebdev.ccpolyglot.api.filesystem.Mount
+import dev.averagewebdev.ccpolyglot.api.filesystem.WritableMount
+import dev.averagewebdev.ccpolyglot.api.peripheral.IComputerAccess
+import dev.averagewebdev.ccpolyglot.api.peripheral.IPeripheral
+import dev.averagewebdev.ccpolyglot.api.peripheral.WorkMonitor
 import dev.averagewebdev.ccpolyglot.api.scripting.ScriptException
 import dev.averagewebdev.ccpolyglot.core.computer.ComputerSide
 import dev.averagewebdev.ccpolyglot.gametest.api.Structures
@@ -13,6 +18,7 @@ import dev.averagewebdev.ccpolyglot.gametest.api.sequence
 import dev.averagewebdev.ccpolyglot.impl.PocketUpgrades
 import dev.averagewebdev.ccpolyglot.shared.ModRegistry
 import dev.averagewebdev.ccpolyglot.shared.config.Config
+import dev.averagewebdev.ccpolyglot.shared.equipment.EquipmentInventoryMethods
 import dev.averagewebdev.ccpolyglot.shared.equipment.EquipmentPeripheral
 import dev.averagewebdev.ccpolyglot.shared.platform.PlatformHelper
 import dev.averagewebdev.ccpolyglot.shared.pocket.apis.PocketAPI
@@ -135,6 +141,39 @@ class Pocket_Equipment_Test {
             assertEquals(id, computer.deviceId(ComputerSide.TOP, again), "The id is kept")
             assertEquals(1000L, again.fluids()!!.extract(null, 1000, false).amount(), "Empty it")
             assertEquals(Items.BUCKET, pocket.brain.upgradeHandle!!.item.item)
+        }
+    }
+
+    /**
+     * An equipped box moving items into itself keeps them (#124), named by its side or by its id, also in the item
+     * that is saved; as on a turtle (`Turtle_Test.Equipment_moves_into_itself`).
+     */
+    @GameTest(template = Structures.DEFAULT)
+    fun Equipment_moves_into_itself(helper: GameTestHelper) = helper.sequence {
+        thenExecute {
+            val player = PlatformHelper.get().createFakePlayer(helper.level, GAME_PROFILE)
+            val box = ItemStack(Items.SHULKER_BOX)
+            box.set(DataComponents.CONTAINER, ItemContainerContents.fromItems(listOf(ItemStack(Items.DIRT, 32))))
+            player.inventory.setItem(1, box)
+            val pocket = Pocket(player)
+            PocketAPI(pocket.brain).equip(Optional.empty())
+
+            val device = pocket.device()
+            val id = pocket.brain.computer().deviceId(ComputerSide.TOP, device)
+            val computer = DeviceAccess(mapOf("top" to device, id to device))
+            val methods = EquipmentInventoryMethods()
+            fun counts() = device.items()!!.let { items -> (0 until 3).map { items.getItem(it).count } }
+
+            methods.pullItems(device.item(), computer, "top", 0, Optional.of(5), Optional.empty())
+            assertEquals(listOf(32, 0, 0), counts(), "Pulling from its own side")
+            methods.pullItems(device.item(), computer, id, 0, Optional.of(5), Optional.empty())
+            assertEquals(listOf(32, 0, 0), counts(), "Pulling from its own id")
+            assertEquals(5, methods.pushItems(device.item(), computer, "top", 0, Optional.of(5), Optional.of(1)), "Pushing into another slot of itself")
+            assertEquals(listOf(27, 5, 0), counts())
+
+            pocket.tick()
+            val saved = PocketSide.TOP.get(pocket.stack)!!.getUpgradeItem().get(DataComponents.CONTAINER)
+            assertEquals(32, saved?.nonEmptyItems()?.sumOf { it.count }, "The saved box holds all the dirt")
         }
     }
 
@@ -327,4 +366,17 @@ private class PocketStackReference(var stack: ItemStack) : PlatformHelper.ItemRe
     override fun set(stack: ItemStack) {
         this.stack = stack
     }
+}
+
+/** A computer that sees only the given devices, by name. */
+private class DeviceAccess(private val devices: Map<String, IPeripheral>) : IComputerAccess {
+    override fun getAvailablePeripherals(): Map<String, IPeripheral> = devices
+    override fun getAvailablePeripheral(name: String): IPeripheral? = devices[name]
+    override fun mount(desiredLocation: String, mount: Mount, driveName: String): String = throw UnsupportedOperationException()
+    override fun mountWritable(desiredLocation: String, mount: WritableMount, driveName: String): String = throw UnsupportedOperationException()
+    override fun unmount(location: String?) = throw UnsupportedOperationException()
+    override fun getID(): Int = 0
+    override fun queueEvent(event: String, vararg arguments: Any?) = Unit
+    override fun getAttachmentName(): String = "top"
+    override fun getMainThreadMonitor(): WorkMonitor = throw UnsupportedOperationException()
 }
