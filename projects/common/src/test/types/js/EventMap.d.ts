@@ -34,6 +34,8 @@ interface EventMap {
     pipe_drain: [pipe: number];
     /** A TTY pipe that a program is waiting on became readable (data, end of input or closed). */
     pipe_readable: [pipe: number];
+    /** The player holding the pocket computer pressed one of the "Pocket Action" keys, and a process registered that action (pocket.registerAction). */
+    pocket_action: [action: number, label: string];
     /** Fired when the redstone state on one of the computer's sides changes. */
     redstone: [side: string, strength: number];
     /** A speaker has room for more audio after playAudio filled its buffer. */

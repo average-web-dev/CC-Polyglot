@@ -6,6 +6,12 @@ interface PocketAPIPromises {
     unequip(side?: "top" | "bottom"): Promise<boolean>;
     /** Which way the pocket computer faces: the way its holder looks. */
     getFacing(): Promise<PocketFacing>;
+    /** Take one of the pocket computer's four action keys ("Pocket Action 1" to "4" in the game's controls) for the calling process. */
+    registerAction(action: number, label: string, options?: PocketActionOptions): Promise<void>;
+    /** Give up an action key the calling process holds, as a normal registration or a fallback. */
+    unregisterAction(action: number): Promise<boolean>;
+    /** The registered action keys, by action: for each, the normal registration and the fallback, if there are any. */
+    getActions(): Promise<PocketActionRegistration[]>;
 }
 declare function require(id: "internal/pocket/promises"): PocketAPIPromises;
 declare module "internal/pocket/promises" { const pocketPromises: PocketAPIPromises; export = pocketPromises; }

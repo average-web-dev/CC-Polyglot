@@ -31,6 +31,7 @@ import java.util.Set;
  */
 public final class PocketServerComputer extends ServerComputer {
     private final PocketBrain brain;
+    private final PocketActions actions = new PocketActions();
 
     // The state the previous tick, used to determine if the state needs to be sent to the client.
     private int oldLightColour = -1;
@@ -45,6 +46,25 @@ public final class PocketServerComputer extends ServerComputer {
 
     public PocketBrain getBrain() {
         return brain;
+    }
+
+    /**
+     * The action keys the computer's processes registered. Not saved: a reboot starts with none.
+     *
+     * @return The registrations.
+     */
+    public PocketActions actions() {
+        return actions;
+    }
+
+    /**
+     * The holding player pressed an action key: queue {@code pocket_action} if a process registered that action.
+     *
+     * @param action The action, from 1 to {@link PocketActions#COUNT}.
+     */
+    public void pressAction(int action) {
+        var registration = actions.active(action);
+        if (registration != null) queueEvent(new PocketEvents.PocketAction(action, registration.label()));
     }
 
     @Override

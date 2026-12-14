@@ -8,6 +8,7 @@ import dev.averagewebdev.ccpolyglot.api.CCPolyglotAPI;
 import dev.averagewebdev.ccpolyglot.api.client.turtle.RegisterTurtleModellersEvent;
 import dev.averagewebdev.ccpolyglot.client.model.ExtraModels;
 import dev.averagewebdev.ccpolyglot.client.model.turtle.TurtleModelLoader;
+import dev.averagewebdev.ccpolyglot.client.pocket.PocketActionKeys;
 import dev.averagewebdev.ccpolyglot.client.turtle.TurtleUpgradeModellers;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.item.ItemProperties;
@@ -20,6 +21,7 @@ import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.fml.event.lifecycle.FMLClientSetupEvent;
 import net.neoforged.neoforge.client.event.ModelEvent;
 import net.neoforged.neoforge.client.event.RegisterColorHandlersEvent;
+import net.neoforged.neoforge.client.event.RegisterKeyMappingsEvent;
 import net.neoforged.neoforge.client.event.RegisterMenuScreensEvent;
 import net.neoforged.neoforge.client.event.RegisterShadersEvent;
 
@@ -83,6 +85,11 @@ public final class ForgeClientRegistry {
     @SubscribeEvent
     public static void registerMenuScreens(RegisterMenuScreensEvent event) {
         ClientRegistry.registerMenuScreens(event::register);
+    }
+
+    @SubscribeEvent
+    public static void registerKeyMappings(RegisterKeyMappingsEvent event) {
+        PocketActionKeys.register(event::register);
     }
 
     @SubscribeEvent

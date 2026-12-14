@@ -90,6 +90,12 @@ A full pipe has room again (or ended): its writers may go on. Gives the pipe.
 
 A pipe a program waits on can be read: it has data, its input ended or it was closed. Gives the pipe.
 
+## pocket_action {#pocket_action}
+
+The player holding the pocket computer pressed an action key that a process registered
+([`pocket.registerAction`](./pocket.md#registerAction)). Gives the action, 1 to 4, and the label of the registration it
+went to.
+
 ## redstone {#redstone}
 
 A redstone input of the computer changed. Gives the side and the new strength.
