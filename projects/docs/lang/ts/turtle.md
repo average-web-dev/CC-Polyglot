@@ -647,6 +647,31 @@ const below = turtle.inspectDown();
 if (below?.name === 'minecraft:wheat' && below.state.age === 7) turtle.digDown();   // ripe
 ```
 
+## inspectEntity {#inspectEntity}
+
+```ts
+import turtle from 'turtle';
+
+if (turtle.inspectEntity()?.name === 'minecraft:sheep') turtle.attack();   // shears shear it
+```
+
+## inspectEntityUp {#inspectEntityUp}
+
+```ts
+import turtle from 'turtle';
+
+console.log(turtle.inspectEntityUp()?.name ?? 'nothing above');
+```
+
+## inspectEntityDown {#inspectEntityDown}
+
+```ts
+import turtle from 'turtle';
+
+const below = turtle.inspectEntityDown();
+if (below?.health !== undefined && below.health !== null) console.log(`${below.name}: ${below.health} health`);
+```
+
 ## getItemDetail {#getItemDetail}
 
 ```ts

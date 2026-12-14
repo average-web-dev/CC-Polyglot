@@ -101,6 +101,8 @@
         "pullItems",
         "openInventory",
         "tanks",
+        "pump",
+        "pour",
         "getTanks",
         "getCapacity",
         "getFluidLimits",

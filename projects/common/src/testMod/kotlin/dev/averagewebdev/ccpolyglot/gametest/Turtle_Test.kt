@@ -190,6 +190,21 @@ class Turtle_Test {
     }
 
     /**
+     * `inspectEntity()` describes the entity in front (a sheep), `inspect()` still only blocks; above there is nothing.
+     *
+     * @see [#104](https://github.com/average-web-dev/CC-Polyglot/issues/104)
+     */
+    @GameTest
+    fun Inspect_entity(helper: GameTestHelper) = helper.sequence {
+        thenExecute { helper.spawnWithNoFreeWill(EntityType.SHEEP, BlockPos(2, 2, 1)) }
+        thenOnComputer {
+            assertEquals("minecraft:sheep", turtle.inspectEntity().value()?.fields()?.name(), "The sheep in front")
+            assertNull(turtle.inspect().value(), "No block in front")
+            assertNull(turtle.inspectEntityUp().value(), "Nothing above")
+        }
+    }
+
+    /**
      * A compass on a turtle points horizontally towards the world spawn, a lodestone compass straight at its lodestone,
      * and nowhere once the lodestone is gone (the compass then forgets it, as in an inventory).
      *

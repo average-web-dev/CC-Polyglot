@@ -123,6 +123,6 @@ forward();
 ```
 
 `turtle.select(slot)`, `getItemDetail()`, `transferTo()`, `drop()` and `suck()` handle the inventory, `inspect()` looks
-at the block in front, `getEnergy()` tells how much energy is left. `man turtle` lists all of them, with the error codes.
+at the block in front, `inspectEntity()` at the animal or mob there, `getEnergy()` tells how much energy is left. `man turtle` lists all of them, with the error codes.
 
 `turtle` only exists on turtles: [Modules](modules.md#modules-of-a-device) shows how a program for any computer loads it.

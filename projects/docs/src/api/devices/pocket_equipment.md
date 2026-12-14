@@ -35,6 +35,13 @@ unequipped. The service `pocket-inventory` (enabled on pocket computers) offers 
 while a box is equipped, as a fallback that a program's own registration of that key replaces (see
 [`pocket.registerAction`](../pocket.md#registerAction)).
 
+### Fluids: a tank
+A tank pumps and pours at what the player carrying the pocket computer looks at, within their reach, as a bucket in
+their hand would: `pump()` takes from a tank, a cauldron or a source block of the world, `pour()` fills a tank or places
+a source block (into the block looked at if it can be waterlogged, else in front of its face). The player does it
+themself, so their protection and game mode apply. The pocket computer must be in their main hand or offhand
+(`ERR_POCKET_NOT_HELD` otherwise). [`pocket.inspect()`](../pocket.md#inspect) tells what they look at.
+
 ### Energy: a battery
 A pocket computer carrying an energy item is an energy item itself: a charger (another mod's energy cube, a charging
 station) charges and empties the equipped item through it.
@@ -76,6 +83,21 @@ dropped), `EBUSY` when the player has another screen open and `ENOTSUP` when the
 ## tanks {#tanks}
 
 As on a [fluid storage](./fluid_storage.md#tanks), for the equipped item.
+
+## pump {#pump}
+
+Pumps fluid into the tank from what the player looks at: from a block that holds fluid (a tank, a cauldron), or a source
+block of the world as a whole bucket (1000 millibuckets, which needs that much room). At most a limit. Gives the amount
+pumped, 0 when there was nothing to pump (also when an entity is in the way). Fails with `ERR_POCKET_NO_SPACE`,
+`ERR_POCKET_PROTECTED`, `ERR_POCKET_NO_PLAYER` or `ERR_POCKET_NOT_HELD`.
+
+## pour {#pour}
+
+Pours fluid from the tank into what the player looks at: into a block that holds fluid, or as a source block into the
+world (a whole bucket, following a bucket's rules: it waterlogs, and water evaporates in the Nether). At most a limit,
+and a fluid to pick one from a tank with several (by default the first). Gives the amount poured, 0 when the tank holds
+none of it or less than a bucket for the world. Fails with `ERR_POCKET_NO_SPACE`, `ERR_POCKET_PROTECTED`,
+`ERR_POCKET_OBSTRUCTED`, `ERR_POCKET_NO_PLAYER` or `ERR_POCKET_NOT_HELD`.
 
 ## getTanks {#getTanks}
 

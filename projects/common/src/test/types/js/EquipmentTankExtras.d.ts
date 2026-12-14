@@ -6,11 +6,11 @@ interface EquipmentTankExtras {
     /** Pump fluid in from the block below the turtle. */
     pumpDown(limit?: number): number;
     /** Pour fluid out into the block in front of the turtle: into a tank or cauldron, or as a source block into the world (a whole bucket, 1000 mB, following the rules of a bucket: it waterlogs, and water evaporates in the Nether). */
-    pour(limit?: number): number;
+    pour(limit?: number, fluid?: string): number;
     /** Pour fluid out into the block above the turtle. */
-    pourUp(limit?: number): number;
+    pourUp(limit?: number, fluid?: string): number;
     /** Pour fluid out into the block below the turtle. */
-    pourDown(limit?: number): number;
+    pourDown(limit?: number, fluid?: string): number;
     /** Fill an item in the turtle's inventory from this tank: an empty bucket becomes a water bucket, an item tank takes what fits. */
     fill(slot?: number, limit?: number): number;
     /** Drain an item in the turtle's inventory into this tank: a water bucket becomes an empty bucket. */

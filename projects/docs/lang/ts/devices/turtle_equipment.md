@@ -182,6 +182,7 @@ import peripheral from 'peripheral';
 
 const [tank] = peripheral.find('turtle_equipment', (d) => d.types.includes('fluid_storage'));   // an equipped tank
 tank.pour!();   // a water source in front, as a bucket does
+tank.pour!(1000, 'minecraft:lava');   // from a multi-tank: pick the fluid
 ```
 
 ## pourUp {#pourUp}

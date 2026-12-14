@@ -4,7 +4,7 @@
 
 ---@meta pocket
 
----Control the current pocket computer: add or remove its upgrades, find out which way it faces, and take its action keys.
+---Control the current pocket computer: add or remove its upgrades, find out which way it faces and what its player looks at, and take its action keys.
 ---@class PocketModule
 local pocket = {}
 
@@ -31,6 +31,10 @@ function pocket.getEnergyCapacity() end
 ---Which way the pocket computer faces: the way its holder looks.
 ---@return PocketFacing
 function pocket.getFacing() end
+
+---What the player carrying the pocket computer looks at: the block or entity under their crosshair, within their reach, as they see it.
+---@return PocketTargetDetail|nil
+function pocket.inspect() end
 
 ---Take one of the pocket computer's four action keys ("Pocket Action 1" to "4" in the game's controls) for the calling process.
 ---@param action number

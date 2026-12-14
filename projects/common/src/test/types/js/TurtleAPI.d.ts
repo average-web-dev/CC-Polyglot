@@ -129,6 +129,12 @@ interface TurtleAPI {
     inspectUp(): BlockDetail | null;
     /** Get information about the block below the turtle. */
     inspectDown(): BlockDetail | null;
+    /** Get information about the entity in front of the turtle: the one attack would hit. */
+    inspectEntity(): EntityDetail | null;
+    /** Get information about the entity above the turtle. */
+    inspectEntityUp(): EntityDetail | null;
+    /** Get information about the entity below the turtle. */
+    inspectEntityDown(): EntityDetail | null;
     /** Get information about the items in the given slot. */
     getItemDetail(slot?: number, detailed?: boolean): ItemDetail | null;
 }

@@ -30,15 +30,19 @@ import dev.averagewebdev.ccpolyglot.shared.pocket.core.PocketSide
 import dev.averagewebdev.ccpolyglot.shared.pocket.equipment.PocketEquipmentCarrier
 import dev.averagewebdev.ccpolyglot.shared.pocket.equipment.PocketInventoryExtras
 import dev.averagewebdev.ccpolyglot.shared.pocket.equipment.PocketInventoryMenu
+import dev.averagewebdev.ccpolyglot.shared.pocket.equipment.PocketTankExtras
 import dev.averagewebdev.ccpolyglot.shared.pocket.items.PocketComputerItem
 import dev.averagewebdev.ccpolyglot.shared.pocket.peripherals.PocketChargerPeripheral
 import dev.averagewebdev.ccpolyglot.shared.pocket.recipes.PocketComputerUpgradeRecipe
+import net.minecraft.core.BlockPos
 import net.minecraft.core.component.DataComponents
 import net.minecraft.core.registries.BuiltInRegistries
 import net.minecraft.gametest.framework.GameTest
+import net.minecraft.gametest.framework.GameTestAssertException
 import net.minecraft.gametest.framework.GameTestHelper
 import net.minecraft.resources.ResourceLocation
 import net.minecraft.server.level.ServerPlayer
+import net.minecraft.world.entity.EntityType
 import net.minecraft.world.entity.player.Inventory
 import net.minecraft.world.inventory.ChestMenu
 import net.minecraft.world.inventory.ClickType
@@ -47,8 +51,10 @@ import net.minecraft.world.item.Items
 import net.minecraft.world.item.component.ItemContainerContents
 import net.minecraft.world.item.crafting.CraftingBookCategory
 import net.minecraft.world.item.crafting.CraftingInput
+import net.minecraft.world.level.block.Blocks
 import net.minecraft.world.level.block.entity.ShulkerBoxBlockEntity
 import net.minecraft.world.level.material.Fluids
+import net.minecraft.world.phys.Vec3
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNotEquals
@@ -181,6 +187,56 @@ class Pocket_Equipment_Test {
             pocket.tick()
             val saved = PocketSide.TOP.get(pocket.stack)!!.getUpgradeItem().get(DataComponents.CONTAINER)
             assertEquals(32, saved?.nonEmptyItems()?.sumOf { it.count }, "The saved box holds all the dirt")
+        }
+    }
+
+    /**
+     * A pocket computer's target is what its player looks at (#104 P4): `pocket.inspect()` sees the floor through a
+     * water source and a cow as an entity; an equipped tank pumps the water and pours it back as a bucket would, only
+     * with the pocket computer in a hand and where the player may build, and pumps nothing with a cow in the way.
+     */
+    @GameTest(template = Structures.DEFAULT)
+    fun Target_pump_pour(helper: GameTestHelper) = helper.sequence {
+        thenExecute {
+            val water = BlockPos(2, 2, 2)
+            helper.setBlock(water, Blocks.WATER)
+            val player = PlatformHelper.get().createFakePlayer(helper.level, GAME_PROFILE)
+            val eye = helper.absoluteVec(Vec3(2.5, 4.0, 2.5))
+            player.moveTo(eye.x, eye.y, eye.z, 0.0f, 90.0f) // straight down
+            player.inventory.selected = 0
+            player.inventory.setItem(1, ItemStack(ModRegistry.Items.TANK.get()))
+            val pocket = Pocket(player)
+            PocketAPI(pocket.brain).equip(Optional.empty())
+            val tank = PocketTankExtras(pocket.device().item(), PocketEquipmentCarrier(pocket.brain))
+            val api = PocketAPI(pocket.brain)
+
+            val floor = api.inspect() ?: throw GameTestAssertException("Nothing in reach")
+            assertEquals("block", floor.kind, "A block")
+            assertEquals("minecraft:polished_andesite", floor.block?.fields()?.name(), "The floor under the water")
+            assertEquals("up", floor.face, "Its top")
+
+            assertEquals(1000, tank.pump(Optional.empty()), "Pumps the source")
+            helper.assertBlockPresent(Blocks.AIR, water)
+            assertEquals(1000, tank.pour(Optional.empty(), Optional.of("minecraft:water")), "Pours it back")
+            helper.assertBlockPresent(Blocks.WATER, water)
+
+            player.inventory.selected = 3
+            val notHeld = assertThrows(ScriptException::class.java) { tank.pump(Optional.empty()) }
+            assertEquals(PocketAPI.NOT_HELD, notHeld.error.code(), "Not in a hand")
+            player.inventory.selected = 0
+
+            player.abilities.mayBuild = false
+            val protected = assertThrows(ScriptException::class.java) { tank.pump(Optional.empty()) }
+            assertEquals(PocketAPI.PROTECTED, protected.error.code(), "The player may not build")
+            player.abilities.mayBuild = true
+
+            helper.setBlock(water, Blocks.AIR)
+            val cow = helper.spawnWithNoFreeWill(EntityType.COW, water)
+            val target = api.inspect() ?: throw GameTestAssertException("The cow is not seen")
+            assertEquals("entity", target.kind, "An entity")
+            assertEquals("minecraft:cow", target.entity?.fields()?.name(), "The cow")
+            assertEquals(0, tank.pump(Optional.empty()), "Nothing to pump with the cow in the way")
+            cow.discard()
         }
     }
 
