@@ -11,12 +11,16 @@ import dev.averagewebdev.ccpolyglot.api.scripting.Outcome;
 import dev.averagewebdev.ccpolyglot.api.scripting.ScriptError;
 import dev.averagewebdev.ccpolyglot.api.scripting.ScriptException;
 import dev.averagewebdev.ccpolyglot.api.scripting.ScriptFunction;
+import dev.averagewebdev.ccpolyglot.api.scripting.constraint.IntegerValued;
 import dev.averagewebdev.ccpolyglot.api.scripting.constraint.OneOf;
+import dev.averagewebdev.ccpolyglot.api.scripting.constraint.Range;
 import dev.averagewebdev.ccpolyglot.api.upgrades.UpgradeData;
 import dev.averagewebdev.ccpolyglot.impl.PocketUpgrades;
 import dev.averagewebdev.ccpolyglot.shared.peripheral.compass.CompassPeripheral;
+import dev.averagewebdev.ccpolyglot.shared.pocket.core.PocketActions;
 import dev.averagewebdev.ccpolyglot.shared.pocket.core.PocketBrain;
 import dev.averagewebdev.ccpolyglot.shared.pocket.core.PocketSide;
+import dev.averagewebdev.ccpolyglot.shared.pocket.core.PocketServerComputer;
 import dev.averagewebdev.ccpolyglot.shared.pocket.peripherals.PocketCompass;
 import dev.averagewebdev.ccpolyglot.shared.pocket.peripherals.PocketModem;
 import net.minecraft.core.Direction;
@@ -26,11 +30,13 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import org.jspecify.annotations.Nullable;
 
+import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 
 /**
- * Control the current pocket computer: add or remove its upgrades, and find out which way it faces.
+ * Control the current pocket computer: add or remove its upgrades, find out which way it faces, and take its action
+ * keys.
  * <p>
  * This module is only available on pocket computers: loading it elsewhere fails. As such, you may use it to determine
  * what kind of computer you are using:
@@ -175,6 +181,85 @@ public class PocketAPI implements IComputerAPI {
      * @cc-r.interface
      */
     public record PocketFacing(double x, double y, double z, double yaw, double pitch) {
+    }
+
+    /**
+     * Take one of the pocket computer's four action keys ("Pocket Action 1" to "4" in the game's controls) for the
+     * calling process. When the player holding the pocket computer presses the key, the computer gets a
+     * {@code pocket_action} event with the action and the label.
+     * <p>
+     * The process holds the action until it gives it up ({@link #unregisterAction}) or ends, or the computer reboots.
+     * Registering again changes the label or the kind of the registration. A process may hold an action as a
+     * fallback: it then gives way to a normal registration of another process, and has the action again once that
+     * one is gone.
+     *
+     * <pre>{@code
+     * pocket.registerAction(1, 'Toggle the lights');
+     * system.on('pocket_action', (action) => {
+     *     if (action === 1) toggleLights();
+     * });
+     * }</pre>
+     *
+     * @param action  The action key, from 1 to 4.
+     * @param label   What the action does, for the player.
+     * @param options Whether the registration is a fallback (see {@link PocketActionOptions}).
+     * @throws ScriptException {@code EBUSY} if another process holds the action the same way (normal or fallback).
+     */
+    @ScriptFunction
+    public final void registerAction(
+        @IntegerValued @Range(min = 1, max = PocketActions.COUNT) int action, String label, Optional<PocketActionOptions> options
+    ) throws ScriptException {
+        var fallback = options.map(PocketActionOptions::fallback).orElse(null);
+        var computer = computer();
+        computer.actions().register(caller(computer), action, label, fallback != null && fallback);
+    }
+
+    /**
+     * Options for {@link #registerAction}.
+     *
+     * @param fallback Give way to a normal registration of another process, and have the action again once it is
+     *                 gone. Defaults to {@code false}.
+     * @cc-r.interface
+     * @cc-r.options
+     */
+    public record PocketActionOptions(@Nullable Boolean fallback) {
+    }
+
+    /**
+     * Give up an action key the calling process holds, as a normal registration or a fallback.
+     *
+     * @param action The action key, from 1 to 4.
+     * @return Whether the process held it: {@code false} if nobody did.
+     * @throws ScriptException {@code EPERM} if another process holds it.
+     */
+    @ScriptFunction
+    public final boolean unregisterAction(@IntegerValued @Range(min = 1, max = PocketActions.COUNT) int action) throws ScriptException {
+        var computer = computer();
+        return computer.actions().unregister(caller(computer), action);
+    }
+
+    /**
+     * The registered action keys, by action: for each, the normal registration and the fallback, if there are any.
+     * A key press goes to the {@code active} one.
+     *
+     * @return The registrations.
+     * @throws ScriptException If the pocket computer is not one of CC: Polyglot's.
+     */
+    @ScriptFunction
+    public final List<PocketActions.PocketActionRegistration> getActions() throws ScriptException {
+        return computer().actions().list();
+    }
+
+    private PocketServerComputer computer() throws ScriptException {
+        if (!(pocket instanceof PocketBrain brain)) throw new ScriptException("Cannot find the pocket computer");
+        return brain.computer();
+    }
+
+    private static int caller(PocketServerComputer computer) throws ScriptException {
+        var kernel = computer.kernel();
+        if (kernel == null) throw new ScriptException("The pocket computer is not running");
+        computer.actions().watch(kernel);
+        return kernel.caller();
     }
 
     private static void storeItem(Player player, ItemStack stack) {

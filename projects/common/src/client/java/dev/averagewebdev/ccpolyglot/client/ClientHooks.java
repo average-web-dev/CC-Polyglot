@@ -8,6 +8,7 @@ import com.mojang.blaze3d.audio.Channel;
 import com.mojang.blaze3d.vertex.PoseStack;
 import dev.averagewebdev.ccpolyglot.api.turtle.TurtleSide;
 import dev.averagewebdev.ccpolyglot.client.pocket.ClientPocketComputers;
+import dev.averagewebdev.ccpolyglot.client.pocket.PocketActionKeys;
 import dev.averagewebdev.ccpolyglot.client.render.CableHighlightRenderer;
 import dev.averagewebdev.ccpolyglot.client.render.PocketItemRenderer;
 import dev.averagewebdev.ccpolyglot.client.render.PrintoutItemRenderer;
@@ -52,6 +53,7 @@ public final class ClientHooks {
 
     public static void onTick() {
         FrameInfo.onTick();
+        PocketActionKeys.tick();
     }
 
     public static void onRenderTick() {

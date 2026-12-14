@@ -17,6 +17,7 @@ import dev.averagewebdev.ccpolyglot.shared.computer.items.ServerComputerReferenc
 import dev.averagewebdev.ccpolyglot.shared.config.ConfigSpec;
 import dev.averagewebdev.ccpolyglot.shared.network.container.ComputerContainerData;
 import dev.averagewebdev.ccpolyglot.shared.platform.PlatformHelper;
+import dev.averagewebdev.ccpolyglot.shared.pocket.core.PocketActions;
 import dev.averagewebdev.ccpolyglot.shared.pocket.core.PocketBrain;
 import dev.averagewebdev.ccpolyglot.shared.pocket.core.PocketHolder;
 import dev.averagewebdev.ccpolyglot.shared.pocket.core.PocketServerComputer;
@@ -37,6 +38,7 @@ import net.minecraft.world.item.component.DyedItemColor;
 import net.minecraft.world.level.Level;
 import org.jspecify.annotations.Nullable;
 
+import java.util.HashSet;
 import java.util.Objects;
 
 public class PocketComputerItem extends Item {
@@ -250,6 +252,26 @@ public class PocketComputerItem extends Item {
         var brain = computer.getBrain();
         brain.updateHolder(holder);
         return brain;
+    }
+
+    /**
+     * A player pressed an action key: each pocket computer they carry gets {@code pocket_action} if one of its processes
+     * registered the action.
+     *
+     * @param player The player.
+     * @param action The action, from 1 to {@link PocketActions#COUNT}; others are ignored.
+     */
+    public static void pressAction(ServerPlayer player, int action) {
+        if (action < 1 || action > PocketActions.COUNT) return;
+        var registry = ServerContext.get(player.server).registry();
+        var pressed = new HashSet<PocketServerComputer>();
+        var inventory = player.getInventory();
+        for (var i = 0; i < inventory.getContainerSize(); i++) {
+            var stack = inventory.getItem(i);
+            if (!(stack.getItem() instanceof PocketComputerItem)) continue;
+            var computer = getServerComputer(registry, stack);
+            if (computer != null && pressed.add(computer)) computer.pressAction(action);
+        }
     }
 
     public static boolean isServerComputer(ServerComputer computer, ItemStack stack) {
