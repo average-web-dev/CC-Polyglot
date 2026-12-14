@@ -11,7 +11,8 @@ SPDX-License-Identifier: MPL-2.0
 
 # pocket
 
-A pocket computer's upgrades, which way it faces and its action keys; the module exists only on pocket computers.
+A pocket computer's upgrades, which way it faces, what its player looks at and its action keys; the module exists only
+on pocket computers.
 
 A pocket computer has two upgrade slots, `top` and `bottom`, each with its device on that side of the computer
 (`peripheral.wrap('top')`). The bottom slot is temporary: upgrade slots will be reworked (#97). Crafting an upgrade onto
@@ -22,6 +23,10 @@ is the way its holder looks: the nearest of north, south, east and west as a vec
 yaw and pitch in degrees as the debug screen shows them (yaw 0 is south, 90 west, -90 east, -180 north; pitch -90 is
 up). That needs a compass or a wireless modem in one of the slots (`ERR_NO_COMPASS` otherwise). A compass (or recovery
 compass) is also a [`compass` device](./devices/compass.md), which tells where its needle points.
+
+What the player carrying the pocket computer looks at is its target: the block or entity under their crosshair, within
+their reach, as they see it (other players are looked through). `inspect()` describes it; an equipped tank pumps and
+pours there. The target has no coordinates, only the side of the block and the distance from the player's eyes.
 
 Any item that holds items, fluids or energy (a shulker box, a tank, a battery) can be equipped too, one taken from a
 stack; it keeps what it holds and is a [`pocket_equipment` device](./devices/pocket_equipment.md). Turtles and pocket
@@ -46,6 +51,14 @@ Takes the upgrade in a slot (`top` if left out) off, into the player's inventory
 ## getFacing {#getFacing}
 
 Which way the pocket computer faces: the way its holder looks, as a direction and as yaw and pitch.
+
+## inspect {#inspect}
+
+What the player carrying the pocket computer looks at: `kind` `block` with the side looked at (`face`) and its
+[block details](../reference/block-details.md), or `entity` with the entity's details (as
+[`commands.getEntities`](./commands.md#getEntities) gives them), and the `distance` from the player's eyes; nothing
+when nothing is in reach. Works from anywhere in the player's inventory. Fails with `ERR_POCKET_NO_PLAYER` when no
+player carries the pocket computer.
 
 ## registerAction {#registerAction}
 
@@ -78,6 +91,16 @@ A registration of an action key.
 - `fallback` (boolean): whether it gives way to a normal registration.
 - `pid` (number): the process holding it.
 - `active` (boolean): whether a key press goes to it now (a fallback is not while a normal registration is there).
+
+## PocketTargetDetail {#PocketTargetDetail}
+
+What the player carrying a pocket computer looks at.
+
+- `kind` (string): `block` or `entity`.
+- `distance` (number): how far the point looked at is from the player's eyes, in blocks.
+- `face` (string, optional): the side of the block looked at (`north`, `up`, …); only for a block.
+- `block` (object, optional): the block's [details](../reference/block-details.md); only for a block.
+- `entity` (object, optional): the entity's details; only for an entity.
 
 ## PocketFacing {#PocketFacing}
 

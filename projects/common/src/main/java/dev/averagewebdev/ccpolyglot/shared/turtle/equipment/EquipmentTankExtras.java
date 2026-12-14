@@ -8,6 +8,7 @@ import dev.averagewebdev.ccpolyglot.api.scripting.ArgumentError;
 import dev.averagewebdev.ccpolyglot.api.scripting.ScriptError;
 import dev.averagewebdev.ccpolyglot.api.scripting.ScriptException;
 import dev.averagewebdev.ccpolyglot.shared.equipment.EquippedItem;
+import dev.averagewebdev.ccpolyglot.shared.equipment.FluidTargets;
 import dev.averagewebdev.ccpolyglot.api.scripting.ScriptFunction;
 import dev.averagewebdev.ccpolyglot.api.scripting.constraint.Index;
 import dev.averagewebdev.ccpolyglot.api.scripting.constraint.IntegerValued;
@@ -20,16 +21,8 @@ import dev.averagewebdev.ccpolyglot.shared.turtle.burner.TurtleBurner;
 import dev.averagewebdev.ccpolyglot.shared.turtle.core.TurtleAccessInternal;
 import dev.averagewebdev.ccpolyglot.shared.turtle.core.TurtlePlayer;
 import net.minecraft.core.Direction;
-import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.sounds.SoundSource;
-import net.minecraft.world.item.BucketItem;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.level.block.BucketPickup;
-import net.minecraft.world.level.gameevent.GameEvent;
-import net.minecraft.world.level.material.Fluid;
-import net.minecraft.world.level.material.Fluids;
 
 import java.util.Optional;
 
@@ -47,9 +40,8 @@ import java.util.Optional;
  * @cc.module turtle_equipment.fluid_storage
  */
 public final class EquipmentTankExtras {
-    private static final String NO_SPACE = TurtleErrorCodes.NO_SPACE;
+    private static final FluidTargets.Codes CODES = new FluidTargets.Codes(TurtleErrorCodes.NO_SPACE, TurtleErrorCodes.OBSTRUCTED);
     private static final String PROTECTED = TurtleErrorCodes.PROTECTED;
-    private static final String OBSTRUCTED = TurtleErrorCodes.OBSTRUCTED;
     private static final String NOT_FUEL = TurtleErrorCodes.NOT_FUEL;
 
     private final EquippedItem item;
@@ -105,41 +97,44 @@ public final class EquipmentTankExtras {
      * in the Nether).
      *
      * @param limit The most to pour, in millibuckets. Defaults to as much as possible.
-     * @return The amount poured, {@code 0} if the tank is empty or holds less than a bucket for the world.
+     * @param fluid Which fluid to pour (an id, {@code "minecraft:water"}); by default the first the tank holds.
+     * @return The amount poured, {@code 0} if the tank holds none of it, or less than a bucket for the world.
      * @throws ScriptException If the receiving tank has no room, the block is protected, or the fluid cannot
      *                         be placed there.
      */
     @ScriptFunction(mainThread = true)
-    public int pour(Optional<Integer> limit) throws ScriptException {
-        return pour(carrier.turtle().getDirection(), limit);
+    public int pour(Optional<Integer> limit, Optional<String> fluid) throws ScriptException {
+        return pour(carrier.turtle().getDirection(), limit, fluid);
     }
 
     /**
      * Pour fluid out into the block above the turtle.
      *
      * @param limit The most to pour, in millibuckets. Defaults to as much as possible.
-     * @return The amount poured, {@code 0} if the tank is empty or holds less than a bucket for the world.
+     * @param fluid Which fluid to pour (an id, {@code "minecraft:water"}); by default the first the tank holds.
+     * @return The amount poured, {@code 0} if the tank holds none of it, or less than a bucket for the world.
      * @throws ScriptException If the receiving tank has no room, the block is protected, or the fluid cannot
      *                         be placed there.
-     * @see #pour(Optional)
+     * @see #pour(Optional, Optional)
      */
     @ScriptFunction(mainThread = true)
-    public int pourUp(Optional<Integer> limit) throws ScriptException {
-        return pour(Direction.UP, limit);
+    public int pourUp(Optional<Integer> limit, Optional<String> fluid) throws ScriptException {
+        return pour(Direction.UP, limit, fluid);
     }
 
     /**
      * Pour fluid out into the block below the turtle.
      *
      * @param limit The most to pour, in millibuckets. Defaults to as much as possible.
-     * @return The amount poured, {@code 0} if the tank is empty or holds less than a bucket for the world.
+     * @param fluid Which fluid to pour (an id, {@code "minecraft:water"}); by default the first the tank holds.
+     * @return The amount poured, {@code 0} if the tank holds none of it, or less than a bucket for the world.
      * @throws ScriptException If the receiving tank has no room, the block is protected, or the fluid cannot
      *                         be placed there.
-     * @see #pour(Optional)
+     * @see #pour(Optional, Optional)
      */
     @ScriptFunction(mainThread = true)
-    public int pourDown(Optional<Integer> limit) throws ScriptException {
-        return pour(Direction.DOWN, limit);
+    public int pourDown(Optional<Integer> limit, Optional<String> fluid) throws ScriptException {
+        return pour(Direction.DOWN, limit, fluid);
     }
 
     /**
@@ -189,7 +184,7 @@ public final class EquipmentTankExtras {
     @ScriptFunction(mainThread = true)
     public int burn(@IntegerValued @Range(min = 1) Optional<Integer> mb, Optional<String> fluid) throws ScriptException {
         var tank = item.fluids();
-        var wanted = fluid.isPresent() ? fluidOf(fluid.get()) : null;
+        var wanted = FluidTargets.fluidOf(fluid);
 
         FluidContainer.Amount held = FluidContainer.Amount.EMPTY;
         for (var contents : tank.tanks()) {
@@ -255,15 +250,7 @@ public final class EquipmentTankExtras {
         return ((TurtleAccessInternal) carrier.turtle()).getBurner();
     }
 
-    private static Fluid fluidOf(String name) throws ScriptException {
-        var id = ResourceLocation.tryParse(name);
-        var fluid = id == null ? null : BuiltInRegistries.FLUID.getOptional(id).orElse(null);
-        if (fluid == null || fluid == Fluids.EMPTY) throw new ScriptException("Unknown fluid " + name);
-        return fluid;
-    }
-
     private int pump(Direction direction, Optional<Integer> limit) throws ScriptException {
-        var tank = item.fluids();
         var max = limit(limit);
         if (max == 0) return 0;
 
@@ -272,59 +259,25 @@ public final class EquipmentTankExtras {
         var player = TurtlePlayer.getWithPosition(carrier.turtle(), carrier.turtle().getPosition(), direction);
         if (player.isBlockProtected(level, pos)) throw error("Cannot pump from protected block", PROTECTED);
 
-        var storage = PlatformHelper.get().getFluidContainer(level, pos, direction.getOpposite());
-        if (storage != null) return transfer(storage, tank, max);
-
-        var state = level.getBlockState(pos);
-        var fluidState = state.getFluidState();
-        if (!fluidState.isSource() || !(state.getBlock() instanceof BucketPickup pickup) || max < FluidContainer.BUCKET) {
-            return 0;
-        }
-
-        var fluid = fluidState.getType();
-        if (tank.insert(fluid, FluidContainer.BUCKET, true) < FluidContainer.BUCKET) throw noSpace();
-        if (pickup.pickupBlock(player.player(), level, pos, state).isEmpty()) return 0;
-
-        tank.insert(fluid, FluidContainer.BUCKET, false);
-        pickup.getPickupSound().ifPresent(sound -> level.playSound(null, pos, sound, SoundSource.BLOCKS, 1.0f, 1.0f));
-        level.gameEvent(player.player(), GameEvent.FLUID_PICKUP, pos);
-        return FluidContainer.BUCKET;
+        return FluidTargets.pump(item.fluids(), max, level, pos, direction.getOpposite(), player.player(), CODES);
     }
 
-    private int pour(Direction direction, Optional<Integer> limit) throws ScriptException {
+    private int pour(Direction direction, Optional<Integer> limit, Optional<String> fluid) throws ScriptException {
         var tank = item.fluids();
-        var contents = first(tank);
+        var wanted = FluidTargets.fluidOf(fluid);
         var max = limit(limit);
-        if (contents.isEmpty() || max == 0) return 0;
+        if (FluidTargets.first(tank, wanted).isEmpty() || max == 0) return 0;
 
         var level = (ServerLevel) carrier.turtle().getLevel();
         var pos = carrier.turtle().getPosition().relative(direction);
         var player = TurtlePlayer.getWithPosition(carrier.turtle(), carrier.turtle().getPosition(), direction);
         if (player.isBlockProtected(level, pos)) throw error("Cannot pour into protected block", PROTECTED);
 
-        var storage = PlatformHelper.get().getFluidContainer(level, pos, direction.getOpposite());
-        if (storage != null) return transfer(tank, storage, max);
-
-        if (max < FluidContainer.BUCKET || tank.extract(contents.fluid(), FluidContainer.BUCKET, true).amount() < FluidContainer.BUCKET) {
-            return 0;
-        }
-
-        if (!(contents.fluid().getBucket() instanceof BucketItem bucket) || !bucket.emptyContents(player.player(), level, pos, null)) {
-            throw error("Cannot place fluid here", OBSTRUCTED);
-        }
-
-        tank.extract(contents.fluid(), FluidContainer.BUCKET, false);
-        return FluidContainer.BUCKET;
+        return FluidTargets.pour(tank, wanted, max, level, pos, direction.getOpposite(), null, player.player(), CODES);
     }
 
-    /**
-     * Move fluid between two containers, failing when there was fluid to move but the receiver took none.
-     */
     private static int transfer(FluidContainer from, FluidContainer to, long max) throws ScriptException {
-        if (max == 0) return 0;
-        var moved = FluidContainer.move(from, to, max);
-        if (moved.isEmpty() && !first(from).isEmpty()) throw noSpace();
-        return (int) moved.amount();
+        return FluidTargets.transfer(from, to, null, max, CODES);
     }
 
     private interface ItemAction {
@@ -374,21 +327,8 @@ public final class EquipmentTankExtras {
         return moved;
     }
 
-    private static FluidContainer.Amount first(FluidContainer container) {
-        for (var tank : container.tanks()) {
-            if (!tank.isEmpty()) return tank;
-        }
-        return FluidContainer.Amount.EMPTY;
-    }
-
     private static long limit(Optional<Integer> limit) throws ScriptException {
-        if (limit.isEmpty()) return Integer.MAX_VALUE;
-        if (limit.get() < 0) throw new ScriptException("Limit must be 0 or more");
-        return limit.get();
-    }
-
-    private static ScriptException noSpace() {
-        return error("No room for this fluid", NO_SPACE);
+        return FluidTargets.limit(limit);
     }
 
     private static ScriptException error(String message, String code) {

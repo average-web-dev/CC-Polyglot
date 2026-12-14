@@ -138,7 +138,7 @@ Pumps from the block below, as `pump` does.
 
 ## pour {#pour}
 
-Pours fluid from the tank into the block in front: into a block that holds fluid, or as a source block into the world (a whole bucket, following a bucket's rules: it waterlogs, and water evaporates in the Nether). At most a limit. Gives the amount poured, 0 when the tank is empty or holds less than a bucket for the world. Fails with `ERR_TURTLE_NO_SPACE`, `ERR_TURTLE_PROTECTED` or `ERR_TURTLE_OBSTRUCTED`.
+Pours fluid from the tank into the block in front: into a block that holds fluid, or as a source block into the world (a whole bucket, following a bucket's rules: it waterlogs, and water evaporates in the Nether). At most a limit, and a fluid to pick one from a tank with several (by default the first). Gives the amount poured, 0 when the tank holds none of it or less than a bucket for the world. Fails with `ERR_TURTLE_NO_SPACE`, `ERR_TURTLE_PROTECTED` or `ERR_TURTLE_OBSTRUCTED`.
 
 ## pourUp {#pourUp}
 

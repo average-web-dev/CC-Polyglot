@@ -11,6 +11,7 @@ import dev.averagewebdev.ccpolyglot.shared.equipment.EquippedItem;
 import net.minecraft.server.MinecraftServer;
 import org.jspecify.annotations.Nullable;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
 
@@ -50,6 +51,9 @@ public record PocketEquipmentCarrier(IPocketAccess pocket) implements EquipmentC
 
     @Override
     public List<Object> extras(EquippedItem item, Set<String> types) {
-        return types.contains(EquipmentPeripheral.INVENTORY) ? List.of(new PocketInventoryExtras(item, this)) : List.of();
+        var extras = new ArrayList<Object>(2);
+        if (types.contains(EquipmentPeripheral.INVENTORY)) extras.add(new PocketInventoryExtras(item, this));
+        if (types.contains(EquipmentPeripheral.FLUID_STORAGE)) extras.add(new PocketTankExtras(item, this));
+        return extras;
     }
 }

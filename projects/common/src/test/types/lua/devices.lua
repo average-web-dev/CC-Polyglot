@@ -1,6 +1,6 @@
 ---@meta
 
----@class PocketEquipmentDevice: IPeripheral, AbstractInventoryMethods, PocketInventoryExtras
+---@class PocketEquipmentDevice: IPeripheral, AbstractFluidMethods, AbstractInventoryMethods, PocketInventoryExtras, PocketTankExtras
 ---@field type "pocket_equipment"
 
 ---@class TurtleEquipmentDevice: IPeripheral, AbstractEnergyMethods, AbstractFluidMethods, AbstractInventoryMethods, EquipmentEnergyExtras, EquipmentFluidExchange, EquipmentInventoryExtras, EquipmentTankExtras
