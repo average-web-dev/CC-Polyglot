@@ -182,11 +182,14 @@ class Pocket_Equipment_Test {
     }
 
     private class Pocket(val player: ServerPlayer) {
-        val stack = ItemStack(ModRegistry.Items.POCKET_COMPUTER_NORMAL.get())
         val holder: PocketHolder
         val brain: PocketBrain
 
+        // The stack in the slot now: Fabric's item transfers exchange it for a new one, as the game ticks what is there.
+        val stack: ItemStack get() = player.inventory.getItem(0)
+
         init {
+            val stack = ItemStack(ModRegistry.Items.POCKET_COMPUTER_NORMAL.get())
             player.inventory.setItem(0, stack)
             holder = PocketHolder.PlayerHolder(player, 0)
             brain = (stack.item as PocketComputerItem).getOrCreateBrain(holder, stack)
