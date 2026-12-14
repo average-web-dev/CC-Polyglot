@@ -80,6 +80,8 @@ public final class ConfigSpec {
     public static final ConfigFile.Value<Integer> turtleFuelToEnergyFactor;
     public static final ConfigFile.Value<Integer> turtleMaxChargeRate;
     public static final ConfigFile.Value<Integer> turtleMaxDischargeRate;
+    public static final ConfigFile.Value<Integer> advancedTurtleMaxChargeRate;
+    public static final ConfigFile.Value<Integer> advancedTurtleMaxDischargeRate;
     public static final ConfigFile.Value<Integer> turtleDefaultChargeRate;
     public static final ConfigFile.Value<Integer> turtleDefaultDischargeRate;
     public static final ConfigFile.Value<Integer> turtleMaxFluidFillRate;
@@ -436,21 +438,34 @@ public final class ConfigSpec {
 
             turtleMaxChargeRate = builder
                 .comment("""
-                    The maximum Forge Energy (FE/t) a turtle may accept, capping any per-side charge rate and each
-                    turtle.absorbEnergy call. The default is a Thermal energy cell's rate: an empty turtle is full in
-                    20 seconds, an advanced one in 100.""")
-                .defineInRange("max_charge_rate", Config.turtleMaxChargeRate, 0, Integer.MAX_VALUE);
+                    The most Forge Energy (FE/t) a normal turtle takes in: from its neighbours (capping each per-side
+                    charge rate), with each turtle.absorbEnergy call, from an equipped item's pushEnergyToTurtle, and
+                    as an item in a charger. The default fills an empty turtle in about 10 seconds.""")
+                .defineInRange("normal_max_charge_rate", Config.turtleMaxChargeRate, 0, Integer.MAX_VALUE);
 
             turtleMaxDischargeRate = builder
                 .comment("""
-                    The maximum Forge Energy (FE/t) a turtle may emit, capping any per-side discharge rate and each
-                    turtle.transferEnergy call. The default matches max_charge_rate.""")
-                .defineInRange("max_discharge_rate", Config.turtleMaxDischargeRate, 0, Integer.MAX_VALUE);
+                    The most Forge Energy (FE/t) a normal turtle gives out: to its neighbours (capping each per-side
+                    discharge rate), with each turtle.transferEnergy call, into an equipped item's
+                    pullEnergyFromTurtle, and as an item. The default matches normal_max_charge_rate.""")
+                .defineInRange("normal_max_discharge_rate", Config.turtleMaxDischargeRate, 0, Integer.MAX_VALUE);
+
+            advancedTurtleMaxChargeRate = builder
+                .comment("""
+                    The same as normal_max_charge_rate for an advanced turtle. The default fills an empty one in about
+                    10 seconds.""")
+                .defineInRange("advanced_max_charge_rate", Config.advancedTurtleMaxChargeRate, 0, Integer.MAX_VALUE);
+
+            advancedTurtleMaxDischargeRate = builder
+                .comment("""
+                    The same as normal_max_discharge_rate for an advanced turtle. The default matches
+                    advanced_max_charge_rate.""")
+                .defineInRange("advanced_max_discharge_rate", Config.advancedTurtleMaxDischargeRate, 0, Integer.MAX_VALUE);
 
             turtleDefaultChargeRate = builder
                 .comment("""
                     The charge rate (FE/t) a new turtle has on every side, until a script changes it with
-                    turtle.setChargeRate. The default (the largest number) charges as fast as max_charge_rate allows;
+                    turtle.setChargeRate. The default (the largest number) charges as fast as the turtle's maximum allows;
                     0 makes a turtle charge only where a script allows it. Turtles keep their rates, so a change applies
                     to turtles placed afterwards.""")
                 .defineInRange("default_charge_rate", Config.turtleDefaultChargeRate, 0, Integer.MAX_VALUE);
@@ -636,6 +651,8 @@ public final class ConfigSpec {
         Config.turtleFuelToEnergyFactor = turtleFuelToEnergyFactor.get();
         Config.turtleMaxChargeRate = turtleMaxChargeRate.get();
         Config.turtleMaxDischargeRate = turtleMaxDischargeRate.get();
+        Config.advancedTurtleMaxChargeRate = advancedTurtleMaxChargeRate.get();
+        Config.advancedTurtleMaxDischargeRate = advancedTurtleMaxDischargeRate.get();
         Config.turtleDefaultChargeRate = turtleDefaultChargeRate.get();
         Config.turtleDefaultDischargeRate = turtleDefaultDischargeRate.get();
         Config.turtleMaxFluidFillRate = turtleMaxFluidFillRate.get();

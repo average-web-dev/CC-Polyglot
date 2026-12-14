@@ -44,11 +44,14 @@ public final class Config {
     // Burning fuel in the turtle is the emergency generator for the road: a third of what a generator makes of it
     // (Thermal's Stirling Dynamo: 24,000 FE per coal), so coal (1600 burn ticks * 5) gives 8,000 FE = 400 moves.
     public static int turtleFuelToEnergyFactor = 5;
-    // Server caps (FE/t) on a turtle's passive charge and discharge and on each absorbEnergy / transferEnergy call:
-    // 1,000 FE/t, a Thermal energy cell's or a small Create C&A connector's rate, fills a normal turtle in 20 s and
-    // an advanced one in 100 s.
-    public static int turtleMaxChargeRate = 1_000;
-    public static int turtleMaxDischargeRate = 1_000;
+    // Server caps (FE/t) per kind of turtle on its charge and discharge: from and to its neighbours, each
+    // absorbEnergy / transferEnergy call, an equipped item's pushEnergyToTurtle / pullEnergyFromTurtle and the turtle
+    // as an item (in a charger). Both kinds fill in about 10 seconds: 2,000 FE/t (a Mekanism energy cube's or an
+    // AE2 energy acceptor's rate) for a normal turtle, 10,000 FE/t for an advanced one.
+    public static int turtleMaxChargeRate = 2_000;
+    public static int turtleMaxDischargeRate = 2_000;
+    public static int advancedTurtleMaxChargeRate = 10_000;
+    public static int advancedTurtleMaxDischargeRate = 10_000;
     // The per-side rates a new turtle starts with (scripts change them with setChargeRate / setDischargeRate):
     // charging as fast as the cap allows, discharging off.
     public static int turtleDefaultChargeRate = Integer.MAX_VALUE;

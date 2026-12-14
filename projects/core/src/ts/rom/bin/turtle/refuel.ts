@@ -86,12 +86,23 @@ function burnTanks(turtle: TurtleModule, limit: number | undefined, target: numb
  * Charge the turtle from the equipped batteries (not energy tools if `noTools`), at most `limit`, until it holds
  * `target`; returns how much moved.
  */
+/** Charge from one battery until `want` moved or it gives nothing more: each call moves at most the turtle's charge rate. */
+function drain(battery: EquipmentEnergyExtras, want: number): number {
+    let moved = 0;
+    while (moved < want) {
+        let step = battery.pushEnergyToTurtle(want - moved);
+        if (step <= 0) break;
+        moved += step;
+    }
+    return moved;
+}
+
 function chargeFromBatteries(turtle: TurtleModule, limit: number | undefined, target: number, noTools = false): number {
     let moved = 0;
     for (let battery of equipped<AbstractEnergyMethods & EquipmentEnergyExtras>(turtle, 'energy_storage', noTools)) {
         let want = wanted(turtle, target, limit, moved);
         if (want <= 0) break;
-        moved += battery.pushEnergyToTurtle(want);
+        moved += drain(battery, want);
     }
     return moved;
 }
@@ -113,7 +124,7 @@ function chargeFromItem(turtle: TurtleModule, slot: number, limit: number | unde
             device.types.includes('turtle_equipment') && device.types.includes('energy_storage') ? device as unknown as Battery : undefined);
         if (battery === undefined) throw new EquipError(`${name} gives no energy when equipped`);
         let want = wanted(turtle, target, limit, 0);
-        return want > 0 ? battery.pushEnergyToTurtle(want) : 0;
+        return want > 0 ? drain(battery, want) : 0;
     });
 }
 

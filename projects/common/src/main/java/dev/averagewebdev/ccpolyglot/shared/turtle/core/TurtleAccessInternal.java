@@ -27,6 +27,22 @@ public interface TurtleAccessInternal extends ITurtleAccess {
     ItemStack getItemSnapshot(int slot);
 
     /**
+     * The most Forge Energy this turtle takes in a tick, or in one call of a script; it caps every per-side charge
+     * rate.
+     *
+     * @return The rate in FE/t, from the server config for this kind of turtle.
+     */
+    int getMaxChargeRate();
+
+    /**
+     * The most Forge Energy this turtle gives out in a tick, or in one call of a script; it caps every per-side
+     * discharge rate.
+     *
+     * @return The rate in FE/t, from the server config for this kind of turtle.
+     */
+    int getMaxDischargeRate();
+
+    /**
      * Get the maximum Forge Energy a turtle-relative {@code side} will accept per tick (passive charging).
      *
      * @param side The turtle-relative side.

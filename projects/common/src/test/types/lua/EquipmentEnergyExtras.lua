@@ -4,12 +4,12 @@
 ---@class EquipmentEnergyExtras
 local EquipmentEnergyExtras = {}
 
----Charge the turtle from the equipped item.
+---Charge the turtle from the equipped item, at most the turtle's getMaxChargeRate() in one call.
 ---@param limit? number
 ---@return number
 function EquipmentEnergyExtras:pushEnergyToTurtle(limit) end
 
----Charge the equipped item from the turtle's energy.
+---Charge the equipped item from the turtle's energy, at most the turtle's getMaxDischargeRate() in one call.
 ---@param limit? number
 ---@return number
 function EquipmentEnergyExtras:pullEnergyFromTurtle(limit) end
