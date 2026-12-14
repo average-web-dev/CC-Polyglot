@@ -53,6 +53,10 @@ public final class CaseRun implements AutoCloseable {
     /** How long a wait of the suite may take before the case fails. */
     static final Duration TIMEOUT = Duration.ofSeconds(20);
     private static final int TICK_MS = 50;
+    /** How long {@link #close()} waits for the computer to turn off. */
+    private static final Duration SHUTDOWN = Duration.ofSeconds(2);
+    /** How often the suite looks at what it waits for. */
+    private static final long POLL_MS = 5;
     /** A directory of the computer to run in ({@code proc.start}). */
     static final String WORK_DIRECTORY = "work";
     /** What the host files next to the computer's own hold ({@code escape.files}). */
@@ -321,7 +325,7 @@ public final class CaseRun implements AutoCloseable {
                 fail("Timed out waiting for " + what + "; stdout: " + stdout() + "; stderr: " + stderr());
             }
             try {
-                Thread.sleep(5);
+                Thread.sleep(POLL_MS);
             } catch (InterruptedException e) {
                 Thread.currentThread().interrupt();
                 throw new AssertionError(e);
@@ -350,23 +354,28 @@ public final class CaseRun implements AutoCloseable {
     public void close() {
         computer.shutdown();
         try {
-            for (var i = 0; i < 40 && computer.isOn(); i++) Thread.sleep(TICK_MS);
+            var deadline = System.nanoTime() + SHUTDOWN.toNanos();
+            while (computer.isOn() && System.nanoTime() < deadline) Thread.sleep(POLL_MS);
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
         }
         running = false;
+        IllegalStateException notStopped = null;
         try {
             ticker.join(TimeUnit.SECONDS.toMillis(5));
             context.ensureClosed(2, TimeUnit.SECONDS);
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
         } catch (IllegalStateException e) {
-            // A computer that did not stop (a failed case) is reported by the case's own failure.
+            notStopped = e;
         }
         try (var files = Files.walk(directory)) {
             files.sorted(Comparator.reverseOrder()).forEach(path -> path.toFile().delete());
         } catch (IOException e) {
             throw new UncheckedIOException(e);
         }
+        // A computer that did not stop fails the case. A case that failed already keeps its own failure first: the
+        // try-with-resources adds this one to it.
+        if (notStopped != null) throw notStopped;
     }
 }
