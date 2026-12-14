@@ -3,8 +3,8 @@
 // SPDX-License-Identifier: MPL-2.0
 
 // /rom/lib/internal/stripmine/miner.ts — what a stripmine turtle does: walk to a tunnel, dig it while looking at the
-// blocks around it, follow ore veins, throw junk away, collect lava for fuel, seal fluids, walk home, unload. With shulker
-// boxes (internal/turtle_stash) what it mines goes into them, and it walks home to unload once they are full.
+// blocks around it, follow ore veins, throw junk away, collect lava for fuel, seal fluids, walk home, unload. With items
+// that hold items (shulker boxes, backpacks; internal/turtle_stash) what it mines goes into them, and it walks home to unload once they are full.
 //
 // Everything is driven by a state (JobState) saved after every move, so a job carries on where it stopped after the
 // computer restarted (a server restart, the chunk unloaded):
@@ -19,7 +19,7 @@
 //   throwing junk away); vein following keeps its stack of frames in the state.
 
 import { SLOTS, Stop, type Wait, dropAll, findItem, move, refuelFor, turtleErrorCode } from '/rom/lib/internal/turtle_work';
-import { Stash, type StashOptions, isShulkerBox } from '/rom/lib/internal/turtle_stash';
+import { Stash, type StashOptions, holdsItems } from '/rom/lib/internal/turtle_stash';
 import {
     type Pattern, type Pos, START, bandBase, bandOf, entrance, route, routeLength,
 } from '/rom/lib/internal/stripmine/plan';
@@ -133,7 +133,7 @@ export type Outcome = { kind: 'done' | 'paused' | 'stuck'; message: string };
 export interface MinerHooks {
     log?: (message: string) => void;
     wait?: Wait;
-    /** The shulker box devices (tests pass fakes). */
+    /** The devices of the equipped boxes (tests pass fakes). */
     device?: StashOptions['device'];
 }
 
@@ -512,8 +512,8 @@ export class Miner {
     }
 
     /**
-     * At the start: empty the inventory into the chest behind (keeping buckets, the sealing stack and shulker boxes),
-     * then the shulker boxes.
+     * At the start: empty the inventory into the chest behind (keeping buckets, the sealing stack and the items that
+     * hold items), then those boxes.
      */
     private unload(): void {
         let turtle = this.turtle;
@@ -527,8 +527,8 @@ export class Miner {
         let sealSlot = state.sealItem === null ? -1 : findItem(turtle, state.sealItem);
         for (let slot = 0; slot < SLOTS; slot++) {
             if (turtle.getItemCount(slot) === 0 || slot === sealSlot) continue;
-            let name = turtle.getItemDetail(slot)!.name;
-            if (name === BUCKET || name === LAVA_BUCKET || isShulkerBox(name)) continue;
+            let item = turtle.getItemDetail(slot)!;
+            if (item.name === BUCKET || item.name === LAVA_BUCKET || holdsItems(item)) continue;
             this.withSlot(slot, () => dropAll(turtle));
             if (turtle.getItemCount(slot) > 0) throw new Stop('the chest behind the start is full');
         }

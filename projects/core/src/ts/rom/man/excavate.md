@@ -10,9 +10,10 @@ The turtle digs the pit layer by layer, down to bedrock or `--depth` layers. Whe
 the chest, empties its inventory there and comes back to where it stopped. At the end it walks home and unloads once
 more. It also goes home early when its fuel only just suffices for the way back, or when something blocks it.
 
-## Shulker boxes
+## Shulker boxes and backpacks
 
-A shulker box equipped on the side without the pickaxe, or carried in the inventory, is the turtle's storage: what it
+An item that holds items (a shulker box, another mod's backpack; `holds.items` in its item details), equipped on the side
+without the pickaxe or carried in the inventory, is the turtle's storage, called a box here: what it
 digs goes straight into the box after every block, and it no longer walks to the chest when its inventory fills up.
 When the box is full, the turtle swaps it for the next box it carries on the same side (partly filled boxes first,
 then empty ones), and it only walks to the chest once no box has room. There it empties its inventory and then every
