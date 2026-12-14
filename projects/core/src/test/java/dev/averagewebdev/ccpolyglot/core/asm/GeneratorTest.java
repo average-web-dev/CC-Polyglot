@@ -149,7 +149,9 @@ public class GeneratorTest {
 
         assertThat(apply(methods, new ContainerMethods(), "getList", List.of(1, 2)), one(is(List.of(1, 2))));
         assertThat(apply(methods, new ContainerMethods(), "optList"), one(nullValue()));
-        assertThrows(ScriptException.class, () -> apply(methods, new ContainerMethods(), "getList", Map.of()));
+        // An empty table of a language without arrays (Lua) is an empty list; any other map is not a list.
+        assertThat(apply(methods, new ContainerMethods(), "getList", Map.of()), one(is(List.of())));
+        assertThrows(ScriptException.class, () -> apply(methods, new ContainerMethods(), "getList", Map.of("x", 1)));
 
         assertThat(apply(methods, new ContainerMethods(), "getValue", List.of(1, "a")), one(is(ListValue.of(Int.of(1), Text.of("a")))));
         assertThat(apply(methods, new ContainerMethods(), "getValue"), one(is(Absent.INSTANCE)));
