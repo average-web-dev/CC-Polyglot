@@ -44,6 +44,8 @@ public final class TurtleBurner {
     private final Consumer<Record> events;
 
     private ItemStack item = ItemStack.EMPTY;
+    // A copy of the slot as it was after the last change: screens grow the stack in place.
+    private ItemStack seen = ItemStack.EMPTY;
     private @Nullable Flame flame;
     private BurnerMode mode = BurnerMode.OFF;
     private @Nullable TurtleSide feeder;
@@ -95,6 +97,7 @@ public final class TurtleBurner {
     /** Load what a saved turtle or a turtle item held. A tank that was feeding does not feed any more. */
     public void load(BurnerContents contents) {
         item = contents.item().copy();
+        seen = item.copy();
         flame = contents.flame().orElse(null);
         mode = contents.mode();
         feeder = null;
@@ -111,10 +114,20 @@ public final class TurtleBurner {
      * @param stack The new contents of the slot.
      */
     public void setItem(ItemStack stack) {
-        var added = !stack.isEmpty() && (item.isEmpty() || !ItemStack.isSameItemSameComponents(item, stack) || stack.getCount() > item.getCount());
+        var added = !stack.isEmpty() && (seen.isEmpty() || !ItemStack.isSameItemSameComponents(seen, stack) || stack.getCount() > seen.getCount());
         item = stack;
-        changed.run();
+        markChanged();
         if (added) events.accept(new PeripheralEvents.TurtleBurner());
+    }
+
+    /** The slot's stack was changed in place (a screen added to it). */
+    public void setChanged() {
+        setItem(item);
+    }
+
+    private void markChanged() {
+        seen = item.copy();
+        changed.run();
     }
 
     public @Nullable Flame getFlame() {
@@ -127,7 +140,7 @@ public final class TurtleBurner {
 
     public void setMode(BurnerMode mode) {
         this.mode = mode;
-        changed.run();
+        markChanged();
     }
 
     public @Nullable TurtleSide getFeeder() {
@@ -146,6 +159,17 @@ public final class TurtleBurner {
      */
     public boolean accepts(ItemStack stack) {
         return !stack.isEmpty() && (TurtleFuelHandlers.isFuel(turtle, stack) || isEnergyItem(stack));
+    }
+
+    /**
+     * Whether an item may go into the burner, as far as a client can tell without the turtle: what a furnace burns, or
+     * an item that holds energy. The server checks {@link #accepts} again.
+     *
+     * @param stack The item.
+     * @return Whether it looks like it may go into the burner.
+     */
+    public static boolean mayHold(ItemStack stack) {
+        return !stack.isEmpty() && (PlatformHelper.get().getBurnTime(stack) > 0 || isEnergyItem(stack));
     }
 
     private static boolean isEnergyItem(ItemStack stack) {
@@ -188,7 +212,7 @@ public final class TurtleBurner {
     public ItemStack take(int count) {
         if (item.isEmpty() || count <= 0) return ItemStack.EMPTY;
         var taken = item.split(count);
-        changed.run();
+        markChanged();
         return taken;
     }
 
@@ -218,7 +242,7 @@ public final class TurtleBurner {
         }
 
         if (energy > 0) flame = new Flame(BuiltInRegistries.ITEM.getKey(one.getItem()), Source.BURNER, energy, energy);
-        changed.run();
+        markChanged();
         if (energy == 0) events.accept(new PeripheralEvents.TurtleBurnt(BuiltInRegistries.ITEM.getKey(one.getItem()).toString(), 0, Source.BURNER.getSerializedName()));
         return energy;
     }
@@ -234,7 +258,7 @@ public final class TurtleBurner {
     public void lightFluid(Fluid fluid, TurtleSide side, long energy) throws BurnerException {
         checkIdle();
         flame = new Flame(BuiltInRegistries.FLUID.getKey(fluid), Source.of(side), energy, energy);
-        changed.run();
+        markChanged();
     }
 
     /** Fail with {@code ERR_TURTLE_BUSY} if a flame burns or a tank feeds the burner. */
@@ -253,7 +277,7 @@ public final class TurtleBurner {
         if (feeder == side) return;
         checkIdle();
         feeder = side;
-        changed.run();
+        markChanged();
     }
 
     /**
@@ -274,7 +298,7 @@ public final class TurtleBurner {
         if (feeder != side) return;
         feeder = null;
         if (flame == null || flame.energyLeft() <= 0) flameOut();
-        changed.run();
+        markChanged();
     }
 
     // Ticking
@@ -287,7 +311,7 @@ public final class TurtleBurner {
             if (give > 0) {
                 turtle.addEnergy(give);
                 flame = new Flame(flame.fuel(), flame.source(), flame.energyLeft() - give, flame.total());
-                changed.run();
+                markChanged();
             }
             if (flame.energyLeft() <= 0 && feeder == null) flameOut();
         }
@@ -302,7 +326,7 @@ public final class TurtleBurner {
     private void flameOut() {
         var out = flame;
         flame = null;
-        changed.run();
+        markChanged();
         if (out != null) events.accept(new PeripheralEvents.TurtleBurnt(out.fuel().toString(), out.total(), out.source().getSerializedName()));
     }
 
@@ -319,7 +343,7 @@ public final class TurtleBurner {
 
                 var total = flame == null ? 0 : flame.total();
                 flame = new Flame(BuiltInRegistries.FLUID.getKey(held.fluid()), Source.of(side), perMb, total + perMb);
-                changed.run();
+                markChanged();
                 return;
             }
         }
@@ -371,7 +395,7 @@ public final class TurtleBurner {
             @Override
             public void set(ItemStack stack) {
                 item = stack;
-                changed.run();
+                markChanged();
             }
         };
         var storage = PlatformHelper.get().getEnergyStorage(reference);

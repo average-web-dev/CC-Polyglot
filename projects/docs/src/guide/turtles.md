@@ -25,7 +25,9 @@ ticks, 8 seconds; an advanced turtle burns twice as fast). `refuel` burns a fuel
 and waits for it, or discharges a battery there into the turtle in the burner. `refuel all` fills the turtle up from
 everything it has: fuel items, batteries and other energy items in the inventory, equipped batteries and lava from
 equipped tanks (energy tools are left alone). `refuel --battery` and `refuel --tank` take from one source only,
-`refuel --status` shows the burner. A program fills the burner with `turtle.fillBurner` and lights it with
+`refuel --status` shows the burner. In the turtle's screen the burner is the slot under the flame, below the
+upgrades: shift-clicking puts fuel and energy items there first, the flame shows what is left of the burning item and
+the bar next to the slots the turtle's energy. A program fills the burner with `turtle.fillBurner` and lights it with
 `turtle.burn`; an equipped tank burns lava with `burn` or feeds the burner with `feedBurner`. To keep the burner going
 by itself, switch on `config set turtle.autoBurn true`: the `auto-burn` service then lights whatever fuel is in the
 burner whenever it is idle. A broken turtle keeps its burner and a flame in it. Energy blocks of other mods can charge a

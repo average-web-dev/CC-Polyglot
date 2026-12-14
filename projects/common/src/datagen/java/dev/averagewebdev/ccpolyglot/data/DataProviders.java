@@ -4,18 +4,24 @@
 
 package dev.averagewebdev.ccpolyglot.data;
 
+import com.google.gson.JsonArray;
+import com.google.gson.JsonObject;
 import com.mojang.serialization.Codec;
+import com.mojang.serialization.JsonOps;
 import dev.averagewebdev.ccpolyglot.api.pocket.IPocketUpgrade;
 import dev.averagewebdev.ccpolyglot.api.turtle.ITurtleUpgrade;
 import dev.averagewebdev.ccpolyglot.client.gui.GuiSprites;
+import dev.averagewebdev.ccpolyglot.client.gui.TurtleScreen;
 import dev.averagewebdev.ccpolyglot.client.model.LecternPocketModel;
 import dev.averagewebdev.ccpolyglot.client.model.LecternPrintoutModel;
 import dev.averagewebdev.ccpolyglot.data.client.ExtraModelsProvider;
 import dev.averagewebdev.ccpolyglot.shared.turtle.TurtleOverlay;
+import dev.averagewebdev.ccpolyglot.shared.turtle.inventory.BurnerSlot;
 import dev.averagewebdev.ccpolyglot.shared.turtle.inventory.UpgradeSlot;
 import net.minecraft.Util;
 import net.minecraft.client.renderer.texture.atlas.SpriteSource;
 import net.minecraft.client.renderer.texture.atlas.SpriteSources;
+import net.minecraft.client.renderer.texture.atlas.sources.PalettedPermutations;
 import net.minecraft.client.renderer.texture.atlas.sources.SingleFile;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.core.RegistrySetBuilder;
@@ -30,6 +36,7 @@ import net.minecraft.tags.TagFile;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.level.block.Block;
 
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Optional;
@@ -79,17 +86,21 @@ public final class DataProviders {
             out.accept(ResourceLocation.withDefaultNamespace("blocks"), makeSprites(Stream.of(
                 UpgradeSlot.LEFT_UPGRADE,
                 UpgradeSlot.RIGHT_UPGRADE,
+                BurnerSlot.EMPTY_ICON,
                 LecternPrintoutModel.TEXTURE,
                 LecternPocketModel.TEXTURE_NORMAL, LecternPocketModel.TEXTURE_ADVANCED,
                 LecternPocketModel.TEXTURE_COLOUR, LecternPocketModel.TEXTURE_FRAME, LecternPocketModel.TEXTURE_LIGHT
             )));
-            out.accept(ResourceLocation.withDefaultNamespace("gui"), makeSprites(
+            var gui = new ArrayList<>(makeSprites(
                 // Computers
                 GuiSprites.COMPUTER_NORMAL.textures(),
                 GuiSprites.COMPUTER_ADVANCED.textures(),
                 GuiSprites.COMPUTER_COMMAND.textures(),
                 GuiSprites.COMPUTER_COLOUR.textures()
             ));
+            // The turtle's burner: vanilla's flame without its grey background.
+            gui.add(palettedPermutation(List.of(TurtleScreen.FLAME_TEXTURE, TurtleScreen.FURNACE_TEXTURE), TurtleScreen.FLAME_SUFFIX, TurtleScreen.FLAME_PALETTE));
+            out.accept(ResourceLocation.withDefaultNamespace("gui"), gui);
         });
 
         generator.add(ResourceMetadataProvider::new);
@@ -100,6 +111,19 @@ public final class DataProviders {
                 return registries.lookupOrThrow(TurtleOverlay.REGISTRY).listElements().map(x -> x.value().model());
             }
         });
+    }
+
+    private static SpriteSource palettedPermutation(List<ResourceLocation> sources, String suffix, ResourceLocation palette) {
+        // The constructor is private: go through the codec.
+        var json = new JsonObject();
+        var textures = new JsonArray();
+        for (var texture : sources) textures.add(texture.toString());
+        json.add("textures", textures);
+        json.addProperty("palette_key", TurtleScreen.FLAME_PALETTE_KEY.toString());
+        var permutations = new JsonObject();
+        permutations.addProperty(suffix, palette.toString());
+        json.add("permutations", permutations);
+        return PalettedPermutations.CODEC.codec().parse(JsonOps.INSTANCE, json).getOrThrow();
     }
 
     @SafeVarargs

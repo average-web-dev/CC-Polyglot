@@ -248,6 +248,12 @@ public final class LanguageProvider implements DataProvider {
         add("gui.cc_polyglot.tooltip.turn_off", "Turn this computer off");
         add("gui.cc_polyglot.tooltip.turn_off.key", "Hold Ctrl+S");
         add("gui.cc_polyglot.tooltip.terminate", "Stop the currently running code");
+        add("gui.cc_polyglot.turtle.energy", "Energy: %s / %s FE");
+        add("gui.cc_polyglot.turtle.flame.burning", "Burning: %s%% left");
+        add("gui.cc_polyglot.turtle.flame.fed_left", "Fed by the left tank");
+        add("gui.cc_polyglot.turtle.flame.fed_right", "Fed by the right tank");
+        add("gui.cc_polyglot.turtle.flame.out", "The burner is out");
+        add("gui.cc_polyglot.turtle.flame.paused", "Paused while the turtle is full");
         add("gui.cc_polyglot.upload.failed", "Upload Failed");
         add("gui.cc_polyglot.upload.failed.computer_off", "You must turn the computer on before uploading files.");
         add("gui.cc_polyglot.upload.failed.too_much", "Your files are too large to be uploaded.");

@@ -42,6 +42,8 @@ import dev.averagewebdev.ccpolyglot.shared.turtle.core.TurtleAccessInternal
 import dev.averagewebdev.ccpolyglot.shared.turtle.core.TurtleCraftCommand
 import dev.averagewebdev.ccpolyglot.shared.turtle.core.TurtlePlayer
 import dev.averagewebdev.ccpolyglot.shared.turtle.core.TimedDig
+import dev.averagewebdev.ccpolyglot.shared.turtle.core.TurtleBrain
+import dev.averagewebdev.ccpolyglot.shared.turtle.inventory.TurtleMenu
 import dev.averagewebdev.ccpolyglot.shared.turtle.equipment.TurtleEquipmentCarrier
 import dev.averagewebdev.ccpolyglot.shared.turtle.items.MultiTankContents
 import dev.averagewebdev.ccpolyglot.shared.turtle.items.TankContents
@@ -1285,6 +1287,44 @@ class Turtle_Test {
         thenExecute {
             val tank = helper.turtleAt(BlockPos(2, 2, 2)).getUpgradeHandle(TurtleSide.LEFT)!!.item
             assertEquals(1970, tank.get(ModRegistry.DataComponents.TANK_CONTENTS.get())?.amount(), "What the burner did not take")
+        }
+    }
+
+    /**
+     * The turtle's screen: shift-clicking puts fuel into the burner first (the rest and other items into the turtle's
+     * inventory) and takes it out into the player's inventory; the menu reports the energy and the flame.
+     */
+    @GameTest
+    fun Burner_screen(helper: GameTestHelper) = helper.sequence {
+        thenExecute {
+            val turtle = helper.turtleAt(BlockPos(2, 2, 2)) as TurtleBrain
+            val player = helper.makeMockPlayer(GameType.SURVIVAL)
+            val menu = TurtleMenu.ofBrain(0, player.inventory, turtle)
+            // Player inventory slot 9 + n is the menu's slot 16 + n; the burner is the menu's slot 54.
+            player.inventory.setItem(9, ItemStack(Items.COAL, 10))
+            player.inventory.setItem(10, ItemStack(Items.DIRT, 5))
+            player.inventory.setItem(11, ItemStack(Items.COAL, 60))
+
+            menu.quickMoveStack(player, 16)
+            assertEquals(Items.COAL, turtle.burner.item.item, "Coal goes into the burner")
+            assertEquals(10, turtle.burner.item.count)
+            menu.quickMoveStack(player, 17)
+            assertEquals(Items.DIRT, turtle.inventory.getItem(0).item, "Dirt goes into the turtle's inventory")
+            assertTrue(turtle.burner.item.`is`(Items.COAL), "The burner keeps its coal")
+            menu.quickMoveStack(player, 18)
+            assertEquals(64, turtle.burner.item.count, "The burner is filled up")
+            assertEquals(6, turtle.inventory.getItem(1).count, "The rest goes into the turtle's inventory")
+            assertFalse(menu.getSlot(54).mayPlace(ItemStack(Items.DIRT)), "The burner takes no dirt")
+
+            assertEquals(20_000, menu.energy)
+            assertEquals(turtle.energyCapacity, menu.energyCapacity)
+            assertEquals(0f, menu.flame, "No flame yet")
+            assertEquals(COAL_ENERGY.toLong(), turtle.burner.light())
+            assertEquals(1f, menu.flame, "A new flame")
+
+            menu.quickMoveStack(player, 54)
+            assertTrue(turtle.burner.item.isEmpty, "The burner is emptied into the player's inventory")
+            assertEquals(63, player.inventory.countItem(Items.COAL))
         }
     }
 
