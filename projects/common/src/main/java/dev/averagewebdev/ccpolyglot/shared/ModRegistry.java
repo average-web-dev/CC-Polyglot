@@ -111,6 +111,8 @@ import dev.averagewebdev.ccpolyglot.shared.turtle.upgrades.TurtleHand;
 import dev.averagewebdev.ccpolyglot.shared.turtle.upgrades.TurtleModem;
 import dev.averagewebdev.ccpolyglot.shared.turtle.upgrades.TurtleSpeaker;
 import dev.averagewebdev.ccpolyglot.shared.turtle.upgrades.TurtleTool;
+import dev.averagewebdev.ccpolyglot.shared.upgrade.CarrierAttribute;
+import dev.averagewebdev.ccpolyglot.shared.upgrade.CarrierKind;
 import dev.averagewebdev.ccpolyglot.shared.util.DataComponentUtil;
 import dev.averagewebdev.ccpolyglot.shared.util.NonNegativeId;
 import dev.averagewebdev.ccpolyglot.shared.util.StorageCapacity;
@@ -153,6 +155,7 @@ import org.jspecify.annotations.Nullable;
 import java.util.Comparator;
 import java.util.Objects;
 import java.util.function.BiFunction;
+import java.util.function.IntSupplier;
 import java.util.function.Predicate;
 import java.util.function.UnaryOperator;
 
@@ -630,6 +633,43 @@ public final class ModRegistry {
         public static final RegistryEntry<RecipeFunction.Type<CopyComponents>> COPY_COMPONENTS = register("copy_components", CopyComponents.CODEC, CopyComponents.STREAM_CODEC);
     }
 
+    /** The attributes of turtles and pocket computers that upgrades change (#97). */
+    public static class CarrierAttributes {
+        static final RegistrationHelper<CarrierAttribute> REGISTRY = PlatformHelper.get().createRegistrationHelper(CarrierAttribute.REGISTRY);
+
+        /** The longest a turtle action may take, in ticks. */
+        private static final int MAX_TICKS = 1200;
+
+        private static RegistryEntry<CarrierAttribute> register(String name, CarrierAttribute.Base base, double min, double max) {
+            return REGISTRY.register(name, () -> new CarrierAttribute(base, min, max, true));
+        }
+
+        /** A base for turtles only, per tier; other carriers start from 0. */
+        private static CarrierAttribute.Base turtle(IntSupplier normal, IntSupplier advanced) {
+            return (kind, family) -> kind != CarrierKind.TURTLE ? 0 : family == ComputerFamily.ADVANCED ? advanced.getAsInt() : normal.getAsInt();
+        }
+
+        public static final RegistryEntry<CarrierAttribute> ENERGY_CAPACITY = register("energy_capacity",
+            turtle(() -> Config.turtleEnergyCapacity, () -> Config.advancedTurtleEnergyCapacity), 0, Integer.MAX_VALUE);
+        public static final RegistryEntry<CarrierAttribute> CHARGE_RATE = register("charge_rate",
+            turtle(() -> Config.turtleMaxChargeRate, () -> Config.advancedTurtleMaxChargeRate), 0, Integer.MAX_VALUE);
+        public static final RegistryEntry<CarrierAttribute> DISCHARGE_RATE = register("discharge_rate",
+            turtle(() -> Config.turtleMaxDischargeRate, () -> Config.advancedTurtleMaxDischargeRate), 0, Integer.MAX_VALUE);
+        public static final RegistryEntry<CarrierAttribute> BURN_RATE = register("burn_rate",
+            turtle(() -> Config.turtleBurnRate, () -> Config.advancedTurtleBurnRate), 0, Integer.MAX_VALUE);
+        public static final RegistryEntry<CarrierAttribute> ENERGY_PER_MOVE = register("energy_per_move",
+            turtle(() -> Config.turtleEnergyPerMovement, () -> Config.turtleEnergyPerMovement), 0, Integer.MAX_VALUE);
+        public static final RegistryEntry<CarrierAttribute> MOVE_TICKS = register("move_ticks",
+            turtle(() -> 8, () -> 8), 1, MAX_TICKS);
+        public static final RegistryEntry<CarrierAttribute> TURN_TICKS = register("turn_ticks",
+            turtle(() -> 8, () -> 8), 1, MAX_TICKS);
+        public static final RegistryEntry<CarrierAttribute> ACTION_TICKS = register("action_ticks",
+            turtle(() -> 8, () -> 8), 1, MAX_TICKS);
+        /** The module slots (#97 P2a reads it): two on every tier. */
+        public static final RegistryEntry<CarrierAttribute> MODULE_SLOTS = register("module_slots",
+            (kind, family) -> 2, 0, 32);
+    }
+
     public static class Permissions {
         static final PermissionRegistry REGISTRY = PermissionRegistry.create();
 
@@ -705,6 +745,7 @@ public final class ModRegistry {
         LootItemConditionTypes.REGISTRY.register();
         RecipeSerializers.REGISTRY.register();
         RecipeFunctions.REGISTRY.register();
+        CarrierAttributes.REGISTRY.register();
         Permissions.REGISTRY.register();
         CreativeTabs.REGISTRY.register();
 

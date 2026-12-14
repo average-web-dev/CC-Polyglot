@@ -39,6 +39,7 @@ import dev.averagewebdev.ccpolyglot.shared.turtle.TurtleItemEnergy;
 import dev.averagewebdev.ccpolyglot.shared.turtle.TurtleOverlay;
 import dev.averagewebdev.ccpolyglot.shared.turtle.core.TurtleAccessInternal;
 import dev.averagewebdev.ccpolyglot.shared.turtle.items.TurtleItem;
+import dev.averagewebdev.ccpolyglot.shared.upgrade.CarrierAttribute;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
@@ -106,6 +107,7 @@ public final class CCPolyglot {
         event.create(new RegistryBuilder<>(ITurtleUpgrade.typeRegistry()));
         event.create(new RegistryBuilder<>(IPocketUpgrade.typeRegistry()));
         event.create(new RegistryBuilder<>(RecipeFunction.REGISTRY).sync(true));
+        event.create(new RegistryBuilder<>(CarrierAttribute.REGISTRY).sync(true));
     }
 
     @SubscribeEvent
