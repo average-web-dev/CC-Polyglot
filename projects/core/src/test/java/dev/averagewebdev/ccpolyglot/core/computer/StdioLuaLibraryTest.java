@@ -224,6 +224,16 @@ class StdioLuaLibraryTest {
         run("snbt.lua");
     }
 
+    @Test
+    void image() {
+        run("image.lua");
+    }
+
+    @Test
+    void canvas() {
+        run("canvas.lua");
+    }
+
     /** The twin of the redstone part of StdioLibraryTest (bundled cables), with rs and the screen's consoles. */
     @Test
     void redstone() {

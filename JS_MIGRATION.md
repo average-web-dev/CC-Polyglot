@@ -1383,6 +1383,16 @@ CC: Tweaked code: an OS / program of its own, run as `craftos` or booted (20.8),
     arrays). The parser moved to Java (Q21; `core/snbt/SnbtParser`, native `internal/snbt`, the value as JSON text);
     JS's `parse` wraps it, `stringify` stays JS (bigints, typed arrays). Nesting is limited to 512. Tests `snbt.lua`,
     `snbt.ts` unchanged, `SnbtParserTest`.
+  - [x] L6h: `image` (`paintutils` / `nft`: `parseImage` / `loadImage`, `parseNft` / `loadNft` with CC's rows
+    `{ text, foreground, background }`, `drawPixel(term, x, y, c)` & co., positions from 1, a transparent pixel
+    `false`; the loaders give `nil, err`) and `canvas` (`love.graphics` + `ImageData`: `canvas.new()` gives `nil, err`
+    without a display, `setColor` / `setLineWidth` / `setBackgroundColor`, `rectangle` / `circle` with `"fill"` /
+    `"line"`, `line` as a polyline, `points`, `print`, `draw`, `mapPixel`, `present`; the pixels a Lua table, sent as
+    bytes). Drawing stays in Lua (no shared Java part yet): a full frame of 306 × 171 pixels set and shown takes about
+    115 ms in Lua, 135 ms in JS with `setPixel`. Tests `image.lua`, `canvas.lua`.
+  - [ ] **Open: the drawing primitives twice** (the coordinator, 2026-12-14): lines, circles, rectangles, text,
+    flood fill, dithering and the palette's median cut are in `canvas.ts` and in Lua's `canvas.lua`. Move them to
+    Java for both languages (a pixel buffer behind a native) when an occasion comes.
 - [ ] **L7, after L6 (the coordinator's decision, 2026-12-14):** L1–L5 in Lua's form, after the review
   `p20-lua-form-review.md` of the coordinating session. First the error style of Q1 in `fs`, `storage`, `dns`,
   `child_process`; then the small items (callbacks out, `events` trimmed, `arg`, `dns`, `rednet`, `path`, `util`, the
