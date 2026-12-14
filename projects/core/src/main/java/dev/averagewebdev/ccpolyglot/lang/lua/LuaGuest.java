@@ -17,6 +17,7 @@ import dev.averagewebdev.ccpolyglot.core.host.HostMachine;
 import dev.averagewebdev.ccpolyglot.core.host.HostProcess;
 import dev.averagewebdev.ccpolyglot.core.kernel.Signal;
 import dev.averagewebdev.ccpolyglot.core.machine.ResourceLimits;
+import dev.averagewebdev.ccpolyglot.core.methods.IndexShift;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -272,7 +273,13 @@ final class LuaGuest implements Guest {
     }
 
     @Override
+    public int indexBase() {
+        return LuaBridge.INDEX_BASE;
+    }
+
+    @Override
     public void dispatchEvent(String name, ListValue arguments) {
+        arguments = IndexShift.event(name, arguments, LuaBridge.INDEX_BASE);
         var values = new LuaValue[arguments.size() + 1];
         values[0] = LuaValues.utf8(name);
         try {

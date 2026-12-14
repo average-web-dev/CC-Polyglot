@@ -1104,11 +1104,11 @@ CC: Tweaked code: an OS / program of its own, run as `craftos` or booted (20.8),
   | `canvas`: `setPixel` / `getPixel`, `getPixels` / `putPixels`, `rect`, `circle`, `floodFill`, `text`, `drawImage`, mouse events | 0-based | +1 |
   | `FramebufferHandle`: `setPixels` / `getPixels` / `fill` (`x`, `y`) | 0-based | +1 |
   | `monitor_touch`: `pixelX` / `pixelY` | 0-based | +1 |
-  | `monitor_touch`: `x` / `y` (cells) | 1-based already | unchanged |
-  | `fs`: `ReadHandle.seek` offset and result, read / write positions and offsets of handles | 0-based | +1 |
+  | `monitor_touch`: `x` / `y` (cells) | 0-based (#109) | +1 |
+  | `fs`: `ReadHandle.seek` offset and result, read / write positions and offsets of handles | 0-based | 0-based: byte offsets, no index (as Lua's `file:seek` and CC) |
   | `screen`: `getConsole(index)`, `show(index)`, `getVisible()` | 0-based | +1 |
   | `snbt`: `SnbtSyntaxError.position`; string offsets in `util` and `readline` (character positions in a string) | 0-based | +1 |
-  | turtle and inventory slots (`select`, `getItemDetail`, `list()` keys, `pushItems` / `pullItems`), tanks | 1-based already | unchanged |
+  | turtle and inventory slots (`select`, `getItemDetail`, `list()` keys, `pushItems` / `pullItems`), tanks | 0-based (#109) | +1 |
   | lists and arrays (`process.argv`, `readdir`, …) | 0-based arrays | Lua sequences from 1 |
 
   Not positions, so the same number in both languages:
@@ -1118,10 +1118,14 @@ CC: Tweaked code: an OS / program of its own, run as `craftos` or booted (20.8),
   - world coordinates and angles (`gps`, `BlockPosition`, `geometry`, `getFacing`).
 
   Where the shift happens:
-  - **Native parameters and results** carry a marker that `LuaBridge` shifts at the boundary and the backends
-    document: an annotation `@Position` on the parameter or record component, like `@Range`.
-  - **ROM libraries** shift in their own Lua code.
-  - The parity check reads the marker: a JSDoc `@position` in the `.d.ts` and the LuaLS stubs.
+  - **Native parameters, results and events** carry `@Index` (#109; parameter, result, record component, type
+    argument), shifted by the generator for Lua's base 1 (`LuaBridge.INDEX_BASE`), events by `LuaGuest`
+    (`IndexShift.event`), range errors of an index shown from 1 (`IndexShift.rangeError`). Done in 20.L step 6.
+  - **ROM libraries** shift in their own Lua code (`Term`, `tty`, `readline`, `image`, `canvas` come with L3).
+  - The backends document the marker: "Counts from 0." in the `.d.ts`, "Counts from 1." in the LuaLS stubs.
+  - `fs` handle positions are byte offsets, not indices: no `@Index`, 0 in Lua too (Lua's own `file:seek` and CC
+    count from 0). Positions in a string (`snbt`'s error position, `readline`'s cursor, `util`) count from 1 in Lua,
+    as `string.find` / `string.sub`: they get `@Index` when their module comes to Lua (L3 / L4).
 - **Q26, errors:**
   - Always thrown, never `nil, msg` (that stays in CraftOS).
   - Error objects as in Q12: `code`, `name`, `message`, fields, and a `traceback`.
@@ -1172,12 +1176,13 @@ CC: Tweaked code: an OS / program of its own, run as `craftos` or booted (20.8),
     ref'd work); the Lua programs moved off the CC style.
   - [x] Error objects with `name`, `code` (JS's), `message` in Lua's words and `traceback`, `tostring` as
     `name: message`; uncaught errors print the script's traceback. `:` for handles.
-  - [ ] Indices from 1 in Lua: the core's `@Index` marker and `IArguments.indexBase()` (#109; the user decided on
-    2026-12-11 that JS counts from 0 everywhere), then Lua's side (base 1, error texts, the Q25 table).
+  - [x] Indices from 1 in Lua: the core's `@Index` marker and `IArguments.indexBase()` (#109; the user decided on
+    2026-12-11 that JS counts from 0 everywhere), then Lua's side (base 1, events, error texts, the Q25 table;
+    conformance `value.index.lua`).
   - [x] The `LuaBackend` (LuaLS stubs of the natives, `:common:checkLuaTypes` / `updateLuaTypes`) and the parity
     check (`:docs:checkParity`, `parity-exceptions.json` naming every module not in Lua yet). Lua blocks in the
     reference: `scripts/lua-api.mjs` writes `build/api/lua.json`, `checkApiDocs` covers every language's members,
-    examples in `lang/lua/`, Lua twins of the guides' blocks. Open: the `@Index` marker in Lua's stubs (with #109).
+    examples in `lang/lua/`, Lua twins of the guides' blocks; the `@Index` marker in Lua's stubs (#109).
 - [x] **L2, core:** `process`, `events`, `timers` (+`/async`), `fs` (+`/async`), `path`, `system`,
   `os`, `env`, `util` (subset).
   - [x] `path`, `env`, `os`, `system`, `fs` + `fs/async` (L2a), with LuaLS stubs (`src/lua/types/`), the helpers
@@ -1191,6 +1196,7 @@ CC: Tweaked code: an OS / program of its own, run as `craftos` or booted (20.8),
     prints with `print` / `io.write`; inspect / format are `util`'s). Left out with reasons in `parity-exceptions.json`: `promisify`, `inherits`, `types`,
     `toUSVString`; the web classes and `aborted` (L6). `defineCommand` came with L3a.
 - [ ] **L3, stdio:** `tty` and streams, `term`, `readline`, `child_process`; `internal/keys` moves to Java first.
+  Lua's wrapper of `internal/input` shifts the mouse `x` / `y` (cells and pixels) to 1 (Q25; not `@Index` in Java).
   - [x] `internal/keys` in Java: `KeyDecoder` behind the native `internal/input` (decode, input in pieces, toLegacy,
     stripMouse; whole strings in and out, no index); the TS module keeps the constants and wraps it.
   - [x] **L3a, `defineCommand` in Java** (the user's decision): one implementation, wrapped thinly by JS and Lua.
@@ -1206,10 +1212,10 @@ CC: Tweaked code: an OS / program of its own, run as `craftos` or booted (20.8),
       `defineCommand` (as argcomplete's marker), `POLYGLOT_COMPLETE=candidates|definition` (`parse()` prints the
       candidates / the entry through the native `manifest` and exits), killed after 2 s. Rule: before `parse()`, only
       define.
-- [ ] **20.L step 6 (from #109):** Lua counts from 1 — `LuaBridge` `new ValueArguments(…, 1)`, `LuaGuest.indexBase()`
-  = 1, `dispatchEvent` with `IndexShape.ofEvent`, conformance `value.index.lua` (Lua's n/a goes), the Q25 table; check
-  that Lua's keys wrapper shifts the mouse x / y of `internal/input`.
 - [ ] **L4, devices:** `peripheral`, `redstone`, `rs`, `turtle`, `pocket`, `commands`, `screen`.
+  - Positions in a string get `@Index` with the module that has them in Lua (`snbt`'s error position, `readline`'s
+    cursor, `util`): Lua counts characters from 1, as `string.find` / `string.sub` (Q25). `fs` handle positions stay
+    byte offsets without `@Index`, 0 in Lua too, as Lua's `file:seek` and CC.
 - [ ] **L5, network and state:** `dgram`, `dns`, `rednet`, `gps`, `storage`, `config`, `service`; `storage` and
   the validation of `config` move to Java.
 - [ ] **L6, later:** `canvas`, `image`, `audio`, `color`, `geometry`, `snbt`; Lua's answer to the web globals.

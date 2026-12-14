@@ -4,6 +4,7 @@
 
 package dev.averagewebdev.ccpolyglot.core.asm;
 
+import dev.averagewebdev.ccpolyglot.api.scripting.ArgumentError;
 import dev.averagewebdev.ccpolyglot.api.scripting.Event;
 import dev.averagewebdev.ccpolyglot.api.scripting.Events;
 import dev.averagewebdev.ccpolyglot.api.scripting.IContext;
@@ -24,6 +25,7 @@ import dev.averagewebdev.ccpolyglot.api.scripting.value.ScriptValue;
 import dev.averagewebdev.ccpolyglot.api.scripting.value.Text;
 import dev.averagewebdev.ccpolyglot.core.methods.ApiMethod;
 import dev.averagewebdev.ccpolyglot.core.methods.IndexShape;
+import dev.averagewebdev.ccpolyglot.core.methods.IndexShift;
 import dev.averagewebdev.ccpolyglot.core.methods.NamedMethod;
 import dev.averagewebdev.ccpolyglot.core.methods.ValueArguments;
 import org.jspecify.annotations.Nullable;
@@ -153,5 +155,23 @@ class IndexShiftTest {
         assertNotNull(shape);
         assertEquals(ListValue.of(Text.of("top"), Int.of(1), Int.of(7)), shape.shift(ListValue.of(Text.of("top"), Int.of(0), Int.of(7)), 1));
         assertNull(IndexShape.ofEvent("no_such_event"));
+
+        var arguments = ListValue.of(Text.of("top"), Int.of(0), Int.of(7));
+        assertEquals(ListValue.of(Text.of("top"), Int.of(1), Int.of(7)), IndexShift.event("index_test", arguments, 1));
+        assertSame(arguments, IndexShift.event("index_test", arguments, 0), "nothing happens for base 0");
+        assertSame(arguments, IndexShift.event("no_such_event", arguments, 1));
+    }
+
+    @Test
+    void range_errors_of_an_index_are_shown_in_the_base() {
+        var e = assertThrows(ScriptException.class, () -> call(new Slots(), "select", 1, Int.of(17)));
+        var shifted = IndexShift.rangeError(e.getError(), 1);
+        assertEquals(ScriptValue.number(1), shifted.fields().get("min"));
+        assertEquals(ScriptValue.number(16), shifted.fields().get("max"));
+        assertTrue(shifted.message().endsWith("(must be >= 1 and <= 16)"), shifted.message());
+        assertSame(e.getError(), IndexShift.rangeError(e.getError(), 0));
+
+        var plain = ArgumentError.range(new ArgumentError.Position(0, null, List.of()), 0, 15, false).getError();
+        assertSame(plain, IndexShift.rangeError(plain, 1), "a range error of a plain number stays");
     }
 }

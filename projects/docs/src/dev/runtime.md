@@ -417,6 +417,11 @@ Lua is the second built-in language (other languages come from addon mods). It r
   as in CC.
 - A handle's methods take `:` (`pipe:write(text)`; the bridge drops the handle when it comes first) and still `.`, as
   in CC (Q27). Modules take `.`.
+- Lua counts from 1 (Q25, `LuaBridge.INDEX_BASE`): its native calls pass base 1 (`ValueArguments`), so the
+  generator shifts `@Index` arguments and results; `LuaGuest.dispatchEvent` shifts the `@Index` arguments of native
+  events (`IndexShift.event`), and an index's range error shows its bounds from 1 (`IndexShift.rangeError`:
+  `bad argument #1 to 'select' (must be >= 1 and <= 16)`). The Lua ROM libraries shift the positions of their own
+  (JS) counterparts themselves.
 - `LuaValues` converts the value model. Lists are tables from 1: a table with only the keys `1..n`, or an empty one
   whose metatable has a true `__list`. Other tables are maps with string keys. Metamethods never run.
 - Text crosses the neutral boundary as UTF-8 (design question Q11 of Phase 20):
