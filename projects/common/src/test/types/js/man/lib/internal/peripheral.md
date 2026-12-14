@@ -2,7 +2,7 @@
 
 Generated from the declarations of the native module `internal/peripheral`.
 
-- `getNames(): string[]`: The ids of every attached device, on a side or reached through a network, sorted.
+- `getNames(): string[]`: The ids of every attached device, on a side, on none (part of the computer) or reached through a network, sorted.
 - `getDeviceOn(sideName: string): string | null`: The id of the device on a side.
 - `getUuid(name: string): string | null`: The UUID of a device: kept with the device next to its id, like a Linux file system's UUID.
 - `nameDevice(id: string, name: string): boolean`: Name an attached device in /dev: its file /dev/<name> and /dev/by-uuid/<uuid>, both { id, uuid, types } as JSON.

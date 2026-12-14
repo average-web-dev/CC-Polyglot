@@ -24,6 +24,10 @@ public interface IAPIEnvironment {
     @FunctionalInterface
     interface IPeripheralChangeListener {
         void onPeripheralChanged(ComputerSide side, @Nullable IPeripheral newPeripheral);
+
+        /** A device on no side was attached under this id, replaced, or detached ({@code null}). */
+        default void onDeviceChanged(String id, @Nullable IPeripheral newPeripheral) {
+        }
     }
 
     int getComputerID();
