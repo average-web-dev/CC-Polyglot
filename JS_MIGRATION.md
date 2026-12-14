@@ -1305,6 +1305,15 @@ CC: Tweaked code: an OS / program of its own, run as `craftos` or booted (20.8),
     is one; `ConfigError` an error table (a parity member exception). `extract-lua.mjs` drops a `type` field only of
     device classes now. Tests: `stdio/config.ts` unchanged, its twin `src/test/lua/stdio/config.lua` with the JS
     `config` program and a JS listener.
+  - [x] **L5c, `service`:** the client in Lua (`service`, `service/async`); the manager stays JS in the root process.
+    `internal/service_client.lua` speaks its protocol (kernel messages to pid 0, `{ service = { id, op, name } }`),
+    waiting by blocking the process or in a task (a keep-alive handle while it waits). Units are checked as the
+    manager does before `register` writes them (Lua's `json`); `unregister` / `enable` ask the manager whether the
+    unit exists. A Lua service's `stop` listeners run one after another in the SIGTERM task (they may wait), then it
+    ends. Test: `src/test/lua/stdio/services.lua` (Lua services under the JS manager, a JS service from Lua). Found on
+    the way: `StdioLuaLibraryTest`'s runners that wait for test.lua asynchronously did not wait (the test's init
+    shut the computer down once the runner module loaded), which hid that `peripheral.wrap` in Lua had no methods:
+    `PeripheralAPI.getMethods` returned its key set, which reached scripts as a set; now a list.
 - [ ] **L6, later:** `canvas`, `image`, `audio`, `color`, `geometry`, `snbt`; Lua's answer to the web globals.
 
 ### 20.3 — Translating the APIs onto our native APIs

@@ -37,7 +37,7 @@ class StdioLuaLibraryTest {
 
     /**
      * The runner of tests that need the OS's device registry (/dev): the root process names the devices and follows
-     * attaches, so it waits for test.lua without blocking.
+     * attaches, so it waits for test.lua without blocking (a top-level await, which the test's init waits for).
      */
     private static final String DEVICES_RUNNER = """
         import { spawn } from 'child_process';
@@ -46,9 +46,26 @@ class StdioLuaLibraryTest {
         let output = '';
         child.stdout.on('data', (data) => { output += data; });
         child.stderr.on('data', (data) => { output += data; });
-        child.on('close', (code, signal) => {
-            if (code !== 0) throw new Error(`test.lua ended with ${code ?? signal}\n${output}`);
-        });
+        // The test's init waits for this module: it ends once test.lua ended.
+        await new Promise((resolve, reject) => child.on('close', (code, signal) => {
+            if (code === 0) resolve(undefined);
+            else reject(new Error(`test.lua ended with ${code ?? signal}\n${output}`));
+        }));
+        """;
+
+    /** The runner of the service tests: the root process is the service manager, so it waits for test.lua without blocking. */
+    private static final String SERVICES_RUNNER = """
+        import { spawn } from 'child_process';
+        require('/rom/lib/internal/services').startManager();
+        const child = spawn('/test.lua', [], { stdio: 'pipe' });
+        let output = '';
+        child.stdout.on('data', (data) => { output += data; });
+        child.stderr.on('data', (data) => { output += data; });
+        // The test's init waits for this module: it ends once test.lua ended.
+        await new Promise((resolve, reject) => child.on('close', (code, signal) => {
+            if (code === 0) resolve(undefined);
+            else reject(new Error(`test.lua ended with ${code ?? signal}\n${output}`));
+        }));
         """;
 
     private static String resource(String name) {
@@ -140,6 +157,13 @@ class StdioLuaLibraryTest {
     @Test
     void childProcess() {
         run("child_process.lua");
+    }
+
+    /** The twin of StdioLibraryTest.services: Lua's service client and Lua services under the JS manager. */
+    @Test
+    void services() {
+        run("services.lua", SERVICES_RUNNER, x -> {
+        });
     }
 
     /** The twin of StdioLibraryTest.config, with the JS config program and a JS listener. */
