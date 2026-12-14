@@ -16,6 +16,16 @@ const glass = new Color(200, 230, 255, 0.5);   // alpha 0–1, as in CSS
 console.log(orange.toString(), glass.toString());
 ```
 
+## Color.from {#Color.from}
+
+```ts
+import { Color } from 'color';
+
+const sky = Color.from('#87ceeb');
+const red = Color.from(0xff0000);
+console.log(sky.toString(), red.toString());
+```
+
 ## Color.r {#Color.r}
 
 ```ts

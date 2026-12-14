@@ -17,6 +17,17 @@ const child = spawn('ls', ['-l', '/rom'], { stdio: tty });
 child.on('exit', () => console.log(tty.readOutput()));   // what ls showed on it
 ```
 
+## TTY.from {#TTY.from}
+
+```ts
+import { TTY } from 'tty';
+import peripheral from 'peripheral';
+
+const [monitor] = peripheral.find('monitor');
+const tty = TTY.from(monitor.getTty());   // the monitor's terminal, with its streams
+tty.stdout.write('Hello, monitor\n');
+```
+
 ## TTY.stdin {#TTY.stdin}
 
 ```ts

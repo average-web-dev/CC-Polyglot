@@ -54,8 +54,7 @@
         "types#InspectOptions.showProxy": "JS's Proxy; Lua's counterpart, a metatable, is not shown.",
         "types#InspectOptions.customInspect": "JS's util.inspect.custom; in Lua a table's __tostring is what inspect shows.",
         "tty#ReadStream.removeListenersOf": "Job control's: a JS process holds the shell's jobs, whose listeners it removes per owner; a Lua process runs one program, whose listeners removeAllListeners removes.",
-        "types#TtyReadStreamOptions.owner": "Job control's (see tty#ReadStream.removeListenersOf): a Lua process runs one program, the owner of every listener.",
-        "tty#TTY.from": "TS declares from on TTY's constructor interface, which its type model does not list; Lua's stub names it."
+        "types#TtyReadStreamOptions.owner": "Job control's (see tty#ReadStream.removeListenersOf): a Lua process runs one program, the owner of every listener."
     },
     "renamed": {
         "types#PipeHandle.end": {
