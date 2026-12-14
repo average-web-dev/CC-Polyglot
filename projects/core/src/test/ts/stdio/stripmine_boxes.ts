@@ -2,14 +2,14 @@
 //
 // SPDX-License-Identifier: MPL-2.0
 
-// stripmine with shulker boxes and other items that hold items (internal/turtle_stash) in a simulated world (stripmine-world.ts): a box on a free
-// side, several of them, and swapped with the pickaxe when no side is free, resuming after the computer stopped at any
-// point of a swap. Run by StdioLibraryTest.
+// stripmine with shulker boxes and other items that hold items (internal/turtle_stash) in a simulated world
+// (stripmine-world.ts): a box module, several boxes, a carried box plugged in once needed, resuming after the computer
+// stopped at any point, and no free module slot. Run by StdioLibraryTest.
 
 import * as prelude from './prelude';
 import {
-    PICKAXE, MODEM, isBox, makeWorld, OPTIONS, runJob, snapshot, chestText,
-    restartPoints, box, isEmptyBox, swapWorld, BACKPACK,
+    MODEM, COMPASS, isBox, makeWorld, runJob, snapshot, chestText,
+    restartPoints, box, isEmptyBox, carriedBoxWorld, fullModulesWorld, BACKPACK,
     breathe,
 } from './stripmine-world';
 
@@ -21,42 +21,38 @@ runJob(clean);
 
 
 {
-    // A box beside the pickaxe: what is mined goes into it and from there into the chest; the box stays, empty.
+    // A box module: what is mined goes into it and from there into the chest; the box stays, empty.
     let w = makeWorld();
-    w.left = { name: PICKAXE, count: 1 };
-    w.right = box();
+    w.modules[0] = box();
     let { outcome } = runJob(w);
     eq(outcome.message, 'Done: 3 tunnels, 5 ore blocks');
     eq(chestText(w), chestText(clean), 'the chest holds what it holds without a box');
     assert(w.boxMoves > 0, 'the ores went through the box');
-    assert(isEmptyBox(w.right), 'the box is equipped and empty at the end');
-    eq(w.left?.name, PICKAXE);
+    assert(isEmptyBox(w.modules[0]), 'the box is a module and empty at the end');
     eq(w.equips, 0, 'nothing was swapped');
 }
 
 {
-    // Another mod's backpack (an item that holds items) beside the pickaxe works as a box, and a carried one too.
+    // Another mod's backpack (an item that holds items) as a module works as a box, and a carried one too.
     let w = makeWorld();
     w.boxSize = 1;
-    w.left = { name: PICKAXE, count: 1 };
-    w.right = { ...box(), name: BACKPACK };
+    w.modules[0] = { ...box(), name: BACKPACK };
     w.slots[12] = { ...box(), name: BACKPACK };
     let { outcome } = runJob(w);
     eq(outcome.kind, 'done', outcome.message);
     eq(chestText(w), chestText(clean), 'the chest holds what it holds without a backpack');
     assert(w.boxMoves > 0, 'the ores went through the backpacks');
-    assert(w.equips >= 1, `the full backpack was swapped (${w.equips} equips)`);
-    let packs = [w.right, ...w.slots].filter((s) => s?.name === BACKPACK);
+    assert(w.equips >= 1, `the full backpack was swapped (${w.equips} swaps)`);
+    let packs = [...w.modules, ...w.slots].filter((s) => s?.name === BACKPACK);
     eq(packs.length, 2, 'both backpacks are still there');
     assert(packs.every(isEmptyBox), 'both of them empty');
 }
 
 {
-    // Boxes of one slot: the equipped one, a carried one with iron (filled first) and an empty one, one after another.
+    // Boxes of one slot: the module, a carried one with iron (filled first) and an empty one, one after another.
     let w = makeWorld();
     w.boxSize = 1;
-    w.left = { name: PICKAXE, count: 1 };
-    w.right = box();
+    w.modules[0] = box();
     w.slots[11] = box();
     w.slots[12] = box([{ name: 'minecraft:raw_iron', count: 2 }]);
     let { outcome } = runJob(w);
@@ -64,39 +60,35 @@ runJob(clean);
     let chest = new Map(w.chest.map((s) => [s.name, s.count]));
     eq(chest.get('minecraft:raw_iron'), 5 + 2, 'the iron, also the iron of the carried box');
     eq(chest.get('minecraft:coal'), 1, 'the coal');
-    assert(w.equips >= 2, `the boxes were swapped (${w.equips} equips)`);
-    let boxes = [w.right, ...w.slots].filter((s) => s !== null && isBox(s.name));
+    assert(w.equips >= 2, `the boxes were swapped (${w.equips} swaps)`);
+    let boxes = [...w.modules, ...w.slots].filter((s) => s !== null && isBox(s.name));
     eq(boxes.length, 3, 'all three boxes are still there');
     assert(boxes.every(isEmptyBox), 'all of them empty');
 }
 
-
 {
-    // The pickaxe comes off for a moment once the inventory is full, a box takes its place, and it goes back on.
-    let w = swapWorld();
+    // A carried box is plugged into a free module slot once it is needed.
+    let w = carriedBoxWorld();
     let { outcome } = runJob(w);
     eq(outcome.message, 'Done: 3 tunnels, 5 ore blocks');
-    eq(w.left?.name, PICKAXE, 'the pickaxe is back');
-    eq(w.right?.name, MODEM, 'the modem stayed');
-    assert(w.equips >= 2, `the pickaxe was swapped (${w.equips} equips)`);
+    eq(w.equips, 1, 'the box was plugged in once');
+    assert(isEmptyBox(w.modules[0]), 'the box is a module, empty');
     let chest = new Map(w.chest.map((s) => [s.name, s.count]));
     eq(chest.get('minecraft:diamond'), 12, 'the diamonds went through the box into the chest');
     eq(chest.get('minecraft:raw_iron'), 5);
-    assert(w.slots.some(isEmptyBox), 'the box is carried again, empty');
 
-    // Restarts at any point (in the middle of a swap too) end the same way.
+    // Restarts at any point end the same way.
     let expected = snapshot(w);
     let points = 0;
     for (let at of restartPoints(w)) {
         for (let before of [false, true]) {
             await breathe();
-            let r = swapWorld();
+            let r = carriedBoxWorld();
             r.crashAt = at;
             r.crashBefore = before;
             let result = runJob(r);
-            let where = `swap world, restart at action ${at}${before ? ' (before it)' : ''}`;
+            let where = `carried box, restart at action ${at}${before ? ' (before it)' : ''}`;
             eq(result.outcome.kind, 'done', `${where}: ${result.outcome.message}`);
-            eq(r.left?.name, PICKAXE, `${where}: the pickaxe`);
             eq(snapshot(r), expected, where);
             points++;
         }
@@ -105,26 +97,14 @@ runJob(clean);
 }
 
 {
-    // Swapping with boxes of one slot: the diamonds fill the first box, the next takes the rest; at the chest the full
-    // box is emptied too.
-    let w = swapWorld();
-    w.boxSize = 1;
-    w.slots[12] = box();
+    // No free module slot: the carried box stays in the inventory, and the turtle unloads at the chest instead.
+    let w = fullModulesWorld();
     let { outcome } = runJob(w);
     eq(outcome.kind, 'done', outcome.message);
+    eq(w.equips, 0, 'nothing was plugged in');
+    eq(w.modules.map((s) => s?.name).join(), [MODEM, COMPASS].join(), 'the modules stayed');
     let chest = new Map(w.chest.map((s) => [s.name, s.count]));
-    eq(chest.get('minecraft:diamond'), 12, 'the diamonds of the full box');
+    eq(chest.get('minecraft:diamond'), 12, 'the diamonds went into the chest');
     eq(chest.get('minecraft:raw_iron'), 5);
-    eq(w.left?.name, PICKAXE, 'the pickaxe is back');
-    eq(w.slots.filter(isEmptyBox).length, 2, 'both boxes are carried again, empty');
-}
-
-{
-    // The computer stopped in the middle of a swap: the box on the pickaxe's side, the pickaxe in the inventory.
-    let w = swapWorld();
-    w.left = box();
-    w.slots[13] = { name: PICKAXE, count: 1 };
-    let { outcome } = runJob(w, { ...OPTIONS, tunnels: 1 });
-    eq(outcome.kind, 'done', outcome.message);
-    eq(w.left?.name, PICKAXE, 'the pickaxe is back on');
+    assert(w.slots.some(isEmptyBox), 'the box is still carried, empty');
 }

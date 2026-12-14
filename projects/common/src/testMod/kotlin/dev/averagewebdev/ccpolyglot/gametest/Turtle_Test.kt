@@ -109,12 +109,11 @@ import kotlin.time.Duration.Companion.milliseconds
 import kotlin.math.ceil
 
 class Turtle_Test {
+    /** `right` is the block beside the turtle (a drive), not the modem module. */
     @GameTest
     fun Unequip_refreshes_peripheral(helper: GameTestHelper) = helper.sequence {
         thenOnComputer {
-            assertEquals(listOf("modem"), getApi<PeripheralAPI>().getType("right"), "Starts with a modem")
-            turtle.equipRight().await()
-            assertEquals(listOf("drive"), getApi<PeripheralAPI>().getType("right"), "Unequipping gives a drive")
+            assertEquals(listOf("drive"), getApi<PeripheralAPI>().getType("right"), "The block beside the turtle")
         }
     }
 
@@ -182,7 +181,7 @@ class Turtle_Test {
             assertEquals(CompassPeripheral.ERR_NO_COMPASS, error.error.code(), "Error code")
         }
         thenExecute {
-            helper.turtleAt(BlockPos(2, 2, 2)).setUpgrade(TurtleSide.LEFT, helper.turtleUpgrade("wireless_modem_normal"))
+            (helper.turtleAt(BlockPos(2, 2, 2)) as TurtleAccessInternal).modules.set(0, helper.turtleUpgrade("wireless_modem_normal"))
         }
         thenOnComputer {
             assertEquals(TurtleAPI.DirectionVector(0.0, 0.0, -1.0), turtle.getFacing(), "Faces north")
@@ -544,7 +543,7 @@ class Turtle_Test {
 
     /**
      * With `turtle.tool_durability = always`, digging with a built-in tool (no `consumeDurability` of its own) wears
-     * it, and the wear shows in the item details scripts get from `getEquippedLeft`.
+     * it.
      *
      * @see [average-web-dev/CC-Polyglot#80](https://github.com/average-web-dev/CC-Polyglot/issues/80)
      */
@@ -639,34 +638,6 @@ class Turtle_Test {
             item.damageValue = 1
             helper.assertUpgradeItem(item, helper.getToolTurtle().getUpgradeWithData(TurtleSide.LEFT)!!)
         }
-    }
-
-    /**
-     * With `turtle.tool_durability = always`, a worn tool can be equipped and keeps its damage.
-     *
-     * @see [average-web-dev/CC-Polyglot#80](https://github.com/average-web-dev/CC-Polyglot/issues/80)
-     */
-    @GameTest(batch = "turtle_tool_durability_equip")
-    fun Equip_config_damaged(helper: GameTestHelper) = helper.sequence {
-        thenExecute { helper.overrideConfig(Config::turtleToolDurability, TurtleToolDurability.ALWAYS) }
-        thenOnComputer { turtle.equipLeft().awaitValue().assertResult(true) }
-        thenExecute {
-            val item = ItemStack(Items.DIAMOND_PICKAXE)
-            item.damageValue = 100
-            helper.assertUpgradeItem(item, helper.getToolTurtle().getUpgradeWithData(TurtleSide.LEFT)!!)
-        }
-    }
-
-    /**
-     * With `turtle.tool_durability = never`, a worn tool cannot be equipped.
-     *
-     * @see [average-web-dev/CC-Polyglot#80](https://github.com/average-web-dev/CC-Polyglot/issues/80)
-     */
-    @GameTest(batch = "turtle_tool_durability_equip_never")
-    fun Equip_damaged_never(helper: GameTestHelper) = helper.sequence {
-        thenExecute { helper.overrideConfig(Config::turtleToolDurability, TurtleToolDurability.NEVER) }
-        thenOnComputer { assertFails("ERR_TURTLE_UPGRADE", "Not a valid upgrade") { turtle.equipLeft().awaitValue() } }
-        thenExecute { assertEquals(null, helper.getToolTurtle().getUpgrade(TurtleSide.LEFT)) }
     }
 
     /**
@@ -902,21 +873,6 @@ class Turtle_Test {
         thenOnComputer { turtle.attack(Optional.empty()).awaitValue().assertResult(true) }
         thenExecute { assertTrue(cow.isOnFire, "Cow is on fire") }
         thenWaitUntil { if (cow.z < startZ + 1) helper.fail("Cow was not knocked back (z ${cow.z - startZ})") }
-    }
-
-    /**
-     * An enchanted tool can be equipped and keeps its enchantments.
-     */
-    @GameTest
-    fun Equip_enchanted(helper: GameTestHelper) = helper.sequence {
-        thenOnComputer { turtle.equipLeft().awaitValue().assertResult(true) }
-        thenExecute {
-            val enchantments = helper.level.registryAccess().registryOrThrow(Registries.ENCHANTMENT)
-            val item = ItemStack(Items.GOLDEN_SWORD)
-            item.enchant(enchantments.getHolderOrThrow(Enchantments.SHARPNESS), 3)
-            item.enchant(enchantments.getHolderOrThrow(Enchantments.LOOTING), 2)
-            helper.assertUpgradeItem(item, helper.getToolTurtle().getUpgradeWithData(TurtleSide.LEFT)!!)
-        }
     }
 
     /**
@@ -1290,7 +1246,7 @@ class Turtle_Test {
     }
 
     /**
-     * An equipped tank burns lava in the burner, one flame at a time, or feeds it a millibucket at a time until the
+     * A tank module burns lava in the burner, one flame at a time, or feeds it a millibucket at a time until the
      * turtle is full (`turtle_test.burner_tank_feed.ts`).
      */
     @GameTest(timeoutTicks = Timeouts.COMPUTER_TIMEOUT, batch = "turtle_burner_tank_feed")
@@ -1301,7 +1257,7 @@ class Turtle_Test {
         }
         thenComputerOk()
         thenExecute {
-            val tank = helper.turtleAt(BlockPos(2, 2, 2)).getUpgradeHandle(TurtleSide.LEFT)!!.item
+            val tank = helper.moduleItem(BlockPos(2, 2, 2), 0)
             assertEquals(1970, tank.get(ModRegistry.DataComponents.TANK_CONTENTS.get())?.amount(), "What the burner did not take")
         }
     }
@@ -1560,8 +1516,8 @@ class Turtle_Test {
     }
 
     /**
-     * A shulker box equipped on a turtle is a `turtle_equipment` device (an `inventory`) that moves items between the box
-     * and the turtle, and keeps its contents (the equipped item) when it is unequipped and equipped again
+     * A shulker box module is a `turtle_module` device (an `inventory`) that moves items between the box and the turtle,
+     * and keeps its contents (the module's item) when it is taken out and plugged in again
      * (`turtle_test.storage_push_pull.ts`).
      *
      * @see [#86](https://github.com/average-web-dev/CC-Polyglot/issues/86)
@@ -1574,14 +1530,14 @@ class Turtle_Test {
             assertThat("Pushed into slot 5", turtle.inventory.getItem(4), isStack(Items.DIRT, 10))
             assertThat("Pushed into slot 6", turtle.inventory.getItem(5), isStack(Items.DIRT, 22))
 
-            val contents = turtle.getUpgradeHandle(TurtleSide.LEFT)!!.item.get(DataComponents.CONTAINER)
+            val contents = helper.moduleItem(BlockPos(2, 2, 2), 0).get(DataComponents.CONTAINER)
             assertEquals(0, contents?.nonEmptyItems()?.count() ?: 0, "The box is empty")
         }
     }
 
     /**
-     * A multi-tank equipped on a turtle holds water and lava side by side, burns the lava, fills a bucket with its first fluid and keeps
-     * its fluids when it is unequipped (`turtle_test.multi_tank.ts`).
+     * A multi-tank module holds water and lava side by side, burns the lava, fills a bucket with its first fluid and
+     * keeps its fluids when it is taken out (`turtle_test.multi_tank.ts`).
      *
      * @see [#104](https://github.com/average-web-dev/CC-Polyglot/issues/104)
      */
@@ -1589,7 +1545,7 @@ class Turtle_Test {
     fun Multi_tank(helper: GameTestHelper) = helper.sequence {
         thenComputerOk()
         thenExecute {
-            val item = helper.turtleAt(BlockPos(2, 2, 2)).getUpgradeHandle(TurtleSide.LEFT)!!.item
+            val item = helper.moduleItem(BlockPos(2, 2, 2), 0)
             assertEquals(listOf(TankContents.of(Fluids.LAVA, 900)), MultiTankContents.get(item).fluids())
         }
     }
@@ -1627,9 +1583,9 @@ class Turtle_Test {
     }
 
     /**
-     * A tank equipped on a turtle is a `turtle_equipment` device (a `fluid_storage`) that pumps and pours fluids from and into the world, a
-     * cauldron and buckets, burns lava as fuel, and keeps its fluid (the equipped item) when it is unequipped and
-     * equipped again (`turtle_test.tank_pump_pour.ts`).
+     * A tank module is a `turtle_module` device (a `fluid_storage`) that pumps and pours fluids from and into the world,
+     * a cauldron and buckets, burns lava as fuel, and keeps its fluid (the module's item) when it is taken out and
+     * plugged in again (`turtle_test.tank_pump_pour.ts`).
      *
      * @see [#81](https://github.com/average-web-dev/CC-Polyglot/issues/81)
      */
@@ -1640,7 +1596,7 @@ class Turtle_Test {
         thenComputerOk()
         thenExecute {
             val turtle = helper.turtleAt(BlockPos(2, 2, 2))
-            val contents = turtle.getUpgradeHandle(TurtleSide.LEFT)!!.item.get(ModRegistry.DataComponents.TANK_CONTENTS.get())
+            val contents = helper.moduleItem(BlockPos(2, 2, 2), 0).get(ModRegistry.DataComponents.TANK_CONTENTS.get())
             assertEquals(Fluids.WATER, contents?.fluid(), "The tank holds water")
             assertEquals(1000, contents?.amount(), "The tank holds a bucket")
 
@@ -1651,15 +1607,14 @@ class Turtle_Test {
     }
 
     /**
-     * A bucket equipped on a turtle is a tank of 1000 mB that stays the same device when filling it swaps the item:
+     * A bucket module is a tank of 1000 mB that stays the same device when filling it swaps the item:
      * one type and id, no detach / attach, the wrapped device works on.
      */
     @GameTest(timeoutTicks = Timeouts.COMPUTER_TIMEOUT)
     fun Bucket_equipment(helper: GameTestHelper) = helper.sequence {
         thenComputerOk()
         thenExecute {
-            val turtle = helper.turtleAt(BlockPos(2, 2, 2))
-            assertEquals(Items.BUCKET, turtle.getUpgradeHandle(TurtleSide.LEFT)!!.item.item, "The bucket is empty again")
+            assertEquals(Items.BUCKET, helper.moduleItem(BlockPos(2, 2, 2), 0).item, "The bucket is empty again")
             helper.assertBlockPresent(Blocks.WATER, BlockPos(2, 2, 1))
         }
     }
@@ -1818,7 +1773,7 @@ class Turtle_Test {
     }
 
     /**
-     * Equipped items moving things into themselves keep them (#124): the box's items, the tank's fluid and the
+     * Modules moving things into themselves keep them (#124): the box's items, the tank's fluid and the
      * battery's energy, also in the item that is saved.
      */
     @GameTest(timeoutTicks = Timeouts.COMPUTER_TIMEOUT)
@@ -1827,8 +1782,8 @@ class Turtle_Test {
         thenExecute {
             val turtle = helper.turtleAt(BlockPos(2, 2, 2))
             val box = turtle.inventory.getItem(5).get(DataComponents.CONTAINER)
-            assertEquals(32, box?.nonEmptyItems()?.sumOf { it.count } ?: 0, "The unequipped box still holds the dirt")
-            val tank = turtle.getUpgradeHandle(TurtleSide.RIGHT)!!.item.get(ModRegistry.DataComponents.TANK_CONTENTS.get())
+            assertEquals(32, box?.nonEmptyItems()?.sumOf { it.count } ?: 0, "The box taken out still holds the dirt")
+            val tank = helper.moduleItem(BlockPos(2, 2, 2), 1).get(ModRegistry.DataComponents.TANK_CONTENTS.get())
             assertEquals(1000, tank?.amount() ?: 0, "The tank still holds the lava")
         }
     }
@@ -2464,8 +2419,9 @@ class Turtle_Test {
             val drill = module.device() as? EquipmentPeripheral ?: throw AssertionError("The drill is no device: ${module.device()}")
             assertEquals(BuiltInRegistries.ITEM.getKey(energyDrill()).toString(), drill.type, "The drill's type is its id")
             assertEquals(setOf(EquipmentPeripheral.ENERGY_STORAGE, TurtleEquipmentCarrier.TYPE), drill.additionalTypes, "The drill holds energy")
-            assertTrue(ItemStack.isSameItemSameComponents(emptyDrill.upgradeItem, module.item()), "The drill stays as it was: ${module.item()}")
+            assertEquals(energyDrill(), module.item().item, "The drill is the module's item")
             assertEquals(setOf(ModRegistry.DataComponents.DEVICE_ID.get()), module.data().entrySet().map { it.key }.toSet(), "Only the device id is added")
+            assertEquals(ModRegistry.TurtleUpgradeTypes.GENERIC_TOOL.get(), TurtleUpgrades.instance().get(registries, ItemStack(energyDrill()))?.upgrade()?.type, "Elsewhere the drill is a tool")
             assertEquals(null, TurtleModules.moduleOf(registries, ItemStack(Items.MACE)), "The mace holds nothing, so is no module")
         }
     }
@@ -2564,12 +2520,17 @@ class Turtle_Test {
     }
 
     /**
-     * `turtle.craft` works as expected
+     * `turtle.craft` works as expected (the workbench module, by its device name)
      */
     @GameTest
     fun Craft(helper: GameTestHelper) = helper.sequence {
+        var workbench = ""
+        thenWaitUntil {
+            workbench = (helper.turtleAt(BlockPos(2, 2, 2)) as TurtleAccessInternal).modules.get(0)?.deviceId()
+                ?: throw GameTestAssertException("The workbench has no device yet")
+        }
         thenOnComputer {
-            callPeripheral("left", "craft", 1).assertArrayEquals(Outcome.done(true))
+            callPeripheral(workbench, "craft", 1).assertArrayEquals(Outcome.done(true))
         }
         thenExecute {
             helper.assertContainerExactly(
@@ -2666,24 +2627,6 @@ class Turtle_Test {
                     ),
                 )
             }
-        }
-    }
-
-    /**
-     * `turtle.equipLeft` equips a tool.
-     */
-    @GameTest
-    fun Equip_tool(helper: GameTestHelper) = helper.sequence {
-        thenOnComputer {
-            turtle.equipLeft().awaitValue().assertResult(true)
-        }
-        thenExecute {
-            val turtle = helper.getBlockEntity(BlockPos(2, 2, 2), ModRegistry.BlockEntities.TURTLE_NORMAL.get())
-            assertEquals(
-                helper.level.registryAccess().registryOrThrow(ITurtleUpgrade.REGISTRY)
-                    .get(ResourceLocation.withDefaultNamespace("diamond_pickaxe")),
-                turtle.getUpgrade(TurtleSide.LEFT),
-            )
         }
     }
 
@@ -2822,6 +2765,10 @@ class Turtle_Test {
 private val ScriptTaskContext.turtle get() = getApi<TurtleAPI>()
 
 private fun GameTestHelper.turtleAt(pos: BlockPos) = getBlockEntity(pos, ModRegistry.BlockEntities.TURTLE_NORMAL.get()).access
+
+/** The item in a module slot of the turtle at `pos`. */
+private fun GameTestHelper.moduleItem(pos: BlockPos, slot: Int) =
+    (turtleAt(pos) as TurtleAccessInternal).modules.get(slot)!!.handle().item
 
 private fun GameTestHelper.turtleUpgrade(id: String): UpgradeData<ITurtleUpgrade> = UpgradeData.ofDefault(
     level.registryAccess().registryOrThrow(ITurtleUpgrade.REGISTRY)

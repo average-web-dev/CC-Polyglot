@@ -13,14 +13,13 @@ local turtle = {}
 for _, name in ipairs({
     "absorbEnergy", "attack", "attackDown", "attackUp", "back", "burn", "compare", "compareDown", "compareTo",
     "compareUp", "detect", "detectDown", "detectUp", "dig", "digDown", "digUp", "down", "drop", "dropDown",
-    "dropUp", "emptyBurner", "equipLeft", "equipRight", "fillBurner", "forward", "getBurner", "getChargeRate",
-    "getDischargeRate", "getEnergy", "getEnergyCapacity", "getEnergyPerMovement", "getEquippedLeft",
-    "getEquippedRight", "getFacing", "getItemCount", "getItemDetail", "getItemSpace", "getMaxChargeRate",
-    "getMaxDischargeRate", "getSelectedSlot", "inspect", "inspectDown", "inspectEntity", "inspectEntityDown",
+    "dropUp", "emptyBurner", "equipModule", "fillBurner", "forward", "getBurner", "getChargeRate",
+    "getDischargeRate", "getEnergy", "getEnergyCapacity", "getEnergyPerMovement", "getFacing", "getItemCount",
+    "getItemDetail", "getItemSpace", "getMaxChargeRate", "getMaxDischargeRate", "getModules", "getSelectedSlot", "inspect", "inspectDown", "inspectEntity", "inspectEntityDown",
     "inspectEntityUp", "inspectUp", "isEnergyNeeded", "isMiningTool", "isTool", "place", "placeDown", "placeUp",
     "select", "setBurnerMode", "setChargeRate",
     "setDischargeRate", "suck", "suckDown", "suckUp", "transferEnergy", "transferTo", "turnLeft", "turnRight",
-    "up", "use", "useDown", "useUp",
+    "unequipModule", "up", "use", "useDown", "useUp",
 }) do
     turtle[name] = native[name]
 end

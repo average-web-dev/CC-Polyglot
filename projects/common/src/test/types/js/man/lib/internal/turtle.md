@@ -56,10 +56,10 @@ Generated from the declarations of the native module `internal/turtle`.
 - `getMaxDischargeRate(): number`: Get this turtle's maximum discharge rate (FE/t), from the server config for its kind (normal or advanced) and its upgrades.
 - `transferEnergy(side: ComputerSide, amount: number): number`: Push energy out of this turtle into the energy store of the block on the given side.
 - `absorbEnergy(side: ComputerSide, amount: number): number`: Pull energy from the energy store of the block on the given side into this turtle.
-- `equipLeft(): boolean`: Equip (or unequip) an item on the left side of this turtle.
-- `equipRight(): boolean`: Equip (or unequip) an item on the right side of this turtle.
-- `getEquippedLeft(): ItemDetail | null`: Get the upgrade currently equipped on the left of the turtle.
-- `getEquippedRight(): ItemDetail | null`: Get the upgrade currently equipped on the right of the turtle.
+- `equipModule(slot?: number): string`: Plug the item in the selected slot in as a module: a modem, a speaker, a compass, a crafting table, or any item that holds items, fluids or energy (a shulker box, a tank, a battery; a tool that holds something is only its store there).
+- `unequipModule(name: string): boolean`: Take a module out, by its device name, into the selected slot (or the next one with room; dropped if the inventory is full).
+- `unequipModule(slot: number): boolean`: Take the module in a module slot out into the selected slot (or the next one with room; dropped if the inventory is full).
+- `getModules(): ModuleInfo[]`: The turtle's modules, by slot; empty slots are left out.
 - `isMiningTool(side: TurtleSide): boolean`: Whether the tool equipped on a side digs what a pickaxe digs: a pickaxe (minecraft:pickaxes), a mining tool (c:tools/mining_tool), or another tool that harvests stone (another mod's drill).
 - `isMiningTool(slot: number): boolean`: Whether the item in an inventory slot is a mining tool, as isMiningTool(side) would say once it is equipped.
 - `isTool(side: TurtleSide): boolean`: Whether the upgrade equipped on a side is a tool (a pickaxe, a sword, shears, another mod's drill), not equipment such as a battery or a peripheral such as a modem.

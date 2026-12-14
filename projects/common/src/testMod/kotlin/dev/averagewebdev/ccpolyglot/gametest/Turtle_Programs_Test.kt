@@ -8,7 +8,7 @@ import dev.averagewebdev.ccpolyglot.gametest.api.*
 import dev.averagewebdev.ccpolyglot.gametest.core.EnergyDrillItem
 import dev.averagewebdev.ccpolyglot.shared.ModRegistry
 import dev.averagewebdev.ccpolyglot.shared.config.Config
-import dev.averagewebdev.ccpolyglot.api.turtle.TurtleSide
+import dev.averagewebdev.ccpolyglot.shared.turtle.core.TurtleAccessInternal
 import net.minecraft.core.BlockPos
 import net.minecraft.core.component.DataComponents
 import net.minecraft.gametest.framework.GameTest
@@ -140,8 +140,8 @@ class Turtle_Programs_Test {
     }
 
     /**
-     * `excavate 3` with a shulker box in the inventory (#86): the turtle equips it on its free side, digs into it and
-     * empties it into the chest at the end; the box stays equipped, empty.
+     * `excavate 3` with a shulker box in the inventory (#86): the turtle plugs it into a free module slot, digs into it
+     * and empties it into the chest at the end; the box stays a module, empty.
      */
     @GameTest(timeoutTicks = LONG * 2)
     fun Excavate_shulker(helper: GameTestHelper) = helper.sequence {
@@ -149,8 +149,8 @@ class Turtle_Programs_Test {
         thenExecute {
             helper.assertContainerExactly(at(4, 5, 0), listOf(ItemStack(Items.COBBLESTONE, 27)))
             val access = helper.getBlockEntity(at(4, 5, 1), ModRegistry.BlockEntities.TURTLE_NORMAL.get()).access
-            val box = access.getUpgradeHandle(TurtleSide.RIGHT)?.item
-            assertEquals(Items.WHITE_SHULKER_BOX, box?.item, "The box is equipped")
+            val box = (access as TurtleAccessInternal).modules.get(0)?.handle()?.item
+            assertEquals(Items.WHITE_SHULKER_BOX, box?.item, "The box is a module")
             val contents = box?.get(DataComponents.CONTAINER)
             assertEquals(0, contents?.nonEmptyItems()?.count() ?: 0, "The box is empty")
         }
@@ -179,16 +179,16 @@ class Turtle_Programs_Test {
         }
     }
 
-    /** `equip` / `unequip` find the sides without asking: afterwards the turtle has no upgrade left. */
+    /** `equip` / `unequip` plug a module in and take it out by name and by slot: afterwards the turtle has none. */
     @GameTest(timeoutTicks = LONG)
     fun Equip_unequip(helper: GameTestHelper) = helper.sequence {
         thenComputerOk()
         thenExecute {
             val access = helper.getBlockEntity(at(2, 1, 2), ModRegistry.BlockEntities.TURTLE_NORMAL.get()).access
-            assertEquals(null, access.getUpgrade(TurtleSide.LEFT), "No upgrade on the left")
-            assertEquals(null, access.getUpgrade(TurtleSide.RIGHT), "No upgrade on the right")
+            assertEquals(0, (access as TurtleAccessInternal).modules.usedSlots(), "No module left")
             val inventory = helper.getContainerAt(at(2, 1, 2))
-            assertEquals(1, count(inventory, Items.DIAMOND_PICKAXE), "The pickaxe is back in the inventory")
+            assertEquals(1, count(inventory, ModRegistry.Items.WIRELESS_MODEM_NORMAL.get()), "The modem is back in the inventory")
+            assertEquals(1, count(inventory, Items.DIAMOND_PICKAXE), "The pickaxe stayed in the inventory")
         }
     }
 

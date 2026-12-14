@@ -261,21 +261,24 @@ function turtle.transferEnergy(side, amount) end
 ---@return number
 function turtle.absorbEnergy(side, amount) end
 
----Equip (or unequip) an item on the left side of this turtle.
+---Plug the item in the selected slot in as a module: a modem, a speaker, a compass, a crafting table, or any item that holds items, fluids or energy (a shulker box, a tank, a battery; a tool that holds something is only its store there).
+---@param slot? number Counts from 1.
+---@return string
+function turtle.equipModule(slot) end
+
+---Take a module out, by its device name, into the selected slot (or the next one with room; dropped if the inventory is full).
+---@param name string
 ---@return boolean
-function turtle.equipLeft() end
+function turtle.unequipModule(name) end
 
----Equip (or unequip) an item on the right side of this turtle.
+---Take the module in a module slot out into the selected slot (or the next one with room; dropped if the inventory is full).
+---@param slot number Counts from 1.
 ---@return boolean
-function turtle.equipRight() end
+function turtle.unequipModule(slot) end
 
----Get the upgrade currently equipped on the left of the turtle.
----@return ItemDetail|nil
-function turtle.getEquippedLeft() end
-
----Get the upgrade currently equipped on the right of the turtle.
----@return ItemDetail|nil
-function turtle.getEquippedRight() end
+---The turtle's modules, by slot; empty slots are left out.
+---@return ModuleInfo[]
+function turtle.getModules() end
 
 ---Whether the tool equipped on a side digs what a pickaxe digs: a pickaxe (minecraft:pickaxes), a mining tool (c:tools/mining_tool), or another tool that harvests stone (another mod's drill).
 ---@param side TurtleSide

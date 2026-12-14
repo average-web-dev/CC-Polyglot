@@ -102,16 +102,26 @@ public final class TurtleEquipment extends AbstractTurtleUpgrade.StackAware impl
     }
 
     /**
-     * Whether a turtle may plug an item in as a module: any item with an item, fluid or energy capability, from a stack
-     * too (a turtle takes one item of it), unless it is {@linkplain CCPolyglotTags.Items#TURTLE_EQUIPMENT_EXCLUDED
-     * excluded} (turtles, pocket computers). A tool that holds something counts too: in a module slot it is only its
-     * store, never a tool.
+     * Whether an item is this upgrade: any item with an item, fluid or energy capability, from a stack too (a turtle
+     * takes one item of it), unless it is {@linkplain CCPolyglotTags.Items#TURTLE_EQUIPMENT_EXCLUDED excluded} (turtles,
+     * pocket computers) or a {@linkplain GenericTurtleTool#isTool tool} (an energy drill is a tool). In a module slot a
+     * tool that holds something is equipment after all ({@link #isModuleItem}).
+     *
+     * @param stack The item.
+     * @return Whether it is equipment.
+     */
+    @Override
+    public boolean isItemSuitable(ItemStack stack) {
+        return isModuleItem(stack) && !GenericTurtleTool.isTool(stack);
+    }
+
+    /**
+     * Whether an item with a capability may be a module as equipment: tools too, which are only a store there.
      *
      * @param stack The item.
      * @return Whether it may be a module.
      */
-    @Override
-    public boolean isItemSuitable(ItemStack stack) {
+    public boolean isModuleItem(ItemStack stack) {
         return !stack.is(CCPolyglotTags.Items.TURTLE_EQUIPMENT_EXCLUDED);
     }
 

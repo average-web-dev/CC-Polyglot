@@ -17,6 +17,7 @@ import dev.averagewebdev.ccpolyglot.shared.computer.core.ServerContext;
 import dev.averagewebdev.ccpolyglot.shared.turtle.modules.TurtleModule;
 import dev.averagewebdev.ccpolyglot.shared.turtle.modules.TurtleModuleContents;
 import dev.averagewebdev.ccpolyglot.shared.turtle.modules.TurtleModuleUpgrade;
+import dev.averagewebdev.ccpolyglot.shared.turtle.upgrades.TurtleEquipment;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.core.component.DataComponentPatch;
 import net.minecraft.world.item.ItemStack;
@@ -50,7 +51,15 @@ public final class TurtleModules {
      * @return The module, or {@code null} if the item is none.
      */
     public static @Nullable UpgradeData<ITurtleUpgrade> moduleOf(HolderLookup.Provider registries, ItemStack stack) {
-        return TurtleUpgrades.instance().get(registries, stack, x -> x instanceof TurtleModuleUpgrade);
+        var module = TurtleUpgrades.instance().get(registries, stack, x -> x instanceof TurtleModuleUpgrade);
+        if (module != null || stack.isEmpty()) return module;
+
+        var item = stack.copyWithCount(1);
+        return registries.lookupOrThrow(ITurtleUpgrade.REGISTRY).listElements()
+            .filter(x -> x.value() instanceof TurtleEquipment equipment && equipment.isUpgradeItem(item) && equipment.isModuleItem(item))
+            .findFirst()
+            .map(x -> UpgradeData.of(x, item, x.value().getUpgradeData(item)))
+            .orElse(null);
     }
 
     /** The module slots the turtle has now. */

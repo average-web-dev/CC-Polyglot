@@ -27,8 +27,8 @@ public final class TurtleErrorCodes {
     public static final String NO_RECIPE = "ERR_TURTLE_NO_RECIPE";
     /** Nothing to burn, or the items are not fuel. */
     public static final String NOT_FUEL = "ERR_TURTLE_NOT_FUEL";
-    /** The item is no upgrade. */
-    public static final String UPGRADE = "ERR_TURTLE_UPGRADE";
+    /** The item is no module, or no item is selected to plug in. */
+    public static final String NOT_MODULE = "ERR_TURTLE_NOT_MODULE";
     /** An action over several ticks stopped: the turtle moved, the block or the item changed. */
     public static final String INTERRUPTED = "ERR_TURTLE_INTERRUPTED";
     /** The turtle's command queue is full. */

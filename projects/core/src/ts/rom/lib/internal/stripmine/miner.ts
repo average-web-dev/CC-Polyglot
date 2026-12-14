@@ -133,7 +133,7 @@ export type Outcome = { kind: 'done' | 'paused' | 'stuck'; message: string };
 export interface MinerHooks {
     log?: (message: string) => void;
     wait?: Wait;
-    /** The devices of the equipped boxes (tests pass fakes). */
+    /** The devices of the box modules (tests pass fakes). */
     device?: StashOptions['device'];
 }
 
@@ -329,7 +329,7 @@ export class Miner {
         this.tidy();
         let used = SLOTS - this.emptySlots() - state.slotsAtStart;
         state.slotsPerTunnel = Math.max(state.slotsPerTunnel, used);
-        this.stash?.stow(Math.max(MIN_FREE, state.slotsPerTunnel) + 1);
+        this.stash?.stow();
         let found = state.ores - state.oresAtStart;
         this.log(`${this.tunnelName()} done: ${found} ore block${found === 1 ? '' : 's'}`);
         state.tunnel++;
@@ -517,7 +517,7 @@ export class Miner {
             if (this.heading === 2 && this.atStart()) this.face(0);
             this.withSlot(slot, () => dropAll(turtle));
         }
-        this.stash?.stow(MIN_FREE);
+        this.stash?.stow();
     }
 
     /**

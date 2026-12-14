@@ -107,14 +107,14 @@ interface TurtleAPI {
     transferEnergy(side: ComputerSide, amount: number): number;
     /** Pull energy from the energy store of the block on the given side into this turtle. */
     absorbEnergy(side: ComputerSide, amount: number): number;
-    /** Equip (or unequip) an item on the left side of this turtle. */
-    equipLeft(): boolean;
-    /** Equip (or unequip) an item on the right side of this turtle. */
-    equipRight(): boolean;
-    /** Get the upgrade currently equipped on the left of the turtle. */
-    getEquippedLeft(): ItemDetail | null;
-    /** Get the upgrade currently equipped on the right of the turtle. */
-    getEquippedRight(): ItemDetail | null;
+    /** Plug the item in the selected slot in as a module: a modem, a speaker, a compass, a crafting table, or any item that holds items, fluids or energy (a shulker box, a tank, a battery; a tool that holds something is only its store there). */
+    equipModule(slot?: number): string;
+    /** Take a module out, by its device name, into the selected slot (or the next one with room; dropped if the inventory is full). */
+    unequipModule(name: string): boolean;
+    /** Take the module in a module slot out into the selected slot (or the next one with room; dropped if the inventory is full). */
+    unequipModule(slot: number): boolean;
+    /** The turtle's modules, by slot; empty slots are left out. */
+    getModules(): ModuleInfo[];
     /** Whether the tool equipped on a side digs what a pickaxe digs: a pickaxe (minecraft:pickaxes), a mining tool (c:tools/mining_tool), or another tool that harvests stone (another mod's drill). */
     isMiningTool(side: TurtleSide): boolean;
     /** Whether the item in an inventory slot is a mining tool, as isMiningTool(side) would say once it is equipped. */

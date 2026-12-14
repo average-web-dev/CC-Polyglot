@@ -2,7 +2,7 @@
 //
 // SPDX-License-Identifier: MPL-2.0
 
-// moveItems moves items between the slots of one inventory, the same for a placed chest and an equipped shulker box.
+// moveItems moves items between the slots of one inventory, the same for a placed chest and a shulker box module.
 // The chest in front holds 20 dirt in slot 0, 60 dirt in slot 2 and 5 cobblestone in slot 3; the turtle holds a
 // shulker box in slot 0 and the same items in slots 1 to 3.
 import peripheral from 'peripheral';
@@ -41,9 +41,9 @@ function steps(inventory: Inventory): string {
 let [chest] = peripheral.find('minecraft:chest') as unknown as Inventory[];
 
 turtle.select(0);
-test.eq(true, turtle.equipLeft(), 'equip the shulker box');
+let name = turtle.equipModule();
 type Box = Device<IPeripheral & AbstractInventoryMethods & EquipmentInventoryExtras>;
-let [box] = peripheral.find('turtle_equipment') as unknown as Box[];
+let box = peripheral.wrap(name) as unknown as Box;
 for (let slot = 1; slot <= 3; slot++) box.pullItemsFromTurtle(slot, undefined, slot === 1 ? 0 : slot);
 
 let expected = [
@@ -60,7 +60,7 @@ let expected = [
 ];
 let chestSteps = steps(chest);
 test.eq(expected.join('\n'), chestSteps.split('\n').slice(0, expected.length).join('\n'), 'the chest');
-test.eq(chestSteps, steps(box), 'the equipped box as the chest');
+test.eq(chestSteps, steps(box), 'the box module as the chest');
 
 turtle.select(4);
-test.eq(true, turtle.equipLeft(), 'unequip the box into slot 4');
+test.eq(true, turtle.unequipModule(name), 'take the box out into slot 4');

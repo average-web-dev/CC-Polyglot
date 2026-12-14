@@ -30,6 +30,8 @@ import dev.averagewebdev.ccpolyglot.shared.platform.PlatformHelper;
 import dev.averagewebdev.ccpolyglot.shared.turtle.blocks.TurtleBlockEntity;
 import dev.averagewebdev.ccpolyglot.shared.turtle.burner.BurnerMode;
 import dev.averagewebdev.ccpolyglot.shared.turtle.burner.TurtleBurner;
+import dev.averagewebdev.ccpolyglot.shared.turtle.core.TurtleModules;
+import dev.averagewebdev.ccpolyglot.shared.turtle.core.TurtleModuleCommand;
 import dev.averagewebdev.ccpolyglot.shared.turtle.core.*;
 import dev.averagewebdev.ccpolyglot.shared.turtle.upgrades.TurtleCompass;
 import dev.averagewebdev.ccpolyglot.shared.turtle.upgrades.TurtleHand;
@@ -40,6 +42,8 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
 
+import java.util.List;
+import java.util.ArrayList;
 import java.util.Objects;
 import java.util.Optional;
 
@@ -70,23 +74,18 @@ import java.util.Optional;
  * > {@code inspect} when there is no block. When an action *fails in the world*, it throws an {@code Error} whose
  * > {@code code} says why (the message is CC's): {@code ERR_TURTLE_OBSTRUCTED}, {@code ERR_TURTLE_NO_FUEL},
  * > {@code ERR_TURTLE_WORLD_LIMIT}, {@code ERR_TURTLE_PROTECTED}, {@code ERR_TURTLE_UNBREAKABLE}, {@code ERR_TURTLE_TOOL},
- * > {@code ERR_TURTLE_NO_SPACE}, {@code ERR_TURTLE_NO_RECIPE}, {@code ERR_TURTLE_NOT_FUEL}, {@code ERR_TURTLE_UPGRADE},
+ * > {@code ERR_TURTLE_NO_SPACE}, {@code ERR_TURTLE_NO_RECIPE}, {@code ERR_TURTLE_NOT_FUEL}, {@code ERR_TURTLE_NOT_MODULE},
  * > {@code ERR_TURTLE_INTERRUPTED} or {@code ERR_TURTLE_BUSY}. The promise forms reject with the same error. A program
  * > that does not catch it stops there, which is usually right; catch the codes it can handle (a mob in the way:
  * > {@code ERR_TURTLE_OBSTRUCTED}).
  * <p>
- * ## Turtle upgrades
- * While a normal turtle can move about the world and place blocks, its functionality is limited. Thankfully, turtles
- * can be upgraded with upgrades. Turtles have two upgrade slots, one on the left and right sides. Upgrades can be
- * equipped by crafting a turtle with the upgrade, or calling the [`turtle.equipLeft`]/[`turtle.equipRight`] functions.
- * <p>
- * By default, any diamond tool may be used as an upgrade (though more may be added with [datapacks]). The diamond
- * pickaxe may be used to break blocks (with [`turtle.dig`]), while the sword can attack entities ([`turtle.attack`]).
- * Other tools have more niche use-cases, for instance hoes can til dirt.
- * <p>
- * Some peripherals (namely [speakers][`speaker`], [compasses][`compass`] and Ender and Wireless [modems][`modem`]) can
- * also be equipped as upgrades. These are then accessible by accessing the `"left"` or `"right"` peripheral. A compass
- * or a wireless modem also tells the turtle which way it faces ([`turtle.getFacing`]).
+ * ## Modules
+ * A turtle has module slots (two, more with upgrades), numbered from 0. A module is a device the turtle plugs in
+ * itself: a [speaker][`speaker`], a [compass][`compass`], an Ender or Wireless [modem][`modem`], a crafting table, or an
+ * item that holds items, fluids or energy (a shulker box, a tank, a battery). Plug one in with [`turtle.equipModule`]
+ * or by crafting a turtle with it, take it out with [`turtle.unequipModule`]. Its device is on no side: wrap it by its
+ * name ([`turtle.getModules`]). `"left"` and `"right"` are always the blocks beside the turtle. A compass or a wireless
+ * modem also tells the turtle which way it faces ([`turtle.getFacing`]).
  * <p>
  * ## Recipes
  * <div class="recipe-container">
@@ -1177,73 +1176,83 @@ public class TurtleAPI implements IComputerAPI {
     }
 
     /**
-     * Equip (or unequip) an item on the left side of this turtle.
-     * <p>
-     * This finds the item in the currently selected slot and attempts to equip it to the left side of the turtle. The
-     * previous upgrade is removed and placed into the turtle's inventory. If there is no item in the slot, the previous
-     * upgrade is removed, but no new one is equipped.
+     * Plug the item in the selected slot in as a module: a modem, a speaker, a compass, a crafting table, or any item
+     * that holds items, fluids or energy (a shulker box, a tank, a battery; a tool that holds something is only its
+     * store there). One item of the stack goes; a module already in that slot comes out into the inventory. The
+     * module's device is attached on no side: wrap it by the name this returns.
      *
-     * @return {@code true} once the upgrades are swapped.
-     * @throws ScriptException With code {@code ERR_TURTLE_UPGRADE} if the selected item is no upgrade.
-     * @cc-r.return boolean
-     * @cc.since 1.6
-     * @see #equipRight()
-     * @see #getEquippedLeft()
+     * @param slot The module slot, from 0; the first free one if left out.
+     * @return The module's device name.
+     * @throws ScriptException With code {@code ERR_TURTLE_NOT_MODULE} if no item is selected or it is no module,
+     *                         {@code ERR_TURTLE_NO_SPACE} if the turtle has no such slot or no free one.
+     * @cc-r.return string
+     * @see #unequipModule(String)
+     * @see #getModules()
      */
     @ScriptFunction
-    public final MethodResult equipLeft() throws ScriptException {
-        return trackCommand(new TurtleEquipCommand(TurtleSide.LEFT));
+    public final MethodResult equipModule(
+        @Index @IntegerValued @Range(min = 0, max = TurtleModules.MAX_SLOTS - 1) Optional<Integer> slot
+    ) throws ScriptException {
+        return trackCommand(TurtleModuleCommand.equip(slot.orElse(null)));
     }
 
     /**
-     * Equip (or unequip) an item on the right side of this turtle.
-     * <p>
-     * This finds the item in the currently selected slot and attempts to equip it to the right side of the turtle. The
-     * previous upgrade is removed and placed into the turtle's inventory. If there is no item in the slot, the previous
-     * upgrade is removed, but no new one is equipped.
+     * Take a module out, by its device name, into the selected slot (or the next one with room; dropped if the
+     * inventory is full).
      *
-     * @return {@code true} once the upgrades are swapped.
-     * @throws ScriptException With code {@code ERR_TURTLE_UPGRADE} if the selected item is no upgrade.
+     * @param name The module's device name.
+     * @return {@code true} once it came out; {@code false} if the turtle has no module of that name.
+     * @throws ScriptException Never: the declaration of a queued command.
      * @cc-r.return boolean
-     * @cc.since 1.6
-     * @see #equipLeft()
-     * @see #getEquippedRight()
+     * @see #equipModule(Optional)
      */
     @ScriptFunction
-    public final MethodResult equipRight() throws ScriptException {
-        return trackCommand(new TurtleEquipCommand(TurtleSide.RIGHT));
+    public final MethodResult unequipModule(String name) throws ScriptException {
+        return trackCommand(TurtleModuleCommand.unequip(name));
     }
 
     /**
-     * Get the upgrade currently equipped on the left of the turtle.
-     * <p>
-     * This returns [information about the currently equipped item][`item_details`].
+     * Take the module in a module slot out into the selected slot (or the next one with room; dropped if the inventory
+     * is full).
      *
-     * @return Information about the currently equipped item, or {@code null} if no upgrade is equipped.
-     * @see #equipLeft()
-     * @cc.since 1.116.0
+     * @param slot The module slot, from 0.
+     * @return {@code true} once it came out; {@code false} if the slot is empty.
+     * @throws ScriptException Never: the declaration of a queued command.
+     * @cc-r.return boolean
+     */
+    @ScriptFunction
+    public final MethodResult unequipModule(
+        @Index @IntegerValued @Range(min = 0, max = TurtleModules.MAX_SLOTS - 1) int slot
+    ) throws ScriptException {
+        return trackCommand(TurtleModuleCommand.unequip(slot));
+    }
+
+    /**
+     * A module of the turtle.
+     *
+     * @param slot The module slot.
+     * @param name The module's device name; {@code null} for a module without a device.
+     * @param item The module's item ([its details][`item_details`]).
+     */
+    public record ModuleInfo(@Index int slot, @Nullable String name, Detail<ItemDetail> item) {
+    }
+
+    /**
+     * The turtle's modules, by slot; empty slots are left out.
+     *
+     * @return The modules.
+     * @see #equipModule(Optional)
      * @cc.see item_details
      */
     @ScriptFunction(mainThread = true)
-    public final @Nullable Detail<ItemDetail> getEquippedLeft() {
-        var upgrade = turtle.getUpgradeWithData(TurtleSide.LEFT);
-        return upgrade == null ? null : ItemDetails.details(upgrade.getUpgradeItem());
-    }
-
-    /**
-     * Get the upgrade currently equipped on the right of the turtle.
-     * <p>
-     * This returns [information about the currently equipped item][`item_details`].
-     *
-     * @return Information about the currently equipped item, or {@code null} if no upgrade is equipped.
-     * @see #equipRight()
-     * @cc.since 1.116.0
-     * @cc.see item_details
-     */
-    @ScriptFunction(mainThread = true)
-    public final @Nullable Detail<ItemDetail> getEquippedRight() {
-        var upgrade = turtle.getUpgradeWithData(TurtleSide.RIGHT);
-        return upgrade == null ? null : ItemDetails.details(upgrade.getUpgradeItem());
+    public final List<ModuleInfo> getModules() {
+        var modules = turtle.getModules();
+        var result = new ArrayList<ModuleInfo>();
+        for (var slot = 0; slot < TurtleModules.MAX_SLOTS; slot++) {
+            var module = modules.get(slot);
+            if (module != null) result.add(new ModuleInfo(slot, module.deviceId(), ItemDetails.details(module.item())));
+        }
+        return result;
     }
 
     /**

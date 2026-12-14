@@ -36,6 +36,7 @@ export const ITEM_TAGS: Record<string, string[]> = {
 };
 export const PICKAXE = 'minecraft:diamond_pickaxe';
 export const MODEM = 'cc_polyglot:wireless_modem_normal';
+export const COMPASS = 'minecraft:compass';
 /** Items that hold items: shulker boxes and another mod's backpack. */
 export const isBox = (name: string) => /(shulker_box|backpack)$/.test(name);
 /** What a box's item detail says about its contents (the real `nbt` is a hash of the components). */
@@ -66,10 +67,10 @@ export class World {
     crashAt = -1;
     crashBefore = false;
     chestFull = false;
-    left: Stack | null = null;
-    right: Stack | null = null;
+    /** The module slots (a box module's device is `module_<slot>`). */
+    modules: (Stack | null)[] = [null, null];
     boxSize = 27;
-    /** Stacks moved between a box and the turtle, and equips. */
+    /** Stacks moved between a box and the turtle, and modules plugged in. */
     boxMoves = 0;
     equips = 0;
     /**
@@ -118,15 +119,16 @@ export class World {
         if (count > 0) this.dropped.set(name, (this.dropped.get(name) ?? 0) + count);
     }
 
-    /** The `turtle_equipment` device of a box equipped on `side`. */
-    device(side: 'left' | 'right'): unknown {
+    /** The `turtle_module` device of a box module by its name. */
+    device(name: string): unknown {
         let w = this;
+        let slot = Number(/^module_(\d+)$/.exec(name)?.[1] ?? -1);
         let box = () => {
-            let stack = w[side];
-            if (stack === null || !isBox(stack.name)) throw new Error('No such device');
+            let stack = w.modules[slot];
+            if (stack == null || !isBox(stack.name)) throw new Error('No such device');
             return stack.contents ??= new Array(w.boxSize).fill(null);
         };
-        if (w[side] === null || !isBox(w[side]!.name)) return undefined;
+        if (w.modules[slot] == null || !isBox(w.modules[slot]!.name)) return undefined;
         let move = (from: (Stack | null)[], i: number, to: (Stack | null)[], j: number | undefined, limit: number) => w.act(() => {
             let stack = from[i];
             if (stack === undefined || (j !== undefined && to[j] === undefined)) throw new Error('Slot out of range');
@@ -230,12 +232,15 @@ export class World {
             };
             return detailed ? { ...basic, tags: tagSet(ITEM_TAGS[stack.name] ?? []) } : basic;
         };
-        let equip = (side: 'left' | 'right') => w.act(() => {
+        let equipModule = (slot?: number) => w.act(() => {
             let stack = w.slots[w.selected];
-            w.slots[w.selected] = w[side];
-            w[side] = stack;
+            if (stack === null) return fail('ERR_TURTLE_NOT_MODULE', 'No item selected');
+            let target = slot ?? w.modules.indexOf(null);
+            if (target < 0 || target >= w.modules.length) return fail('ERR_TURTLE_NO_SPACE', 'No free module slot');
+            w.slots[w.selected] = w.modules[target];
+            w.modules[target] = stack;
             w.equips++;
-            return true;
+            return `module_${target}`;
         });
         let turn = (right: boolean) => w.act(() => {
             if (w.pos.z === 0) w.turns.push(w.actions);
@@ -305,12 +310,10 @@ export class World {
                 return stack === null ? 64 : MAX_STACK(stack.name) - stack.count;
             },
             getItemDetail: (slot = w.selected, detailed = false) => detail(w.slots[slot], detailed),
-            getEquippedLeft: () => detail(w.left, true),
-            getEquippedRight: () => detail(w.right, true),
-            isMiningTool: (at: 'left' | 'right' | number) =>
-                (typeof at === 'number' ? w.slots[at] : w[at])?.name === PICKAXE,
-            equipLeft: () => equip('left'),
-            equipRight: () => equip('right'),
+            getModules: () => w.modules.flatMap((stack, slot) =>
+                stack === null ? [] : [{ slot, name: `module_${slot}`, item: detail(stack, true) }]),
+            isMiningTool: (slot: number) => w.slots[slot]?.name === PICKAXE,
+            equipModule: (slot?: number) => equipModule(slot),
             transferTo: (slot: number, count = 64) => w.act(() => {
                 let from = w.slots[w.selected];
                 if (from === null) return 0;
@@ -379,7 +382,7 @@ export function runJob(w: World, options = OPTIONS): { outcome: any; restarts: n
     let restarts = 0;
     for (;;) {
         try {
-            let outcome = new Miner(turtle, store.load(), store, { ...hooks, device: (side: 'left' | 'right') => w.device(side) }).run();
+            let outcome = new Miner(turtle, store.load(), store, { ...hooks, device: (name: string) => w.device(name) }).run();
             return { outcome, restarts, state: store.load() };
         } catch (error) {
             if (!(error instanceof Crash)) throw error;
@@ -424,12 +427,17 @@ export const box = (contents?: (Stack | null)[]): Stack => ({ name: 'minecraft:s
 export const BACKPACK = 'othermod:backpack';
 export const isEmptyBox = (stack: Stack | null) => stack !== null && isBox(stack.name) && !(stack.contents ?? []).some((s) => s !== null);
 
-/** No free side (a modem beside the pickaxe), one box carried and the inventory nearly full of diamonds. */
-export function swapWorld(): World {
+/** One box carried, the module slots free and the inventory nearly full of diamonds. */
+export function carriedBoxWorld(): World {
     let w = makeWorld();
-    w.left = { name: PICKAXE, count: 1 };
-    w.right = { name: MODEM, count: 1 };
     for (let slot = 0; slot < 12; slot++) w.slots[slot] = { name: 'minecraft:diamond', count: 1 };
     w.slots[13] = box();
+    return w;
+}
+
+/** The same with no free module slot (a modem and a compass): the box cannot be plugged in. */
+export function fullModulesWorld(): World {
+    let w = carriedBoxWorld();
+    w.modules = [{ name: MODEM, count: 1 }, { name: COMPASS, count: 1 }];
     return w;
 }

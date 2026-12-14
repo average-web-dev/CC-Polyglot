@@ -10,7 +10,7 @@
 // starting at the layer below it. The turtle digs it layer by layer, empties its inventory into the chest behind the
 // start when it is full (and again at the end), burns fuel items when it runs low, and walks home when it is done,
 // at bedrock, when the fuel only just suffices for the way back, or when it cannot carry on. With items that hold items
-// (shulker boxes, backpacks; one equipped beside the pickaxe or carried) what it digs goes into them, and it only walks
+// (shulker boxes, backpacks; one plugged in as a module or carried) what it digs goes into them, and it only walks
 // home once they are full.
 
 import { defineCommand } from 'util';
