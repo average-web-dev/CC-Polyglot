@@ -467,8 +467,9 @@ Lua is the second built-in language (other languages come from addon mods). It r
     `path`, `env`, `os`, `system`, `fs` + `fs/async`, `events`, `timers` + `timers/async`, `process` and `util`
     (L2), `tty` (L3b: the streams of `internal/stream.lua`; positions from 1, a stream's `end` is `close`; one
     program per process, so no job control of listeners; CraftOS makes the streams before it removes the
-    globals), `term` (L3c: `Term.new([tty])`, positions from 1, palette colours as `{ r, g, b, a? }` tables) and
-    `readline` (L3d: over the same `LineEditor`; positions from 1, `readline/async`'s `question` waits in the task). `console` is JS-specific (the user's decision): Lua prints with `print` / `io.write`. A JS module's
+    globals), `term` (L3c: `Term.new([tty])`, positions from 1, palette colours as `{ r, g, b, a? }` tables),
+    `readline` (L3d: over the same `LineEditor`; positions from 1, `readline/async`'s `question` waits in the task),
+    `child_process` (L3e: over `internal/kernel`; children in any language, no job control: one program per process). `console` is JS-specific (the user's decision): Lua prints with `print` / `io.write`. A JS module's
     `/promises` flavour is `/async` in Lua, whose functions wait in a task (`async.await`) and return the value or
     raise the error; the callback forms keep
     Node's error-first callbacks (`internal/loop.call`, which passes even an argument error to the callback, later).

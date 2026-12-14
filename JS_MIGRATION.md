@@ -1195,7 +1195,7 @@ CC: Tweaked code: an OS / program of its own, run as `craftos` or booted (20.8),
     (`internal/parse_args.lua`). `console`, written in L2b, is gone again: the user decided it is JS-specific (Lua
     prints with `print` / `io.write`; inspect / format are `util`'s). Left out with reasons in `parity-exceptions.json`: `promisify`, `inherits`, `types`,
     `toUSVString`; the web classes and `aborted` (L6). `defineCommand` came with L3a.
-- [ ] **L3, stdio:** `tty` and streams, `term`, `readline`, `child_process`; `internal/keys` moves to Java first.
+- [x] **L3, stdio:** `tty` and streams, `term`, `readline`, `child_process`; `internal/keys` moves to Java first.
   Lua's wrapper of `internal/input` shifts the mouse `x` / `y` (cells and pixels) to 1 (Q25; not `@Index` in Java).
   - [x] `internal/keys` in Java: `KeyDecoder` behind the native `internal/input` (decode, input in pieces, toLegacy,
     stripMouse; whole strings in and out, no index); the TS module keeps the constants and wraps it.
@@ -1232,6 +1232,13 @@ CC: Tweaked code: an OS / program of its own, run as `craftos` or booted (20.8),
     editor: positions from 1 (`rl.cursor`, `getCursorPos`, `cursorTo`; `historyIndex` 0 for none), a completer
     returns its candidates and the text they complete as two values and may wait in the task, `readline/async`'s
     `question` waits in the task (`readline.async`). A twin of `stdio/readline.ts` (`src/test/lua/stdio/readline.lua`).
+  - [x] **L3e, `child_process`:** `child_process.lua` over `internal/kernel` (`spawn` / `start` / `waitChild` /
+    `reap`, the bus event `cc:child`): `spawn`, `spawnSync`, `exec`, `execSync`, `run`, `ChildProcess`; children in
+    any language (a bare name is found on `PATH` as `<name>.js`, `<name>`, `<name>.lua`), `stdio` as in JS
+    (`pipe` / `inherit` / `ignore`, a list with streams, a TTY), `detached`, `env`, `input`, `maxBuffer`. No job
+    control (one program per Lua process; the shell keeps it): a child with the parent's terminal does not take its
+    modes. A pipe's `ReadStream` has `setRawMode` / `isRaw` and a `Writable` `hasColors` (as JS's pipe streams). A
+    twin of `stdio/child_process.ts` (`src/test/lua/stdio/child_process.lua`, with a Lua child).
 - [ ] **L4, devices:** `peripheral`, `redstone`, `rs`, `turtle`, `pocket`, `commands`, `screen`.
   - Positions in a string get `@Index` with the module that has them in Lua (`snbt`'s error position, `util`;
     `readline`'s cursor got it with L3d): Lua counts characters from 1, as `string.find` / `string.sub` (Q25). `fs` handle positions stay

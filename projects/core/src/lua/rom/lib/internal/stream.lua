@@ -62,6 +62,7 @@ end
 
 local ReadStream = class(EventEmitter, {
     readableEnded = function(self) return self._pipe:isEnded() and self._pipe:getBuffered() == 0 end,
+    isRaw = function() return false end,
 })
 M.ReadStream = ReadStream
 
@@ -111,6 +112,8 @@ function ReadStream:resume()
 end
 
 function ReadStream:isPaused() return self.readableFlowing == false end
+--- A pipe has no modes: nothing to switch (a TTY's stream switches raw mode).
+function ReadStream:setRawMode() return self end
 function ReadStream:setEncoding() return self end
 
 function ReadStream:ref()
@@ -438,6 +441,8 @@ function Writable:close(chunk, callback)
 end
 
 function Writable:destroy() return self:close() end
+--- A pipe or a file shows no colours (a TTY's stream answers for its TTY).
+function Writable:hasColors() return false end
 
 --- The writable end of a native pipe.
 local PipeWriteStream = class(Writable)

@@ -110,4 +110,9 @@ class StdioLuaLibraryTest {
     void readline() {
         run("readline.lua");
     }
+
+    @Test
+    void childProcess() {
+        run("child_process.lua");
+    }
 }
