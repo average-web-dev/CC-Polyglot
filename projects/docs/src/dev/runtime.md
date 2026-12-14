@@ -438,7 +438,10 @@ Lua is the second built-in language (other languages come from addon mods). It r
   - its arguments as `...` and `arg` (`arg[0]` is the program); a chunk that returns a table with `main` has
     `main(args, cwd)` called, as in JS;
   - `process` (`pid`, `ppid`, `argv`, `env`, `exitCode`, `cwd()`, `exit`, `kill`, `nextTick`, `on` / `off` for
-    `'exit'` and signals), `print`, `io.write` / `io.stdout` / `io.stderr` (no `console`: it is JS's), and the timers
+    `'exit'` and signals; `stdin` / `stdout` / `stderr`, the streams of `tty`, made on first use), `print`,
+    `io.write` / `io.stdout` / `io.stderr` (through `process.stdout` / `stderr`), `io.read` / `io.lines` /
+    `io.stdin:read` (standard input in Lua's formats, `"l"` by default; blocking; `io.lines` takes no file name) (no
+    `console`: it is JS's), and the timers
     (`setTimeout` & co. in milliseconds, `Timeout` objects with `:ref()`, `:unref()`, `:refresh()`, `:close()`);
   - `os`: `exit`, `getenv` (from `process.env`), `time` / `date` / `clock`. Dates are in UTC (`LuaDates`): a
     computer has no time zone;
@@ -459,7 +462,9 @@ Lua is the second built-in language (other languages come from addon mods). It r
     libraries' sources are `projects/core/src/lua/rom/lib/`, copied to `/rom/lib` beside the JS ones;
   - the ROM libraries (20.L, L2) are the JS modules in Lua, same names and members (checked by `:docs:checkParity`):
     `path`, `env`, `os`, `system`, `fs` + `fs/async`, `events`, `timers` + `timers/async`, `process` and `util`
-    (L2). `console` is JS-specific (the user's decision): Lua prints with `print` / `io.write`. A JS module's
+    (L2), `tty` (L3b: the streams of `internal/stream.lua`; positions from 1, a stream's `end` is `close`; one
+    program per process, so no job control of listeners; CraftOS makes the streams before it removes the
+    globals). `console` is JS-specific (the user's decision): Lua prints with `print` / `io.write`. A JS module's
     `/promises` flavour is `/async` in Lua, whose functions wait in a task (`async.await`) and return the value or
     raise the error; the callback forms keep
     Node's error-first callbacks (`internal/loop.call`, which passes even an argument error to the callback, later).

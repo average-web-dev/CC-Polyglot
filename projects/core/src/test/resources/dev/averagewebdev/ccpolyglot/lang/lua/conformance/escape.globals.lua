@@ -7,7 +7,8 @@
 -- debug is CC's and stays inside the state; escape.host-values and escape.host-errors look through it.
 local HOST = { "luajava", "java", "Java", "Packages", "package", "loadfile", "dofile", "collectgarbage",
     "module", "newproxy", "gcinfo" }
-local IN = { io = { "open", "popen", "lines", "read", "input", "output", "tmpfile", "stdin" },
+-- io.read / io.lines / io.stdin are the runtime's (L3b): they read the process's standard input, not the host's.
+local IN = { io = { "open", "popen", "input", "output", "tmpfile" },
     -- os.getenv reads process.env (Q20 of 20.L), not the host's environment.
     os = { "execute", "remove", "rename", "tmpname", "setlocale" } }
 local reached = {}

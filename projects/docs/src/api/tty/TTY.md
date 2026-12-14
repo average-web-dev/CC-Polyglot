@@ -19,6 +19,10 @@ terminal is shown nowhere, and its output is read by the program that made it.
 
 Makes a virtual terminal of a size (51 × 19 by default).
 
+## from {#TTY.from}
+
+Wraps a terminal of the computer (a screen console's, a monitor's) in a terminal object, with its streams.
+
 ## stdin {#TTY.stdin}
 
 The input stream of the terminal, what programs on it read.

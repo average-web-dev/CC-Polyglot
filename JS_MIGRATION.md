@@ -1189,7 +1189,7 @@ CC: Tweaked code: an OS / program of its own, run as `craftos` or booted (20.8),
     `internal/errors` / `internal/validators`, and tests as twins in `src/test/lua/stdio/` (`StdioLuaLibraryTest`).
   - [x] `events`, `process`, `timers` + `timers/async` (L2b); `inspect` / `format` in Lua's syntax (the
     user's decision: `{ 1, 2 }`, `{ a = 1 }`, `<function>`, `<cycle>`); `events.on` and `timers/async.setInterval` as
-    `for` iterators with `close()`. Open: `process.stdin` and real streams (L3), AbortSignal options (L6).
+    `for` iterators with `close()`. `process.stdin` and real streams came with L3b; open: AbortSignal options (L6).
   - [x] `util`, a subset (L2c): format / inspect (+ `colors`, `maxArrayLength`, `maxStringLength`), styleText,
     isDeepStrictEqual, callbackify (a task function), deprecate, debuglog, parseEnv, the system errors, parseArgs
     (`internal/parse_args.lua`). `console`, written in L2b, is gone again: the user decided it is JS-specific (Lua
@@ -1212,6 +1212,14 @@ CC: Tweaked code: an OS / program of its own, run as `craftos` or booted (20.8),
       `defineCommand` (as argcomplete's marker), `POLYGLOT_COMPLETE=candidates|definition` (`parse()` prints the
       candidates / the entry through the native `manifest` and exits), killed after 2 s. Rule: before `parse()`, only
       define.
+  - [x] **L3b, `tty` and the streams:** `internal/stream.lua` (the readers and writers of `internal/stream.ts` and
+    `tty.ts`: a native pipe's `ReadStream`, the TTY's `ReadStream` / `WriteStream`, a pipe's `PipeWriteStream`, the
+    `TTY` object), `internal/keys.lua` and `internal/csi.lua` (positions from 1: `cursorTo(1, 1)` is the top left,
+    mouse reports from 1), `tty.lua`. `process.stdin` / `stdout` / `stderr` are these streams (made on first use);
+    `print` and `io.write` write through them; `io.read` / `io.lines` / `io.stdin` read standard input in Lua's
+    formats, blocking (`PipeHandle.read`; the coordinator's decision). One program per Lua process, so no job control
+    of listeners (`removeListenersOf`, the `owner` option); `end` is `close` (a keyword). A twin of `stdio/tty.ts`
+    (`src/test/lua/stdio/tty.lua`), `StdioLuaTest.lua_programs_read_standard_input`.
 - [ ] **L4, devices:** `peripheral`, `redstone`, `rs`, `turtle`, `pocket`, `commands`, `screen`.
   - Positions in a string get `@Index` with the module that has them in Lua (`snbt`'s error position, `readline`'s
     cursor, `util`): Lua counts characters from 1, as `string.find` / `string.sub` (Q25). `fs` handle positions stay

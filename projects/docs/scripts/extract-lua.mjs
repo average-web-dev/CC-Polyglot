@@ -11,8 +11,8 @@
 // Read: `---@meta <module>` files (internal modules are left out, as in the TS model), the functions of the table they
 // return, and its fields; `---@class` blocks with `---@field`s and their methods (`function C:m()` / `function C.f()`);
 // the alias `NativeEvent` (`events:native`); `PeripheralTypeMap` (a module `devices/<type>` per field, with the
-// methods of its class and the classes it extends). A member's id is its name without `Sync`, as in the TS model; a
-// class's members are `<Class>.<member>`.
+// methods of its class and the classes it extends). A module function's id is its name without `Sync`, as in the TS
+// model; a class's members are `<Class>.<member>`.
 
 import fs from 'node:fs';
 import path from 'node:path';
@@ -126,8 +126,8 @@ for (const file of dirs.flatMap(luaFiles)) {
     }
 }
 
-/** A member id: the name without `Sync`, as in the TS model. */
-const memberId = (name) => (name.endsWith('Sync') && name.length > 4 ? name.slice(0, -4) : name);
+/** A member id: a module function's name without `Sync`, as in the TS model (a class keeps its methods' names). */
+const memberId = (name, prefix) => (prefix === '' && name.endsWith('Sync') && name.length > 4 ? name.slice(0, -4) : name);
 
 function addForm(members, id, form) {
     (members[id] ??= { forms: [] }).forms.push(form);
@@ -139,7 +139,7 @@ function classMembers(name, members, module, prefix = '', seen = new Set()) {
     if (entry === undefined || seen.has(name)) return;
     seen.add(name);
     for (const method of entry.methods) {
-        addForm(members, prefix + memberId(method.name), { ...method, module });
+        addForm(members, prefix + memberId(method.name, prefix), { ...method, module });
     }
     for (const field of entry.fields) {
         if (field.name === 'type') continue;
@@ -153,6 +153,9 @@ const notData = new Set(['IPeripheral', 'PeripheralTypeMap']);
 for (const module of modules.values()) notData.add(module.table);
 for (const field of classes.get('PeripheralTypeMap')?.fields ?? []) notData.add(field.type);
 for (const name of [...notData]) for (const parent of classes.get(name)?.supers ?? []) notData.add(parent);
+
+/** Whether a module declares the class under its name (`tty.ReadStream`): it is that module's, wherever it is used. */
+const declaredByModule = (name) => [...modules.keys()].some((id) => name.startsWith(`${id}.`));
 
 /** Classes already a member of some module: each is one, of the first module that reaches it. */
 const placed = new Set();
@@ -184,7 +187,7 @@ function addTypes(members, module) {
     for (const member of Object.values(members)) scan(member.forms);
     while (queue.length > 0) {
         const name = queue.shift();
-        if (notData.has(name) || placed.has(name) || name.startsWith(`${module}.`)) continue;
+        if (notData.has(name) || placed.has(name) || declaredByModule(name)) continue;
         placed.add(name);
         const entry = classes.get(name);
         if (entry.methods.length === 0) {

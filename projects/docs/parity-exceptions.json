@@ -3,7 +3,6 @@
         "async": "Language-specific (Q23 of 20.L): Lua's async is after Neovim's vim.async, JS keeps run(generatorFn) and has async / await, Promise.all and AbortSignal.",
         "console": "JS-specific: Lua prints with print / io.write (io.stderr:write for errors); util.format and util.inspect write values in Lua's syntax.",
         "globals": "L2 (Q20): Lua's globals are its standard library plus process, require and the timers; the web globals wait for L6.",
-        "tty": "L3: not written in Lua yet.",
         "term": "L3: not written in Lua yet.",
         "readline": "L3: not written in Lua yet.",
         "child_process": "L3: not written in Lua yet.",
@@ -32,7 +31,6 @@
     "members": {
         "types#FsError.cause": "Lua's error objects have no cause (Q26 of 20.L): an error raised while handling another one is raised as it is.",
         "events#prototype": "JS's module is the EventEmitter class itself (with its prototype); Lua's is a table holding the class, as the class's methods (emitter:once) and the helpers (events.once) would share one table.",
-        "process#stdin": "L3: the stdio streams (tty, readline) come with L3; process.stdout / stderr are minimal writers until then.",
         "types#AbortSignalLike": "L6: AbortSignal comes with Lua's answer to the web globals; until then the helpers take no signal.",
         "types#StaticEventEmitterOptions": "L6: its only option is the AbortSignal (see AbortSignalLike).",
         "types#TimerOptions.signal": "L6: AbortSignal comes with Lua's answer to the web globals.",
@@ -54,7 +52,10 @@
         "types#InspectOptions.showHidden": "JS's non-enumerable properties; a Lua table has none.",
         "types#InspectOptions.getters": "JS's accessor properties; a Lua table has none.",
         "types#InspectOptions.showProxy": "JS's Proxy; Lua's counterpart, a metatable, is not shown.",
-        "types#InspectOptions.customInspect": "JS's util.inspect.custom; in Lua a table's __tostring is what inspect shows."
+        "types#InspectOptions.customInspect": "JS's util.inspect.custom; in Lua a table's __tostring is what inspect shows.",
+        "tty#ReadStream.removeListenersOf": "Job control's: a JS process holds the shell's jobs, whose listeners it removes per owner; a Lua process runs one program, whose listeners removeAllListeners removes.",
+        "types#TtyReadStreamOptions.owner": "Job control's (see tty#ReadStream.removeListenersOf): a Lua process runs one program, the owner of every listener.",
+        "tty#TTY.from": "TS declares from on TTY's constructor interface, which its type model does not list; Lua's stub names it."
     },
     "renamed": {
         "types#PipeHandle.end": {
@@ -68,6 +69,10 @@
         "timers#promises": {
             "lua": "async",
             "reason": "A JS module's /promises flavour is /async in Lua (Q22 of 20.L): timers.async is timers/async."
+        },
+        "tty#WriteStream.end": {
+            "lua": "WriteStream.close",
+            "reason": "end is a Lua keyword: stream:end() would not parse (as PipeHandle.end, the user's decision, 2026-12-11)."
         }
     }
 }

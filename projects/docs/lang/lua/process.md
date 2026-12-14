@@ -6,6 +6,13 @@ SPDX-License-Identifier: MPL-2.0
 
 # process
 
+## stdin {#stdin}
+
+```lua
+process.stdin:on('data', function(line) io.write('you typed: ' .. line) end)
+process.stdin:on('end', function() print('bye') end)
+```
+
 ## stdout {#stdout}
 
 ```lua
