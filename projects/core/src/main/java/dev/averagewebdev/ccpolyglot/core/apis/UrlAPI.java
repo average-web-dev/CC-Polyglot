@@ -7,6 +7,7 @@ package dev.averagewebdev.ccpolyglot.core.apis;
 import dev.averagewebdev.ccpolyglot.api.scripting.IComputerAPI;
 import dev.averagewebdev.ccpolyglot.api.scripting.ScriptException;
 import dev.averagewebdev.ccpolyglot.api.scripting.ScriptFunction;
+import dev.averagewebdev.ccpolyglot.core.url.MimeType;
 import dev.averagewebdev.ccpolyglot.core.url.WhatwgUrl;
 import org.jspecify.annotations.Nullable;
 
@@ -17,7 +18,8 @@ import java.util.Set;
 
 /**
  * The engine-internal {@code internal/url} module: the WHATWG URL parser ({@link WhatwgUrl}) behind JavaScript's
- * {@code URL} / {@code URLSearchParams} and Lua's {@code url} (20.L L6c), so both languages agree on every input.
+ * {@code URL} / {@code URLSearchParams} and Lua's {@code url} (20.L L6c), and the MIME type parser ({@link MimeType})
+ * behind {@code util.MIMEType} and Lua's {@code http.parseContentType} (L6d), so both languages agree on every input.
  * <p>
  * A URL crosses as its parts ({@link UrlParts}); a change goes through its {@code href}, which the standard's
  * serializer and parser keep exact. Every function is plain computation and works inside async code. Its types are
@@ -125,4 +127,19 @@ public class UrlAPI implements IComputerAPI {
         return WhatwgUrl.formEncode(text);
     }
 
+    /**
+     * Parse a MIME type ({@code Content-Type}) as the WHATWG MIME Sniffing Standard does.
+     *
+     * @param text The MIME type.
+     * @return Its type and subtype (lower case) and its parameters in order.
+     * @throws ScriptException With the code {@code ERR_INVALID_MIME_SYNTAX} if the type or subtype is invalid.
+     */
+    @ScriptFunction
+    public final MimeType parseMimeType(String text) throws ScriptException {
+        try {
+            return MimeType.parse(text);
+        } catch (MimeType.SyntaxException e) {
+            throw new ScriptException(String.valueOf(e.getMessage()), Map.of("code", "ERR_INVALID_MIME_SYNTAX"));
+        }
+    }
 }

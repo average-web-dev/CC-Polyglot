@@ -30,6 +30,12 @@ interface UrlNativePair {
     readonly value: string;
 }
 
+interface UrlNativeMimeType {
+    readonly type: string;
+    readonly subtype: string;
+    readonly params: UrlNativePair[];
+}
+
 type UrlNativeComponent =
     | 'protocol' | 'username' | 'password' | 'host' | 'hostname' | 'port' | 'pathname' | 'search' | 'hash' | 'query';
 
@@ -42,6 +48,8 @@ interface UrlNativeAPI {
     parseForm(text: string): UrlNativePair[];
     /** One name or value as `application/x-www-form-urlencoded` writes it. */
     formEncode(text: string): string;
+    /** A MIME type as the MIME Sniffing Standard parses it; throws `ERR_INVALID_MIME_SYNTAX`. */
+    parseMimeType(text: string): UrlNativeMimeType;
 }
 
 declare module "internal/url" { const url: UrlNativeAPI; export = url; }

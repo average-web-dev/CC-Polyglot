@@ -1363,6 +1363,10 @@ CC: Tweaked code: an OS / program of its own, run as `craftos` or booted (20.8),
     JS's `URL` keeps the native's parts and sets through `href`, `URLSearchParams` stays JS over the native form
     functions; Lua's `url` after `socket.url` (`parse`, `build`, `absolute`, `escape`, `unescape`, `parseQuery`,
     `buildQuery`). Tests `WhatwgUrlTest`, `url.lua`, `url.ts`.
+  - [x] L6d: `http` / `http/async` (LuaSocket's results, lua-http's streams), the blocking native
+    `HttpRequestHandle.await()` (the request keeps its outcome, so an early end is not missed), the MIME parser in
+    Java (`core/url/MimeType`, `internal/url.parseMimeType`; `util.MIMEType` wraps it), `http.parseContentType`. Not
+    done: `checkURL` (JS has none); `response:saveTo` comes with L7 (`io.open`).
 - [ ] **L7, after L6 (the coordinator's decision, 2026-12-14):** L1–L5 in Lua's form, after the review
   `p20-lua-form-review.md` of the coordinating session. First the error style of Q1 in `fs`, `storage`, `dns`,
   `child_process`; then the small items (callbacks out, `events` trimmed, `arg`, `dns`, `rednet`, `path`, `util`, the

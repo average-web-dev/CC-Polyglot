@@ -23,8 +23,6 @@
         "util#promisify": "Lua has no promises (Q22 of 20.L): async.await(argc, fn, ...) waits for an error-first callback function.",
         "util#types": "Checks of JS's built-in types (Date, Promise, typed arrays, Map, ...), which Lua does not have; type() tells a Lua value's type.",
         "util#toUSVString": "Lua's strings are bytes: JS's lone UTF-16 surrogates have no counterpart.",
-        "util#MIMEType": "L6: with the web globals (fetch's companions).",
-        "util#MIMEParams": "L6: with the web globals (fetch's companions).",
         "types#DebugLogger": "TS declares it as a callable interface, which its type model lists as no type; Lua's stub names the callable table.",
         "types#ParseArgsToken": "TS declares it as a union alias, which its type model lists as no type; Lua's stub names the token table.",
         "types#InspectOptions.compact": "Lua's tables break over lines by breakLength alone.",
@@ -174,6 +172,33 @@
                 "url#buildQuery"
             ],
             "reason": "Query text as a table of names and values (url.parseQuery, url.buildQuery); a repeated name has a list."
+        },
+        "util#MIMEType": {
+            "lua": [
+                "http#parseContentType"
+            ],
+            "reason": "A Content-Type as its type, subtype and a table of parameters (http.parseContentType), parsed by the same Java parser."
+        },
+        "util#MIMEParams": {
+            "lua": [
+                "http#parseContentType"
+            ],
+            "reason": "The parameters are a plain table of http.parseContentType's."
+        },
+        "globals#fetch": {
+            "lua": [
+                "http#request",
+                "http/async#request",
+                "types#HttpOptions",
+                "types#HttpResponse"
+            ],
+            "reason": "Lua's form after LuaSocket's http.request: body, status, headers and status text, or nil and an error; lua-http's streams for reading the body in parts; http/async waits in a task."
+        },
+        "globals#Response": {
+            "lua": [
+                "types#HttpResponse"
+            ],
+            "reason": "A response is http.request's results, or an HttpResponse with stream = true."
         }
     }
 }

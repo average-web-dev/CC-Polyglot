@@ -46,6 +46,7 @@ public class HttpRequest extends Resource<HttpRequest> {
     private volatile @Nullable Future<?> executorFuture;
     private volatile @Nullable ChannelFuture connectFuture;
     private volatile @Nullable HttpRequestHandler currentRequest;
+    private volatile HttpRequestHandle.@Nullable HttpOutcome outcome;
 
     private final IAPIEnvironment environment;
 
@@ -198,15 +199,24 @@ public class HttpRequest extends Resource<HttpRequest> {
     }
 
     void failure(String message) {
-        if (tryClose()) environment.queueEvent(new CoreEvents.HttpFailure(id, address, message, null));
+        failure(message, null);
     }
 
-    void failure(String message, HttpResponseHandle object) {
-        if (tryClose()) environment.queueEvent(new CoreEvents.HttpFailure(id, address, message, object));
+    void failure(String message, @Nullable HttpResponseHandle object) {
+        if (!tryClose()) return;
+        outcome = new HttpRequestHandle.HttpOutcome(object, message);
+        environment.queueEvent(new CoreEvents.HttpFailure(id, address, message, object));
     }
 
     void success(HttpResponseHandle object) {
-        if (tryClose()) environment.queueEvent(new CoreEvents.HttpSuccess(id, address, object));
+        if (!tryClose()) return;
+        outcome = new HttpRequestHandle.HttpOutcome(object, null);
+        environment.queueEvent(new CoreEvents.HttpSuccess(id, address, object));
+    }
+
+    /** How the request ended (set before its event is queued), or null while it runs or after an abort. */
+    HttpRequestHandle.@Nullable HttpOutcome outcome() {
+        return outcome;
     }
 
     @Override
