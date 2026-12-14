@@ -178,6 +178,8 @@ public class TurtleAPIEnergyTest {
                         yield null;
                     }
                     case "getDischargeRate" -> dischargeRate;
+                    case "getMaxChargeRate" -> Config.turtleMaxChargeRate;
+                    case "getMaxDischargeRate" -> Config.turtleMaxDischargeRate;
                     case "getDirection" -> Direction.NORTH;
                     case "getPosition" -> BlockPos.ZERO;
                     case "getLevel" -> null;

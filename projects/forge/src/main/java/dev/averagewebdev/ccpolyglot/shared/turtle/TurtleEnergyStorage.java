@@ -4,7 +4,6 @@
 
 package dev.averagewebdev.ccpolyglot.shared.turtle;
 
-import dev.averagewebdev.ccpolyglot.shared.config.Config;
 import dev.averagewebdev.ccpolyglot.shared.turtle.core.TurtleAccessInternal;
 import dev.averagewebdev.ccpolyglot.shared.util.DirectionUtil;
 import net.minecraft.core.Direction;
@@ -28,22 +27,22 @@ public class TurtleEnergyStorage implements IEnergyStorage {
     }
 
     /**
-     * FE/t this face accepts, capped by the server max.
+     * FE/t this face accepts, capped by the turtle's maximum.
      * <p>
      * A {@code null} (unsided) query has no turtle-relative side whose charge rate could apply, so it may charge at the
-     * server-configured {@code turtleMaxChargeRate}. This is deliberate: it lets mods which query the capability
+     * turtle's {@code getMaxChargeRate()}. This is deliberate: it lets mods which query the capability
      * without a side fill the turtle, and charging can never create energy. Discharging an unsided query is
      * never allowed (see {@link #dischargeRate()}). Both platform implementations behave identically.
      */
     private int chargeRate() {
         var requested = side == null ? Integer.MAX_VALUE : turtle.getChargeRate(DirectionUtil.toLocal(turtle.getDirection(), side));
-        return Math.min(requested, Config.turtleMaxChargeRate);
+        return Math.min(requested, turtle.getMaxChargeRate());
     }
 
     /** FE/t this face emits when pulled. A {@code null} (unsided) query emits none. */
     private int dischargeRate() {
         if (side == null) return 0;
-        return Math.min(turtle.getDischargeRate(DirectionUtil.toLocal(turtle.getDirection(), side)), Config.turtleMaxDischargeRate);
+        return Math.min(turtle.getDischargeRate(DirectionUtil.toLocal(turtle.getDirection(), side)), turtle.getMaxDischargeRate());
     }
 
     @Override

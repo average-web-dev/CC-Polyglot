@@ -12,7 +12,8 @@ import dev.averagewebdev.ccpolyglot.api.turtle.TurtleSide;
 import dev.averagewebdev.ccpolyglot.api.upgrades.UpgradeData;
 import dev.averagewebdev.ccpolyglot.impl.TurtleUpgrades;
 import dev.averagewebdev.ccpolyglot.shared.ModRegistry;
-import dev.averagewebdev.ccpolyglot.shared.config.Config;
+import dev.averagewebdev.ccpolyglot.shared.computer.core.ComputerFamily;
+import dev.averagewebdev.ccpolyglot.shared.turtle.TurtleEnergyLimits;
 import dev.averagewebdev.ccpolyglot.shared.turtle.TurtleOverlay;
 import dev.averagewebdev.ccpolyglot.shared.turtle.blocks.TurtleBlock;
 import net.minecraft.ChatFormatting;
@@ -69,7 +70,54 @@ public class TurtleItem extends BlockItem {
      * @return Its capacity, from the server config.
      */
     public int getEnergyCapacity() {
-        return getBlock() == ModRegistry.Blocks.TURTLE_ADVANCED.get() ? Config.advancedTurtleEnergieLimit : Config.turtleEnergieLimit;
+        return TurtleEnergyLimits.capacity(getFamily());
+    }
+
+    /**
+     * The energy a turtle item holds, at most its kind's capacity (an item from before a lower capacity may say more).
+     *
+     * @param stack The turtle item.
+     * @return Its energy in FE.
+     */
+    public int getEnergy(ItemStack stack) {
+        return Math.min(stack.getOrDefault(ModRegistry.DataComponents.FUEL.get(), 0), getEnergyCapacity());
+    }
+
+    /**
+     * Set the energy a turtle item holds, which the turtle has once placed.
+     *
+     * @param stack  The turtle item.
+     * @param energy Its energy in FE.
+     */
+    public static void setEnergy(ItemStack stack, int energy) {
+        stack.set(ModRegistry.DataComponents.FUEL.get(), energy);
+    }
+
+    /**
+     * How much energy a turtle item takes in a tick: as much as the placed turtle.
+     *
+     * @return The rate in FE/t.
+     */
+    public int getMaxChargeRate() {
+        return TurtleEnergyLimits.maxChargeRate(getFamily());
+    }
+
+    /**
+     * How much energy a turtle item gives out in a tick: as much as the placed turtle.
+     *
+     * @return The rate in FE/t.
+     */
+    public int getMaxDischargeRate() {
+        return TurtleEnergyLimits.maxDischargeRate(getFamily());
+    }
+
+    /**
+     * The kind of turtle this item places.
+     *
+     * @return Its family.
+     */
+    public ComputerFamily getFamily() {
+        return getBlock() == ModRegistry.Blocks.TURTLE_ADVANCED.get() ? ComputerFamily.ADVANCED : ComputerFamily.NORMAL;
     }
 
     private static Component adjective(UpgradeData<ITurtleUpgrade> upgrade) {
