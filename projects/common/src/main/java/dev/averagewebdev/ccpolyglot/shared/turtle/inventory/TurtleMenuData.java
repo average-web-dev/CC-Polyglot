@@ -8,7 +8,8 @@ import dev.averagewebdev.ccpolyglot.shared.turtle.core.TurtleBrain;
 import net.minecraft.world.inventory.ContainerData;
 
 /**
- * What the turtle's screen shows besides its slots: the selected slot, the energy and the burner's flame.
+ * What the turtle's screen shows besides its slots: the selected slot, the energy, the burner's flame and how many
+ * upgrade and module slots the turtle has.
  * <p>
  * Menus sync their data as shorts, so the energy and the capacity are split into two 16-bit halves and the flame is
  * scaled to {@code 0} – {@link #FLAME_SCALE}.
@@ -25,7 +26,10 @@ record TurtleMenuData(TurtleBrain turtle) implements ContainerData {
     static final int FLAME = 5;
     /** The tank that feeds the burner: {@code 0} none, else its module slot plus one. */
     static final int FEEDER = 6;
-    static final int COUNT = 7;
+    static final int UPGRADE_SLOTS = 7;
+    /** The module slots, as {@link ModuleSlotsContainer} counts them. */
+    static final int MODULE_SLOTS = 8;
+    static final int COUNT = 9;
 
     static final int FLAME_SCALE = 1000;
 
@@ -46,6 +50,8 @@ record TurtleMenuData(TurtleBrain turtle) implements ContainerData {
                 var feeder = turtle.getBurner().getFeeder();
                 yield feeder == null ? 0 : feeder + 1;
             }
+            case UPGRADE_SLOTS -> turtle.getUpgradeSlots().size();
+            case MODULE_SLOTS -> new ModuleSlotsContainer(turtle).getContainerSize();
             default -> 0;
         };
     }

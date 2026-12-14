@@ -1272,7 +1272,7 @@ class Turtle_Test {
             val turtle = helper.turtleAt(BlockPos(2, 2, 2)) as TurtleBrain
             val player = helper.makeMockPlayer(GameType.SURVIVAL)
             val menu = TurtleMenu.ofBrain(0, player.inventory, turtle)
-            // Player inventory slot 9 + n is the menu's slot 16 + n; the burner is the menu's slot 54.
+            // Player inventory slot 9 + n is the menu's slot 16 + n; the burner is the menu's BURNER_SLOT.
             player.inventory.setItem(9, ItemStack(Items.COAL, 10))
             player.inventory.setItem(10, ItemStack(Items.DIRT, 5))
             player.inventory.setItem(11, ItemStack(Items.COAL, 60))
@@ -1286,7 +1286,7 @@ class Turtle_Test {
             menu.quickMoveStack(player, 18)
             assertEquals(64, turtle.burner.item.count, "The burner is filled up")
             assertEquals(6, turtle.inventory.getItem(1).count, "The rest goes into the turtle's inventory")
-            assertFalse(menu.getSlot(54).mayPlace(ItemStack(Items.DIRT)), "The burner takes no dirt")
+            assertFalse(menu.getSlot(TurtleMenu.BURNER_SLOT).mayPlace(ItemStack(Items.DIRT)), "The burner takes no dirt")
 
             assertEquals(20_000, menu.energy)
             assertEquals(turtle.energyCapacity, menu.energyCapacity)
@@ -1294,7 +1294,7 @@ class Turtle_Test {
             assertEquals(COAL_ENERGY.toLong(), turtle.burner.light())
             assertEquals(1f, menu.flame, "A new flame")
 
-            menu.quickMoveStack(player, 54)
+            menu.quickMoveStack(player, TurtleMenu.BURNER_SLOT)
             assertTrue(turtle.burner.item.isEmpty, "The burner is emptied into the player's inventory")
             assertEquals(63, player.inventory.countItem(Items.COAL))
         }

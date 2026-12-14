@@ -254,6 +254,10 @@ public final class LanguageProvider implements DataProvider {
         add("gui.cc_polyglot.turtle.flame.fed", "Fed by a tank module");
         add("gui.cc_polyglot.turtle.flame.out", "The burner is out");
         add("gui.cc_polyglot.turtle.flame.paused", "Paused while the turtle is full");
+        add("gui.cc_polyglot.turtle.page.terminal", "Terminal");
+        add("gui.cc_polyglot.turtle.page.modules", "Modules & Upgrades");
+        add("gui.cc_polyglot.turtle.upgrades", "Upgrades %s / %s");
+        add("gui.cc_polyglot.turtle.modules", "Modules %s / %s");
         add("gui.cc_polyglot.upload.failed", "Upload Failed");
         add("gui.cc_polyglot.upload.failed.computer_off", "You must turn the computer on before uploading files.");
         add("gui.cc_polyglot.upload.failed.too_much", "Your files are too large to be uploaded.");

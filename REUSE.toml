@@ -131,6 +131,10 @@ path = [
     "projects/common/src/main/resources/assets/cc_polyglot/textures/gui/sprites/turtle_energy.png",
     "projects/common/src/main/resources/assets/cc_polyglot/textures/gui/flame_palette_key.png",
     "projects/common/src/main/resources/assets/cc_polyglot/textures/gui/flame_palette.png",
+    "projects/common/src/main/resources/assets/cc_polyglot/textures/gui/turtle_module_slot.png",
+    "projects/common/src/main/resources/assets/cc_polyglot/textures/gui/turtle_upgrade_slot.png",
+    "projects/common/src/main/resources/assets/cc_polyglot/textures/gui/sprites/buttons/page_terminal.png",
+    "projects/common/src/main/resources/assets/cc_polyglot/textures/gui/sprites/buttons/page_modules.png",
 ]
 
 [[annotations]]

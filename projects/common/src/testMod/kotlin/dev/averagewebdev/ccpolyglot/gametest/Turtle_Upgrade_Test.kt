@@ -25,12 +25,16 @@ import dev.averagewebdev.ccpolyglot.shared.turtle.core.MoveDirection
 import dev.averagewebdev.ccpolyglot.shared.turtle.core.TurnDirection
 import dev.averagewebdev.ccpolyglot.shared.turtle.core.TurtleAccessInternal
 import dev.averagewebdev.ccpolyglot.shared.turtle.core.TurtleBrain
+import dev.averagewebdev.ccpolyglot.shared.turtle.core.TurtleModules
 import dev.averagewebdev.ccpolyglot.shared.turtle.core.TurtleMoveCommand
 import dev.averagewebdev.ccpolyglot.shared.turtle.core.TurtleTurnCommand
+import dev.averagewebdev.ccpolyglot.shared.turtle.inventory.TurtleMenu
 import dev.averagewebdev.ccpolyglot.shared.turtle.items.TurtleItem
 import net.minecraft.core.BlockPos
 import net.minecraft.gametest.framework.GameTest
 import net.minecraft.gametest.framework.GameTestHelper
+import net.minecraft.world.inventory.ClickType
+import net.minecraft.world.level.GameType
 import net.minecraft.world.item.ItemStack
 import net.minecraft.world.item.Items
 import net.minecraft.world.item.component.ItemContainerContents
@@ -39,6 +43,8 @@ import net.minecraft.world.level.block.entity.BlockEntity
 import net.minecraft.world.level.block.entity.BlockEntityType
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertNotNull
+import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Assertions.assertTrue
 import java.util.Optional
@@ -258,6 +264,65 @@ class Turtle_Upgrade_Test {
             val own = NeighbourAccess(turtle.createServerComputer().id, mapOf("chest" to BlockTargetPeripheral(chest)))
             val denied = assertThrows(ScriptException::class.java) { device.pullModule(own, "chest", 5, Optional.empty()) }
             assertEquals("EPERM", denied.error.code(), "The turtle never changes its own upgrades")
+        }
+    }
+
+    /**
+     * The turtle screen's "Modules & Upgrades" page: its slots are there only while the page is shown, take only
+     * their kind, and shift-clicking fills them first; an upgrade whose module slots hold modules cannot be taken.
+     */
+    @GameTest(template = Structures.DEFAULT)
+    fun Modules_screen(helper: GameTestHelper) = helper.sequence {
+        thenExecute {
+            val turtle = helper.placeTurtle()
+            val brain = turtle.internal as TurtleBrain
+            val player = helper.makeMockPlayer(GameType.SURVIVAL)
+            val menu = TurtleMenu.ofBrain(0, player.inventory, brain)
+            val upgrade = menu.getSlot(TurtleMenu.UPGRADE_SLOTS)
+            val module = menu.getSlot(TurtleMenu.MODULE_SLOTS)
+            // Player inventory slot 9 + n is the menu's slot 16 + n.
+            player.inventory.setItem(9, ItemStack(Items.AMETHYST_SHARD, 2))
+            player.inventory.setItem(10, ItemStack(Items.COMPASS))
+            player.inventory.setItem(11, ItemStack(Items.STONE))
+
+            assertFalse(upgrade.isActive, "Hidden on the terminal page")
+            assertFalse(upgrade.mayPlace(ItemStack(Items.AMETHYST_SHARD)))
+            menu.quickMoveStack(player, 16)
+            assertTrue(brain.upgradeSlots.get(0).isEmpty, "The shard goes into the inventory on the terminal page")
+            assertEquals(Items.AMETHYST_SHARD, brain.inventory.getItem(0).item)
+            brain.inventory.setItem(0, ItemStack.EMPTY)
+            player.inventory.setItem(9, ItemStack(Items.AMETHYST_SHARD, 2))
+
+            assertTrue(menu.clickMenuButton(player, TurtleMenu.PAGE_MODULES))
+            assertTrue(upgrade.isActive)
+            assertEquals(1, menu.upgradeSlots)
+            assertEquals(2, menu.moduleSlots)
+            assertFalse(menu.getSlot(TurtleMenu.UPGRADE_SLOTS + 1).isActive, "A normal turtle has one upgrade slot")
+            assertFalse(upgrade.mayPlace(ItemStack(Items.STONE)), "Stone is no upgrade")
+            assertFalse(module.mayPlace(ItemStack(Items.STONE)), "nor a module")
+
+            menu.quickMoveStack(player, 16)
+            assertEquals(Items.AMETHYST_SHARD, brain.upgradeSlots.get(0).item, "One shard into the upgrade slot")
+            assertEquals(Items.AMETHYST_SHARD, brain.inventory.getItem(0).item, "the other into the inventory")
+            assertEquals(3, menu.moduleSlots, "The shard adds a module slot")
+            assertTrue(menu.getSlot(TurtleMenu.MODULE_SLOTS + 2).isActive)
+
+            menu.quickMoveStack(player, 17)
+            assertEquals(Items.COMPASS, brain.modules.get(0)!!.item().item, "The compass into the first module slot")
+            menu.quickMoveStack(player, 18)
+            assertEquals(Items.STONE, brain.inventory.getItem(1).item, "Stone into the inventory")
+
+            menu.quickMoveStack(player, TurtleMenu.MODULE_SLOTS)
+            assertNull(brain.modules.get(0), "Shift-clicking a module takes it out")
+            assertEquals(1, player.inventory.countItem(Items.COMPASS))
+            brain.modules.set(2, TurtleModules.moduleOf(helper.level.registryAccess(), ItemStack(Items.COMPASS)))
+            assertFalse(upgrade.mayPickup(player), "The shard's module slot holds a module")
+            menu.clicked(TurtleMenu.UPGRADE_SLOTS, 0, ClickType.QUICK_MOVE, player)
+            assertEquals(Items.AMETHYST_SHARD, brain.upgradeSlots.get(0).item)
+
+            assertTrue(menu.clickMenuButton(player, TurtleMenu.PAGE_TERMINAL))
+            menu.clicked(TurtleMenu.MODULE_SLOTS + 2, 0, ClickType.QUICK_MOVE, player)
+            assertNotNull(brain.modules.get(2), "A hidden slot cannot be clicked")
         }
     }
 }
