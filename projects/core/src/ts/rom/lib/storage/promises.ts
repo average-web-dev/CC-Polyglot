@@ -19,7 +19,7 @@ function run<R>(make: () => core.Op<R>): Promise<R> {
 }
 
 export function open<T = unknown>(name: string, options?: StoreOptions): StoredValuePromises<T> {
-    let file = core.fileOf(name, core.VALUE_EXTENSION);
+    let file = core.valueFile(name);
     let indent = core.indentOf(options);
     return {
         path: file,
@@ -34,14 +34,13 @@ export function open<T = unknown>(name: string, options?: StoreOptions): StoredV
 
 export function journal(name: string, options?: JournalOptions): StoredJournalPromises<any> {
     let spec = core.journalSpec(name, options);
-    let state: core.JournalState = { count: undefined };
     return {
         path: spec.file,
         limit: spec.limit,
-        append: (...entries) => run(() => core.appendJournal(spec, state, entries, 'async')),
+        append: (...entries) => run(() => core.appendJournal(spec, entries, 'async')),
         read: () => run(() => core.readJournal(spec)),
-        rewrite: (entries) => run(() => core.rewriteJournal(spec, state, entries, 'async')),
-        clear: () => run(() => core.clearJournal(spec, state, 'async')),
+        rewrite: (entries) => run(() => core.rewriteJournal(spec, entries, 'async')),
+        clear: () => run(() => core.clearJournal(spec, 'async')),
     };
 }
 

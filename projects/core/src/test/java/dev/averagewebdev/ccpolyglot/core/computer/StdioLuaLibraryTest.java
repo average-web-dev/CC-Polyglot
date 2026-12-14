@@ -142,6 +142,12 @@ class StdioLuaLibraryTest {
         run("child_process.lua");
     }
 
+    /** The twin of StdioLibraryTest.storage, with a JS process racing a Lua one for the same files. */
+    @Test
+    void storage() {
+        run("storage.lua");
+    }
+
     /** Lua's json: the mapping between JSON and tables (the grammar is JsonTest's). */
     @Test
     void json() {

@@ -1285,7 +1285,17 @@ CC: Tweaked code: an OS / program of its own, run as `craftos` or booted (20.8),
   from 1), `line` and `column`. A module exception in the parity list: JS has its built-in `JSON`. L6: a Lua
   `response:json()` goes through `LuaJson` too. Tests `core/json/JsonTest`, `src/test/lua/stdio/json.lua`.
 - [ ] **L5, network and state:** `dgram`, `dns`, `rednet`, `gps`, `storage`, `config`, `service`; `storage` and
-  the validation of `config` move to Java.
+  the validation of `config` move to Java. Plan (approved): L5a `storage`, L5b `config`, L5c `service` (the client in
+  Lua, the manager stays JS), L5d the network modules in Lua with a JS ↔ Lua gametest of the wire format (dgram,
+  rednet, dns hostnames, gps). Values cross to Java as JSON text (Q1: no null, no empty list in the value model);
+  `internal/net` and gps's trilateration in Lua (Q2, Q3); `/async` for storage, service, dns, rednet, gps (Q4).
+  - [x] **L5a, `storage`:** the files move to Java's `internal/storage` (`StorageAPI`: names, atomic replacement
+    and the fallback after a restart, journals and their cut, lock files with the abandoned-lock rules and the
+    per-process blocking / promise distinction); `lock` tries once, each language waits (`system.sleep` blocking, a
+    timer in promise / task work) and calls the caller's function. Values and entries cross as JSON text. JS keeps its
+    generator-based flavours over it; Lua's `storage` / `storage/async` share `internal/storage_core.lua`, handles
+    with colon methods, `StorageError` an error table (no class: a parity member exception). Tests: `stdio/storage.ts`
+    unchanged, its twin `src/test/lua/stdio/storage.lua` with a JS process racing a Lua one.
 - [ ] **L6, later:** `canvas`, `image`, `audio`, `color`, `geometry`, `snbt`; Lua's answer to the web globals.
 
 ### 20.3 — Translating the APIs onto our native APIs
