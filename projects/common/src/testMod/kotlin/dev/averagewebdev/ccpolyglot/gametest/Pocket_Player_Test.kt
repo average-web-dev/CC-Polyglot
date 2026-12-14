@@ -7,24 +7,37 @@ package dev.averagewebdev.ccpolyglot.gametest
 import com.mojang.authlib.GameProfile
 import dev.averagewebdev.ccpolyglot.api.scripting.ScriptException
 import dev.averagewebdev.ccpolyglot.gametest.api.Structures
+import dev.averagewebdev.ccpolyglot.gametest.api.Timeouts
 import dev.averagewebdev.ccpolyglot.gametest.api.overrideConfig
 import dev.averagewebdev.ccpolyglot.gametest.api.sequence
+import dev.averagewebdev.ccpolyglot.gametest.api.thenComputerOk
 import dev.averagewebdev.ccpolyglot.shared.ModRegistry
+import dev.averagewebdev.ccpolyglot.shared.computer.core.ServerContext
 import dev.averagewebdev.ccpolyglot.shared.config.Config
+import dev.averagewebdev.ccpolyglot.shared.network.server.PlayerAttackAirServerMessage
+import dev.averagewebdev.ccpolyglot.shared.network.server.PocketActionServerMessage
 import dev.averagewebdev.ccpolyglot.shared.platform.PlatformHelper
 import dev.averagewebdev.ccpolyglot.shared.pocket.apis.PlayerAPI
 import dev.averagewebdev.ccpolyglot.shared.pocket.apis.PocketAPI
 import dev.averagewebdev.ccpolyglot.shared.pocket.core.PlayerAccessLevel
 import dev.averagewebdev.ccpolyglot.shared.pocket.core.PocketBrain
 import dev.averagewebdev.ccpolyglot.shared.pocket.core.PocketHolder
+import dev.averagewebdev.ccpolyglot.shared.pocket.core.PocketServerComputer
+import dev.averagewebdev.ccpolyglot.shared.pocket.core.PocketTarget
 import dev.averagewebdev.ccpolyglot.shared.pocket.items.PocketComputerItem
 import dev.averagewebdev.ccpolyglot.shared.pocket.player.PlayerAccess
+import dev.averagewebdev.ccpolyglot.shared.pocket.player.PlayerEventHooks
+import dev.averagewebdev.ccpolyglot.shared.util.NonNegativeId
 import net.minecraft.core.BlockPos
+import net.minecraft.core.Direction
 import net.minecraft.core.component.DataComponents
 import net.minecraft.core.registries.Registries
 import net.minecraft.gametest.framework.GameTest
+import net.minecraft.gametest.framework.GameTestAssertException
 import net.minecraft.gametest.framework.GameTestHelper
+import net.minecraft.network.chat.Component
 import net.minecraft.server.level.ServerPlayer
+import net.minecraft.world.InteractionHand
 import net.minecraft.world.effect.MobEffectInstance
 import net.minecraft.world.effect.MobEffects
 import net.minecraft.world.entity.EntityType
@@ -36,6 +49,8 @@ import net.minecraft.world.item.enchantment.Enchantments
 import net.minecraft.world.level.block.Blocks
 import net.minecraft.world.level.block.LeverBlock
 import net.minecraft.world.level.block.state.properties.AttachFace
+import net.minecraft.world.phys.BlockHitResult
+import net.minecraft.world.phys.HitResult
 import net.minecraft.world.phys.Vec3
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNull
@@ -205,6 +220,91 @@ class Pocket_Player_Test {
             assertEquals(PocketAPI.NOT_HELD, code { api.use(Optional.empty(), Optional.empty()) }, "Not in a hand")
             assertTrue(helper.getBlockState(below).getValue(LeverBlock.POWERED), "The lever stays on")
         }
+    }
+
+    /**
+     * The player events (#104 P6), read by `pocket_player_test.events.ts`: a click on a block (once, though the item is
+     * then used too), a click into the air (not while a block is under the crosshair), inventory changes (one event per
+     * tick), burning, an effect, damage; nothing while a program uses an item as the player.
+     */
+    @GameTest(template = Structures.DEFAULT, timeoutTicks = Timeouts.COMPUTER_TIMEOUT)
+    fun Events(helper: GameTestHelper) = helper.sequence {
+        val label = "pocket_player_test.events"
+        val player = PlatformHelper.get().createFakePlayer(helper.level, GAME_PROFILE)
+        val below = BlockPos(2, 2, 2)
+        val eye = helper.absoluteVec(Vec3(2.5, 4.0, 2.5))
+        lateinit var computer: PocketServerComputer
+        thenExecute {
+            helper.setBlock(below, Blocks.LEVER.defaultBlockState().setValue(LeverBlock.FACE, AttachFace.FLOOR))
+            player.moveTo(eye.x, eye.y, eye.z, 0.0f, 90.0f) // straight down, at the lever
+            val stack = ItemStack(ModRegistry.Items.POCKET_COMPUTER_ADVANCED.get())
+            stack.set(DataComponents.CUSTOM_NAME, Component.literal(label))
+            stack.set(ModRegistry.DataComponents.ON.get(), true)
+            // Computer 0 holds the test programs.
+            stack.set(ModRegistry.DataComponents.COMPUTER_ID.get(), NonNegativeId(0))
+            player.inventory.setItem(0, stack)
+            player.inventory.selected = 1 // an empty main hand
+            player.inventory.setItem(20, ItemStack(Items.ARMOR_STAND))
+            helper.onEachTick { player.inventory.tick() }
+        }
+        thenWaitUntil {
+            val instance = player.inventory.getItem(0).get(ModRegistry.DataComponents.COMPUTER.get())
+                ?: throw GameTestAssertException("The pocket computer has not started yet")
+            computer = instance.get(ServerContext.get(helper.level.server).registry()) as PocketServerComputer
+            if (computer.actions().active(2) == null) throw GameTestAssertException("The program is not listening yet")
+        }
+        thenExecute {
+            // Before the upgrade, nothing is reported.
+            PlayerEventHooks.onUseItem(player, InteractionHand.MAIN_HAND)
+            PocketAPI(computer.brain).equip(Optional.of("bottom"))
+        }
+        thenIdle(2)
+        thenExecute {
+            val hit = BlockHitResult(helper.absoluteVec(Vec3(2.5, 2.1, 2.5)), Direction.UP, helper.absolutePos(below), false)
+            player.gameMode.useItemOn(player, helper.level, player.mainHandItem, InteractionHand.MAIN_HAND, hit)
+            player.gameMode.useItem(player, helper.level, player.mainHandItem, InteractionHand.MAIN_HAND)
+            assertTrue(helper.getBlockState(below).getValue(LeverBlock.POWERED), "The lever is on")
+            PlayerAttackAirServerMessage().handle { player } // the lever is under the crosshair: no click into the air
+        }
+        thenIdle(2)
+        thenExecute {
+            // Straight up, into the air: through the test's barrier ceiling above the structure.
+            for (y in 5..10) helper.setBlock(BlockPos(2, y, 2), Blocks.AIR)
+            player.xRot = -90.0f
+            val crosshair = PocketTarget.crosshair(player)
+            assertEquals(HitResult.Type.MISS, crosshair.type, "Nothing above, but ${crosshair.location}")
+            PlayerAttackAirServerMessage().handle { player }
+            PlayerAttackAirServerMessage().handle { player }
+        }
+        thenIdle(2)
+        thenExecute { player.inventory.setItem(5, ItemStack(Items.DIRT)) }
+        thenIdle(2)
+        thenExecute {
+            player.inventory.setItem(6, ItemStack(Items.DIRT))
+            player.inventory.setItem(7, ItemStack(Items.STONE))
+        }
+        thenIdle(2)
+        thenExecute { player.igniteForSeconds(5f) }
+        thenIdle(2)
+        thenExecute { player.clearFire() }
+        thenIdle(2)
+        thenExecute { player.addEffect(MobEffectInstance(MobEffects.MOVEMENT_SPEED, 200)) }
+        thenIdle(2)
+        thenExecute { player.removeEffect(MobEffects.MOVEMENT_SPEED) }
+        thenIdle(2)
+        thenExecute {
+            // A fake player takes no damage: what the loaders' hooks pass on.
+            PlayerEventHooks.onDamage(player, helper.level.damageSources().generic(), 2f)
+
+            // A program's own use is not reported: the pocket computer in the main hand pulls the lever back.
+            player.xRot = 90.0f
+            player.inventory.selected = 0
+            assertEquals(true, PlayerAPI(computer.brain).use(Optional.empty(), Optional.empty()).value(), "Used")
+            assertTrue(!helper.getBlockState(below).getValue(LeverBlock.POWERED), "The lever is off again")
+        }
+        thenIdle(2)
+        thenExecute { PocketActionServerMessage(2).handle { player } }
+        thenComputerOk()
     }
 
     private class Pocket(val player: ServerPlayer) {

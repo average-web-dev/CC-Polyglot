@@ -167,6 +167,65 @@ local system = require('system')
 system.on('pipe_readable', function(pipe) print('pipe ' .. pipe .. ' can be read') end)
 ```
 
+## player_attack {#player_attack}
+
+```lua
+local system = require('system')
+
+system.on('player_attack', function(slot, item, sneaking, target)
+    if target == nil then print('A swing into the air')
+    elseif target.kind == 'entity' then print('Hit a ' .. target.entity.name) end
+end)
+```
+
+## player_burning {#player_burning}
+
+```lua
+local player = require('player')
+local system = require('system')
+
+-- Slot 39 is the chest slot (slots count from 1).
+system.on('player_burning', function(burning) player.swapItems(21, 39) end)
+```
+
+## player_damage {#player_damage}
+
+```lua
+local system = require('system')
+
+system.on('player_damage', function(amount, source, attacker, health)
+    if health < 6 then print(('Low health after %g damage from %s!'):format(amount, attacker or source)) end
+end)
+```
+
+## player_effect {#player_effect}
+
+```lua
+local system = require('system')
+
+system.on('player_effect', function(name, change, amplifier, duration)
+    if change == 'removed' then print(name .. ' wore off') else print(name, amplifier + 1, duration / 20) end
+end)
+```
+
+## player_inventory {#player_inventory}
+
+```lua
+local system = require('system')
+
+system.on('player_inventory', function(slots) print('changed: ' .. table.concat(slots, ', ')) end)
+```
+
+## player_use {#player_use}
+
+```lua
+local system = require('system')
+
+system.on('player_use', function(hand, slot, item, sneaking, target)
+    if sneaking and target and target.kind == 'block' then print(target.block.name, target.distance) end
+end)
+```
+
 ## pocket_action {#pocket_action}
 
 ```lua

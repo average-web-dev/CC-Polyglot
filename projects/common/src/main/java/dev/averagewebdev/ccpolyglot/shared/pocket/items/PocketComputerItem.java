@@ -22,6 +22,7 @@ import dev.averagewebdev.ccpolyglot.shared.pocket.core.PocketBrain;
 import dev.averagewebdev.ccpolyglot.shared.pocket.core.PocketEnergy;
 import dev.averagewebdev.ccpolyglot.shared.pocket.core.PocketHolder;
 import dev.averagewebdev.ccpolyglot.shared.pocket.core.PocketServerComputer;
+import dev.averagewebdev.ccpolyglot.shared.pocket.player.PlayerEventHooks;
 import dev.averagewebdev.ccpolyglot.shared.pocket.core.PocketSide;
 import dev.averagewebdev.ccpolyglot.shared.util.*;
 import net.minecraft.network.chat.Component;
@@ -41,6 +42,7 @@ import org.jspecify.annotations.Nullable;
 
 import java.util.HashSet;
 import java.util.Objects;
+import java.util.function.Consumer;
 
 public class PocketComputerItem extends Item {
     private final ComputerFamily family;
@@ -112,6 +114,7 @@ public class PocketComputerItem extends Item {
         var brain = getOrCreateBrain(holder, stack);
         brain.computer().keepAlive();
         tick(stack, holder, brain);
+        PlayerEventHooks.watch(player, brain);
     }
 
     @ForgeOverride
@@ -265,14 +268,24 @@ public class PocketComputerItem extends Item {
      */
     public static void pressAction(ServerPlayer player, int action) {
         if (action < 1 || action > PocketActions.COUNT) return;
+        forEachCarried(player, computer -> computer.pressAction(action));
+    }
+
+    /**
+     * Run an action for each pocket computer a player carries that is running, once per computer.
+     *
+     * @param player The player.
+     * @param action The action.
+     */
+    public static void forEachCarried(ServerPlayer player, Consumer<PocketServerComputer> action) {
         var registry = ServerContext.get(player.server).registry();
-        var pressed = new HashSet<PocketServerComputer>();
+        var seen = new HashSet<PocketServerComputer>();
         var inventory = player.getInventory();
         for (var i = 0; i < inventory.getContainerSize(); i++) {
             var stack = inventory.getItem(i);
             if (!(stack.getItem() instanceof PocketComputerItem)) continue;
             var computer = getServerComputer(registry, stack);
-            if (computer != null && pressed.add(computer)) computer.pressAction(action);
+            if (computer != null && seen.add(computer)) action.accept(computer);
         }
     }
 

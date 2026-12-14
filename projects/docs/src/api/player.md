@@ -33,7 +33,32 @@ The running pocket computer itself is never moved, dropped or used (`EBUSY`). An
 What the player looks at is the pocket computer's target: the block or entity under their crosshair, within their
 reach, as they see it (other players are looked through). `inspect()` describes it, `use()` acts on it, and an equipped
 tank ([`pocket_equipment`](./devices/pocket_equipment.md)) pumps and pours there. The target has no coordinates, only
-the side of the block and the distance from the player's eyes.
+the side of the block, the distance from the player's eyes and the way there (`vector`).
+
+### Events
+
+With the player upgrade, and unless `pocket.player_access` is `off`, the pocket computer hears what its player does.
+Every pocket computer the player carries with the upgrade gets them, wherever it is in the inventory:
+
+| Event | When | Gives |
+|---|---|---|
+| [`player_use`](./events-native.md#player_use) | a right click: a block, an entity, or the air with the item | the hand, its slot, the item, sneaking, the target (`null` for the air) |
+| [`player_attack`](./events-native.md#player_attack) | a left click: starting to dig a block, attacking an entity, or the air | the main hand's slot, the item, sneaking, the target (`null` for the air) |
+| [`player_inventory`](./events-native.md#player_inventory) | items changed, at most once per tick | the slots that changed |
+| [`player_damage`](./events-native.md#player_damage) | the player took damage | the amount, the damage type, the attacker's type, the health left |
+| [`player_burning`](./events-native.md#player_burning) | the player started or stopped burning | whether they burn |
+| [`player_effect`](./events-native.md#player_effect) | an effect was added, removed or changed | the effect, the change, its level and time |
+
+A click gives one event, even when the game goes on to use the item after a block did nothing with it. What a program
+does itself with `use()` gives none. The item is only named: read its durability with `getItemDetail(slot)`.
+
+```ts
+import system from 'system';
+
+system.on('player_damage', (amount, source) => {
+    if (source === 'minecraft:on_fire' || source === 'minecraft:in_fire') console.log(`Burning: ${amount} damage`);
+});
+```
 
 ## size {#size}
 
@@ -125,9 +150,18 @@ What the player looks at.
 
 - `kind` (string): `block` or `entity`.
 - `distance` (number): how far the point looked at is from the player's eyes, in blocks.
+- `vector` ([LookVector](#LookVector)): from the player's eyes to the point looked at; its length is `distance`.
 - `face` (string, optional): the side of the block looked at (`north`, `up`, …); only for a block.
 - `block` (object, optional): the block's [details](../reference/block-details.md); only for a block.
 - `entity` (object, optional): the entity's details; only for an entity.
+
+## LookVector {#LookVector}
+
+A way from the player's eyes, in blocks.
+
+- `x` (number): the blocks to the east (west when negative).
+- `y` (number): the blocks up (down when negative).
+- `z` (number): the blocks to the south (north when negative).
 
 ## PlayerState {#PlayerState}
 
