@@ -21,6 +21,7 @@ import dev.averagewebdev.ccpolyglot.core.metrics.MetricsObserver;
 import dev.averagewebdev.ccpolyglot.impl.TurtleUpgrades;
 import dev.averagewebdev.ccpolyglot.shared.config.Config;
 import dev.averagewebdev.ccpolyglot.shared.details.BlockDetails.BlockDetail;
+import dev.averagewebdev.ccpolyglot.shared.details.EntityDetails.EntityDetail;
 import dev.averagewebdev.ccpolyglot.shared.details.ItemDetails.ItemDetail;
 import dev.averagewebdev.ccpolyglot.shared.details.ItemDetails;
 import dev.averagewebdev.ccpolyglot.shared.peripheral.compass.CompassPeripheral;
@@ -1295,7 +1296,8 @@ public class TurtleAPI implements IComputerAPI {
     }
 
     /**
-     * Get [information about the block][`block_details`] in front of the turtle.
+     * Get [information about the block][`block_details`] in front of the turtle. {@link #inspectEntity} reports an
+     * entity there.
      *
      * @return The block's details, or {@code null} if there is no block.
      * @throws ScriptException Never in practice: inspecting cannot fail.
@@ -1347,6 +1349,52 @@ public class TurtleAPI implements IComputerAPI {
     public final Outcome<Detail<BlockDetail>> inspectDown() throws ScriptException {
         metrics.observe(Metrics.TURTLE_OPS);
         return toOutcome(new TurtleInspectCommand(InteractDirection.DOWN).execute(turtle));
+    }
+
+    /**
+     * Get information about the entity in front of the turtle: the one {@link #attack} would hit. Players are passed
+     * over. {@link #inspect} reports the block there.
+     *
+     * @return The entity's details, or {@code null} if there is none.
+     * @throws ScriptException Never in practice: inspecting cannot fail.
+     * @cc-r.return EntityDetail | null
+     * @cc.usage <pre>{@code
+     * const entity = turtle.inspectEntity();
+     * if (entity?.name === 'minecraft:sheep') turtle.attack();
+     * }</pre>
+     */
+    @ScriptFunction(mainThread = true)
+    public final Outcome<Detail<EntityDetail>> inspectEntity() throws ScriptException {
+        metrics.observe(Metrics.TURTLE_OPS);
+        return toOutcome(new TurtleInspectEntityCommand(InteractDirection.FORWARD).execute(turtle));
+    }
+
+    /**
+     * Get information about the entity above the turtle.
+     *
+     * @return The entity's details, or {@code null} if there is none.
+     * @throws ScriptException Never in practice: inspecting cannot fail.
+     * @cc-r.return EntityDetail | null
+     * @see #inspectEntity()
+     */
+    @ScriptFunction(mainThread = true)
+    public final Outcome<Detail<EntityDetail>> inspectEntityUp() throws ScriptException {
+        metrics.observe(Metrics.TURTLE_OPS);
+        return toOutcome(new TurtleInspectEntityCommand(InteractDirection.UP).execute(turtle));
+    }
+
+    /**
+     * Get information about the entity below the turtle.
+     *
+     * @return The entity's details, or {@code null} if there is none.
+     * @throws ScriptException Never in practice: inspecting cannot fail.
+     * @cc-r.return EntityDetail | null
+     * @see #inspectEntity()
+     */
+    @ScriptFunction(mainThread = true)
+    public final Outcome<Detail<EntityDetail>> inspectEntityDown() throws ScriptException {
+        metrics.observe(Metrics.TURTLE_OPS);
+        return toOutcome(new TurtleInspectEntityCommand(InteractDirection.DOWN).execute(turtle));
     }
 
     /**

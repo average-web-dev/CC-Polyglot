@@ -414,6 +414,20 @@ The block above, as `inspect` describes it.
 
 The block below, as `inspect` describes it.
 
+## inspectEntity {#inspectEntity}
+
+The entity in front, the one `attack` would hit, with its name, health and tags (as
+[`commands.getEntities`](./commands.md#getEntities) gives them), or nothing when there is none. Players are passed
+over. `inspect` reports the block there.
+
+## inspectEntityUp {#inspectEntityUp}
+
+The entity above, as `inspectEntity` describes it.
+
+## inspectEntityDown {#inspectEntityDown}
+
+The entity below, as `inspectEntity` describes it.
+
 ## getItemDetail {#getItemDetail}
 
 The items in a slot (by default the selected one), described as [item details](../reference/item-details.md), or

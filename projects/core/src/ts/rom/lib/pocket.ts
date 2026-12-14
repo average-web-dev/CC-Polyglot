@@ -10,6 +10,7 @@ import native from 'internal/pocket';
 export const equip = native.equip;
 export const getActions = native.getActions;
 export const getFacing = native.getFacing;
+export const inspect = native.inspect;
 export const registerAction = native.registerAction;
 export const unequip = native.unequip;
 export const unregisterAction = native.unregisterAction;

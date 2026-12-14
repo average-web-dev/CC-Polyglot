@@ -90,6 +90,25 @@ const lava = tank.tanks!().get(0);
 console.log(lava ? `${lava.amount} mB of ${lava.name}` : 'empty');
 ```
 
+## pump {#pump}
+
+```ts
+import peripheral from 'peripheral';
+
+const [tank] = peripheral.find('pocket_equipment', (d) => d.types.includes('fluid_storage'));   // an equipped tank
+const pumped = tank.pump!();   // the water source the player looks at, as an empty bucket would
+console.log(`${pumped} mB`);
+```
+
+## pour {#pour}
+
+```ts
+import peripheral from 'peripheral';
+
+const [tank] = peripheral.find('pocket_equipment', (d) => d.types.includes('fluid_storage'));   // an equipped tank
+tank.pour!(1000, 'minecraft:water');   // where the player looks, as a water bucket would
+```
+
 ## getTanks {#getTanks}
 
 ```ts

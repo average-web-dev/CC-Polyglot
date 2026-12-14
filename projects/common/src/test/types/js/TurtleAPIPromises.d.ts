@@ -130,6 +130,12 @@ interface TurtleAPIPromises {
     inspectUp(): Promise<BlockDetail | null>;
     /** Get information about the block below the turtle. */
     inspectDown(): Promise<BlockDetail | null>;
+    /** Get information about the entity in front of the turtle: the one attack would hit. */
+    inspectEntity(): Promise<EntityDetail | null>;
+    /** Get information about the entity above the turtle. */
+    inspectEntityUp(): Promise<EntityDetail | null>;
+    /** Get information about the entity below the turtle. */
+    inspectEntityDown(): Promise<EntityDetail | null>;
     /** Get information about the items in the given slot. */
     getItemDetail(slot?: number, detailed?: boolean): Promise<ItemDetail | null>;
 }

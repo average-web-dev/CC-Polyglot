@@ -5,7 +5,7 @@ count from 0 to 15 (from 1 in Lua), as every slot does.
 
 An action has three outcomes. When there is nothing to do, it returns a value: `dig()`, `attack()`, `use()` and
 `place()` return `false` (and `true` when they did something), `drop()`, `suck()` and `transferTo()` the number of
-items moved (`0`), `inspect()` `null`. When the world refuses an action, it throws an `Error` whose `code` says why
+items moved (`0`), `inspect()` and `inspectEntity()` `null`. When the world refuses an action, it throws an `Error` whose `code` says why
 and whose message is the reason ("Movement obstructed"):
 
 | Code | Why |
