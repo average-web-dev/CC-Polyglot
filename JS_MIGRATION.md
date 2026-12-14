@@ -1355,6 +1355,10 @@ CC: Tweaked code: an OS / program of its own, run as `craftos` or booted (20.8),
   - Order, one commit each: L6a parity mapping + `util.deepcopy`, L6b `base64` / `hex` / `iconv`, L6c `url`, L6d
     `http`, L6e `websocket`, a merge candidate; L6f `color` / `geometry`, L6g `snbt`, L6h `image` / `canvas`, L6i
     `audio`, a merge candidate.
+  - [x] L6a: parity by capability (`mapped` entries), `util.deepcopy` (`internal/clone`), AbortSignal's uses
+    mapped to closing a task.
+  - [x] L6b: `base64` (lbase64 / basexx), `hex`, `iconv` (lua-iconv: UTF-8, ISO-8859-1, windows-1252, a streaming
+    converter) over `internal/codec`; `atob` / `btoa` / `TextDecoder` / `TextEncoder` mapped. Test `encoding.lua`.
 - [ ] **L7, after L6 (the coordinator's decision, 2026-12-14):** L1–L5 in Lua's form, after the review
   `p20-lua-form-review.md` of the coordinating session. First the error style of Q1 in `fs`, `storage`, `dns`,
   `child_process`; then the small items (callbacks out, `events` trimmed, `arg`, `dns`, `rednet`, `path`, `util`, the

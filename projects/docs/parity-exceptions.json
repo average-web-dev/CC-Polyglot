@@ -10,7 +10,8 @@
         "color": "L6: not written in Lua yet.",
         "geometry": "L6: not written in Lua yet.",
         "snbt": "L6: not written in Lua yet.",
-        "json": "Lua only: JavaScript has its built-in JSON (JSON.parse, JSON.stringify); Lua's json follows lua-cjson."
+        "json": "Lua only: JavaScript has its built-in JSON (JSON.parse, JSON.stringify); Lua's json follows lua-cjson.",
+        "hex": "Lua only: JavaScript has Uint8Array's toHex and fromHex (ES2026), built into the language, which the type model places under no module; Lua's hex follows basexx."
     },
     "members": {
         "types#FsError.cause": "Lua's error objects have no cause (Q26 of 20.L): an error raised while handling another one is raised as it is.",
@@ -21,8 +22,6 @@
         "util#promisify": "Lua has no promises (Q22 of 20.L): async.await(argc, fn, ...) waits for an error-first callback function.",
         "util#types": "Checks of JS's built-in types (Date, Promise, typed arrays, Map, ...), which Lua does not have; type() tells a Lua value's type.",
         "util#toUSVString": "Lua's strings are bytes: JS's lone UTF-16 surrogates have no counterpart.",
-        "util#TextEncoder": "L6: the web globals; Lua's strings are bytes already.",
-        "util#TextDecoder": "L6: the web globals; Lua's strings are bytes already.",
         "util#MIMEType": "L6: with the web globals (fetch's companions).",
         "util#MIMEParams": "L6: with the web globals (fetch's companions).",
         "types#DebugLogger": "TS declares it as a callable interface, which its type model lists as no type; Lua's stub names the callable table.",
@@ -112,6 +111,52 @@
                 "util#deepcopy"
             ],
             "reason": "Lua's form of a deep copy, after vim.deepcopy and Penlight's tablex.deepcopy: tables copied with their metatables, cycles kept."
+        },
+        "globals#atob": {
+            "lua": [
+                "base64#decode",
+                "types#Base64Options"
+            ],
+            "reason": "Lua's form after lbase64 and basexx: base64.encode / base64.decode on strings of bytes (decode gives nil and an error for invalid text)."
+        },
+        "globals#btoa": {
+            "lua": [
+                "base64#encode",
+                "types#Base64Options"
+            ],
+            "reason": "Lua's form after lbase64 and basexx: base64.encode / base64.decode on strings of bytes (decode gives nil and an error for invalid text)."
+        },
+        "globals#TextDecoder": {
+            "lua": [
+                "iconv#new",
+                "iconv#convert",
+                "types#IconvConverter",
+                "types#IconvOptions"
+            ],
+            "reason": "A Lua string is bytes and Lua's text is UTF-8: iconv converts UTF-8 from and to ISO-8859-1 and windows-1252 and checks or repairs UTF-8 that arrives in chunks (after lua-iconv)."
+        },
+        "globals#TextEncoder": {
+            "lua": [
+                "iconv#new",
+                "iconv#convert"
+            ],
+            "reason": "A Lua string is bytes and Lua's text UTF-8 already, so encoding as UTF-8 is the string itself; iconv.new(to, 'utf-8') encodes into ISO-8859-1 or windows-1252 (after lua-iconv)."
+        },
+        "util#TextDecoder": {
+            "lua": [
+                "iconv#new",
+                "iconv#convert",
+                "types#IconvConverter",
+                "types#IconvOptions"
+            ],
+            "reason": "A Lua string is bytes and Lua's text is UTF-8: iconv converts UTF-8 from and to ISO-8859-1 and windows-1252 and checks or repairs UTF-8 that arrives in chunks (after lua-iconv)."
+        },
+        "util#TextEncoder": {
+            "lua": [
+                "iconv#new",
+                "iconv#convert"
+            ],
+            "reason": "A Lua string is bytes and Lua's text UTF-8 already, so encoding as UTF-8 is the string itself; iconv.new(to, 'utf-8') encodes into ISO-8859-1 or windows-1252 (after lua-iconv)."
         }
     }
 }
