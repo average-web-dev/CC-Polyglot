@@ -32,6 +32,7 @@ import dev.averagewebdev.ccpolyglot.shared.platform.ForgeConfigFile;
 import dev.averagewebdev.ccpolyglot.shared.platform.ForgeMultiTankFluidHandler;
 import dev.averagewebdev.ccpolyglot.shared.platform.ForgeTankFluidHandler;
 import dev.averagewebdev.ccpolyglot.shared.recipe.function.RecipeFunction;
+import dev.averagewebdev.ccpolyglot.shared.pocket.PocketItemEnergy;
 import dev.averagewebdev.ccpolyglot.shared.turtle.TurtleEnergyStorage;
 import dev.averagewebdev.ccpolyglot.shared.turtle.TurtleFluidHandler;
 import dev.averagewebdev.ccpolyglot.shared.turtle.TurtleItemEnergy;
@@ -194,6 +195,10 @@ public final class CCPolyglot {
             Capabilities.EnergyStorage.ITEM,
             (stack, ctx) -> stack.getCount() == 1 && stack.getItem() instanceof TurtleItem turtle ? new TurtleItemEnergy(stack, turtle) : null,
             ModRegistry.Items.TURTLE_NORMAL.get(), ModRegistry.Items.TURTLE_ADVANCED.get()
+        );
+        event.registerItem(
+            Capabilities.EnergyStorage.ITEM, (stack, ctx) -> PocketItemEnergy.of(stack),
+            ModRegistry.Items.POCKET_COMPUTER_NORMAL.get(), ModRegistry.Items.POCKET_COMPUTER_ADVANCED.get()
         );
         event.registerItem(Capabilities.FluidHandler.ITEM, (stack, ctx) -> new ForgeTankFluidHandler.Item(stack), ModRegistry.Items.TANK.get());
         event.registerItem(Capabilities.FluidHandler.ITEM, (stack, ctx) -> new ForgeMultiTankFluidHandler(stack), ModRegistry.Items.MULTI_TANK.get());

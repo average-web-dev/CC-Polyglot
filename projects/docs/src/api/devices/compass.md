@@ -11,7 +11,7 @@ SPDX-License-Identifier: MPL-2.0
 
 # compass
 
-A compass equipped on a turtle (on a side) or a pocket computer (on its back). It tells where its needle points, as
+A compass equipped on a turtle (on a side) or a pocket computer (in a slot). It tells where its needle points, as
 a direction of length 1, never a position or a distance, or nothing where the needle would spin:
 
 - a compass points towards the world spawn, a recovery compass (pocket computers only) towards its holder's last

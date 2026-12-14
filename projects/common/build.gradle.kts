@@ -148,6 +148,11 @@ fun registerTypesCheck(language: String, label: String, generate: TaskProvider<J
     tasks.test { dependsOn(check) }
 }
 
+// GameTestRegistrationTest reads the test mod's sources: a new gametest class must rerun it.
+tasks.test {
+    inputs.dir("src/testMod/kotlin").withPropertyName("gameTestSources")
+}
+
 registerTypesCheck("js", "Ts", generateTsTypes)
 registerTypesCheck("lua", "Lua", generateLuaTypes)
 

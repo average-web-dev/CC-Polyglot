@@ -5,6 +5,7 @@
 package dev.averagewebdev.ccpolyglot.shared.config;
 
 import dev.averagewebdev.ccpolyglot.api.turtle.TurtleToolDurability;
+import dev.averagewebdev.ccpolyglot.shared.pocket.core.PlayerAccessLevel;
 import dev.averagewebdev.ccpolyglot.shared.peripheral.monitor.MonitorRenderer;
 
 /**
@@ -71,6 +72,8 @@ public final class Config {
 
     /** Up to how much energy (FE) a turtle charges an equipped energy tool from its own; 0 never charges. */
     public static int turtleToolCharge = 10_000;
+
+    public static PlayerAccessLevel pocketPlayerAccess = PlayerAccessLevel.FULL;
 
     public static final int DEFAULT_COMPUTER_TERM_WIDTH = 51;
     public static final int DEFAULT_COMPUTER_TERM_HEIGHT = 19;

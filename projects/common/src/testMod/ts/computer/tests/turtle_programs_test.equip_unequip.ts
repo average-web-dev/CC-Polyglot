@@ -15,7 +15,7 @@ let equip = run('equip');
 test.eq(0, equip.status, equip.err);
 test.assert(/^Equipped .+ on the left\n$/.test(equip.out), equip.out);
 test.eq('equip: slot 0 is empty\n', run('equip').err, 'the pickaxe is on the turtle now');
-test.eq('equip: back: A turtle has a left and a right side\n', run('equip', '1', 'back').err);
+test.eq('equip: top: A turtle has a left and a right side\n', run('equip', '1', 'top').err);
 
 let left = run('unequip', 'left');
 test.eq(0, left.status, left.err);

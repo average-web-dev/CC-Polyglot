@@ -11,22 +11,31 @@ SPDX-License-Identifier: MPL-2.0
 
 # pocket
 
-A pocket computer's back upgrade and which way it faces; the module exists only on pocket computers.
+A pocket computer's upgrades and which way it faces; the module exists only on pocket computers.
+
+A pocket computer has two upgrade slots, `top` and `bottom`, each with its device on that side of the computer
+(`peripheral.wrap('top')`). The bottom slot is temporary: upgrade slots will be reworked (#97). Crafting an upgrade onto
+a pocket computer fills the top slot, or the bottom one when the top is taken.
 
 Equipping and unequipping fail with `ERR_POCKET_NO_PLAYER` when no player holds the pocket computer. Which way it faces
 is the way its holder looks: the nearest of north, south, east and west as a vector (as a turtle has it), and the exact
 yaw and pitch in degrees as the debug screen shows them (yaw 0 is south, 90 west, -90 east, -180 north; pitch -90 is
-up). That needs a compass or a wireless modem on the back (`ERR_NO_COMPASS` otherwise). A compass (or recovery compass)
-on the back is also a [`compass` device](./devices/compass.md), which tells where its needle points.
+up). That needs a compass or a wireless modem in one of the slots (`ERR_NO_COMPASS` otherwise). A compass (or recovery
+compass) is also a [`compass` device](./devices/compass.md), which tells where its needle points.
 
-## equipBack {#equipBack}
+Any item that holds items, fluids or energy (a shulker box, a tank, a battery) can be equipped too, one taken from a
+stack; it keeps what it holds and is a [`pocket_equipment` device](./devices/pocket_equipment.md). Turtles and pocket
+computers cannot. The [charger](./devices/charger.md) (a lightning rod for now) charges the player's items from an
+energy item in the other slot.
 
-Puts the first other upgrade from the player's inventory on the back, and the old one into the inventory. Fails with
-`ERR_POCKET_UPGRADE` when the player carries no upgrade the pocket computer can use.
+## equip {#equip}
 
-## unequipBack {#unequipBack}
+Puts the first other upgrade from the player's inventory into a slot (`top` if left out), and the old one into the
+inventory. Fails with `ERR_POCKET_UPGRADE` when the player carries no upgrade the pocket computer can use.
 
-Takes the back upgrade off, into the player's inventory. False when there was none.
+## unequip {#unequip}
+
+Takes the upgrade in a slot (`top` if left out) off, into the player's inventory. False when there was none.
 
 ## getFacing {#getFacing}
 

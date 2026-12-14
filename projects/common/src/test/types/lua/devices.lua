@@ -5,6 +5,7 @@
 
 ---The device types (`peripheral.find("monitor")`): type → the class of its methods.
 ---@class PeripheralTypeMap
+---@field charger PocketChargerPeripheral
 ---@field command CommandBlockPeripheral
 ---@field compass CompassPeripheral
 ---@field computer ComputerPeripheral

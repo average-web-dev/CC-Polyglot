@@ -74,7 +74,9 @@ import dev.averagewebdev.ccpolyglot.shared.platform.RegistrationHelper;
 import dev.averagewebdev.ccpolyglot.shared.platform.RegistryEntry;
 import dev.averagewebdev.ccpolyglot.shared.pocket.apis.PocketAPI;
 import dev.averagewebdev.ccpolyglot.shared.pocket.items.PocketComputerItem;
+import dev.averagewebdev.ccpolyglot.shared.pocket.peripherals.PocketCharger;
 import dev.averagewebdev.ccpolyglot.shared.pocket.peripherals.PocketCompass;
+import dev.averagewebdev.ccpolyglot.shared.pocket.peripherals.PocketEquipment;
 import dev.averagewebdev.ccpolyglot.shared.pocket.peripherals.PocketModem;
 import dev.averagewebdev.ccpolyglot.shared.pocket.peripherals.PocketSpeaker;
 import dev.averagewebdev.ccpolyglot.shared.pocket.recipes.PocketComputerUpgradeRecipe;
@@ -399,11 +401,22 @@ public final class ModRegistry {
         );
 
         /**
-         * The back upgrade of a pocket computer.
+         * The top upgrade of a pocket computer.
          *
          * @see PocketComputerItem
          */
         public static final RegistryEntry<DataComponentType<UpgradeData<IPocketUpgrade>>> POCKET_UPGRADE = register("pocket_upgrade", b -> b
+            .persistent(PocketUpgrades.instance().upgradeDataCodec()).networkSynchronized(PocketUpgrades.instance().upgradeDataStreamCodec())
+        );
+
+        /**
+         * The bottom upgrade of a pocket computer.
+         * <p>
+         * TODO(#97): temporary second pocket slot.
+         *
+         * @see dev.averagewebdev.ccpolyglot.shared.pocket.core.PocketSide
+         */
+        public static final RegistryEntry<DataComponentType<UpgradeData<IPocketUpgrade>>> POCKET_BOTTOM_UPGRADE = register("pocket_bottom_upgrade", b -> b
             .persistent(PocketUpgrades.instance().upgradeDataCodec()).networkSynchronized(PocketUpgrades.instance().upgradeDataStreamCodec())
         );
 
@@ -504,6 +517,10 @@ public final class ModRegistry {
         public static final RegistryEntry<UpgradeType<PocketModem>> WIRELESS_MODEM = REGISTRY.register("wireless_modem", () -> UpgradeType.create(PocketModem.CODEC));
         public static final RegistryEntry<UpgradeType<PocketCompass>> COMPASS =
             REGISTRY.register("compass", () -> UpgradeType.simpleWithCustomItem(PocketCompass::new));
+        public static final RegistryEntry<UpgradeType<PocketEquipment>> EQUIPMENT =
+            REGISTRY.register("equipment", () -> UpgradeType.simpleWithCustomIngredient(PocketEquipment::new));
+        public static final RegistryEntry<UpgradeType<PocketCharger>> CHARGER =
+            REGISTRY.register("charger", () -> UpgradeType.simpleWithCustomItem(PocketCharger::new));
     }
 
     public static class Menus {

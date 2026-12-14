@@ -65,7 +65,7 @@ public final class TurtleEquipment extends AbstractTurtleUpgrade.StackAware {
      * @param fallback The upgrade's own adjective.
      * @return The adjective.
      */
-    static Component itemAdjective(ItemStack item, Component fallback) {
+    public static Component itemAdjective(ItemStack item, Component fallback) {
         if (item.isEmpty()) return fallback;
         var name = item.getHoverName();
         var text = name.getString().strip();
@@ -81,9 +81,18 @@ public final class TurtleEquipment extends AbstractTurtleUpgrade.StackAware {
      */
     @Override
     public boolean isUpgradeItem(ItemStack stack) {
-        if (stack.isEmpty()) return false;
         // The listed items (our tank, the shulker boxes) count even where no capabilities are registered (datagen).
-        if (getCraftingIngredient().test(stack)) return true;
+        return !stack.isEmpty() && (getCraftingIngredient().test(stack) || holdsAnything(stack));
+    }
+
+    /**
+     * Whether an item has an item, fluid or energy capability, the test of every equipment upgrade.
+     *
+     * @param stack The item.
+     * @return Whether it holds items, fluids or energy.
+     */
+    public static boolean holdsAnything(ItemStack stack) {
+        if (stack.isEmpty()) return false;
         var reference = PlatformHelper.ItemReference.readOnly(stack.copyWithCount(1));
         var platform = PlatformHelper.get();
         return platform.getContainer(reference) != null
@@ -94,7 +103,7 @@ public final class TurtleEquipment extends AbstractTurtleUpgrade.StackAware {
     /**
      * Whether a turtle may equip an item: any item with an item, fluid or energy capability, from a stack too (a
      * turtle takes one item of it), unless it is {@linkplain CCPolyglotTags.Items#TURTLE_EQUIPMENT_EXCLUDED excluded}
-     * (buckets) or a {@linkplain GenericTurtleTool#isTool tool} (an energy drill is equipped as a tool).
+     * (turtles, pocket computers) or a {@linkplain GenericTurtleTool#isTool tool} (an energy drill is equipped as a tool).
      *
      * @param stack The item.
      * @return Whether it may be equipped.
