@@ -18,6 +18,7 @@ import dev.averagewebdev.ccpolyglot.shared.energy.EnergyPool;
 import dev.averagewebdev.ccpolyglot.shared.platform.PlatformHelper;
 import dev.averagewebdev.ccpolyglot.shared.turtle.TurtleOverlay;
 import dev.averagewebdev.ccpolyglot.shared.turtle.blocks.TurtleBlock;
+import dev.averagewebdev.ccpolyglot.shared.turtle.core.TurtleModules;
 import dev.averagewebdev.ccpolyglot.shared.turtle.core.TurtleUpgradeSlots;
 import dev.averagewebdev.ccpolyglot.shared.turtle.modules.TurtleModuleContents;
 import dev.averagewebdev.ccpolyglot.shared.turtle.upgrades.TurtleEquipment;
@@ -37,6 +38,7 @@ import net.minecraft.world.level.block.LayeredCauldronBlock;
 import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 
 public class TurtleItem extends BlockItem {
@@ -194,6 +196,33 @@ public class TurtleItem extends BlockItem {
                 : entry);
         }
         stack.set(ModRegistry.DataComponents.TURTLE_MODULES.get(), new TurtleModuleContents(entries));
+    }
+
+    /**
+     * A turtle item with a module in its first free module slot, as crafting puts it there.
+     *
+     * @param stack      The turtle item.
+     * @param registries The registries with the upgrade definitions, which give the module slots.
+     * @param module     The module.
+     * @return A copy of one turtle with the module, or an empty stack when no module slot is free.
+     */
+    public static ItemStack withModule(ItemStack stack, HolderLookup.Provider registries, UpgradeData<ITurtleUpgrade> module) {
+        if (!(stack.getItem() instanceof TurtleItem turtle)) return ItemStack.EMPTY;
+        var size = Math.min(TurtleModules.MAX_SLOTS, turtle.getAttributes(stack, registries).getInt(ModRegistry.CarrierAttributes.MODULE_SLOTS.get()));
+        var contents = stack.getOrDefault(ModRegistry.DataComponents.TURTLE_MODULES.get(), TurtleModuleContents.EMPTY);
+        var used = new boolean[TurtleModules.MAX_SLOTS];
+        for (var entry : contents.modules()) used[entry.slot()] = true;
+
+        for (var slot = 0; slot < size; slot++) {
+            if (used[slot]) continue;
+            var entries = new ArrayList<>(contents.modules());
+            entries.add(new TurtleModuleContents.Entry(slot, module));
+            entries.sort(Comparator.comparingInt(TurtleModuleContents.Entry::slot));
+            var result = stack.copyWithCount(1);
+            result.set(ModRegistry.DataComponents.TURTLE_MODULES.get(), new TurtleModuleContents(entries));
+            return result;
+        }
+        return ItemStack.EMPTY;
     }
 
     /**

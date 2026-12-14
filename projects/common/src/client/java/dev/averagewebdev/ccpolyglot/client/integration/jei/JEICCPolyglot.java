@@ -5,12 +5,10 @@
 package dev.averagewebdev.ccpolyglot.client.integration.jei;
 
 import dev.averagewebdev.ccpolyglot.api.CCPolyglotAPI;
-import dev.averagewebdev.ccpolyglot.api.turtle.TurtleSide;
 import dev.averagewebdev.ccpolyglot.shared.ModRegistry;
 import dev.averagewebdev.ccpolyglot.shared.integration.RecipeModHelpers;
 import dev.averagewebdev.ccpolyglot.shared.pocket.items.PocketComputerItem;
 import dev.averagewebdev.ccpolyglot.shared.pocket.core.PocketSide;
-import dev.averagewebdev.ccpolyglot.shared.turtle.items.TurtleItem;
 import mezz.jei.api.IModPlugin;
 import mezz.jei.api.JeiPlugin;
 import mezz.jei.api.constants.RecipeTypes;
@@ -70,20 +68,9 @@ public class JEICCPolyglot implements IModPlugin {
     }
 
     /**
-     * Distinguishes turtles by upgrades and family.
+     * Distinguishes turtles by modules and family.
      */
-    private static final IIngredientSubtypeInterpreter<ItemStack> turtleSubtype = (stack, ctx) -> {
-        var name = new StringBuilder("turtle:");
-
-        // Add left and right upgrades to the identifier
-        var left = TurtleItem.getUpgradeWithData(stack, TurtleSide.LEFT);
-        var right = TurtleItem.getUpgradeWithData(stack, TurtleSide.RIGHT);
-        if (left != null) name.append(left.holder().key().location());
-        if (left != null && right != null) name.append('|');
-        if (right != null) name.append(right.holder().key().location());
-
-        return name.toString();
-    };
+    private static final IIngredientSubtypeInterpreter<ItemStack> turtleSubtype = (stack, ctx) -> "turtle:" + RecipeModHelpers.modulesKey(stack);
 
     /**
      * Distinguishes pocket computers by upgrade and family.

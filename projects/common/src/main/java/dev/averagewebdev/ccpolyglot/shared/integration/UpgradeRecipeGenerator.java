@@ -6,14 +6,14 @@ package dev.averagewebdev.ccpolyglot.shared.integration;
 
 import dev.averagewebdev.ccpolyglot.api.pocket.IPocketUpgrade;
 import dev.averagewebdev.ccpolyglot.api.turtle.ITurtleUpgrade;
-import dev.averagewebdev.ccpolyglot.api.turtle.TurtleSide;
 import dev.averagewebdev.ccpolyglot.api.upgrades.UpgradeData;
 import dev.averagewebdev.ccpolyglot.impl.PocketUpgrades;
-import dev.averagewebdev.ccpolyglot.impl.TurtleUpgrades;
 import dev.averagewebdev.ccpolyglot.shared.ModRegistry;
 import dev.averagewebdev.ccpolyglot.shared.pocket.items.PocketComputerItem;
 import dev.averagewebdev.ccpolyglot.shared.pocket.core.PocketSide;
+import dev.averagewebdev.ccpolyglot.shared.turtle.core.TurtleModules;
 import dev.averagewebdev.ccpolyglot.shared.turtle.items.TurtleItem;
+import dev.averagewebdev.ccpolyglot.shared.turtle.modules.TurtleModuleContents;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.core.NonNullList;
 import net.minecraft.world.item.ItemStack;
@@ -39,7 +39,7 @@ public class UpgradeRecipeGenerator<T> {
     private final Function<ShapedRecipe, T> wrap;
     private final HolderLookup.Provider registries;
 
-    private @Nullable List<UpgradeData<ITurtleUpgrade>> turtleUpgrades;
+    private @Nullable List<UpgradeData<ITurtleUpgrade>> turtleModules;
     private @Nullable List<UpgradeData<IPocketUpgrade>> pocketUpgrades;
 
     public UpgradeRecipeGenerator(Function<ShapedRecipe, T> wrap, HolderLookup.Provider registries) {
@@ -47,9 +47,9 @@ public class UpgradeRecipeGenerator<T> {
         this.registries = registries;
     }
 
-    private List<UpgradeData<ITurtleUpgrade>> turtleUpgrades() {
-        var upgrades = turtleUpgrades;
-        return upgrades != null ? upgrades : (turtleUpgrades = RecipeModHelpers.turtleUpgrades(registries));
+    private List<UpgradeData<ITurtleUpgrade>> turtleModules() {
+        var modules = turtleModules;
+        return modules != null ? modules : (turtleModules = RecipeModHelpers.turtleModules(registries));
     }
 
     private List<UpgradeData<IPocketUpgrade>> pocketUpgrades() {
@@ -58,8 +58,8 @@ public class UpgradeRecipeGenerator<T> {
     }
 
     /**
-     * Check if this item is usable as a turtle or pocket computer upgrade. This asks the same question as the crafting
-     * recipes, so any item the equipment or generic tool upgrades take counts.
+     * Check if this item is usable as a turtle module or pocket computer upgrade. This asks the same question as the
+     * crafting recipes, so any item the equipment upgrade takes counts.
      *
      * @param stack The stack to check.
      * @return Whether the item is an upgrade.
@@ -69,7 +69,7 @@ public class UpgradeRecipeGenerator<T> {
             return false;
         }
 
-        return TurtleUpgrades.instance().get(registries, stack) != null || PocketUpgrades.instance().get(registries, stack) != null;
+        return TurtleModules.moduleOf(registries, stack) != null || PocketUpgrades.instance().get(registries, stack) != null;
     }
 
     /**
@@ -80,19 +80,12 @@ public class UpgradeRecipeGenerator<T> {
      */
     public List<T> findRecipesWithInput(ItemStack stack) {
         if (stack.getItem() instanceof TurtleItem) {
-            // Suggest possible upgrades which can be applied to this turtle
-            var left = TurtleItem.getUpgradeWithData(stack, TurtleSide.LEFT);
-            var right = TurtleItem.getUpgradeWithData(stack, TurtleSide.RIGHT);
-            if (left != null && right != null) return List.of();
-
+            // Suggest the modules this turtle may take, crafted on its left.
             List<T> recipes = new ArrayList<>();
             var ingredient = Ingredient.of(stack);
-            for (var upgrade : turtleUpgrades()) {
-                var item = Ingredient.of(upgrade.getUpgradeItem());
-
-                // The turtle is facing towards us, so upgrades on the left are actually crafted on the right.
-                if (left == null) recipes.add(turtle(ingredient, item, turtleWith(stack, upgrade, right)));
-                if (right == null) recipes.add(turtle(item, ingredient, turtleWith(stack, left, upgrade)));
+            for (var module : turtleModules()) {
+                var result = TurtleItem.withModule(stack, registries, module);
+                if (!result.isEmpty()) recipes.add(turtle(Ingredient.of(module.getUpgradeItem()), ingredient, result));
             }
 
             return Collections.unmodifiableList(recipes);
@@ -112,12 +105,11 @@ public class UpgradeRecipeGenerator<T> {
             // the crafting recipes choose (TurtleUpgradeRecipe, PocketComputerUpgradeRecipe).
             List<T> recipes = new ArrayList<>(4);
 
-            var turtleUpgrade = TurtleUpgrades.instance().get(registries, stack);
-            if (turtleUpgrade != null) {
-                var item = Ingredient.of(turtleUpgrade.getUpgradeItem());
+            var module = TurtleModules.moduleOf(registries, stack);
+            if (module != null) {
+                var item = Ingredient.of(module.getUpgradeItem());
                 for (var turtle : TURTLES) {
-                    // Right upgrade, crafted on the left.
-                    recipes.add(turtle(item, Ingredient.of(new ItemStack(turtle.get())), RecipeModHelpers.turtle(turtle.get(), null, turtleUpgrade)));
+                    recipes.add(turtle(item, Ingredient.of(new ItemStack(turtle.get())), RecipeModHelpers.turtle(turtle.get(), module)));
                 }
             }
 
@@ -146,24 +138,16 @@ public class UpgradeRecipeGenerator<T> {
         if (stack.getItem() instanceof TurtleItem) {
             List<T> recipes = new ArrayList<>(0);
 
-            var left = TurtleItem.getUpgradeWithData(stack, TurtleSide.LEFT);
-            var right = TurtleItem.getUpgradeWithData(stack, TurtleSide.RIGHT);
-
-            // The turtle is facing towards us, so upgrades on the left are actually crafted on the right.
-            if (left != null) {
-                recipes.add(turtle(
-                    Ingredient.of(turtleWith(stack, null, right)),
-                    Ingredient.of(left.getUpgradeItem()),
-                    stack
+            // Any module that crafting would have put last, into the first free slot.
+            var contents = stack.getOrDefault(ModRegistry.DataComponents.TURTLE_MODULES.get(), TurtleModuleContents.EMPTY);
+            for (var entry : contents.modules()) {
+                var without = stack.copyWithCount(1);
+                without.set(ModRegistry.DataComponents.TURTLE_MODULES.get(), new TurtleModuleContents(
+                    contents.modules().stream().filter(x -> x != entry).toList()
                 ));
-            }
-
-            if (right != null) {
-                recipes.add(turtle(
-                    Ingredient.of(right.getUpgradeItem()),
-                    Ingredient.of(turtleWith(stack, left, null)),
-                    stack
-                ));
+                if (ItemStack.isSameItemSameComponents(TurtleItem.withModule(without, registries, entry.module()), stack)) {
+                    recipes.add(turtle(Ingredient.of(entry.module().getUpgradeItem()), Ingredient.of(without), stack));
+                }
             }
 
             return Collections.unmodifiableList(recipes);
@@ -185,13 +169,6 @@ public class UpgradeRecipeGenerator<T> {
         } else {
             return List.of();
         }
-    }
-
-    private static ItemStack turtleWith(ItemStack stack, @Nullable UpgradeData<ITurtleUpgrade> left, @Nullable UpgradeData<ITurtleUpgrade> right) {
-        var newStack = stack.copyWithCount(1);
-        newStack.set(ModRegistry.DataComponents.LEFT_TURTLE_UPGRADE.get(), left);
-        newStack.set(ModRegistry.DataComponents.RIGHT_TURTLE_UPGRADE.get(), right);
-        return newStack;
     }
 
     private static ItemStack pocketWith(ItemStack stack, @Nullable UpgradeData<IPocketUpgrade> back) {

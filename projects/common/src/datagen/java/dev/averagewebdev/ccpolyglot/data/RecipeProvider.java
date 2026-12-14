@@ -30,6 +30,8 @@ import dev.averagewebdev.ccpolyglot.shared.recipe.TransformShapelessRecipe;
 import dev.averagewebdev.ccpolyglot.shared.recipe.function.CopyComponents;
 import dev.averagewebdev.ccpolyglot.shared.turtle.TurtleOverlay;
 import dev.averagewebdev.ccpolyglot.shared.turtle.items.TurtleItem;
+import dev.averagewebdev.ccpolyglot.shared.turtle.modules.TurtleModuleContents;
+import dev.averagewebdev.ccpolyglot.shared.turtle.modules.TurtleModuleUpgrade;
 import dev.averagewebdev.ccpolyglot.shared.turtle.recipes.TurtleUpgradeRecipe;
 import dev.averagewebdev.ccpolyglot.shared.util.ColourUtils;
 import dev.averagewebdev.ccpolyglot.shared.util.DataComponentUtil;
@@ -131,7 +133,7 @@ final class RecipeProvider extends net.minecraft.data.recipes.RecipeProvider {
     }
 
     /**
-     * Register a crafting recipe for each turtle upgrade.
+     * Register a recipe-book example for each turtle module: the module crafted into a bare turtle.
      *
      * @param add        The callback to add recipes.
      * @param registries The currently available registries.
@@ -142,8 +144,10 @@ final class RecipeProvider extends net.minecraft.data.recipes.RecipeProvider {
 
             registries.lookupOrThrow(ITurtleUpgrade.REGISTRY).listElements().forEach(upgradeHolder -> {
                 var upgrade = upgradeHolder.value();
+                if (!(upgrade instanceof TurtleModuleUpgrade)) return;
+                var modules = new TurtleModuleContents(List.of(new TurtleModuleContents.Entry(0, UpgradeData.ofDefault(upgradeHolder))));
                 ShapedSpecBuilder
-                    .shaped(RecipeCategory.REDSTONE, DataComponentUtil.createStack(turtleItem, ModRegistry.DataComponents.RIGHT_TURTLE_UPGRADE.get(), UpgradeData.ofDefault(upgradeHolder)))
+                    .shaped(RecipeCategory.REDSTONE, DataComponentUtil.createStack(turtleItem, ModRegistry.DataComponents.TURTLE_MODULES.get(), modules))
                     .group(name.toString())
                     .pattern("#T")
                     .define('T', turtleItem)

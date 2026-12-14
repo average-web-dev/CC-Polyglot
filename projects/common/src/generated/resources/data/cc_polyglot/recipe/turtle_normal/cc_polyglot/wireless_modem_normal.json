@@ -6,10 +6,15 @@
   "pattern": ["#T"],
   "result": {
     "components": {
-      "cc_polyglot:right_turtle_upgrade": {
-        "id": "cc_polyglot:wireless_modem_normal",
-        "item": {"count": 1, "id": "cc_polyglot:wireless_modem_normal"}
-      }
+      "cc_polyglot:turtle_modules": [
+        {
+          "module": {
+            "id": "cc_polyglot:wireless_modem_normal",
+            "item": {"count": 1, "id": "cc_polyglot:wireless_modem_normal"}
+          },
+          "slot": 0
+        }
+      ]
     },
     "count": 1,
     "id": "cc_polyglot:turtle_normal"

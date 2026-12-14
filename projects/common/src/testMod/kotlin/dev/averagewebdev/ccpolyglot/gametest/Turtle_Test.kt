@@ -2068,7 +2068,7 @@ class Turtle_Test {
     }
 
     /**
-     * A shulker box crafted onto a turtle is equipped with its contents: the upgrade keeps the whole item.
+     * A shulker box crafted into a turtle is a module with its contents: the module keeps the whole item.
      *
      * @see [#81](https://github.com/average-web-dev/CC-Polyglot/issues/81)
      */
@@ -2083,8 +2083,8 @@ class Turtle_Test {
             val turtle = recipe.assemble(input, helper.level.registryAccess())
             assertFalse(turtle.isEmpty, "A turtle with a shulker box")
 
-            val upgrade = TurtleItem.getUpgradeWithData(turtle, TurtleSide.RIGHT)
-            assertEquals(ModRegistry.TurtleUpgradeTypes.EQUIPMENT.get(), upgrade?.upgrade()?.type, "The equipment upgrade")
+            val upgrade = TurtleItem.getModule(turtle, 0)
+            assertEquals(ModRegistry.TurtleUpgradeTypes.EQUIPMENT.get(), upgrade?.upgrade()?.type, "The equipment module")
             val contents = upgrade!!.getUpgradeItem().get(DataComponents.CONTAINER)
             assertEquals(12, contents?.nonEmptyItems()?.sumOf { it.count }, "The box keeps its dirt")
         }
@@ -2104,7 +2104,7 @@ class Turtle_Test {
     }
 
     /**
-     * Crafting a turtle with a stack of capability items equips a single one.
+     * Crafting a turtle with a stack of capability items plugs a single one in.
      */
     @GameTest(template = Structures.DEFAULT)
     fun Equipment_crafted_from_stack(helper: GameTestHelper) = helper.sequence {
@@ -2115,9 +2115,9 @@ class Turtle_Test {
             val turtle = recipe.assemble(input, helper.level.registryAccess())
             assertFalse(turtle.isEmpty, "A turtle with an energy cell")
 
-            val upgrade = TurtleItem.getUpgradeWithData(turtle, TurtleSide.RIGHT)
-            assertEquals(ModRegistry.TurtleUpgradeTypes.EQUIPMENT.get(), upgrade?.upgrade()?.type, "The equipment upgrade")
-            assertEquals(1, upgrade!!.getUpgradeItem().count, "One cell is equipped")
+            val upgrade = TurtleItem.getModule(turtle, 0)
+            assertEquals(ModRegistry.TurtleUpgradeTypes.EQUIPMENT.get(), upgrade?.upgrade()?.type, "The equipment module")
+            assertEquals(1, upgrade!!.getUpgradeItem().count, "One cell is plugged in")
         }
     }
 
@@ -2333,11 +2333,7 @@ class Turtle_Test {
     @GameTest(template = Structures.DEFAULT)
     fun Generic_tool_upgrade(helper: GameTestHelper) = helper.sequence {
         thenExecute {
-            fun upgradeOf(stack: ItemStack): UpgradeData<ITurtleUpgrade>? {
-                val recipe = TurtleUpgradeRecipe(CraftingBookCategory.MISC)
-                val input = CraftingInput.of(2, 1, listOf(stack, ItemStack(ModRegistry.Items.TURTLE_NORMAL.get())))
-                return TurtleItem.getUpgradeWithData(recipe.assemble(input, helper.level.registryAccess()), TurtleSide.RIGHT)
-            }
+            fun upgradeOf(stack: ItemStack): UpgradeData<ITurtleUpgrade>? = TurtleUpgrades.instance().get(helper.level.registryAccess(), stack)
 
             val drill = upgradeOf(ItemStack(energyDrill()))
             assertEquals(ModRegistry.TurtleUpgradeTypes.GENERIC_TOOL.get(), drill?.upgrade()?.type, "The drill is a tool, not equipment")
@@ -2664,66 +2660,67 @@ class Turtle_Test {
     }
 
     /**
-     * Test that turtles can be crafted with upgrades.
+     * Crafting a turtle with modules beside it puts each into the next free module slot, the one on the left first;
+     * a turtle with no free slot, a tool and other items are refused (#97).
      */
     @GameTest(template = Structures.DEFAULT)
-    fun Can_upgrades_be_crafted(helper: GameTestHelper) = helper.immediate {
-        fun turtle(left: UpgradeData<ITurtleUpgrade>? = null, right: UpgradeData<ITurtleUpgrade>? = null): ItemStack {
-            val stack = ItemStack(ModRegistry.Items.TURTLE_NORMAL.get())
-            if (left != null) stack.set(ModRegistry.DataComponents.LEFT_TURTLE_UPGRADE.get(), left)
-            if (right != null) stack.set(ModRegistry.DataComponents.RIGHT_TURTLE_UPGRADE.get(), right)
-            return stack
-        }
+    fun Can_modules_be_crafted(helper: GameTestHelper) = helper.immediate {
+        val registries = helper.level.registryAccess()
+        val compass = TurtleModules.moduleOf(registries, ItemStack(Items.COMPASS))!!
+        val speaker = TurtleModules.moduleOf(registries, ItemStack(ModRegistry.Items.SPEAKER.get()))!!
+        fun turtle(vararg modules: UpgradeData<ITurtleUpgrade>): ItemStack =
+            modules.fold(ItemStack(ModRegistry.Items.TURTLE_NORMAL.get())) { stack, module -> TurtleItem.withModule(stack, registries, module) }
 
-        val pick = TurtleUpgrades.instance().get(helper.level.registryAccess(), ItemStack(Items.DIAMOND_PICKAXE))!!
-        val sword = TurtleUpgrades.instance().get(helper.level.registryAccess(), ItemStack(Items.DIAMOND_SWORD))!!
-
-        // Check we can craft with upgrades
         assertThat(
-            "Craft with item on left equips on right",
+            "Craft with a module on the left",
             helper.craftItem(
-                ItemStack(Items.DIAMOND_PICKAXE), turtle(), ItemStack.EMPTY,
+                ItemStack(Items.COMPASS), turtle(), ItemStack.EMPTY,
                 ItemStack.EMPTY, ItemStack.EMPTY, ItemStack.EMPTY,
                 ItemStack.EMPTY, ItemStack.EMPTY, ItemStack.EMPTY,
             ),
-            isStack(turtle(right = pick)),
+            isStack(turtle(compass)),
         )
         assertThat(
-            "Craft with item on right equips on left",
+            "Craft with a module on the right",
             helper.craftItem(
-                ItemStack.EMPTY, turtle(), ItemStack(Items.DIAMOND_PICKAXE),
+                ItemStack.EMPTY, turtle(), ItemStack(Items.COMPASS),
                 ItemStack.EMPTY, ItemStack.EMPTY, ItemStack.EMPTY,
                 ItemStack.EMPTY, ItemStack.EMPTY, ItemStack.EMPTY,
             ),
-            isStack(turtle(left = pick)),
+            isStack(turtle(compass)),
         )
         assertThat(
-            "Craft with two items",
+            "Craft with two modules, the left one first",
             helper.craftItem(
-                ItemStack(Items.DIAMOND_SWORD), turtle(), ItemStack(Items.DIAMOND_PICKAXE),
+                ItemStack(Items.COMPASS), turtle(), ItemStack(ModRegistry.Items.SPEAKER.get()),
                 ItemStack.EMPTY, ItemStack.EMPTY, ItemStack.EMPTY,
                 ItemStack.EMPTY, ItemStack.EMPTY, ItemStack.EMPTY,
             ),
-            isStack(turtle(left = pick, right = sword)),
+            isStack(turtle(compass, speaker)),
         )
         assertThat(
-            "Maintains upgrades",
+            "Keeps the modules it has",
             helper.craftItem(
-                ItemStack(Items.DIAMOND_SWORD), turtle(left = pick), ItemStack.EMPTY,
+                ItemStack(ModRegistry.Items.SPEAKER.get()), turtle(compass), ItemStack.EMPTY,
                 ItemStack.EMPTY, ItemStack.EMPTY, ItemStack.EMPTY,
                 ItemStack.EMPTY, ItemStack.EMPTY, ItemStack.EMPTY,
             ),
-            isStack(turtle(left = pick, right = sword)),
+            isStack(turtle(compass, speaker)),
         )
 
-        // Cannot craft when already have item
+        // No free module slot
         helper.assertNotCraftable(
-            ItemStack.EMPTY, turtle(left = sword), ItemStack(Items.DIAMOND_PICKAXE),
+            ItemStack.EMPTY, turtle(compass, speaker), ItemStack(Items.COMPASS),
             ItemStack.EMPTY, ItemStack.EMPTY, ItemStack.EMPTY,
             ItemStack.EMPTY, ItemStack.EMPTY, ItemStack.EMPTY,
         )
 
-        // Cannot craft with an invalid upgrade
+        // A tool is no module (it goes into a hand, #97 P2b), nor is dirt
+        helper.assertNotCraftable(
+            ItemStack.EMPTY, turtle(), ItemStack(Items.DIAMOND_PICKAXE),
+            ItemStack.EMPTY, ItemStack.EMPTY, ItemStack.EMPTY,
+            ItemStack.EMPTY, ItemStack.EMPTY, ItemStack.EMPTY,
+        )
         helper.assertNotCraftable(
             ItemStack.EMPTY, turtle(), ItemStack(Items.DIRT),
             ItemStack.EMPTY, ItemStack.EMPTY, ItemStack.EMPTY,
@@ -2733,11 +2730,11 @@ class Turtle_Test {
         // Cannot craft with extra items in the inventory
         helper.assertNotCraftable(
             ItemStack.EMPTY, ItemStack.EMPTY, ItemStack(Items.DIRT),
-            ItemStack.EMPTY, turtle(), ItemStack(Items.DIAMOND_PICKAXE),
+            ItemStack.EMPTY, turtle(), ItemStack(Items.COMPASS),
             ItemStack.EMPTY, ItemStack.EMPTY, ItemStack.EMPTY,
         )
         helper.assertNotCraftable(
-            ItemStack.EMPTY, turtle(), ItemStack(Items.DIAMOND_PICKAXE),
+            ItemStack.EMPTY, turtle(), ItemStack(Items.COMPASS),
             ItemStack.EMPTY, ItemStack.EMPTY, ItemStack(Items.DIRT),
             ItemStack.EMPTY, ItemStack.EMPTY, ItemStack.EMPTY,
         )
