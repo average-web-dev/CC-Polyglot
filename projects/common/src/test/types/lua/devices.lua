@@ -1,9 +1,9 @@
 ---@meta
 
----@class PocketEquipmentDevice: IPeripheral, AbstractInventoryMethods, PocketInventoryExtras
+---@class PocketEquipmentDevice: IPeripheral, AbstractFluidMethods, AbstractInventoryMethods, PocketInventoryExtras, PocketTankExtras
 ---@field type "pocket_equipment"
 
----@class TurtleEquipmentDevice: IPeripheral, AbstractEnergyMethods, AbstractFluidMethods, AbstractInventoryMethods, EquipmentEnergyExtras, EquipmentFluidExchange, EquipmentInventoryExtras, EquipmentTankExtras
+---@class TurtleEquipmentDevice: IPeripheral, AbstractFluidMethods, AbstractInventoryMethods, EquipmentFluidExchange, EquipmentInventoryExtras, EquipmentTankExtras
 ---@field type "turtle_equipment"
 
 ---The device types (`peripheral.find("monitor")`): type → the class of its methods.

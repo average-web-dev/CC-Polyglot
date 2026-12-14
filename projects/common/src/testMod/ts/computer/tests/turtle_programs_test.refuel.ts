@@ -51,7 +51,7 @@ test.eq('refuel: slot 0 is empty\n', empty.err);
 
 let none = run('all');
 test.eq(1, none.status);
-test.eq('refuel: nothing to refuel from (no fuel, energy items, batteries or tanks)\n', none.err);
+test.eq('refuel: nothing to refuel from (no fuel, energy items or tanks)\n', none.err);
 
 let beyond = run('--until', '999999999999');
 test.eq(1, beyond.status);

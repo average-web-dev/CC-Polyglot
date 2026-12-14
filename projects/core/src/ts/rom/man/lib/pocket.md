@@ -1,6 +1,6 @@
 # pocket
 
-A pocket computer's upgrades and action keys (only on pocket computers): `import pocket from 'pocket'`. A pocket computer has two
+A pocket computer's upgrades, its target and action keys (only on pocket computers): `import pocket from 'pocket'`. A pocket computer has two
 upgrade slots, `top` and `bottom`, each with its device on that side (`peripheral.wrap('top')`); the bottom slot is
 temporary, until upgrade slots are reworked (#97). `equip(side?)` puts the first other upgrade from the player's
 inventory into a slot (`top` if left out) and returns `true`, `unequip(side?)` takes it off and returns `false` if there
@@ -14,6 +14,19 @@ wireless modem in one of its slots and throws an error with code `ERR_NO_COMPASS
 
 With a compass (or recovery compass) equipped, `peripheral.find('compass')[0].getTarget()` gives the direction its
 needle points (see `man peripheral`).
+
+### What the player looks at
+
+`inspect()` describes the block or entity under the crosshair of the player carrying the pocket computer, within their
+reach, as they see it (other players are looked through): `{ kind: 'block', face, distance, block }` with the block's
+details and the side looked at, `{ kind: 'entity', distance, entity }`, or `null` when nothing is in reach. There are
+no coordinates; `distance` is in blocks from the player's eyes. It works from anywhere in the inventory and throws
+`ERR_POCKET_NO_PLAYER` on a lectern or when dropped.
+
+An equipped tank (`pocket_equipment` with `fluid_storage`) pumps and pours there as a bucket in the player's hand
+would: `pump(limit?)` from a tank, cauldron or source block, `pour(limit?, fluid?)` into a tank or as a source block.
+The player does it themself (their protection and game mode apply), with the pocket computer in their main hand or
+offhand. Errors: `ERR_POCKET_NOT_HELD`, `ERR_POCKET_NO_SPACE`, `ERR_POCKET_PROTECTED`, `ERR_POCKET_OBSTRUCTED`.
 
 ### The charger
 

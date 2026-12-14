@@ -64,7 +64,7 @@ The first version of CC: Polyglot under its own name (#76).
   work, including ones that stay in the slot (such as Blood Magic's Lava Crystal).
 - **Without fuel use only moving is free (#81):** with `need_fuel = false` a turtle still stores energy, refuels
   (also the `refuel` program) and exchanges energy with neighbouring blocks and equipped items (`transferEnergy`,
-  `absorbEnergy`, the charge and discharge rates, `pushEnergyToTurtle` / `pullEnergyFromTurtle`, the tank's `refuel`),
+  `absorbEnergy`, the charge and discharge rates, equipped batteries, the tank's `refuel`),
   where it used to move nothing. Energy that leaves a turtle is always taken from what it stores, so a turtle is no
   source of free energy.
 - **Fluid and energy storages on both loaders (#81):** blocks with fluids or energy are `fluid_storage` /
@@ -111,14 +111,20 @@ The first version of CC: Polyglot under its own name (#76).
 - **Turtle equipment (#81, #86):** any item that holds items, fluids or energy (a shulker box, the new fluid tank,
   another mod's battery or tank, also from a stack: the turtle takes one) can be equipped on a turtle. It is a `turtle_equipment` device
   with the `inventory`, `fluid_storage` and `energy_storage` methods for what it holds, plus methods for the turtle:
-  `pushItemsToTurtle` / `pullItemsFromTurtle`, `pushEnergyToTurtle` / `pullEnergyFromTurtle`, and the tank's `pump*` /
+  `pushItemsToTurtle` / `pullItemsFromTurtle`, and the tank's `pump*` /
   `pour*` / `fill` / `drain` / `refuel`. The equipped item is kept whole, so a box, tank or battery keeps what it holds
   when it is unequipped, crafted onto a turtle or the turtle is broken. The `turtle_storage` device of the shulker
   boxes is gone: scripts use `turtle_equipment` and the new method names (`pushItems` → `pushItemsToTurtle`,
   `pullItems` → `pullItemsFromTurtle`). Turtles of earlier builds keep their boxes. `refuel --tank` burns lava from
-  a tank, `refuel --battery` charges from batteries. The item tag
+  a tank. The item tag
   `cc_polyglot:turtle_equipment_excluded` excludes items (buckets). The turtle is named after its item ("White Shulker
   Box Turtle"), and a block item is drawn as a small block at its side.
+- **Batteries are part of the turtle (#133):** an equipped item with energy (not an energy tool) adds its energy,
+  capacity and charge rates to the turtle's: `turtle.getEnergy()` and the rest are the sums, energy is shared out by
+  capacity so the turtle and its batteries keep one fill ratio, and the turtle evens them out every tick. A battery is
+  as fast as its item; one that shows no rate counts with the turtle's. A turtle item counts its batteries too. A
+  pocket computer's energy is the sum of its batteries (`pocket.getEnergy()`, `getEnergyCapacity()`), which its charger
+  draws from.
 - **Placeable fluid tank (#81):** the fluid tank is also a block: glass in a copper frame that shows how full it is. It
   keeps its fluid when it is broken (with any tool or none) and placed again, by a player or a turtle, takes and gives
   fluids on every side (a `fluid_storage` device, pipes of other mods), fills and empties buckets, and gives a

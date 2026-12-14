@@ -15,6 +15,7 @@ import dev.averagewebdev.ccpolyglot.core.computer.ComputerSide
 import dev.averagewebdev.ccpolyglot.gametest.api.Structures
 import dev.averagewebdev.ccpolyglot.gametest.api.overrideConfig
 import dev.averagewebdev.ccpolyglot.gametest.api.sequence
+import dev.averagewebdev.ccpolyglot.gametest.core.EnergyDrillItem
 import dev.averagewebdev.ccpolyglot.impl.PocketUpgrades
 import dev.averagewebdev.ccpolyglot.shared.ModRegistry
 import dev.averagewebdev.ccpolyglot.shared.config.Config
@@ -29,15 +30,19 @@ import dev.averagewebdev.ccpolyglot.shared.pocket.core.PocketSide
 import dev.averagewebdev.ccpolyglot.shared.pocket.equipment.PocketEquipmentCarrier
 import dev.averagewebdev.ccpolyglot.shared.pocket.equipment.PocketInventoryExtras
 import dev.averagewebdev.ccpolyglot.shared.pocket.equipment.PocketInventoryMenu
+import dev.averagewebdev.ccpolyglot.shared.pocket.equipment.PocketTankExtras
 import dev.averagewebdev.ccpolyglot.shared.pocket.items.PocketComputerItem
 import dev.averagewebdev.ccpolyglot.shared.pocket.peripherals.PocketChargerPeripheral
 import dev.averagewebdev.ccpolyglot.shared.pocket.recipes.PocketComputerUpgradeRecipe
+import net.minecraft.core.BlockPos
 import net.minecraft.core.component.DataComponents
 import net.minecraft.core.registries.BuiltInRegistries
 import net.minecraft.gametest.framework.GameTest
+import net.minecraft.gametest.framework.GameTestAssertException
 import net.minecraft.gametest.framework.GameTestHelper
 import net.minecraft.resources.ResourceLocation
 import net.minecraft.server.level.ServerPlayer
+import net.minecraft.world.entity.EntityType
 import net.minecraft.world.entity.player.Inventory
 import net.minecraft.world.inventory.ChestMenu
 import net.minecraft.world.inventory.ClickType
@@ -46,8 +51,10 @@ import net.minecraft.world.item.Items
 import net.minecraft.world.item.component.ItemContainerContents
 import net.minecraft.world.item.crafting.CraftingBookCategory
 import net.minecraft.world.item.crafting.CraftingInput
+import net.minecraft.world.level.block.Blocks
 import net.minecraft.world.level.block.entity.ShulkerBoxBlockEntity
 import net.minecraft.world.level.material.Fluids
+import net.minecraft.world.phys.Vec3
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNotEquals
@@ -180,6 +187,56 @@ class Pocket_Equipment_Test {
             pocket.tick()
             val saved = PocketSide.TOP.get(pocket.stack)!!.getUpgradeItem().get(DataComponents.CONTAINER)
             assertEquals(32, saved?.nonEmptyItems()?.sumOf { it.count }, "The saved box holds all the dirt")
+        }
+    }
+
+    /**
+     * A pocket computer's target is what its player looks at (#104 P4): `pocket.inspect()` sees the floor through a
+     * water source and a cow as an entity; an equipped tank pumps the water and pours it back as a bucket would, only
+     * with the pocket computer in a hand and where the player may build, and pumps nothing with a cow in the way.
+     */
+    @GameTest(template = Structures.DEFAULT)
+    fun Target_pump_pour(helper: GameTestHelper) = helper.sequence {
+        thenExecute {
+            val water = BlockPos(2, 2, 2)
+            helper.setBlock(water, Blocks.WATER)
+            val player = PlatformHelper.get().createFakePlayer(helper.level, GAME_PROFILE)
+            val eye = helper.absoluteVec(Vec3(2.5, 4.0, 2.5))
+            player.moveTo(eye.x, eye.y, eye.z, 0.0f, 90.0f) // straight down
+            player.inventory.selected = 0
+            player.inventory.setItem(1, ItemStack(ModRegistry.Items.TANK.get()))
+            val pocket = Pocket(player)
+            PocketAPI(pocket.brain).equip(Optional.empty())
+            val tank = PocketTankExtras(pocket.device().item(), PocketEquipmentCarrier(pocket.brain))
+            val api = PocketAPI(pocket.brain)
+
+            val floor = api.inspect() ?: throw GameTestAssertException("Nothing in reach")
+            assertEquals("block", floor.kind, "A block")
+            assertEquals("minecraft:polished_andesite", floor.block?.fields()?.name(), "The floor under the water")
+            assertEquals("up", floor.face, "Its top")
+
+            assertEquals(1000, tank.pump(Optional.empty()), "Pumps the source")
+            helper.assertBlockPresent(Blocks.AIR, water)
+            assertEquals(1000, tank.pour(Optional.empty(), Optional.of("minecraft:water")), "Pours it back")
+            helper.assertBlockPresent(Blocks.WATER, water)
+
+            player.inventory.selected = 3
+            val notHeld = assertThrows(ScriptException::class.java) { tank.pump(Optional.empty()) }
+            assertEquals(PocketAPI.NOT_HELD, notHeld.error.code(), "Not in a hand")
+            player.inventory.selected = 0
+
+            player.abilities.mayBuild = false
+            val protected = assertThrows(ScriptException::class.java) { tank.pump(Optional.empty()) }
+            assertEquals(PocketAPI.PROTECTED, protected.error.code(), "The player may not build")
+            player.abilities.mayBuild = true
+
+            helper.setBlock(water, Blocks.AIR)
+            val cow = helper.spawnWithNoFreeWill(EntityType.COW, water)
+            val target = api.inspect() ?: throw GameTestAssertException("The cow is not seen")
+            assertEquals("entity", target.kind, "An entity")
+            assertEquals("minecraft:cow", target.entity?.fields()?.name(), "The cow")
+            assertEquals(0, tank.pump(Optional.empty()), "Nothing to pump with the cow in the way")
+            cow.discard()
         }
     }
 
@@ -434,4 +491,43 @@ private class DeviceAccess(private val devices: Map<String, IPeripheral>) : ICom
     override fun queueEvent(event: String, vararg arguments: Any?) = Unit
     override fun getAttachmentName(): String = "top"
     override fun getMainThreadMonitor(): WorkMonitor = throw UnsupportedOperationException()
+
+    /**
+     * A pocket computer's energy is the sum of its batteries: its capability shares a charge out by capacity, and an
+     * energy tool does not count.
+     *
+     * @see [#133](https://github.com/average-web-dev/CC-Polyglot/issues/133)
+     */
+    @GameTest(template = Structures.DEFAULT)
+    fun Battery_sum(helper: GameTestHelper) = helper.sequence {
+        thenExecute {
+            val registries = helper.level.registryAccess()
+            fun item(id: String, energy: Int) = ItemStack(BuiltInRegistries.ITEM.get(ResourceLocation.fromNamespaceAndPath("cctest", id)))
+                .also { EnergyDrillItem.energy.set(it, energy) }
+
+            val pocket = ItemStack(ModRegistry.Items.POCKET_COMPUTER_NORMAL.get())
+            PocketSide.TOP.set(pocket, PocketUpgrades.instance().get(registries, item("battery", 1000)))
+            PocketSide.BOTTOM.set(pocket, PocketUpgrades.instance().get(registries, item("battery", 3000)))
+            val reference = PocketReference(pocket)
+            val energy = PlatformHelper.get().getEnergyStorage(reference)!!
+            assertEquals(4000, energy.energyStored, "The sum")
+            assertEquals(20_000, energy.maxEnergyStored)
+
+            assertEquals(6000, energy.receiveEnergy(6000, false), "Shared by capacity")
+            val stored = PocketSide.entries.map { EnergyDrillItem.energy.get(it.get(reference.stack)!!.getUpgradeItem()) }
+            assertEquals(listOf(4000, 6000), stored)
+
+            val drill = PocketUpgrades.instance().get(registries, item("energy_drill", 5000))
+            assertNotNull(drill, "An energy drill is pocket equipment")
+            PocketSide.BOTTOM.set(reference.stack, drill)
+            assertEquals(4000, PlatformHelper.get().getEnergyStorage(reference)!!.energyStored, "The drill does not count")
+        }
+    }
+}
+
+private class PocketReference(var stack: ItemStack) : PlatformHelper.ItemReference {
+    override fun get() = stack
+    override fun set(stack: ItemStack) {
+        this.stack = stack
+    }
 }

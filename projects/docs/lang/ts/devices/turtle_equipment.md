@@ -182,6 +182,7 @@ import peripheral from 'peripheral';
 
 const [tank] = peripheral.find('turtle_equipment', (d) => d.types.includes('fluid_storage'));   // an equipped tank
 tank.pour!();   // a water source in front, as a bucket does
+tank.pour!(1000, 'minecraft:lava');   // from a multi-tank: pick the fluid
 ```
 
 ## pourUp {#pourUp}
@@ -358,22 +359,3 @@ const [battery] = peripheral.find('turtle_equipment', (d) => d.types.includes('e
 const [cell] = peripheral.find('energy_storage');
 battery.pullEnergy!(cell.id);
 ```
-
-## pushEnergyToTurtle {#pushEnergyToTurtle}
-
-```ts
-import peripheral from 'peripheral';
-
-const [battery] = peripheral.find('turtle_equipment', (d) => d.types.includes('energy_storage'));
-battery.pushEnergyToTurtle!();   // charge the turtle from the battery
-```
-
-## pullEnergyFromTurtle {#pullEnergyFromTurtle}
-
-```ts
-import peripheral from 'peripheral';
-
-const [battery] = peripheral.find('turtle_equipment', (d) => d.types.includes('energy_storage'));
-battery.pullEnergyFromTurtle!(50_000);   // store spare energy in the battery
-```
-

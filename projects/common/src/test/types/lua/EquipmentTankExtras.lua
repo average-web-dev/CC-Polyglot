@@ -21,18 +21,21 @@ function EquipmentTankExtras:pumpDown(limit) end
 
 ---Pour fluid out into the block in front of the turtle: into a tank or cauldron, or as a source block into the world (a whole bucket, 1000 mB, following the rules of a bucket: it waterlogs, and water evaporates in the Nether).
 ---@param limit? number
+---@param fluid? string
 ---@return number
-function EquipmentTankExtras:pour(limit) end
+function EquipmentTankExtras:pour(limit, fluid) end
 
 ---Pour fluid out into the block above the turtle.
 ---@param limit? number
+---@param fluid? string
 ---@return number
-function EquipmentTankExtras:pourUp(limit) end
+function EquipmentTankExtras:pourUp(limit, fluid) end
 
 ---Pour fluid out into the block below the turtle.
 ---@param limit? number
+---@param fluid? string
 ---@return number
-function EquipmentTankExtras:pourDown(limit) end
+function EquipmentTankExtras:pourDown(limit, fluid) end
 
 ---Fill an item in the turtle's inventory from this tank: an empty bucket becomes a water bucket, an item tank takes what fits.
 ---@param slot? number Counts from 1.

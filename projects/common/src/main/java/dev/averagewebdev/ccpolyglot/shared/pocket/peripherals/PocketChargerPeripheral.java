@@ -12,13 +12,13 @@ import dev.averagewebdev.ccpolyglot.api.scripting.ScriptFunction;
 import dev.averagewebdev.ccpolyglot.api.scripting.constraint.Index;
 import dev.averagewebdev.ccpolyglot.api.scripting.constraint.IntegerValued;
 import dev.averagewebdev.ccpolyglot.api.scripting.constraint.Range;
-import dev.averagewebdev.ccpolyglot.api.upgrades.UpgradeHandle;
 import dev.averagewebdev.ccpolyglot.shared.config.Config;
 import dev.averagewebdev.ccpolyglot.shared.platform.EnergyHandle;
 import dev.averagewebdev.ccpolyglot.shared.platform.PlatformHelper;
 import dev.averagewebdev.ccpolyglot.shared.pocket.apis.PocketAPI;
 import dev.averagewebdev.ccpolyglot.shared.pocket.core.PlayerAccessLevel;
 import dev.averagewebdev.ccpolyglot.shared.pocket.core.PocketBrain;
+import dev.averagewebdev.ccpolyglot.shared.pocket.core.PocketEnergy;
 import dev.averagewebdev.ccpolyglot.shared.pocket.items.PocketComputerItem;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
@@ -29,7 +29,8 @@ import java.util.Optional;
 
 /**
  * A charger on a pocket computer. It charges the items of the player carrying the pocket computer, or takes energy
- * from them, through the energy item equipped in the pocket computer's other slot: it stores no energy itself.
+ * from them, through the pocket computer's energy ({@link PocketEnergy}: its batteries, here the energy item in the
+ * other slot): it stores no energy itself.
  * <p>
  * Slots are the player's inventory: 0–8 the hotbar, 9–35 the rest, 36–39 the armour (feet to head) and 40 the offhand
  * (from 1 in Lua). Only the player carrying the pocket computer, and only while the server's {@code pocket.player_access}
@@ -156,40 +157,13 @@ public final class PocketChargerPeripheral implements IPeripheral {
     }
 
     /**
-     * The pocket computer's energy: the energy item equipped in another slot, top before bottom.
-     * <p>
-     * TODO(#97): temporary second pocket slot.
+     * The pocket computer's energy: the sum of its batteries (#133).
      *
-     * @return The energy item, or {@code null} if there is none.
+     * @return The batteries as one, or {@code null} if there is none.
      */
     private @Nullable EnergyHandle findEnergy() {
         var brain = brain();
-        if (brain == null) return null;
-        for (var slot : brain.slots()) {
-            if (slot.access() == pocket) continue;
-            var handle = slot.getUpgradeHandle();
-            if (handle == null || !(handle.getUpgrade() instanceof PocketEquipment)) continue;
-            var energy = PlatformHelper.get().getEnergyStorage(reference(handle));
-            if (energy != null) return energy;
-        }
-        return null;
-    }
-
-    private static PlatformHelper.ItemReference reference(UpgradeHandle<?> handle) {
-        return new PlatformHelper.ItemReference() {
-            private ItemStack item = handle.getItem();
-
-            @Override
-            public ItemStack get() {
-                return item;
-            }
-
-            @Override
-            public void set(ItemStack stack) {
-                item = stack;
-                handle.setItem(stack);
-            }
-        };
+        return brain == null ? null : PocketEnergy.of(brain);
     }
 
     private @Nullable PocketBrain brain() {

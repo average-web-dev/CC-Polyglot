@@ -124,13 +124,13 @@ Other mods' fluid pipes and tanks see the tank item as a fluid container.
 
 ### Energy: a battery
 
-- `getEnergy()`, `getEnergyCapacity()`, `getEnergyLimits()`;
-- `pushEnergyToTurtle(limit?)` charges the turtle from the item, `pullEnergyFromTurtle(limit?)` charges the item from
-  the turtle's energy. Both return the energy moved, `0` when the turtle needs no energy, and move at most the
-  turtle's `getMaxChargeRate()` / `getMaxDischargeRate()` in one call. `refuel --battery` charges the turtle from every
-  equipped battery.
+- `getEnergy()`, `getEnergyCapacity()`, `getEnergyLimits()`, `pushEnergy()` / `pullEnergy()` as for a placed block.
 
-Nothing is charged on its own: energy moves only when a program asks.
+An equipped battery is part of the turtle's energy: `turtle.getEnergy()`, `getEnergyCapacity()` and the rates are the
+sums of the turtle's own and its batteries', and energy coming in or going out is shared by capacity, so all keep the
+same fill ratio. Every tick the turtle evens out what drifted (a battery just equipped): with a battery at the
+turtle's rates, between batteries at theirs. A pocket computer's energy is the sum of its batteries
+(`pocket.getEnergy()`). Energy tools never count.
 
 ## See also
 

@@ -632,6 +632,33 @@ local below = turtle.inspectDown()
 if below and below.name == 'minecraft:wheat' and below.state.age == 7 then turtle.digDown() end   -- ripe
 ```
 
+## inspectEntity {#inspectEntity}
+
+```lua
+local turtle = require('turtle')
+
+local front = turtle.inspectEntity()
+if front and front.name == 'minecraft:sheep' then turtle.attack() end   -- shears shear it
+```
+
+## inspectEntityUp {#inspectEntityUp}
+
+```lua
+local turtle = require('turtle')
+
+local above = turtle.inspectEntityUp()
+print(above and above.name or 'nothing above')
+```
+
+## inspectEntityDown {#inspectEntityDown}
+
+```lua
+local turtle = require('turtle')
+
+local below = turtle.inspectEntityDown()
+if below and below.health ~= nil then print(below.name .. ': ' .. below.health .. ' health') end
+```
+
 ## getItemDetail {#getItemDetail}
 
 ```lua

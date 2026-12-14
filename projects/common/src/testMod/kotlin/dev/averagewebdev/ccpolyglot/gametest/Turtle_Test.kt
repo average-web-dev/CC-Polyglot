@@ -190,6 +190,21 @@ class Turtle_Test {
     }
 
     /**
+     * `inspectEntity()` describes the entity in front (a sheep), `inspect()` still only blocks; above there is nothing.
+     *
+     * @see [#104](https://github.com/average-web-dev/CC-Polyglot/issues/104)
+     */
+    @GameTest
+    fun Inspect_entity(helper: GameTestHelper) = helper.sequence {
+        thenExecute { helper.spawnWithNoFreeWill(EntityType.SHEEP, BlockPos(2, 2, 1)) }
+        thenOnComputer {
+            assertEquals("minecraft:sheep", turtle.inspectEntity().value()?.fields()?.name(), "The sheep in front")
+            assertNull(turtle.inspect().value(), "No block in front")
+            assertNull(turtle.inspectEntityUp().value(), "Nothing above")
+        }
+    }
+
+    /**
      * A compass on a turtle points horizontally towards the world spawn, a lodestone compass straight at its lodestone,
      * and nowhere once the lodestone is gone (the compass then forgets it, as in an inventory).
      *
@@ -1785,18 +1800,19 @@ class Turtle_Test {
     fun Equipment_parity(helper: GameTestHelper) = helper.sequence { thenComputerOk() }
 
     /**
-     * A battery equipped on a turtle is a `turtle_equipment` device (an `energy_storage`): it is charged from the
-     * turtle, charges it back with `refuel --battery` and keeps its charge when it is unequipped and equipped again
+     * A battery equipped on a turtle is a `turtle_equipment` device (an `energy_storage`) and part of the turtle's
+     * energy: the turtle fills it to its fill ratio, and it keeps its charge when it is unequipped and equipped again
      * (`turtle_test.battery_refuel.ts`).
      *
      * @see [#81](https://github.com/average-web-dev/CC-Polyglot/issues/81)
+     * @see [#133](https://github.com/average-web-dev/CC-Polyglot/issues/133)
      */
     @GameTest(timeoutTicks = Timeouts.COMPUTER_TIMEOUT)
     fun Battery_refuel(helper: GameTestHelper) = helper.sequence {
         thenComputerOk()
         thenExecute {
             val turtle = helper.turtleAt(BlockPos(2, 2, 2))
-            assertEquals(1700, turtle.energyLevel, "The energy after charging the battery twice")
+            assertEquals(2000, turtle.energyLevel, "The turtle's energy with the battery's")
         }
     }
 
@@ -1831,14 +1847,57 @@ class Turtle_Test {
     }
 
     /**
-     * An equipped battery's `pushEnergyToTurtle` / `pullEnergyFromTurtle` move at most the turtle's charge and
-     * discharge rate in one call, and `refuel --battery` calls them until the battery is empty
-     * (`turtle_test.equipment_energy_rate.ts`).
+     * An equipped battery adds its rates to the turtle's, an energy tool does not
+     * (`turtle_test.equipment_energy_rate.ts`); a side takes the summed rate, and the rate a script sets for a side
+     * caps that side.
+     *
+     * @see [#133](https://github.com/average-web-dev/CC-Polyglot/issues/133)
      */
     @GameTest(timeoutTicks = Timeouts.COMPUTER_TIMEOUT)
     fun Equipment_energy_rate(helper: GameTestHelper) = helper.sequence {
         thenComputerOk()
-        thenExecute { assertEquals(9000, helper.turtleAt(BlockPos(2, 2, 2)).energyLevel) }
+        thenExecute {
+            val pos = BlockPos(2, 2, 2)
+            val turtle = helper.turtleAt(pos) as TurtleAccessInternal
+            assertEquals(9000, turtle.energyLevel)
+            val top = PlatformHelper.get().getEnergyStorage(helper.level, helper.absolutePos(pos), Direction.UP)!!
+            assertEquals(4000, top.receiveEnergy(1_000_000, true), "A side takes the summed rate")
+            turtle.setChargeRate(ComputerSide.TOP, 1000)
+            assertEquals(1000, top.receiveEnergy(1_000_000, true), "The side's rate caps it")
+            assertEquals(1000, top.receiveEnergy(1_000_000, false))
+            assertEquals(10_000, turtle.energyLevel)
+        }
+    }
+
+    /**
+     * A turtle as an item has its batteries' energy too: its capability shares a charge out by capacity, each store at
+     * most at the turtle's rate in one call (a battery that shows no rate as well), and an energy tool does not count.
+     *
+     * @see [#133](https://github.com/average-web-dev/CC-Polyglot/issues/133)
+     */
+    @GameTest(template = Structures.DEFAULT)
+    fun Battery_turtle_item(helper: GameTestHelper) = helper.sequence {
+        thenExecute {
+            val registries = helper.level.registryAccess()
+            fun item(id: String, energy: Int) = ItemStack(BuiltInRegistries.ITEM.get(ResourceLocation.fromNamespaceAndPath("cctest", id)))
+                .also { EnergyDrillItem.energy.set(it, energy) }
+
+            val stack = ItemStack(ModRegistry.Items.TURTLE_NORMAL.get())
+            TurtleItem.setEnergy(stack, 1000)
+            stack.set(ModRegistry.DataComponents.LEFT_TURTLE_UPGRADE.get(), TurtleUpgrades.instance().get(registries, item("battery", 5000)))
+            stack.set(ModRegistry.DataComponents.RIGHT_TURTLE_UPGRADE.get(), TurtleUpgrades.instance().get(registries, item("energy_drill", 5000)))
+            val reference = StackReference(stack)
+            val energy = PlatformHelper.get().getEnergyStorage(reference)!!
+            assertEquals(6000, energy.energyStored, "Its own energy and the battery's, not the drill's")
+            assertEquals(Config.turtleEnergyCapacity + 10_000L, energy.maxEnergyStored)
+
+            // The shares by capacity are 3902 and 97; the turtle's own store takes at most 2000, so the battery the rest.
+            assertEquals(4000, energy.receiveEnergy(1_000_000, false), "Each store at most at the turtle's rate")
+            assertEquals(3000, reference.stack.get(ModRegistry.DataComponents.FUEL.get()), "The turtle's own energy")
+            assertEquals(7000, EnergyDrillItem.energy.get(TurtleItem.getBattery(reference.stack, TurtleSide.LEFT)), "The battery's")
+            val drill = TurtleItem.getUpgradeWithData(reference.stack, TurtleSide.RIGHT)!!.getUpgradeItem()
+            assertEquals(5000, EnergyDrillItem.energy.get(drill), "The drill's is left alone")
+        }
     }
 
     /**
@@ -2078,7 +2137,7 @@ class Turtle_Test {
     fun Equip_from_stack(helper: GameTestHelper) = helper.sequence {
         thenComputerOk()
         thenExecute {
-            assertEquals(500, helper.turtleAt(BlockPos(2, 2, 2)).energyLevel, "The energy after charging the cell")
+            assertEquals(2000, helper.turtleAt(BlockPos(2, 2, 2)).energyLevel, "The turtle's energy with the cell's")
         }
     }
 

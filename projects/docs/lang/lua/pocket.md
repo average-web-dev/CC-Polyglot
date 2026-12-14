@@ -23,6 +23,22 @@ local pocket = require('pocket')
 pocket.unequip()   -- the top slot's upgrade back into the inventory
 ```
 
+## getEnergy {#getEnergy}
+
+```lua
+local pocket = require('pocket')
+
+print(('energy %d / %d FE'):format(pocket.getEnergy(), pocket.getEnergyCapacity()))
+```
+
+## getEnergyCapacity {#getEnergyCapacity}
+
+```lua
+local pocket = require('pocket')
+
+if pocket.getEnergyCapacity() == 0 then print('no battery equipped') end
+```
+
 ## getFacing {#getFacing}
 
 ```lua
@@ -30,6 +46,16 @@ local pocket = require('pocket')
 
 local facing = pocket.getFacing()   -- needs a compass or a wireless modem
 print(facing.yaw, facing.pitch)
+```
+
+## inspect {#inspect}
+
+```lua
+local pocket = require('pocket')
+
+local target = pocket.inspect()
+if target and target.kind == 'block' then print(target.block.name, target.face)
+elseif target then print('a ' .. target.entity.name) end
 ```
 
 ## registerAction {#registerAction}

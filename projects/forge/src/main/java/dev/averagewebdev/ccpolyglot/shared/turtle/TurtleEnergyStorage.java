@@ -47,18 +47,14 @@ public class TurtleEnergyStorage implements IEnergyStorage {
 
     @Override
     public int receiveEnergy(int toReceive, boolean simulate) {
-        var accepted = Math.min(Math.min(toReceive, chargeRate()), turtle.getEnergyCapacity() - turtle.getEnergyLevel());
-        if (accepted <= 0) return 0;
-        if (!simulate) turtle.addEnergy(accepted);
-        return accepted;
+        var amount = Math.min(toReceive, chargeRate());
+        return amount <= 0 ? 0 : turtle.receiveEnergy(amount, simulate);
     }
 
     @Override
     public int extractEnergy(int toExtract, boolean simulate) {
-        var extracted = Math.min(Math.min(toExtract, dischargeRate()), turtle.getEnergyLevel());
-        if (extracted <= 0) return 0;
-        if (!simulate) turtle.consumeEnergy(extracted);
-        return extracted;
+        var amount = Math.min(toExtract, dischargeRate());
+        return amount <= 0 ? 0 : turtle.extractEnergy(amount, simulate);
     }
 
     @Override

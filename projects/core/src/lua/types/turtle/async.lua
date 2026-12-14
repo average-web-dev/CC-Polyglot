@@ -316,6 +316,21 @@ function turtle.inspectUp() end
 ---@return string|nil
 function turtle.inspectDown() end
 
+---Get information about the entity in front of the turtle: the one attack would hit.
+---@return EntityDetail|nil
+---@return string|nil
+function turtle.inspectEntity() end
+
+---Get information about the entity above the turtle.
+---@return EntityDetail|nil
+---@return string|nil
+function turtle.inspectEntityUp() end
+
+---Get information about the entity below the turtle.
+---@return EntityDetail|nil
+---@return string|nil
+function turtle.inspectEntityDown() end
+
 ---Get information about the items in the given slot.
 ---@param slot? number Counts from 1.
 ---@param detailed? boolean

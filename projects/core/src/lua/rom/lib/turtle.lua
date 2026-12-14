@@ -16,8 +16,9 @@ for _, name in ipairs({
     "dropUp", "emptyBurner", "equipLeft", "equipRight", "fillBurner", "forward", "getBurner", "getChargeRate",
     "getDischargeRate", "getEnergy", "getEnergyCapacity", "getEnergyPerMovement", "getEquippedLeft",
     "getEquippedRight", "getFacing", "getItemCount", "getItemDetail", "getItemSpace", "getMaxChargeRate",
-    "getMaxDischargeRate", "getSelectedSlot", "inspect", "inspectDown", "inspectUp", "isEnergyNeeded",
-    "isMiningTool", "isTool", "place", "placeDown", "placeUp", "select", "setBurnerMode", "setChargeRate",
+    "getMaxDischargeRate", "getSelectedSlot", "inspect", "inspectDown", "inspectEntity", "inspectEntityDown",
+    "inspectEntityUp", "inspectUp", "isEnergyNeeded", "isMiningTool", "isTool", "place", "placeDown", "placeUp",
+    "select", "setBurnerMode", "setChargeRate",
     "setDischargeRate", "suck", "suckDown", "suckUp", "transferEnergy", "transferTo", "turnLeft", "turnRight",
     "up", "use", "useDown", "useUp",
 }) do

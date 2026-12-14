@@ -670,8 +670,6 @@ other devices by name; "push" out of the item, "pull" into it), plus the turtle'
 |---|---|---|---|
 | `pushItemsToTurtle` | `inventory` | `fromSlot, limit?, toSlot?` | items moved item → turtle, `0` when none (D9: nothing to do is a value) |
 | `pullItemsFromTurtle` | `inventory` | `fromSlot? = selected, limit?, toSlot?` | items moved turtle → item, `0` when none |
-| `pushEnergyToTurtle` | `energy_storage` | `limit?` | energy moved item → turtle, `0` when the turtle needs none |
-| `pullEnergyFromTurtle` | `energy_storage` | `limit?` | energy moved turtle → item, `0` when the turtle needs none |
 | `pump` / `pumpUp` / `pumpDown` | `fluid_storage` | `limit?` | mB taken from a fluid storage, or a source block (whole buckets only), `0` when none; throws `ERR_TURTLE_NO_SPACE`, `ERR_TURTLE_PROTECTED` |
 | `pour` / `pourUp` / `pourDown` | `fluid_storage` | `limit?` | mB put into a fluid storage, or placed as a source block (whole buckets), `0` when the item is empty; throws `ERR_TURTLE_NO_SPACE`, `ERR_TURTLE_PROTECTED`, `ERR_TURTLE_OBSTRUCTED` |
 | `fill` / `drain` | `fluid_storage` | `slot? = selected, limit?` | mB moved item → slot / slot → item (one item of a stack; the result back into the slot or the inventory), `0` for an empty slot; throws when the slot's item is no fluid container or out of range |

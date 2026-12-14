@@ -6,13 +6,13 @@
 // and the equipped item give the same types and results. Other devices name the equipped item as they name a block.
 // Around the turtle: a chest in front (slot 0 20 dirt, slot 1 a shulker box), a shulker box behind, a tank above, a
 // cctest:storage_test below (empty). Turtle slots: 0 a white shulker box, 1 a tank, 2 a lava bucket, 3 an empty
-// cctest:battery; 2000 fuel.
+// cctest:battery; no fuel, so the turtle moves no energy into the battery.
 import peripheral from 'peripheral';
 import turtle from 'turtle';
 
 type Box = Device<IPeripheral & AbstractInventoryMethods>;
 type Tank = Device<IPeripheral & AbstractFluidMethods & Partial<EquipmentTankExtras>>;
-type Energy = Device<IPeripheral & AbstractEnergyMethods & Partial<EquipmentEnergyExtras>>;
+type Energy = Device<IPeripheral & AbstractEnergyMethods>;
 
 function equipped<T>(type: string): T {
     let [device] = peripheral.find('turtle_equipment', (d) => d.types.includes(type));
@@ -119,8 +119,6 @@ test.eq(true, turtle.equipLeft(), 'unequip the box into slot 4');
 turtle.select(3);
 test.eq(true, turtle.equipLeft(), 'equip the battery');
 let battery = equipped<Energy>('energy_storage');
-test.eq(1000, battery.pullEnergyFromTurtle!(1000), 'charge the battery');
-test.eq(500, battery.pushEnergy(storage.id, 500), 'give the storage block the same energy');
 
 function energySteps(energy: Energy): string {
     return [
@@ -137,6 +135,6 @@ test.eq(energySteps(storage), energySteps(battery), 'the storage block and the b
 for (let name of ['getEnergy', 'getEnergyCapacity', 'getEnergyLimits', 'pushEnergy', 'pullEnergy']) {
     test.assert(methods(battery).includes(name), `the battery has ${name}`);
 }
-test.eq(100, storage.pushEnergy(battery.id, 100), 'the storage block names the battery');
-test.eq(600, battery.getEnergy());
-test.eq(1000, turtle.getEnergy(), "the push went into the battery, not the turtle's fuel");
+// Both are empty (a turtle with fuel would fill its battery): naming the battery is no error, and moves nothing.
+test.eq(0, storage.pushEnergy(battery.id, 100), 'the storage block names the battery');
+test.eq(0, battery.pullEnergy(storage.id, 100), 'and the battery the storage block');

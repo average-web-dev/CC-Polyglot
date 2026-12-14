@@ -9,9 +9,9 @@ import dev.averagewebdev.ccpolyglot.api.scripting.ScriptException;
 import dev.averagewebdev.ccpolyglot.api.scripting.ScriptFunction;
 import dev.averagewebdev.ccpolyglot.shared.computer.menu.ComputerMenu;
 import dev.averagewebdev.ccpolyglot.shared.equipment.EquippedItem;
-import dev.averagewebdev.ccpolyglot.shared.pocket.apis.PocketAPI;
 import dev.averagewebdev.ccpolyglot.shared.pocket.core.PocketBrain;
 import dev.averagewebdev.ccpolyglot.shared.pocket.core.PocketHolder;
+import dev.averagewebdev.ccpolyglot.shared.pocket.core.PocketTarget;
 import net.minecraft.world.MenuProvider;
 import net.minecraft.world.SimpleMenuProvider;
 import net.minecraft.world.item.BlockItem;
@@ -75,18 +75,11 @@ public final class PocketInventoryExtras {
     }
 
     private PocketHolder.PlayerHolder holder() throws ScriptException {
-        if (!(brain().holder() instanceof PocketHolder.PlayerHolder holder) || !holder.entity().isAlive()) {
-            throw ScriptError.state(PocketAPI.NO_PLAYER, "Cannot find player").exception();
-        }
-        return holder;
+        return PocketTarget.holder(carrier.pocket());
     }
 
     private PocketBrain brain() throws ScriptException {
-        return switch (carrier.pocket()) {
-            case PocketBrain brain -> brain;
-            case PocketBrain.Slot slot -> slot.brain();
-            default -> throw new ScriptException("Cannot find the pocket computer");
-        };
+        return PocketTarget.brain(carrier.pocket());
     }
 
     private static ScriptException error(ScriptError.Kind kind, String code, String message) {

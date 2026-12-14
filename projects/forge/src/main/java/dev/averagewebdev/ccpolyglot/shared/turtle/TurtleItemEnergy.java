@@ -4,13 +4,14 @@
 
 package dev.averagewebdev.ccpolyglot.shared.turtle;
 
+import dev.averagewebdev.ccpolyglot.shared.energy.EnergyPool;
 import dev.averagewebdev.ccpolyglot.shared.turtle.items.TurtleItem;
 import net.minecraft.world.item.ItemStack;
 import net.neoforged.neoforge.energy.IEnergyStorage;
 
 /**
- * The energy of a turtle as an item, so a charger charges and empties it at the placed turtle's rates. Changes the
- * stack in place, as NeoForge's item capabilities do.
+ * The energy of a turtle as an item, with its batteries' (#133), so a charger charges and empties it as the placed
+ * turtle ({@link TurtleItem#energyStores}). Changes the stack in place, as NeoForge's item capabilities do.
  *
  * @param stack The turtle item, a stack of one.
  * @param item  Its item.
@@ -18,39 +19,31 @@ import net.neoforged.neoforge.energy.IEnergyStorage;
 public record TurtleItemEnergy(ItemStack stack, TurtleItem item) implements IEnergyStorage {
     @Override
     public int receiveEnergy(int toReceive, boolean simulate) {
-        var stored = getEnergyStored();
-        var accepted = Math.min(Math.min(toReceive, item.getMaxChargeRate()), item.getEnergyCapacity() - stored);
-        if (accepted <= 0) return 0;
-        if (!simulate) TurtleItem.setEnergy(stack, stored + accepted);
-        return accepted;
+        return EnergyPool.clamp(EnergyPool.receive(item.energyStores(stack), toReceive, simulate));
     }
 
     @Override
     public int extractEnergy(int toExtract, boolean simulate) {
-        var stored = getEnergyStored();
-        var extracted = Math.min(Math.min(toExtract, item.getMaxDischargeRate()), stored);
-        if (extracted <= 0) return 0;
-        if (!simulate) TurtleItem.setEnergy(stack, stored - extracted);
-        return extracted;
+        return EnergyPool.clamp(EnergyPool.extract(item.energyStores(stack), toExtract, simulate));
     }
 
     @Override
     public int getEnergyStored() {
-        return item.getEnergy(stack);
+        return EnergyPool.clamp(EnergyPool.stored(item.energyStores(stack)));
     }
 
     @Override
     public int getMaxEnergyStored() {
-        return item.getEnergyCapacity();
+        return EnergyPool.clamp(EnergyPool.capacity(item.energyStores(stack)));
     }
 
     @Override
     public boolean canExtract() {
-        return item.getMaxDischargeRate() > 0;
+        return item.getMaxDischargeRate() > 0 || item.energyStores(stack).size() > 1;
     }
 
     @Override
     public boolean canReceive() {
-        return item.getMaxChargeRate() > 0;
+        return item.getMaxChargeRate() > 0 || item.energyStores(stack).size() > 1;
     }
 }

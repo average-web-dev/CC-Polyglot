@@ -2,33 +2,26 @@
 //
 // SPDX-License-Identifier: MPL-2.0
 
-// An equipped battery moves energy to and from the turtle at most at the turtle's rates in one call, and
-// `refuel --battery` calls it until the battery is empty. The turtle starts with 9000 fuel; slot 0 holds an empty
-// cctest:battery (10000 FE).
-import { spawnSync } from 'child_process';
-import peripheral from 'peripheral';
+// A battery adds its rates to the turtle's (#133): one that shows none (it takes all it has room for) counts with the
+// turtle's own rate. The turtle starts with 9000 fuel; slot 0 holds an empty cctest:battery (10000 FE), slot 1 an
+// cctest:energy_drill (an energy tool, which never counts).
 import turtle from 'turtle';
-
-type Battery = Device<IPeripheral & AbstractEnergyMethods & EquipmentEnergyExtras>;
-
-turtle.select(0);
-test.eq(true, turtle.equipLeft(), 'equip the battery');
-let [battery] = peripheral.find('turtle_equipment', (d) => d.types.includes('energy_storage')) as unknown as Battery[];
 
 // The defaults of a normal turtle: full in about 10 seconds.
 test.eq(2000, turtle.getMaxChargeRate());
 test.eq(2000, turtle.getMaxDischargeRate());
+let own = turtle.getEnergyCapacity();
 
-test.eq(2000, battery.pullEnergyFromTurtle(), 'one call gives at most the discharge rate');
-test.eq(500, battery.pullEnergyFromTurtle(500), 'a smaller limit');
-test.eq(2000, battery.pullEnergyFromTurtle());
-test.eq(4500, battery.getEnergy());
-test.eq(4500, turtle.getEnergy());
-
-test.eq(2000, battery.pushEnergyToTurtle(), 'one call takes at most the charge rate');
-test.eq(2500, battery.getEnergy());
-
-let result = spawnSync('/rom/bin/turtle/refuel', ['--battery'], { stdio: 'pipe' });
-test.eq(0, result.status, result.stderr);
-test.eq(0, battery.getEnergy(), 'refuel takes the rest in several calls');
+turtle.select(0);
+test.eq(true, turtle.equipLeft(), 'equip the battery');
+test.eq(4000, turtle.getMaxChargeRate(), "the battery's rate is the turtle's");
+test.eq(4000, turtle.getMaxDischargeRate());
+test.eq(own + 10000, turtle.getEnergyCapacity());
 test.eq(9000, turtle.getEnergy());
+
+turtle.select(1);
+test.eq(true, turtle.equipRight(), 'equip the energy drill');
+test.eq(4000, turtle.getMaxChargeRate(), 'an energy tool adds no rate');
+test.eq(own + 10000, turtle.getEnergyCapacity(), 'and no capacity');
+
+export {};

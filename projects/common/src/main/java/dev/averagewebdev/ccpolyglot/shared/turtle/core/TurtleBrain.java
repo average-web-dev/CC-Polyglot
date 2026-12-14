@@ -32,7 +32,6 @@ import dev.averagewebdev.ccpolyglot.shared.computer.core.ServerComputer;
 import dev.averagewebdev.ccpolyglot.shared.config.Config;
 import dev.averagewebdev.ccpolyglot.shared.container.InventoryDelegate;
 import dev.averagewebdev.ccpolyglot.shared.platform.PlatformHelper;
-import dev.averagewebdev.ccpolyglot.shared.turtle.TurtleEnergyLimits;
 import dev.averagewebdev.ccpolyglot.shared.turtle.TurtleOverlay;
 import dev.averagewebdev.ccpolyglot.shared.turtle.blocks.TurtleBlockEntity;
 import dev.averagewebdev.ccpolyglot.shared.turtle.upgrades.GenericTurtleTool;
@@ -103,7 +102,12 @@ public class TurtleBrain implements TurtleAccessInternal {
 
     private int selectedSlot = 0;
     private final TurtleBurner burner = new TurtleBurner(this, () -> owner.onTileEntityChange(), this::queueEvent);
-    private int fuelLevel = 0;
+    private final TurtleEnergy energy = new TurtleEnergy(this);
+    // Battery items written by the energy's tick reach clients at most this often (#133), other changes at once.
+    private static final int BATTERY_SYNC_INTERVAL = 20;
+    private boolean quietUpgradeChange;
+    private boolean upgradeSyncPending;
+    private long lastUpgradeSync;
     // Per-(turtle-relative-)side Forge Energy I/O rates in FE/t; 0 disables that direction on that side.
     // Charging is unlimited by default (turtles accept energy out of the box), discharging is off.
     private final int[] chargeRate = newRates(Config.turtleDefaultChargeRate);
@@ -174,6 +178,13 @@ public class TurtleBrain implements TurtleAccessInternal {
             // when being mined). If so, abort.
             if (owner.isRemoved()) return;
 
+            if (energy.tick()) owner.onTileEntityChange();
+            if (upgradeSyncPending && world.getGameTime() - lastUpgradeSync >= BATTERY_SYNC_INTERVAL) {
+                upgradeSyncPending = false;
+                lastUpgradeSync = world.getGameTime();
+                BlockEntityHelpers.updateBlock(owner);
+            }
+
             // Actively push energy out of any side with a discharge rate (FE doesn't flow on its own).
             pushEnergy(world);
 
@@ -199,7 +210,7 @@ public class TurtleBrain implements TurtleAccessInternal {
     private void readCommon(CompoundTag nbt, HolderLookup.Provider registries) {
         // Read fields
         colourHex = nbt.contains(NBT_COLOUR) ? nbt.getInt(NBT_COLOUR) : -1;
-        fuelLevel = nbt.contains(NBT_FUEL) ? nbt.getInt(NBT_FUEL) : 0;
+        energy.setOwn(nbt.contains(NBT_FUEL) ? nbt.getInt(NBT_FUEL) : 0);
         readRates(nbt, NBT_CHARGE_RATES, chargeRate, Config.turtleDefaultChargeRate);
         readRates(nbt, NBT_DISCHARGE_RATES, dischargeRate, Config.turtleDefaultDischargeRate);
         readRates(nbt, NBT_FLUID_FILL_RATES, fluidFillRate, Config.turtleDefaultFluidFillRate);
@@ -212,7 +223,7 @@ public class TurtleBrain implements TurtleAccessInternal {
     }
 
     private void writeCommon(CompoundTag nbt, HolderLookup.Provider registries) {
-        nbt.putInt(NBT_FUEL, fuelLevel);
+        nbt.putInt(NBT_FUEL, energy.ownForSave());
         nbt.putIntArray(NBT_CHARGE_RATES, chargeRate.clone());
         nbt.putIntArray(NBT_DISCHARGE_RATES, dischargeRate.clone());
         nbt.putIntArray(NBT_FLUID_FILL_RATES, fluidFillRate.clone());
@@ -437,28 +448,28 @@ public class TurtleBrain implements TurtleAccessInternal {
 
     @Override
     public int getEnergyLevel() {
-        return Math.min(fuelLevel, getEnergyCapacity());
+        return energy.level();
     }
 
     @Override
     public void setEnergyLevel(int level) {
-        fuelLevel = Math.min(level, getEnergyCapacity());
+        energy.setLevel(level);
         owner.onTileEntityChange();
     }
 
     @Override
     public int getEnergyCapacity() {
-        return owner.getEnergyCapacity();
+        return energy.capacity();
     }
 
     @Override
     public int getMaxChargeRate() {
-        return TurtleEnergyLimits.maxChargeRate(getFamily());
+        return energy.maxChargeRate();
     }
 
     @Override
     public int getMaxDischargeRate() {
-        return TurtleEnergyLimits.maxDischargeRate(getFamily());
+        return energy.maxDischargeRate();
     }
 
     @Override
@@ -466,19 +477,72 @@ public class TurtleBrain implements TurtleAccessInternal {
         if (getLevel().isClientSide) throw new UnsupportedOperationException("Cannot consume fuel on the client");
 
         var consumption = Math.max(fuel, 0);
-        if (getEnergyLevel() >= consumption) {
-            setEnergyLevel(getEnergyLevel() - consumption);
-            return true;
-        }
-        return false;
+        if (energy.extract(consumption, true, false) < consumption) return false;
+        energy.extract(consumption, false, false);
+        owner.onTileEntityChange();
+        return true;
     }
 
     @Override
     public void addEnergy(int fuel) {
         if (getLevel().isClientSide) throw new UnsupportedOperationException("Cannot add fuel on the client");
 
-        var addition = Math.max(fuel, 0);
-        setEnergyLevel(getEnergyLevel() + addition);
+        energy.receive(Math.max(fuel, 0), false, false);
+        owner.onTileEntityChange();
+    }
+
+    @Override
+    public int receiveEnergy(int amount, boolean simulate) {
+        var accepted = energy.receive(Math.max(amount, 0), simulate, true);
+        if (!simulate && accepted > 0) owner.onTileEntityChange();
+        return accepted;
+    }
+
+    @Override
+    public int extractEnergy(int amount, boolean simulate) {
+        var given = energy.extract(Math.max(amount, 0), simulate, true);
+        if (!simulate && given > 0) owner.onTileEntityChange();
+        return given;
+    }
+
+    @Override
+    public TurtleEnergy getEnergy() {
+        return energy;
+    }
+
+    /**
+     * The turtle's own energy, without its batteries: what its item keeps.
+     *
+     * @return The energy in FE.
+     */
+    public int getOwnEnergy() {
+        return energy.ownForSave();
+    }
+
+    /**
+     * Set the turtle's own energy, without its batteries: from its item.
+     *
+     * @param level The energy in FE.
+     */
+    public void setOwnEnergy(int level) {
+        energy.setOwn(level);
+        owner.onTileEntityChange();
+    }
+
+    @Nullable AbstractUpgradeHolder<ITurtleUpgrade> upgradeHolder(TurtleSide side) {
+        return upgrades.get(side);
+    }
+
+    /** Write a battery's item changed by {@link TurtleEnergy}, and send it to clients a little later. */
+    void setBatteryItem(TurtleSide side, ItemStack stack) {
+        var holder = upgrades.get(side);
+        if (holder == null) return;
+        quietUpgradeChange = true;
+        try {
+            holder.getHandle().setItem(stack);
+        } finally {
+            quietUpgradeChange = false;
+        }
     }
 
     @Override
@@ -509,13 +573,13 @@ public class TurtleBrain implements TurtleAccessInternal {
         var pos = getPosition();
         for (var side : ComputerSide.values()) {
             var rate = Math.min(dischargeRate[side.ordinal()], getMaxDischargeRate());
-            var available = Math.min(rate, getEnergyLevel());
+            var available = rate <= 0 ? 0 : extractEnergy(rate, true);
             if (available <= 0) continue;
             var dir = DirectionUtil.toWorld(facing, side);
             var handle = PlatformHelper.get().getEnergyStorage(world, pos.relative(dir), dir.getOpposite());
             if (handle == null) continue;
             var moved = handle.receiveEnergy(available, false);
-            if (moved > 0) consumeEnergy(Math.min(moved, available));
+            if (moved > 0) extractEnergy(Math.min(moved, available), false);
         }
     }
 
@@ -720,6 +784,7 @@ public class TurtleBrain implements TurtleAccessInternal {
     private boolean setUpgradeDirect(TurtleSide side, @Nullable UpgradeData<ITurtleUpgrade> upgrade) {
         var oldUpgrade = upgrades.get(side);
         if (Objects.equals(oldUpgrade == null ? null : oldUpgrade.getUpgradeData(), upgrade)) return false;
+        energy.upgradeChanged(side);
 
         // Set new upgrade
         UpgradeHolder holder;
@@ -1082,7 +1147,13 @@ public class TurtleBrain implements TurtleAccessInternal {
 
         @Override
         protected void setChanged() {
-            BlockEntityHelpers.updateBlock(owner);
+            if (quietUpgradeChange) {
+                owner.onTileEntityChange();
+                upgradeSyncPending = true;
+            } else {
+                energy.itemChanged(side);
+                BlockEntityHelpers.updateBlock(owner);
+            }
         }
 
         @Override

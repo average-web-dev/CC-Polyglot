@@ -2,19 +2,15 @@
 //
 // SPDX-License-Identifier: MPL-2.0
 
-// A battery equipped on a turtle (#81): its turtle_equipment device (an energy_storage) is charged from the turtle and
-// charges it back (`refuel --battery`), and keeps its energy when it is unequipped.
+// A battery equipped on a turtle (#81, #133): its turtle_equipment device (an energy_storage) is part of the turtle's
+// energy, which fills it to the turtle's fill ratio; it keeps its energy when it is unequipped.
 // The turtle starts with 2000 fuel; slot 0 holds an empty cctest:battery (10000 FE).
 import { spawnSync } from 'child_process';
 import peripheral from 'peripheral';
+import systemPromises from 'system/promises';
 import turtle from 'turtle';
 
-type Battery = Device<IPeripheral & AbstractEnergyMethods & EquipmentEnergyExtras>;
-
-function refuel(...args: string[]) {
-    let result = spawnSync('/rom/bin/turtle/refuel', args, { stdio: 'pipe' });
-    return { status: result.status, out: result.stdout, err: result.stderr };
-}
+type Battery = Device<IPeripheral & AbstractEnergyMethods>;
 
 /** The equipped battery's device. */
 function findBattery(): Battery | undefined {
@@ -22,6 +18,16 @@ function findBattery(): Battery | undefined {
     return device as Battery | undefined;
 }
 
+/** Wait a tick at a time until `done` holds. */
+async function until(what: string, done: () => boolean): Promise<void> {
+    for (let i = 0; i < 100; i++) {
+        if (done()) return;
+        await systemPromises.sleep(1);
+    }
+    throw new Error(`timed out waiting until ${what}`);
+}
+
+let own = turtle.getEnergyCapacity();
 turtle.select(0);
 test.eq(true, turtle.equipLeft(), 'equip the battery');
 
@@ -33,34 +39,27 @@ test.eq('cctest:battery', battery.types[0]);
 test.assert(battery.types.includes('turtle_equipment'), `types: ${battery.types.join(', ')}`);
 test.assert(battery.id.startsWith('cctest:battery_'), `id: ${battery.id}`);
 test.eq(10000, battery.getEnergyCapacity());
-test.eq(0, battery.getEnergy(), 'empty at first');
 
-test.eq(1500, battery.pullEnergyFromTurtle(1500), 'charge the battery from the turtle');
-test.eq(500, turtle.getEnergy());
-test.eq(1500, battery.getEnergy());
+// The turtle's energy and capacity are the sums; the turtle evens out the fill ratios, so the battery takes its share.
+test.eq(own + 10000, turtle.getEnergyCapacity(), 'the battery adds its capacity');
+test.eq(2000, turtle.getEnergy(), 'the sum');
+let share = Math.floor(2000 * 10000 / (own + 10000));
+await until(`the battery holds its share (${share})`, () => Math.abs(battery.getEnergy() - share) <= 2);
+test.eq(2000, turtle.getEnergy(), 'evening out moves no energy in or out');
 
-let until = refuel('--battery', '--until', '1000');
-test.eq(0, until.status, until.err);
-test.eq('Charged 500 from the batteries; energy is 1000 / ' + turtle.getEnergyCapacity() + '\n', until.out);
-test.eq(1000, battery.getEnergy());
+// Equipped batteries are no source of refuel's any more.
+let option = spawnSync('/rom/bin/turtle/refuel', ['--battery'], { stdio: 'pipe' });
+test.eq(2, option.status, option.stderr);
 
-let all = refuel('-b');
-test.eq(0, all.status, all.err);
-test.eq(2000, turtle.getEnergy(), 'the rest of the battery');
-test.eq(0, battery.getEnergy());
-
-let empty = refuel('-b');
-test.eq(1, empty.status);
-test.eq('refuel: the batteries are empty\n', empty.err);
-
-// Unequip into slot 1: the battery keeps its charge, and has it again once equipped.
-test.eq(300, battery.pullEnergyFromTurtle(300));
+// Unequip into slot 1: the battery keeps its energy, and the turtle has it again once equipped.
+let kept = battery.getEnergy();
 turtle.select(1);
 test.eq(true, turtle.equipLeft(), 'unequip');
 test.eq('cctest:battery', turtle.getItemDetail(1)?.name);
+test.eq(kept, turtle.getItemDetail(1, true)?.energy?.stored, 'the battery keeps its energy');
+test.eq(2000 - kept, turtle.getEnergy(), 'which left the turtle with it');
+test.eq(own, turtle.getEnergyCapacity());
 test.eq(true, turtle.equipLeft(), 'equip again');
-let again = findBattery();
-test.assert(again !== undefined, 'a turtle_equipment device again');
-test.eq(300, again.getEnergy(), 'the charge came back');
+test.eq(2000, turtle.getEnergy(), 'the energy came back');
 
 export {};

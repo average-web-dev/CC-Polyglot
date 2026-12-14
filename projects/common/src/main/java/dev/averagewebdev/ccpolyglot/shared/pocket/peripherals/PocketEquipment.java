@@ -19,6 +19,8 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.crafting.Ingredient;
 import org.jspecify.annotations.Nullable;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.function.Predicate;
 
 /**
@@ -108,6 +110,26 @@ public final class PocketEquipment implements IPocketUpgrade {
     }
 
     /**
+     * Every item equipped on a pocket computer's item through this upgrade that matches, top first.
+     * <p>
+     * TODO(#97): temporary second pocket slot.
+     *
+     * @param pocket  The pocket computer's item.
+     * @param matches Which items to take.
+     * @return The equipped items.
+     */
+    public static List<Equipped> equippedAll(ItemStack pocket, Predicate<ItemStack> matches) {
+        var all = new ArrayList<Equipped>(2);
+        for (var side : PocketSide.values()) {
+            var upgrade = side.get(pocket);
+            if (upgrade == null || !(upgrade.upgrade() instanceof PocketEquipment)) continue;
+            var item = upgrade.getUpgradeItem().copy();
+            if (matches.test(item)) all.add(new Equipped(side, item));
+        }
+        return all;
+    }
+
+    /**
      * Replace the equipped item on a pocket computer's item. The running computer takes it over on its next tick
      * ({@link dev.averagewebdev.ccpolyglot.shared.pocket.core.PocketBrain#updateFromItem(ItemStack)}).
      *
@@ -118,7 +140,7 @@ public final class PocketEquipment implements IPocketUpgrade {
     public static void setEquippedItem(ItemStack pocket, PocketSide side, ItemStack item) {
         var upgrade = side.get(pocket);
         if (upgrade == null) return;
-        side.set(pocket, UpgradeData.of(upgrade.holder(), item, upgrade.data()));
+        side.set(pocket, UpgradeData.of(upgrade.holder(), item.copy(), upgrade.data()));
     }
 
     @Override

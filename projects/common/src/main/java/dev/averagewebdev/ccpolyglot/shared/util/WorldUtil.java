@@ -26,6 +26,8 @@ import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.VoxelShape;
 import org.jspecify.annotations.Nullable;
 
+import java.util.function.Predicate;
+
 public final class WorldUtil {
     @SuppressWarnings("deprecation")
     public static boolean isLiquidBlock(Level world, BlockPos pos) {
@@ -50,6 +52,20 @@ public final class WorldUtil {
     }
 
     public static HitResult clip(Level world, Vec3 from, Vec3 to, @Nullable Entity source) {
+        return clip(world, from, to, source, WorldUtil::canCollide);
+    }
+
+    /**
+     * Trace a ray to the first block or entity, considering only the entities that pass a filter.
+     *
+     * @param world  The level.
+     * @param from   The start of the ray.
+     * @param to     The end of the ray.
+     * @param source An entity to ignore, or {@code null}.
+     * @param filter Which entities may be hit (besides being alive and pickable).
+     * @return What the ray hit.
+     */
+    public static HitResult clip(Level world, Vec3 from, Vec3 to, @Nullable Entity source, Predicate<Entity> filter) {
         var context = source == null
             ? new ContextlessClipContext(world, from, to, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE)
             : new ClipContext(from, to, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, source);
@@ -57,7 +73,7 @@ public final class WorldUtil {
         var blockHit = world.clip(context);
         var distance = blockHit.getType() == HitResult.Type.MISS
             ? from.distanceToSqr(to) : blockHit.getLocation().distanceToSqr(from);
-        var entityHit = getEntityHitResult(world, from, to, new AABB(from, to).inflate(1), distance, source);
+        var entityHit = getEntityHitResult(world, from, to, new AABB(from, to).inflate(1), distance, source, filter);
 
         return entityHit == null ? blockHit : entityHit;
     }
@@ -71,10 +87,11 @@ public final class WorldUtil {
      * @param bounds     The range the entities should be within.
      * @param distanceSq The maximum distance an entity can be away from the start vector.
      * @param source     An optional entity to ignore, which typically will be the entity performing the ray trace.
+     * @param filter     Which entities may be hit.
      * @return The found entity, or {@code null}.
      */
     private static @Nullable EntityHitResult getEntityHitResult(
-        Level level, Vec3 from, Vec3 to, AABB bounds, double distanceSq, @Nullable Entity source
+        Level level, Vec3 from, Vec3 to, AABB bounds, double distanceSq, @Nullable Entity source, Predicate<Entity> filter
     ) {
         // If the distance is empty, we'll never collide anyway!
         if (distanceSq <= 0) return null;
@@ -83,7 +100,7 @@ public final class WorldUtil {
         Entity bestEntity = null;
         Vec3 bestHit = null;
 
-        for (var entity : level.getEntities(source, bounds, WorldUtil::canCollide)) {
+        for (var entity : level.getEntities(source, bounds, entity -> canCollide(entity) && filter.test(entity))) {
             var aabb = entity.getBoundingBox().inflate(entity.getPickRadius());
 
             // clip doesn't work when inside the entity. Just assume we've got a perfect match and break.

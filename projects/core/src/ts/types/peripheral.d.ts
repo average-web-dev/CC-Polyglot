@@ -22,20 +22,22 @@ interface DeviceInfo {
 /**
  * An item equipped on a turtle (a shulker box, a tank, a battery). Its methods depend on what the item holds, as its
  * `types` say: `inventory` with {@link EquipmentInventoryExtras}, `fluid_storage` with {@link EquipmentTankExtras} and
- * {@link EquipmentFluidExchange} (only while equipped on a turtle), `energy_storage` with {@link EquipmentEnergyExtras}.
+ * {@link EquipmentFluidExchange} (only while equipped on a turtle), `energy_storage` (a battery: part of the turtle's
+ * energy, #133).
  */
 type TurtleEquipmentDevice = IPeripheral & Partial<
     AbstractInventoryMethods & EquipmentInventoryExtras &
     AbstractFluidMethods & EquipmentTankExtras & EquipmentFluidExchange &
-    AbstractEnergyMethods & EquipmentEnergyExtras
+    AbstractEnergyMethods
 >;
 
 /**
  * An item equipped on a pocket computer (a shulker box, a tank, a battery). Its methods depend on what the
- * item holds, as its `types` say: `inventory` with {@link PocketInventoryExtras}, `fluid_storage`, `energy_storage`.
+ * item holds, as its `types` say: `inventory` with {@link PocketInventoryExtras}, `fluid_storage` with
+ * {@link PocketTankExtras}, `energy_storage`.
  */
 type PocketEquipmentDevice = IPeripheral & Partial<
-    AbstractInventoryMethods & PocketInventoryExtras & AbstractFluidMethods & AbstractEnergyMethods
+    AbstractInventoryMethods & PocketInventoryExtras & AbstractFluidMethods & PocketTankExtras & AbstractEnergyMethods
 >;
 
 /** The device types the mod knows, for typed wrap() / find(). */
