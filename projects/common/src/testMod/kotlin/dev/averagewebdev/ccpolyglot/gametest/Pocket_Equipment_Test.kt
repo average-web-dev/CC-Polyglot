@@ -22,6 +22,7 @@ import dev.averagewebdev.ccpolyglot.shared.config.Config
 import dev.averagewebdev.ccpolyglot.shared.equipment.EquipmentInventoryMethods
 import dev.averagewebdev.ccpolyglot.shared.equipment.EquipmentPeripheral
 import dev.averagewebdev.ccpolyglot.shared.platform.PlatformHelper
+import dev.averagewebdev.ccpolyglot.shared.pocket.apis.PlayerAPI
 import dev.averagewebdev.ccpolyglot.shared.pocket.apis.PocketAPI
 import dev.averagewebdev.ccpolyglot.shared.pocket.core.PlayerAccessLevel
 import dev.averagewebdev.ccpolyglot.shared.pocket.core.PocketBrain
@@ -191,7 +192,7 @@ class Pocket_Equipment_Test {
     }
 
     /**
-     * A pocket computer's target is what its player looks at (#104 P4): `pocket.inspect()` sees the floor through a
+     * A pocket computer's target is what its player looks at (#104 P4): `player.inspect()` sees the floor through a
      * water source and a cow as an entity; an equipped tank pumps the water and pours it back as a bucket would, only
      * with the pocket computer in a hand and where the player may build, and pumps nothing with a cow in the way.
      */
@@ -208,9 +209,9 @@ class Pocket_Equipment_Test {
             val pocket = Pocket(player)
             PocketAPI(pocket.brain).equip(Optional.empty())
             val tank = PocketTankExtras(pocket.device().item(), PocketEquipmentCarrier(pocket.brain))
-            val api = PocketAPI(pocket.brain)
+            val look = PlayerAPI(pocket.brain)
 
-            val floor = api.inspect() ?: throw GameTestAssertException("Nothing in reach")
+            val floor = look.inspect() ?: throw GameTestAssertException("Nothing in reach")
             assertEquals("block", floor.kind, "A block")
             assertEquals("minecraft:polished_andesite", floor.block?.fields()?.name(), "The floor under the water")
             assertEquals("up", floor.face, "Its top")
@@ -232,7 +233,7 @@ class Pocket_Equipment_Test {
 
             helper.setBlock(water, Blocks.AIR)
             val cow = helper.spawnWithNoFreeWill(EntityType.COW, water)
-            val target = api.inspect() ?: throw GameTestAssertException("The cow is not seen")
+            val target = look.inspect() ?: throw GameTestAssertException("The cow is not seen")
             assertEquals("entity", target.kind, "An entity")
             assertEquals("minecraft:cow", target.entity?.fields()?.name(), "The cow")
             assertEquals(0, tank.pump(Optional.empty()), "Nothing to pump with the cow in the way")

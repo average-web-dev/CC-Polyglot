@@ -72,10 +72,12 @@ import dev.averagewebdev.ccpolyglot.shared.peripheral.speaker.SpeakerBlockEntity
 import dev.averagewebdev.ccpolyglot.shared.platform.PlatformHelper;
 import dev.averagewebdev.ccpolyglot.shared.platform.RegistrationHelper;
 import dev.averagewebdev.ccpolyglot.shared.platform.RegistryEntry;
+import dev.averagewebdev.ccpolyglot.shared.pocket.apis.PlayerAPI;
 import dev.averagewebdev.ccpolyglot.shared.pocket.apis.PocketAPI;
 import dev.averagewebdev.ccpolyglot.shared.pocket.core.PocketEvents;
 import dev.averagewebdev.ccpolyglot.shared.pocket.items.PocketComputerItem;
 import dev.averagewebdev.ccpolyglot.shared.pocket.peripherals.PocketCharger;
+import dev.averagewebdev.ccpolyglot.shared.pocket.player.PocketPlayerUpgrade;
 import dev.averagewebdev.ccpolyglot.shared.pocket.peripherals.PocketCompass;
 import dev.averagewebdev.ccpolyglot.shared.pocket.peripherals.PocketEquipment;
 import dev.averagewebdev.ccpolyglot.shared.pocket.peripherals.PocketModem;
@@ -530,6 +532,8 @@ public final class ModRegistry {
             REGISTRY.register("equipment", () -> UpgradeType.simpleWithCustomIngredient(PocketEquipment::new));
         public static final RegistryEntry<UpgradeType<PocketCharger>> CHARGER =
             REGISTRY.register("charger", () -> UpgradeType.simpleWithCustomItem(PocketCharger::new));
+        public static final RegistryEntry<UpgradeType<PocketPlayerUpgrade>> PLAYER =
+            REGISTRY.register("player", () -> UpgradeType.simpleWithCustomItem(PocketPlayerUpgrade::new));
     }
 
     public static class Menus {
@@ -730,6 +734,11 @@ public final class ModRegistry {
         CCPolyglotAPI.registerAPIFactory(computer -> {
             var pocket = computer.getComponent(ComputerComponents.POCKET);
             return pocket == null ? null : new PocketAPI(pocket);
+        });
+
+        CCPolyglotAPI.registerAPIFactory(computer -> {
+            var pocket = computer.getComponent(ComputerComponents.POCKET);
+            return pocket == null ? null : new PlayerAPI(pocket);
         });
 
         CCPolyglotAPI.registerAPIFactory(computer -> {

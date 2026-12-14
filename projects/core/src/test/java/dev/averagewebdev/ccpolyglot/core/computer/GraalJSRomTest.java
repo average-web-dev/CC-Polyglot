@@ -102,7 +102,7 @@ class GraalJSRomTest {
         """;
 
     /** The device modules' failure on a plain computer: their native module is missing. */
-    private static final Pattern DEVICE_MISSING = Pattern.compile("^ERROR .*(turtle|pocket|commands)");
+    private static final Pattern DEVICE_MISSING = Pattern.compile("^ERROR .*(turtle|pocket|player|commands)");
 
     @Test
     void romModulesLoadOnGraalJS() throws IOException {
