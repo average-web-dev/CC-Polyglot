@@ -50,6 +50,7 @@ final class Generator<T> {
     private static final Map<Class<?>, ArgMethods> argMethods;
     private static final MethodHandle ARG_GET_OBJECT, ARG_GET_VALUE, ARG_GET_ENUM, ARG_OPT_ENUM, ARG_GET_STRING_COERCED, ARG_GET_BYTES_COERCED;
     private static final MethodHandle ARG_GET_RECORD, ARG_OPT_RECORD, ARG_GET_CALLBACK, ARG_OPT_CALLBACK;
+    private static final MethodHandle ARG_GET_LIST, ARG_OPT_LIST;
     private static final MethodHandle UNION_GET, UNION_OPT, LOAD_REST, CHECK, CHECK_NUMBER, RETHROW, REMAP, CHOOSE;
     private static final MethodHandle SHIFT_ARGUMENTS, SHIFT_RESULT, INDEX_ERROR;
 
@@ -89,6 +90,8 @@ final class Generator<T> {
             ARG_OPT_ENUM = LOOKUP.findVirtual(IArguments.class, "optEnum", MethodType.methodType(Optional.class, int.class, Class.class));
             ARG_GET_RECORD = LOOKUP.findStatic(Generator.class, "getRecord", MethodType.methodType(Object.class, IArguments.class, int.class, Class.class, Signature.Param.class));
             ARG_OPT_RECORD = LOOKUP.findStatic(Generator.class, "optRecord", MethodType.methodType(Optional.class, IArguments.class, int.class, Class.class, Signature.Param.class));
+            ARG_GET_LIST = LOOKUP.findStatic(Generator.class, "getList", MethodType.methodType(Object.class, IArguments.class, int.class, Class.class, Signature.Param.class));
+            ARG_OPT_LIST = LOOKUP.findStatic(Generator.class, "optList", MethodType.methodType(Optional.class, IArguments.class, int.class, Class.class, Signature.Param.class));
             ARG_GET_CALLBACK = LOOKUP.findVirtual(IArguments.class, "getCallback", MethodType.methodType(ScriptCallback.class, int.class));
             ARG_OPT_CALLBACK = LOOKUP.findStatic(Generator.class, "optCallback", MethodType.methodType(Optional.class, IArguments.class, int.class));
             UNION_GET = LOOKUP.findVirtual(UnionParam.class, "get", MethodType.methodType(Object.class, IArguments.class, int.class, Signature.Param.class));
@@ -670,6 +673,12 @@ final class Generator<T> {
 
             if (optType.isRecord()) return MethodHandles.insertArguments(ARG_OPT_RECORD, 1, argIndex, optType, param);
 
+            if (optType == List.class) {
+                var element = listElement(method, TypeToken.of(genericArg).resolveType(Reflect.OPTIONAL_IN).getType());
+                if (element == null) return null;
+                if (element != Object.class) return MethodHandles.insertArguments(ARG_OPT_LIST, 1, argIndex, element, param);
+            }
+
             if (Reflect.getRawType(method, TypeToken.of(genericArg).resolveType(Reflect.OPTIONAL_IN).getType(), false) == null) return null;
             var unwrapped = Primitives.unwrap(optType);
             if (numeric && (unwrapped == int.class || unwrapped == long.class)) unwrapped = double.class;
@@ -693,6 +702,14 @@ final class Generator<T> {
             return setReturn(MethodHandles.insertArguments(ARG_GET_RECORD, 1, argIndex, argType, param), argType);
         }
 
+        if (argType == List.class) {
+            var element = listElement(method, genericArg);
+            if (element == null) return null;
+            if (element != Object.class) {
+                return setReturn(MethodHandles.insertArguments(ARG_GET_LIST, 1, argIndex, element, param), argType);
+            }
+        }
+
         // Check we don't have a non-wildcard generic.
         if (Reflect.getRawType(method, genericArg, false) == null) return null;
 
@@ -703,6 +720,41 @@ final class Generator<T> {
 
         GenerationProblems.report(method, "unknown parameter type " + argType.getName());
         return null;
+    }
+
+    /**
+     * The item type of a {@code List<E>} parameter: {@link Object} for {@code List<?>} (the items as they come), or
+     * {@code null} (reported) for an item type the arguments cannot be converted to.
+     */
+    private static @Nullable Class<?> listElement(Member method, Type generic) {
+        var element = TypeToken.of(generic).resolveType(Reflect.LIST_IN).getType();
+        if (element instanceof WildcardType || element instanceof TypeVariable<?>) return Object.class;
+        if (element instanceof Class<?> klass && (klass == String.class || klass == Boolean.class || klass == Integer.class
+            || klass == Long.class || klass == Double.class || klass.isRecord() || isUnion(klass))) {
+            return klass;
+        }
+        GenerationProblems.report(method, "a list of " + element.getTypeName()
+            + " (take strings, numbers, booleans, records or unions, or List<?>)");
+        return null;
+    }
+
+    /** Read a list argument, converting each item to {@code element} (see {@link ScriptUtil#convert}). */
+    @SuppressWarnings("UnusedMethod") // Called through a MethodHandle.
+    private static Object getList(IArguments arguments, int index, Class<?> element, Signature.Param param) throws ScriptException {
+        return items(arguments.getList(index), element, param.at(arguments));
+    }
+
+    /** Read an optional list argument: absent/{@code null} is {@link Optional#empty()}, see {@link #getList}. */
+    @SuppressWarnings("UnusedMethod") // Called through a MethodHandle.
+    private static Optional<?> optList(IArguments arguments, int index, Class<?> element, Signature.Param param) throws ScriptException {
+        var list = arguments.optList(index);
+        return list.isPresent() ? Optional.of(items(list.get(), element, param.at(arguments))) : Optional.empty();
+    }
+
+    private static List<?> items(List<?> list, Class<?> element, ArgumentError.Position at) throws ScriptException {
+        var out = new ArrayList<Object>(list.size());
+        for (var i = 0; i < list.size(); i++) out.add(ScriptUtil.convert(list.get(i), element, at.item(i)));
+        return List.copyOf(out);
     }
 
     /** A getter {@code (IArguments, int) -> Object} for one element of a rest parameter, or {@code null}. */

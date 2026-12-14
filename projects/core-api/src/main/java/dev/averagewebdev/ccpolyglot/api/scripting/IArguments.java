@@ -309,7 +309,8 @@ public interface IArguments {
     }
 
     /**
-     * Get an argument as a list (a script array), indexed from 0.
+     * Get an argument as a list (a script array), indexed from 0. An empty map is an empty list too: a language
+     * without arrays (Lua) cannot tell an empty table's kind.
      *
      * @param index The argument number.
      * @return The argument's value.
@@ -317,6 +318,7 @@ public interface IArguments {
      */
     default List<?> getList(int index) throws ScriptException {
         var value = get(index);
+        if (value instanceof Map<?, ?> map && map.isEmpty()) return List.of();
         if (!(value instanceof List)) throw ScriptValues.badArgumentOf(this, index, "array");
         return (List<?>) value;
     }
@@ -331,6 +333,7 @@ public interface IArguments {
     default Optional<List<?>> optList(int index) throws ScriptException {
         var value = get(index);
         if (value == null) return Optional.empty();
+        if (value instanceof Map<?, ?> map && map.isEmpty()) return Optional.of(List.of());
         if (!(value instanceof List)) throw ScriptValues.badArgumentOf(this, index, "array");
         return Optional.of((List<?>) value);
     }

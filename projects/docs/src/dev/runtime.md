@@ -257,8 +257,9 @@ goes through Java and back keeps its kind.
 ## Values and errors (19.3a)
 
 Arguments reach Java as plain values: a JS object is a read-only `ScriptObject` (a `Map<String,
-Object>`), a JS `Map` a `Map`, a JS `Set` a `Set`, an array an unmodifiable 0-based `List<Object>` (holes `null`; `IArguments.getList` / `optList`, a `List`
-parameter), binary data a read-only `ByteBuffer`. A `ScriptValue` parameter (`IArguments.getValue`, typed
+Object>`), a JS `Map` a `Map`, a JS `Set` a `Set`, an array an unmodifiable 0-based `List<Object>` (holes `null`; `IArguments.getList` / `optList`, a `List<?>`
+parameter; a `List<E>` parameter of strings, numbers, booleans, records or unions has each item converted, a bad item
+failing at `name[i]`; an empty map, Lua's empty table, is an empty list), binary data a read-only `ByteBuffer`. A `ScriptValue` parameter (`IArguments.getValue`, typed
 `unknown`) gets the immutable value model, used where a value is kept or crosses processes (modem payloads,
 `system.emit`, kernel messages, `kernel.start` data). `ScriptValue.from(Object)` converts Java (records, maps,
 collections, arrays, `Optional`, other objects as `Handle`s) within `ScriptValue.Limits` (depth, count; `LIMIT`)

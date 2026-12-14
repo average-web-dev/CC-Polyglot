@@ -347,8 +347,7 @@ function M.spawnSync(program, args, options)
             end
         end
         if not ready then
-            -- An empty table would not read as a list: no pipes is no argument.
-            local statuses = kernel.waitChild(#pipes > 0 and pipes or nil)
+            local statuses = kernel.waitChild(pipes)
             if statuses ~= nil then applyStatuses(statuses) end
         end
     end

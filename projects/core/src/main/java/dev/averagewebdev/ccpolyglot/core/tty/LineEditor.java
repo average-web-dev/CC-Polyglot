@@ -4,13 +4,8 @@
 
 package dev.averagewebdev.ccpolyglot.core.tty;
 
-import dev.averagewebdev.ccpolyglot.api.scripting.ScriptException;
 import dev.averagewebdev.ccpolyglot.api.scripting.ScriptFunction;
 import dev.averagewebdev.ccpolyglot.api.scripting.constraint.Index;
-import dev.averagewebdev.ccpolyglot.api.scripting.value.ListValue;
-import dev.averagewebdev.ccpolyglot.api.scripting.value.MapValue;
-import dev.averagewebdev.ccpolyglot.api.scripting.value.ScriptValue;
-import dev.averagewebdev.ccpolyglot.api.scripting.value.Text;
 import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
@@ -451,11 +446,9 @@ public final class LineEditor {
      * @param historyList The history, newest first.
      * @param direction   {@link #PREVIOUS} or {@link #NEXT}.
      * @return What to write.
-     * @throws ScriptException If the history is not a list of strings.
      */
     @ScriptFunction
-    public String recall(ScriptValue historyList, String direction) throws ScriptException {
-        var history = strings(historyList, "history");
+    public String recall(List<String> history, String direction) {
         historyLength = history.size();
         var search = substringSearch == null ? "" : substringSearch;
         if (PREVIOUS.equals(direction)) {
@@ -480,11 +473,9 @@ public final class LineEditor {
      * @param size             How many entries it keeps (0: none).
      * @param removeDuplicates Whether an older copy of the line is removed.
      * @return The new history, or null when the line is not a history entry (nothing changed, no 'history' event).
-     * @throws ScriptException If the history is not a list of strings.
      */
     @ScriptFunction
-    public @Nullable List<String> remember(ScriptValue historyList, int size, boolean removeDuplicates) throws ScriptException {
-        var history = strings(historyList, "history");
+    public @Nullable List<String> remember(List<String> history, int size, boolean removeDuplicates) {
         if (line.isEmpty() || size == 0 || line.strip().isEmpty()) return null;
         var entries = new ArrayList<>(history);
         if (entries.isEmpty() || !entries.getFirst().equals(line)) {
@@ -515,11 +506,9 @@ public final class LineEditor {
      * @param completeOn     The end of the line they complete.
      * @param repeated       Whether this is the second Tab.
      * @return What to write.
-     * @throws ScriptException If the candidates are not a list of strings.
      */
     @ScriptFunction
-    public String complete(ScriptValue completionList, String completeOn, boolean repeated) throws ScriptException {
-        var completions = strings(completionList, "completions");
+    public String complete(List<String> completions, String completeOn, boolean repeated) {
         if (completions.isEmpty()) return take();
 
         var nonEmpty = new ArrayList<String>();
@@ -567,18 +556,6 @@ public final class LineEditor {
         prevRows = 0;
         refreshLine();
         return take();
-    }
-
-    /** A list of strings from a script: an array, a Lua sequence (an empty table is an empty list). */
-    private static List<String> strings(ScriptValue value, String name) throws ScriptException {
-        if (value instanceof MapValue map && map.isEmpty()) return List.of();
-        if (!(value instanceof ListValue list)) throw new ScriptException(name + ": expected a list of strings");
-        var strings = new ArrayList<String>(list.items().size());
-        for (var item : list.items()) {
-            if (!(item instanceof Text text)) throw new ScriptException(name + ": expected a list of strings");
-            strings.add(text.value());
-        }
-        return strings;
     }
 
     private static String commonPrefix(List<String> strings) {

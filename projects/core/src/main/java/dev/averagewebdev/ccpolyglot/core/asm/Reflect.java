@@ -12,6 +12,7 @@ import java.util.Optional;
 
 final class Reflect {
     static final java.lang.reflect.Type OPTIONAL_IN = Optional.class.getTypeParameters()[0];
+    static final java.lang.reflect.Type LIST_IN = java.util.List.class.getTypeParameters()[0];
     static final java.lang.reflect.Type COERCED_IN = Coerced.class.getTypeParameters()[0];
 
     private Reflect() {
