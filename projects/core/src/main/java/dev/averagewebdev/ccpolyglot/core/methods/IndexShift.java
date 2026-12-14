@@ -4,14 +4,20 @@
 
 package dev.averagewebdev.ccpolyglot.core.methods;
 
+import dev.averagewebdev.ccpolyglot.api.scripting.ArgumentError;
 import dev.averagewebdev.ccpolyglot.api.scripting.IArguments;
 import dev.averagewebdev.ccpolyglot.api.scripting.MethodResult;
 import dev.averagewebdev.ccpolyglot.api.scripting.Outcome;
 import dev.averagewebdev.ccpolyglot.api.scripting.ScriptError;
 import dev.averagewebdev.ccpolyglot.api.scripting.ScriptException;
 import dev.averagewebdev.ccpolyglot.api.scripting.value.Bool;
+import dev.averagewebdev.ccpolyglot.api.scripting.value.Float;
+import dev.averagewebdev.ccpolyglot.api.scripting.value.Int;
+import dev.averagewebdev.ccpolyglot.api.scripting.value.ListValue;
 import dev.averagewebdev.ccpolyglot.api.scripting.value.ScriptValue;
 import org.jspecify.annotations.Nullable;
+
+import java.util.LinkedHashMap;
 
 /**
  * Shifts {@link dev.averagewebdev.ccpolyglot.api.scripting.constraint.Index @Index} values between the calling
@@ -78,6 +84,53 @@ public final class IndexShift {
      */
     public static ScriptValue shift(IndexShape shape, @Nullable Object value, int delta) throws ScriptException {
         return shape.shift(ScriptValue.from(value), delta);
+    }
+
+    /**
+     * The arguments of a native event with their indices counted from {@code base} (a language's listeners get them
+     * so; the bus routes them counted from 0).
+     *
+     * @param name      The event name.
+     * @param arguments Its arguments.
+     * @param base      What the listening language counts from.
+     * @return The shifted arguments.
+     */
+    public static ListValue event(String name, ListValue arguments, int base) {
+        if (base == 0) return arguments;
+        var shape = IndexShape.ofEvent(name);
+        return shape == null ? arguments : (ListValue) shape.shift(arguments, base);
+    }
+
+    /**
+     * A range error of an index ({@code index} field, {@link #indexError}) as a language counting from {@code base}
+     * shows it: its bounds and its message shifted. Other errors are returned unchanged.
+     *
+     * @param error The error, counted from 0.
+     * @param base  What the language counts from.
+     * @return The error the language reports.
+     */
+    public static ScriptError rangeError(ScriptError error, int base) {
+        var fields = error.fields();
+        if (base == 0 || error.kind() != ScriptError.Kind.ARGUMENT_RANGE || fields.get("index") != Bool.TRUE) return error;
+        var min = number(fields.get("min"), Double.NEGATIVE_INFINITY) + base;
+        var max = number(fields.get("max"), Double.POSITIVE_INFINITY) + base;
+        var shifted = new LinkedHashMap<>(fields);
+        if (fields.containsKey("min")) shifted.put("min", ScriptValue.number(min));
+        if (fields.containsKey("max")) shifted.put("max", ScriptValue.number(max));
+        var message = error.message();
+        var open = message.lastIndexOf(" (");
+        if (open >= 0 && message.endsWith(")")) {
+            message = message.substring(0, open) + " (" + ArgumentError.rangeReason(min, max, fields.get("integer") == Bool.TRUE) + ")";
+        }
+        return new ScriptError(error.kind(), error.code(), message, shifted);
+    }
+
+    private static double number(@Nullable ScriptValue value, double fallback) {
+        return switch (value) {
+            case Int i -> i.value();
+            case Float f -> f.value();
+            case null, default -> fallback;
+        };
     }
 
     /**

@@ -21,6 +21,7 @@ import dev.averagewebdev.ccpolyglot.api.scripting.value.Text;
 import dev.averagewebdev.ccpolyglot.core.host.HostProcess;
 import dev.averagewebdev.ccpolyglot.core.host.NativeError;
 import dev.averagewebdev.ccpolyglot.core.methods.ApiMethod;
+import dev.averagewebdev.ccpolyglot.core.methods.IndexShift;
 import dev.averagewebdev.ccpolyglot.core.methods.ValueArguments;
 import org.jspecify.annotations.Nullable;
 import org.squiddev.cobalt.Constants;
@@ -61,6 +62,8 @@ import java.util.WeakHashMap;
 final class LuaBridge {
     /** The language whose names {@code @ScriptFunction(names = …)} may override. */
     static final String LANGUAGE = "lua";
+    /** Lua counts indices and positions from 1 (Q25 of 20.L): {@code @Index} values are shifted at the boundary. */
+    static final int INDEX_BASE = 1;
     /** Where an error object keeps its text (in its hidden metatable), for messages made in Java. */
     private static final String TEXT_KEY = "__text";
 
@@ -229,7 +232,7 @@ final class LuaBridge {
                     converted[i] = values.toValue(args.arg(i + 1));
                     types[i] = args.arg(i + 1).typeName();
                 }
-                var result = function.call(new ValueArguments(converted, types, null));
+                var result = function.call(new ValueArguments(converted, types, null, INDEX_BASE));
                 results = result.getDestination() == null ? result.getResult() : process.park(result, NAME);
             } catch (Throwable e) {
                 throw failure(e, NAME);
@@ -293,7 +296,7 @@ final class LuaBridge {
             types[i] = argument.typeName();
             if (entry.cloned().contains(i)) checkCloneable(converted[i]);
         }
-        return new ValueArguments(converted, types, null);
+        return new ValueArguments(converted, types, null, INDEX_BASE);
     }
 
     /** The neutral code of a failed structured clone (a function in a value that crosses to another process). */
@@ -351,6 +354,7 @@ final class LuaBridge {
      * metatable is hidden.
      */
     LuaTable errorObject(ScriptError error, String function) throws LuaError {
+        error = IndexShift.rangeError(error, INDEX_BASE);
         var object = new LuaTable();
         for (var field : error.fields().entrySet()) object.rawset(LuaValues.utf8(field.getKey()), values.toLua(field.getValue()));
         var name = errorName(error);

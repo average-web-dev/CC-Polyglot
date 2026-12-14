@@ -651,6 +651,46 @@ class StdioShellTest {
         }
     }
 
+    private static final String GREET_LUA = """
+        local util = require("util")
+        local command = util.defineCommand({ name = "greet",
+            options = { color = { choices = { "red", "green" } } },
+            positionals = { { name = "who", complete = function() return { "alice", "bob" } end } } })
+        local args = command:parse()
+        print("hello " .. tostring(args.positionals.who))
+        """;
+
+    @Test
+    void bash_completes_programs_in_other_languages() {
+        try (var h = TerminalHarness.boot(programs().addFile("greet.lua", GREET_LUA))) {
+            waitForPrompt(h, "/");
+
+            // Completion mode: bash runs the Lua program for its candidates.
+            h.type("/greet.lua --col");
+            h.key(KEY_TAB);
+            h.waitForText("--color=");
+            h.ctrl('C');
+            waitForPrompt(h, "/");
+            h.type("/greet.lua a");
+            h.key(KEY_TAB);
+            h.waitForText("/greet.lua alice");
+            h.ctrl('C');
+            waitForPrompt(h, "/");
+
+            // The complete builtin keeps the definition in /etc/completions.
+            h.enter("complete /greet.lua");
+            waitForPrompt(h, "/");
+            h.enter("complete");
+            h.waitForText("complete greet");
+            waitForPrompt(h, "/");
+            h.enter("grep -q '\"dynamic\":true' /etc/completions/greet.json && echo kept-dyn\"\"amic");
+            h.waitForText("kept-dynamic");
+            waitForPrompt(h, "/");
+            h.enter("complete -r greet && echo re\"\"moved");
+            h.waitForText("removed");
+        }
+    }
+
     /** Assert that the prompt (where the cursor is) is on the row right after {@code text}. */
     private static void assertBeforePrompt(TerminalHarness h, String text) {
         var row = h.rowOf(text);

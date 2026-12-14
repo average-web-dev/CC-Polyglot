@@ -49,7 +49,7 @@ renders the model as LuaLS stubs (`---@meta`) into `common/build/types/lua`, che
 The `@cc-r.*` types are TypeScript: the backend translates them where they have a Lua meaning (primitives,
 literals, lists, `Record`s, binary data, the model's names) and writes `any` otherwise; it never fails, the TS
 backend already refuses what cannot be typed. The hand-written stubs of the Lua ROM modules are in
-`projects/core/src/lua/types/`. Positions and indices (+1 in Lua, `@Index`) are not marked yet.
+`projects/core/src/lua/types/`. Positions and indices (`@Index`) say "Counts from 1." in Lua's stubs.
 
 ## Overrides of the TypeScript backend
 

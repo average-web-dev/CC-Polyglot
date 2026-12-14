@@ -63,6 +63,11 @@ interface NativeCommandAPI {
         command: NativeCommand | null;
         error: NativeCommandDefinitionError | null;
     };
+    /**
+     * A definition (as for `define`) as a manifest entry, JSON: `{"definition": {…}, "dynamic": true}`; functions are
+     * left out and make it dynamic.
+     */
+    manifest(definition: unknown, options?: { tables?: boolean }): string;
 }
 
 /** Meant for ROM library code (`/rom/lib`). */

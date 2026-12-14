@@ -261,4 +261,71 @@ throws(() => defineCommand({ positionals: [{ name: 'a', variadic: true }, { name
 
 await new Promise((resolve) => setTimeout(resolve, 1));
 eq(json(results), json(['ok null 7', 'falsy ERR_FALSY_VALUE_REJECTION null']));
+
+// ── Completion of programs the shell cannot read (L3a): completion mode, completion files ──
+{
+    const fs = require('fs') as FsModule;
+    const { spawn } = require('child_process') as typeof import('child_process');
+    type Completion = { complete(words: string[], partial: string, ctx?: { cwd: string }): string[] | Promise<string[]> };
+    const metadata = require('/rom/lib/internal/shell/metadata') as {
+        COMPLETE_ENV: string;
+        COMPLETIONS_DIR: string;
+        COMPLETION_TIMEOUT_MS: number;
+        completeByRunning(file: string, words: string[], partial: string, ctx: { cwd: string }): Promise<string[]>;
+        completionAt(path: string): Completion | undefined;
+        commandAt(path: string): { name: string } | undefined;
+    };
+    const ctx = { cwd: '/' };
+    fs.mkdirSync('/completion', { recursive: true });
+    fs.writeFileSync('/completion/greet.lua', [
+        'local util = require("util")',
+        'local command = util.defineCommand({ name = "greet",',
+        '    options = { loud = { type = "boolean" }, color = { choices = { "red", "green" } } },',
+        '    positionals = { { name = "who", complete = function() return { "alice", "bob" } end } } })',
+        'local args = command:parse()',
+        'print("hello " .. tostring(args.positionals.who))',
+    ].join('\n'));
+    fs.writeFileSync('/completion/plain.lua', 'print("no definition here")');
+    fs.writeFileSync('/completion/slow.lua',
+        '-- defineCommand comes later\nrequire("timers").setInterval(function() end, 1000)');
+
+    // A Lua program completes itself in completion mode, its functions included.
+    eq(json(await metadata.completeByRunning('/completion/greet.lua', ['--color'], 'g', ctx)), json(['green']));
+    eq(json(await metadata.completeByRunning('/completion/greet.lua', ['--loud'], 'b', ctx)), json(['bob']));
+    let running = metadata.completionAt('/completion/greet.lua')!;
+    eq(json(await running.complete([], '--l', ctx)), json(['--loud']));
+    // Only programs whose source mentions defineCommand run; one that takes too long has no candidates.
+    eq(metadata.completionAt('/completion/plain.lua'), undefined);
+    let started = Date.now();
+    eq(json(await metadata.completeByRunning('/completion/slow.lua', [], '', ctx)), json([]));
+    eq(Date.now() - started < metadata.COMPLETION_TIMEOUT_MS + 3000, true);
+
+    // POLYGLOT_COMPLETE=definition: parse() prints the manifest entry (dynamic: it has a function).
+    let child = spawn('/completion/greet.lua', [], {
+        stdio: 'pipe', env: { ...process.env as Record<string, string>, [metadata.COMPLETE_ENV]: 'definition' },
+    });
+    let out = '';
+    child.stdout!.on('data', (chunk: string) => { out += chunk; });
+    let code = await new Promise<number | null>((resolve) => child.on('close', (status: number | null) => resolve(status)));
+    eq(code, 0);
+    let entry = JSON.parse(out);
+    eq(entry.dynamic, true);
+    eq(json(entry.definition.options.color.choices), json(['red', 'green']));
+    eq(entry.definition.positionals[0].name, 'who');
+    eq(entry.definition.positionals[0].complete, undefined);
+
+    // A completions file is read instead of running the program; a dynamic one still runs it.
+    fs.mkdirSync(metadata.COMPLETIONS_DIR, { recursive: true });
+    fs.writeFileSync(`${metadata.COMPLETIONS_DIR}/greet.json`, out);
+    eq(metadata.commandAt('/completion/greet.lua')!.name, 'greet');
+    let dynamic = metadata.completionAt('/completion/greet.lua')!;
+    eq(json(await dynamic.complete([], 'a', ctx)), json(['alice']));
+    fs.rmSync(`${metadata.COMPLETIONS_DIR}/greet.json`);
+    fs.writeFileSync(`${metadata.COMPLETIONS_DIR}/plain.json`,
+        JSON.stringify({ definition: { options: { color: { choices: ['red', 'green'] } } } }));
+    let fromFile = metadata.completionAt('/completion/plain.lua')!;
+    eq(json(fromFile.complete(['--color'], '', ctx)), json(['green', 'red']));
+    fs.rmSync(`${metadata.COMPLETIONS_DIR}/plain.json`);
+}
+
 eq(abortedDone, true);

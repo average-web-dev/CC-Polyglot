@@ -99,19 +99,25 @@ public final class ArgumentError {
         if (min != Double.NEGATIVE_INFINITY) fields.put("min", ScriptValue.number(min));
         if (max != Double.POSITIVE_INFINITY) fields.put("max", ScriptValue.number(max));
         if (integer) fields.put("integer", Bool.TRUE);
-        String reason;
-        if (integer) {
-            reason = "must be an integer";
-        } else if (min != Double.NEGATIVE_INFINITY && max != Double.POSITIVE_INFINITY) {
-            reason = "must be >= " + format(min) + " and <= " + format(max);
-        } else if (min != Double.NEGATIVE_INFINITY) {
-            reason = "must be >= " + format(min);
-        } else if (max != Double.POSITIVE_INFINITY) {
-            reason = "must be <= " + format(max);
-        } else {
-            reason = "must be a finite number";
+        return error(ScriptError.Kind.ARGUMENT_RANGE, at, rangeReason(min, max, integer), fields);
+    }
+
+    /**
+     * What a {@link #range} error says is wrong ({@code must be >= 0 and <= 15}): the part of its message in brackets.
+     *
+     * @param min     The smallest allowed value ({@link Double#NEGATIVE_INFINITY} for none).
+     * @param max     The largest allowed value ({@link Double#POSITIVE_INFINITY} for none).
+     * @param integer Whether the number was not an integer.
+     * @return The reason.
+     */
+    public static String rangeReason(double min, double max, boolean integer) {
+        if (integer) return "must be an integer";
+        if (min != Double.NEGATIVE_INFINITY && max != Double.POSITIVE_INFINITY) {
+            return "must be >= " + format(min) + " and <= " + format(max);
         }
-        return error(ScriptError.Kind.ARGUMENT_RANGE, at, reason, fields);
+        if (min != Double.NEGATIVE_INFINITY) return "must be >= " + format(min);
+        if (max != Double.POSITIVE_INFINITY) return "must be <= " + format(max);
+        return "must be a finite number";
     }
 
     /**
