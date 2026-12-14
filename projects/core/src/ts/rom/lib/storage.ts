@@ -13,7 +13,7 @@ export const DIR = core.DIR;
 export const StorageError = core.StorageError;
 
 export function open<T = unknown>(name: string, options?: StoreOptions): StoredValue<T> {
-    let file = core.fileOf(name, core.VALUE_EXTENSION);
+    let file = core.valueFile(name);
     let indent = core.indentOf(options);
     return {
         path: file,
@@ -28,14 +28,13 @@ export function open<T = unknown>(name: string, options?: StoreOptions): StoredV
 
 export function journal(name: string, options?: JournalOptions): StoredJournal<any> {
     let spec = core.journalSpec(name, options);
-    let state: core.JournalState = { count: undefined };
     return {
         path: spec.file,
         limit: spec.limit,
-        append: (...entries) => core.runSync(core.appendJournal(spec, state, entries, 'sync')),
+        append: (...entries) => core.runSync(core.appendJournal(spec, entries, 'sync')),
         read: () => core.runSync(core.readJournal(spec)),
-        rewrite: (entries) => core.runSync(core.rewriteJournal(spec, state, entries, 'sync')),
-        clear: () => core.runSync(core.clearJournal(spec, state, 'sync')),
+        rewrite: (entries) => core.runSync(core.rewriteJournal(spec, entries, 'sync')),
+        clear: () => core.runSync(core.clearJournal(spec, 'sync')),
     };
 }
 

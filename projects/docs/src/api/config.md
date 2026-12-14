@@ -20,6 +20,10 @@ type), an object (with values of one type) or anything. It may also allow only s
 function of its own. A value that is no longer valid reads as the default. Every change is announced on the `system`
 bus as `config_change`, with the configuration, the key, the value and the old value.
 
+Both languages keep the same files and hear each other's changes. In Lua the handles' methods take a colon, a handle
+without registering it is `config.Config.new(name, schema)`, keys come sorted (a table has no order), and an empty
+table is an empty list where the type is a list.
+
 ## ETC {#ETC}
 
 The directory the configurations are stored in: `/etc`.

@@ -9,6 +9,7 @@
 // access so edits by hand count, and a change is announced on the computer's event bus as `config_change`
 // (`system.emit`), so listeners of any program on the same computer hear it and go away with their thread.
 
+import native from 'internal/config';
 import storage from 'storage';
 import system from 'system';
 import { validateFunction, validateObject, validateString } from '/rom/lib/internal/validators';
@@ -16,10 +17,7 @@ import { Dir } from '/rom/lib/internal/constants';
 
 export const ETC = Dir.ETC;
 
-const NAME_RE = /^[A-Za-z][A-Za-z0-9_-]*$/;
-const KEY_RE = /^[A-Za-z_][A-Za-z0-9_-]*$/;
 const EVENT = 'config_change';
-const TYPES = ['string', 'number', 'boolean', 'array', 'object', 'any'];
 
 export class ConfigError extends Error {
     readonly code: 'ERR_CONFIG_UNKNOWN' | 'ERR_CONFIG_INVALID';
@@ -53,59 +51,47 @@ function typeName(value: unknown): string {
     return value === null ? 'null' : Array.isArray(value) ? 'array' : typeof value;
 }
 
+/** A native failure (`internal/config`) as a ConfigError, when it is one. */
+function checked<T>(fn: () => T): T {
+    try {
+        return fn();
+    } catch (error: any) {
+        let code = error?.code;
+        if (code === 'ERR_CONFIG_INVALID' || code === 'ERR_CONFIG_UNKNOWN') throw new ConfigError(code, error.message);
+        throw error;
+    }
+}
+
 function checkName(name: unknown): asserts name is string {
     validateString(name, 'name');
-    if (!NAME_RE.test(name)) throw new ConfigError('ERR_CONFIG_INVALID', `${name}: invalid configuration name`);
+    checked(() => native.checkName(name));
 }
 
 function checkKey(path: string, key: string): void {
-    if (!KEY_RE.test(key) || key === '__proto__') throw new ConfigError('ERR_CONFIG_INVALID', `${path}: invalid key name`);
+    checked(() => native.checkKey(path, key));
 }
 
-/** The problem with `value` as a `kind` (`'string'`, `'number'`, `'boolean'`), or `null`. */
-function checkKind(value: unknown, kind: string): string | null {
-    return typeof value === kind ? null : `expected a ${kind}, got ${typeName(value)}`;
+/** Each frozen option as JSON, for `internal/config` (functions such as `validate` left out). */
+const optionJson = new WeakMap<ConfigOption, string>();
+
+function jsonOf(option: ConfigOption): string {
+    let json = optionJson.get(option);
+    if (json === undefined) optionJson.set(option, json = JSON.stringify(option));
+    return json;
 }
 
-/** Why `value` does not fit `option`, or `null` if it does. */
+/** Why `value` does not fit `option`, or `null` if it does: Java's checks, then the option's own `validate`. */
 function problem(option: ConfigOption, value: unknown): string | null {
     if (value === undefined) return 'must not be undefined';
-    let error: string | null = null;
-    switch (option.type) {
-        case 'string': case 'number': case 'boolean':
-            error = checkKind(value, option.type);
-            if (error === null && option.type === 'number') {
-                let n = value as number;
-                if (!Number.isFinite(n)) error = 'expected a finite number';
-                else if (option.integer && !Number.isInteger(n)) error = 'expected an integer';
-                else if (option.min !== undefined && n < option.min) error = `must be at least ${option.min}`;
-                else if (option.max !== undefined && n > option.max) error = `must be at most ${option.max}`;
-            }
-            break;
-        case 'array':
-            if (!Array.isArray(value)) { error = `expected an array, got ${typeName(value)}`; break; }
-            if (option.items !== undefined) {
-                for (let item of value) {
-                    let bad = checkKind(item, option.items);
-                    if (bad !== null) { error = `items: ${bad}`; break; }
-                }
-            }
-            break;
-        case 'object':
-            if (!isPlainObject(value)) { error = `expected an object, got ${typeName(value)}`; break; }
-            if (option.values !== undefined) {
-                for (let key of Object.keys(value)) {
-                    let bad = checkKind(value[key], option.values);
-                    if (bad !== null) { error = `${key}: ${bad}`; break; }
-                }
-            }
-            break;
-        case 'any':
-            break;
+    if (option.type === 'number' && typeof value === 'number' && !Number.isFinite(value)) return 'expected a finite number';
+    let text: string | undefined;
+    try {
+        text = JSON.stringify(value);
+    } catch {
+        text = undefined;
     }
-    if (error === null && option.enum !== undefined && !option.enum.some((allowed) => sameValue(allowed, value))) {
-        error = `must be one of ${option.enum.map((v) => JSON.stringify(v)).join(', ')}`;
-    }
+    if (text === undefined) return `expected a JSON value, got ${typeName(value)}`;
+    let error = native.problem(jsonOf(option), text) ?? null;
     if (error === null && option.validate !== undefined) {
         let custom = option.validate(value);
         if (typeof custom === 'string') error = custom;
@@ -118,18 +104,17 @@ function freezeSchema(name: string, schema: ConfigSchema): ConfigSchema {
     validateObject(schema, 'schema');
     let copy: Record<string, ConfigOption> = {};
     for (let key of Object.keys(schema)) {
-        checkKey(`${name}.${key}`, key);
+        let path = `${name}.${key}`;
+        checkKey(path, key);
         let option = schema[key]!;
-        if (!isPlainObject(option) || !TYPES.includes((option as ConfigOption).type)) {
-            throw new ConfigError('ERR_CONFIG_INVALID', `${name}.${key}: unknown type ${JSON.stringify((option as any)?.type)}`);
-        }
+        checked(() => native.checkOption(path, JSON.stringify(option) ?? 'null'));
         let frozen: ConfigOption = Object.freeze({
             ...option,
             default: clone(option.default),
             ...(option.enum === undefined ? {} : { enum: Object.freeze(clone([...option.enum])) }),
         });
         let bad = problem(frozen, frozen.default);
-        if (bad !== null) throw new ConfigError('ERR_CONFIG_INVALID', `${name}.${key}: invalid default: ${bad}`);
+        if (bad !== null) throw new ConfigError('ERR_CONFIG_INVALID', `${path}: invalid default: ${bad}`);
         copy[key] = frozen;
     }
     return Object.freeze(copy);
@@ -422,24 +407,7 @@ export function list(prefix = ''): ConfigEntry[] {
  */
 export function parse(path: string, text: string): unknown {
     let opt = option(path);
-    switch (opt.type) {
-        case 'string':
-            return text;
-        case 'number': {
-            let n = text.trim() === '' ? NaN : Number(text);
-            if (Number.isNaN(n)) throw new ConfigError('ERR_CONFIG_INVALID', `${path}: expected a number, got ${JSON.stringify(text)}`);
-            return n;
-        }
-        case 'boolean': {
-            let lower = text.toLowerCase();
-            if (['true', 'yes', 'on', '1'].includes(lower)) return true;
-            if (['false', 'no', 'off', '0'].includes(lower)) return false;
-            throw new ConfigError('ERR_CONFIG_INVALID', `${path}: expected a boolean, got ${JSON.stringify(text)}`);
-        }
-        default:
-            try { return JSON.parse(text); }
-            catch { throw new ConfigError('ERR_CONFIG_INVALID', `${path}: expected JSON, got ${JSON.stringify(text)}`); }
-    }
+    return JSON.parse(checked(() => native.parse(path, opt.type, text)));
 }
 
 // ── values without a schema ────────────────────────────────────────────────────────────────────────────────────────
