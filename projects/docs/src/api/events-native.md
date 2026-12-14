@@ -126,6 +126,15 @@ A TTY changed its size (a monitor that grew or changed its text scale, a virtual
 
 Ctrl+Z was typed on a TTY that is not in raw mode: the TTY's foreground process group should stop. Gives the TTY.
 
+## turtle_burner {#turtle_burner}
+
+Something was put into the turtle's burner (by a player or `fillBurner`).
+
+## turtle_burnt {#turtle_burnt}
+
+A flame in the turtle's burner went out: everything it gives has come in. Gives the fuel (an item or fluid id), the
+energy it gave in FE and where it came from (`"burner"`, or the side of the tank that fed it, `"left"` or `"right"`).
+
 ## turtle_inventory {#turtle_inventory}
 
 The turtle's inventory changed.

@@ -9,6 +9,12 @@
     {"type": "minecraft:single", "resource": "cc_polyglot:gui/border_command"},
     {"type": "minecraft:single", "resource": "cc_polyglot:gui/sidebar_command"},
     {"type": "minecraft:single", "resource": "cc_polyglot:gui/border_colour"},
-    {"type": "minecraft:single", "resource": "cc_polyglot:gui/pocket_bottom_colour"}
+    {"type": "minecraft:single", "resource": "cc_polyglot:gui/pocket_bottom_colour"},
+    {
+      "type": "minecraft:paletted_permutations",
+      "palette_key": "cc_polyglot:gui/flame_palette_key",
+      "permutations": {"cc_polyglot": "cc_polyglot:gui/flame_palette"},
+      "textures": ["minecraft:gui/sprites/container/furnace/lit_progress", "minecraft:gui/container/furnace"]
+    }
   ]
 }

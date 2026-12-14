@@ -19,6 +19,7 @@ tutorial shows the TypeScript version. In Lua, slots will count from 1 to 16.
 </div>
 
 ```ts
+import system from 'system';
 import turtle from 'turtle';
 import { defineCommand } from 'util';
 
@@ -34,6 +35,14 @@ export const command = defineCommand({
 const FUEL_SLOT = 0;
 const LAST_SLOT = 15;
 const MOVE_COST = 20;   // FE per block, the default
+
+/** Burn one fuel item from the fuel slot in the burner and wait until its energy is in (a coal: 8 seconds). */
+function refuel(): void {
+    turtle.select(FUEL_SLOT);
+    turtle.fillBurner(1);   // fails with ERR_TURTLE_NOT_FUEL if the slot holds no fuel
+    turtle.burn();
+    while (turtle.getBurner().burning) system.sleep(1);
+}
 
 function forward(): void {
     while (true) {
@@ -78,7 +87,7 @@ export function main(argv: string[]): void {
     let args = command.parse(argv);
     let length = args.positionals.length;
     for (let done = 0; done < length; done++) {
-        if (turtle.getEnergy() < MOVE_COST * (done + 2)) turtle.refuel();   // enough to go on and to come back
+        if (turtle.getEnergy() < MOVE_COST * (done + 2)) refuel();   // enough to go on and to come back
         turtle.dig();
         forward();
         turtle.digUp();
@@ -103,7 +112,7 @@ program keeps slot 0 for fuel and checks the last slot after each block: once so
 nearly full. `unload` turns around, walks back to the start, `drop`s every slot but the fuel into the chest in front of
 it, and walks back. It knows how far to go, because the tunnel is straight: `done + 1` blocks.
 
-Keep fuel in slot 0: an empty slot 0 fills up with stone, and `refuel` then fails with `ERR_TURTLE_NOT_FUEL`.
+Keep fuel in slot 0: an empty slot 0 fills up with stone, and `fillBurner` then fails with `ERR_TURTLE_NOT_FUEL`.
 
 ## What you learnt
 - A turtle's [inventory](../../api/turtle#select): `select`, [`getItemCount`](../../api/turtle#getItemCount),

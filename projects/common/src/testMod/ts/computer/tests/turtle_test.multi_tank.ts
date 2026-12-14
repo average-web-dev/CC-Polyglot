@@ -26,7 +26,8 @@ test.eq(1000, tank.pump(), 'pump the water source');
 test.eq(1000, tank.pumpUp(), 'pump the lava cauldron');
 test.eq('minecraft:water 1000, minecraft:lava 1000', fluids(tank), 'water and lava side by side');
 
-test.assert(tank.refuel(100) === 100, 'burn the lava, not the water before it');
+test.eq(100, tank.burn(100), 'burn the lava, not the water before it');
+test.eq('minecraft:lava', turtle.getBurner().fuel);
 test.eq('minecraft:water 1000, minecraft:lava 900', fluids(tank));
 
 test.eq(1000, tank.fill(1), 'fill the bucket with the first fluid');

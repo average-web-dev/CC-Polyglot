@@ -250,8 +250,9 @@ that dig and fight, `Stop`), `internal/equip.ts`.
   - `go <dir> [n] …`: `forward back up down left right` (short `f b u d l r`); `left` / `right` turn on the spot.
     A blocked move stops with `go: forward: Movement obstructed (0 of 5 done)`.
   - `turn <left|right> [n]`.
-  - `refuel [count|all] [--until <level>]`: one item from the selected slot by default; `all` and `--until` use
-    every slot (`--until` burns only what the level needs). Prints the level; `Turtle does not need fuel` when the
+  - `refuel [count|all] [--until <level>]`: one item from the selected slot by default, lit in the burner and waited
+    for (#118; an energy item discharges in the burner); `all` and `--until` use every slot (`--until` burns only what
+    the level needs). `-n` / `--no-wait` lights one item and returns, `--status` shows the burner. Prints the level; `Turtle does not need fuel` when the
     config disables fuel. `-t` / `--tank` burns fluid (lava) from the equipped tanks instead (a count is in mB;
     `refuel: the tanks are empty`, `refuel: <fluid> is not a fuel`, `refuel: no tank equipped`; #81). `-b` / `--battery` charges
     from the equipped batteries (`refuel: the batteries are empty`, `refuel: no battery equipped`).

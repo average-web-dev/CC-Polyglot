@@ -222,13 +222,22 @@ const [tank] = peripheral.find('turtle_equipment', (d) => d.types.includes('flui
 tank.drain!(1);   // the water bucket in slot 1 becomes empty
 ```
 
-## refuel {#refuel}
+## burn {#burn}
 
 ```ts
 import peripheral from 'peripheral';
 
 const [tank] = peripheral.find('turtle_equipment', (d) => d.types.includes('fluid_storage'));   // an equipped tank
-console.log(`burned ${tank.refuel!(1000)} mB of lava`);
+console.log(`lit ${tank.burn!(1000)} mB of lava`);
+```
+
+## feedBurner {#feedBurner}
+
+```ts
+import peripheral from 'peripheral';
+
+const [tank] = peripheral.find('turtle_equipment', (d) => d.types.includes('fluid_storage'));   // an equipped tank
+tank.feedBurner!(true);   // keeps the turtle full from the tank's lava
 ```
 
 ## setFillRate {#setFillRate}

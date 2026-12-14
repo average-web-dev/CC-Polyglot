@@ -103,13 +103,15 @@ turtle it has these methods:
 - `fill(slot?, limit?)` fills the fluid container in the turtle's slot (default: the selected one) from the tank,
   `drain(slot?, limit?)` empties it into the tank. Of a stack of buckets one is filled; it goes back into the
   inventory (or is dropped when there is no room);
-- `refuel(limit?)` burns fuel fluid (lava: 1000 mB give as much as a lava bucket) as the turtle's energy, no more than
-  it has room for. `refuel --tank` does the same from the shell.
+- `burn(mb?, fluid?)` burns fuel fluid (by default 1000 mB of the first fuel) in the turtle's burner as one flame:
+  drained at once, its energy comes in over time (lava: 100 FE per mB). `feedBurner(on)` lets the tank feed the burner
+  a millibucket at a time while the turtle has room, until it is switched off, empty or unequipped. One flame burns at
+  a time (`ERR_TURTLE_BUSY`). `refuel --tank` burns from the shell.
 
 Each returns the amount moved, `0` when there was nothing to do (an empty tank or slot, a source block and a limit
 below 1000). A world that refuses throws an error with a `code`: `ERR_TURTLE_NO_SPACE` (the tank or the target holds
 another fluid or is full), `ERR_TURTLE_PROTECTED`, `ERR_TURTLE_OBSTRUCTED` (no fluid can be placed there),
-`ERR_TURTLE_NOT_FUEL` (`refuel` with a fluid that does not burn).
+`ERR_TURTLE_NOT_FUEL` (`burn` or `feedBurner` with a fluid that does not burn), `ERR_TURTLE_BUSY` (the burner burns).
 
 ```ts
 import peripheral from 'peripheral';

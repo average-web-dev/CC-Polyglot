@@ -27,6 +27,8 @@
 ---| "timer" # A timer started with system.startTimer fired. (id: number)
 ---| "tty_resize" # A TTY changed its size (a monitor that grew or changed its text scale, a virtual TTY given a new size). (tty: number)
 ---| "tty_suspend" # Ctrl+Z was typed on a TTY in cooked mode: the foreground process group of the TTY should stop (SIGTSTP). (tty: number)
+---| "turtle_burner" # Something was put into the turtle's burner, by a player in the turtle's screen or by a script (turtle.fillBurner). ()
+---| "turtle_burnt" # A flame in the turtle's burner went out: everything it gives has come in. (fuel: string, energy: number, source: "burner"|"left"|"right")
 ---| "turtle_inventory" # The turtle's inventory changed. ()
 ---| "turtle_tool_broken" # A tool equipped on the turtle broke while digging or attacking and was removed. (side: "left"|"right", item: string)
 ---| "unhandled_rejection" # A promise was rejected without a handler, and no running thread owns it (a program's own unhandled rejections fail that program instead). (error: any)

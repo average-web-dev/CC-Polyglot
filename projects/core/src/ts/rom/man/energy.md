@@ -18,4 +18,5 @@ With `--json` it prints one line for scripts:
 
 ## See also
 
-`refuel` fills the turtle up; `man turtle` describes the energy functions of the `turtle` module.
+`refuel` fills the turtle up through its burner; `man turtle` describes the energy and burner functions of the `turtle`
+module.

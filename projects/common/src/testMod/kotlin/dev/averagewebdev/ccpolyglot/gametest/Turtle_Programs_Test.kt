@@ -6,6 +6,7 @@ package dev.averagewebdev.ccpolyglot.gametest
 
 import dev.averagewebdev.ccpolyglot.gametest.api.*
 import dev.averagewebdev.ccpolyglot.shared.ModRegistry
+import dev.averagewebdev.ccpolyglot.shared.config.Config
 import dev.averagewebdev.ccpolyglot.api.turtle.TurtleSide
 import net.minecraft.core.BlockPos
 import net.minecraft.core.component.DataComponents
@@ -34,14 +35,19 @@ class Turtle_Programs_Test {
         thenExecute { helper.assertBlockPresent(turtle, at(1, 2, 2)) }
     }
 
-    @GameTest(timeoutTicks = LONG)
+    /**
+     * `refuel` lights coal in the burner and waits for it; a coal burns in a tick here (`turtle_programs_test.refuel.ts`).
+     * In a batch of its own, as the burn rate applies to every turtle.
+     */
+    @GameTest(timeoutTicks = LONG, batch = "turtle_programs_refuel")
     fun Refuel(helper: GameTestHelper) = helper.sequence {
+        thenExecute { helper.overrideConfig(Config::turtleBurnRate, 1600 * Config.turtleFuelToEnergyFactor) }
         thenComputerOk()
     }
 
     /**
-     * `refuel` equips energy items of the inventory for a moment (a battery on a free side, a stack of cells in place of
-     * the modem) and puts them back; `energy` prints the level (`turtle_programs_test.refuel_energy.ts`).
+     * `refuel` discharges energy items of the inventory into the turtle in its burner (a battery, a stack of cells one by
+     * one) and puts them back; `energy` prints the level (`turtle_programs_test.refuel_energy.ts`).
      */
     @GameTest(timeoutTicks = LONG)
     fun Refuel_energy(helper: GameTestHelper) = helper.sequence {

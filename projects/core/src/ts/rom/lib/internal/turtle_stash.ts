@@ -13,7 +13,7 @@
 import peripheral from 'peripheral';
 import system from 'system';
 import { type Side, equip, otherSide } from '/rom/lib/internal/turtle_equip';
-import { SLOTS, type Wait, canAfford, dropAll, emptySlot, isFuel } from '/rom/lib/internal/turtle_work';
+import { SLOTS, type Wait, canAfford, dropAll, emptySlot, isFuel, refuelFor } from '/rom/lib/internal/turtle_work';
 
 export type { Side };
 
@@ -146,8 +146,8 @@ export class Stash {
                 if (slot === -1) break;
                 let moved = this.box!.pushItemsToTurtle(i, undefined, slot);
                 this.took(i, moved);
+                refuelFor(turtle, moves, this.wait);
                 turtle.select(slot);
-                turtle.refuel();
                 if (turtle.getItemCount(slot) > 0) {
                     this.box!.pullItemsFromTurtle(slot, undefined, i);
                     this.reload();

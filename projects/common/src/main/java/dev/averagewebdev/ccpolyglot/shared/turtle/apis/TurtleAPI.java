@@ -7,10 +7,13 @@ package dev.averagewebdev.ccpolyglot.shared.turtle.apis;
 import dev.averagewebdev.ccpolyglot.api.detail.Detail;
 import dev.averagewebdev.ccpolyglot.api.scripting.*;
 import dev.averagewebdev.ccpolyglot.api.scripting.constraint.Index;
+import dev.averagewebdev.ccpolyglot.api.scripting.constraint.OneOf;
 import dev.averagewebdev.ccpolyglot.api.scripting.constraint.IntegerValued;
 import dev.averagewebdev.ccpolyglot.api.scripting.constraint.Range;
 import dev.averagewebdev.ccpolyglot.api.turtle.TurtleCommand;
+import dev.averagewebdev.ccpolyglot.api.turtle.TurtleAnimation;
 import dev.averagewebdev.ccpolyglot.api.turtle.TurtleCommandResult;
+import dev.averagewebdev.ccpolyglot.api.turtle.TurtleErrorCodes;
 import dev.averagewebdev.ccpolyglot.api.turtle.TurtleSide;
 import dev.averagewebdev.ccpolyglot.core.computer.ComputerSide;
 import dev.averagewebdev.ccpolyglot.core.metrics.Metrics;
@@ -24,16 +27,21 @@ import dev.averagewebdev.ccpolyglot.shared.peripheral.compass.CompassPeripheral;
 import dev.averagewebdev.ccpolyglot.shared.platform.EnergyHandle;
 import dev.averagewebdev.ccpolyglot.shared.platform.PlatformHelper;
 import dev.averagewebdev.ccpolyglot.shared.turtle.blocks.TurtleBlockEntity;
+import dev.averagewebdev.ccpolyglot.shared.turtle.burner.BurnerContents;
+import dev.averagewebdev.ccpolyglot.shared.turtle.burner.BurnerMode;
+import dev.averagewebdev.ccpolyglot.shared.turtle.burner.TurtleBurner;
 import dev.averagewebdev.ccpolyglot.shared.turtle.core.*;
 import dev.averagewebdev.ccpolyglot.shared.turtle.upgrades.TurtleCompass;
 import dev.averagewebdev.ccpolyglot.shared.turtle.upgrades.TurtleHand;
 import dev.averagewebdev.ccpolyglot.shared.turtle.upgrades.TurtleModem;
 import dev.averagewebdev.ccpolyglot.shared.turtle.upgrades.TurtleTool;
 import dev.averagewebdev.ccpolyglot.shared.util.DirectionUtil;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
 
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 
 /**
@@ -52,9 +60,10 @@ import java.util.Optional;
  * > The name "turtle" comes from [Turtle graphics], which originated from the Logo programming language. Here you'd
  * > move a turtle with various commands like "move 10" and "turn left", much like CC: Polyglot's turtles!
  * <p>
- * Moving a turtle (though not turning it) consumes *fuel*. If a turtle does not have any [fuel][`turtle.refuel`], it
- * won't move, and the movement functions throw an error with the code {@code ERR_TURTLE_NO_FUEL}. If your turtle isn't
- * going anywhere, the first thing to check is if you've fuelled your turtle.
+ * Moving a turtle (though not turning it) consumes *energy*. If a turtle does not have any [energy][`turtle.getEnergy`],
+ * it won't move, and the movement functions throw an error with the code {@code ERR_TURTLE_NO_FUEL}. If your turtle
+ * isn't going anywhere, the first thing to check is its energy. Fuel burns in the turtle's *burner*
+ * ([`turtle.fillBurner`], [`turtle.burn`]): its energy comes in over time.
  * <p>
  * > [Handling errors][!TIP]
  * > Turtle actions have three outcomes. When there is *nothing to do*, they return a value: {@code false} from
@@ -747,7 +756,7 @@ public class TurtleAPI implements IComputerAPI {
      * @cc.since 1.4
      * @see #getEnergyCapacity()
      * @see #isEnergyNeeded()
-     * @see #refuel(Optional)
+     * @see #burn()
      */
     @ScriptFunction
     public final int getEnergy() {
@@ -758,7 +767,7 @@ public class TurtleAPI implements IComputerAPI {
      * Determine whether this turtle consumes energy to move.
      * <p>
      * When this is {@code false} (the server's {@code need_fuel} option is off) only movement is free. The turtle still
-     * stores energy and uses it for everything else: it refuels, charges its tools, and exchanges energy with
+     * stores energy and uses it for everything else: it burns fuel, charges its tools, and exchanges energy with
      * neighbouring blocks and equipped items ({@link #transferEnergy}, {@link #absorbEnergy}, the charge and discharge
      * rates), and energy which leaves the turtle is taken from what it stores. {@link #getEnergy()} is always a number.
      *
@@ -771,42 +780,188 @@ public class TurtleAPI implements IComputerAPI {
     }
 
     /**
-     * Refuel this turtle.
+     * Light one item in the turtle's burner.
      * <p>
-     * While most actions a turtle can perform (such as digging or placing blocks) are free, moving consumes fuel from
-     * the turtle's internal buffer. If a turtle has no fuel, it will not move.
+     * Moving consumes energy. The turtle's burner turns fuel (coal, lava buckets, other mods' fuels: what a furnace
+     * burns) into energy: put fuel into it ({@link #fillBurner}, or a player in the turtle's screen) and light it.
+     * Nothing burns by itself. The energy does not come at once but over time, at the turtle's burn rate (by default
+     * 50 FE per tick for a normal turtle, 100 for an advanced one: a coal gives 8,000 FE in 160 or 80 ticks). The flame
+     * pauses while the turtle is full. Meanwhile the turtle and the computer go on: wait for the
+     * {@code turtle_burnt} event, or watch {@link #getEnergy()}.
      * <p>
-     * {@link #refuel} refuels the turtle, consuming fuel items (such as coal or lava buckets) from the currently
-     * selected slot and converting them into energy. This finishes once the turtle is fully refuelled or all items have
-     * been consumed.
+     * What the item leaves (the empty bucket of a lava bucket) stays in the burner.
      *
-     * @param countA The maximum number of items to consume. One can pass `0` to check if an item is combustable or not.
-     * @return {@code true} once the turtle is refuelled (or, for {@code 0}, the item is fuel).
-     * @throws ScriptException If the refuel count is out of range; with code {@code ERR_TURTLE_NOT_FUEL} if the
-     *                         selected slot is empty or its items are not fuel.
-     * @cc-r.return boolean
-     * @cc.usage Refuel a turtle from the currently selected slot.
+     * @return The energy (FE) the item gives over its burn.
+     * @throws ScriptException With code {@code ERR_TURTLE_BUSY} if a flame burns already or a tank feeds the burner;
+     *                         {@code ERR_TURTLE_NOT_FUEL} if the burner is empty or holds no fuel.
+     * @cc.usage Burn a coal from the selected slot and wait until its energy is in.
      * <pre>{@code
-     * const level = turtle.getEnergy();
-     * turtle.refuel();
-     * console.log(`Refuelled ${turtle.getEnergy() - level}, current level is ${turtle.getEnergy()}`);
-     * }</pre>
-     * @cc.usage Check if the current item is a valid fuel source.
-     * <pre>{@code
-     * try {
-     *     turtle.refuel(0);
-     * } catch (e) {
-     *     if (e.code !== 'ERR_TURTLE_NOT_FUEL') throw e;
-     *     console.error(e.message);
-     * }
+     * turtle.fillBurner(1);
+     * turtle.burn();
+     * system.once('turtle_burnt', () => console.log(`Energy: ${turtle.getEnergy()}`));
      * }</pre>
      * @cc.since 1.4
-     * @see #getEnergy()
-     * @see #getEnergyCapacity()
+     * @see #getBurner()
+     * @see #fillBurner(Optional)
      */
-    @ScriptFunction
-    public final MethodResult refuel(@IntegerValued @Range(min = 0) Optional<Integer> countA) throws ScriptException {
-        return trackCommand(new TurtleRefuelCommand(countA.orElse(Integer.MAX_VALUE)));
+    @ScriptFunction(mainThread = true)
+    public final long burn() throws ScriptException {
+        metrics.observe(Metrics.TURTLE_OPS);
+        try {
+            var energy = turtle.getBurner().light();
+            turtle.playAnimation(TurtleAnimation.SHORT_WAIT);
+            return energy;
+        } catch (TurtleBurner.BurnerException e) {
+            throw e.toScript();
+        }
+    }
+
+    /**
+     * Move items from the selected slot into the turtle's burner. The burner takes fuel and items that hold energy
+     * (batteries, see {@link #setBurnerMode}), one kind of item at a time.
+     *
+     * @param count The most items to move, all of the slot by default. {@code 0} only checks whether the burner
+     *              takes them.
+     * @return The number of items moved, {@code 0} if the selected slot is empty.
+     * @throws ScriptException With code {@code ERR_TURTLE_NOT_FUEL} if the items are no fuel and hold no energy;
+     *                         {@code ERR_TURTLE_NO_SPACE} if the burner holds another item or is full.
+     * @cc.usage Check whether the selected item is fuel.
+     * <pre>{@code
+     * try {
+     *     turtle.fillBurner(0);
+     *     console.log('It burns');
+     * } catch (e) {
+     *     if (e.code !== 'ERR_TURTLE_NOT_FUEL') throw e;
+     * }
+     * }</pre>
+     * @see #burn()
+     * @see #emptyBurner(Optional)
+     */
+    @ScriptFunction(mainThread = true)
+    public final int fillBurner(@IntegerValued @Range(min = 0, max = 64) Optional<Integer> count) throws ScriptException {
+        metrics.observe(Metrics.TURTLE_OPS);
+        var slot = turtle.getSelectedSlot();
+        var stack = turtle.getInventory().getItem(slot).copy();
+        try {
+            var moved = turtle.getBurner().fill(stack, count.orElse(64));
+            if (moved > 0) {
+                turtle.getInventory().setItem(slot, stack);
+                turtle.getInventory().setChanged();
+            }
+            return moved;
+        } catch (TurtleBurner.BurnerException e) {
+            throw e.toScript();
+        }
+    }
+
+    /**
+     * Move items from the turtle's burner into the selected slot: an empty bucket that a lava bucket left, a charged
+     * battery, fuel that is not needed.
+     *
+     * @param count The most items to move, all of them by default.
+     * @return The number of items moved, {@code 0} if the burner is empty.
+     * @throws ScriptException With code {@code ERR_TURTLE_NO_SPACE} if the selected slot holds another item or is full.
+     * @see #fillBurner(Optional)
+     */
+    @ScriptFunction(mainThread = true)
+    public final int emptyBurner(@IntegerValued @Range(min = 0, max = 64) Optional<Integer> count) throws ScriptException {
+        metrics.observe(Metrics.TURTLE_OPS);
+        var burner = turtle.getBurner();
+        var item = burner.getItem();
+        if (item.isEmpty()) return 0;
+
+        var slot = turtle.getSelectedSlot();
+        var inventory = turtle.getInventory();
+        var into = inventory.getItem(slot);
+        int room;
+        if (into.isEmpty()) {
+            room = item.getMaxStackSize();
+        } else if (ItemStack.isSameItemSameComponents(into, item)) {
+            room = into.getMaxStackSize() - into.getCount();
+        } else {
+            throw ScriptError.state(TurtleErrorCodes.NO_SPACE, "The selected slot holds another item").exception();
+        }
+        var wanted = Math.min(count.orElse(64), room);
+        if (wanted <= 0) {
+            if (count.orElse(64) == 0) return 0;
+            throw ScriptError.state(TurtleErrorCodes.NO_SPACE, "The selected slot is full").exception();
+        }
+
+        var taken = burner.take(wanted);
+        inventory.setItem(slot, into.isEmpty() ? taken : into.copyWithCount(into.getCount() + taken.getCount()));
+        inventory.setChanged();
+        return taken.getCount();
+    }
+
+    /**
+     * What the turtle's burner holds and does.
+     *
+     * @param item       The item in the burner's slot (its basic details), {@code null} if it is empty.
+     * @param burning    Whether a flame burns. It pauses while the turtle is full.
+     * @param fuel       What burns: an item's or a fluid's id; {@code null} if no flame burns.
+     * @param ticksLeft  The ticks until the flame goes out, at the burn rate (more while the turtle is full).
+     * @param energyLeft The energy (FE) still to come from the flame. {@link #getEnergy()} does not count it.
+     * @param rate       The burn rate, in FE per tick.
+     * @param mode       What the burner does with an item that holds energy (see {@link #setBurnerMode}).
+     * @param source     Where the flame's fuel comes from: {@code "burner"} (its slot) or the side of an equipped
+     *                   tank; {@code null} if no flame burns.
+     * @param feeding    Whether an equipped tank feeds the flame.
+     * @cc-r.param mode "charge" | "discharge" | "off"
+     * @cc-r.param source "burner" | "left" | "right" | null
+     */
+    public record BurnerState(
+        @Nullable ItemDetail item, boolean burning, @Nullable String fuel, long ticksLeft, long energyLeft, int rate,
+        String mode, @Nullable String source, boolean feeding
+    ) {
+    }
+
+    /**
+     * Get what the turtle's burner holds and does: the item in its slot, the flame, the mode for energy items.
+     *
+     * @return The burner's state.
+     * @cc.usage Print how much energy the flame still gives.
+     * <pre>{@code
+     * const burner = turtle.getBurner();
+     * if (burner.burning) console.log(`${burner.fuel}: ${burner.energyLeft} FE in ${burner.ticksLeft} ticks`);
+     * }</pre>
+     * @see #burn()
+     */
+    @ScriptFunction(mainThread = true)
+    public final BurnerState getBurner() {
+        var burner = turtle.getBurner();
+        var item = burner.getItem();
+        var flame = burner.getFlame();
+        var rate = burner.getRate();
+        var energyLeft = flame == null ? 0 : flame.energyLeft();
+        return new BurnerState(
+            item.isEmpty() ? null : ItemDetails.of(item, false),
+            flame != null,
+            flame == null ? null : flame.fuel().toString(),
+            (energyLeft + rate - 1) / rate,
+            energyLeft,
+            rate,
+            burner.getMode().getSerializedName(),
+            flame != null ? flame.source().getSerializedName() : burner.getFeeder() != null ? BurnerContents.Source.of(burner.getFeeder()).getSerializedName() : null,
+            burner.getFeeder() != null
+        );
+    }
+
+    /**
+     * Set what the burner does with an item that holds energy (a battery) in its slot: {@code "charge"} charges it from
+     * the turtle (at most the turtle's discharge rate per tick), {@code "discharge"} empties it into the turtle (at most
+     * the turtle's charge rate), {@code "off"} (the default) leaves it alone.
+     *
+     * @param mode The mode.
+     * @cc.usage Empty a battery from the selected slot into the turtle.
+     * <pre>{@code
+     * turtle.fillBurner(1);
+     * turtle.setBurnerMode('discharge');
+     * }</pre>
+     * @see #getBurner()
+     */
+    @ScriptFunction(mainThread = true)
+    public final void setBurnerMode(@OneOf({ "charge", "discharge", "off" }) String mode) {
+        turtle.getBurner().setMode(Objects.requireNonNull(BurnerMode.byName(mode)));
     }
 
     /**
@@ -853,12 +1008,13 @@ public class TurtleAPI implements IComputerAPI {
     /**
      * Get the maximum amount of energy (Forge Energy) this turtle can hold.
      * <p>
-     * By default, normal turtles store 1,200,000 FE and advanced turtles 6,000,000 FE.
+     * By default, normal turtles store 400,000 FE and advanced turtles 2,000,000 FE (the server options
+     * {@code normal_energy_capacity} and {@code advanced_energy_capacity}).
      *
      * @return The capacity.
      * @cc.since 1.6
      * @see #getEnergy()
-     * @see #refuel(Optional)
+     * @see #burn()
      */
     @ScriptFunction
     public final int getEnergyCapacity() {

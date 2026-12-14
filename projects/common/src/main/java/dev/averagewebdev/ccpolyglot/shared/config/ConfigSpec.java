@@ -75,10 +75,12 @@ public final class ConfigSpec {
     public static final ConfigFile.Value<Integer> monitorBandwidth;
 
     public static final ConfigFile.Value<Boolean> turtlesNeedFuel;
-    public static final ConfigFile.Value<Integer> turtleEnergieLimit;
-    public static final ConfigFile.Value<Integer> advancedTurtleEnergieLimit;
+    public static final ConfigFile.Value<Integer> turtleEnergyCapacity;
+    public static final ConfigFile.Value<Integer> advancedTurtleEnergyCapacity;
     public static final ConfigFile.Value<Integer> turtleEnergyPerMovement;
     public static final ConfigFile.Value<Integer> turtleFuelToEnergyFactor;
+    public static final ConfigFile.Value<Integer> turtleBurnRate;
+    public static final ConfigFile.Value<Integer> advancedTurtleBurnRate;
     public static final ConfigFile.Value<Integer> turtleMaxChargeRate;
     public static final ConfigFile.Value<Integer> turtleMaxDischargeRate;
     public static final ConfigFile.Value<Integer> advancedTurtleMaxChargeRate;
@@ -412,17 +414,17 @@ public final class ConfigSpec {
                 .comment("Set whether Turtles require fuel to move.")
                 .define("need_fuel", Config.turtlesNeedFuel);
 
-            turtleEnergieLimit = builder
+            turtleEnergyCapacity = builder
                 .comment("""
                     The Forge Energy (FE) storage capacity for Turtles. The default holds as much as an AE2 energy
                     cell: 20,000 moves at the default cost, CC: Tweaked's fuel limit.""")
-                .defineInRange("normal_fuel_limit", Config.turtleEnergieLimit, 0, Integer.MAX_VALUE);
+                .defineInRange("normal_energy_capacity", Config.turtleEnergyCapacity, 0, Integer.MAX_VALUE);
 
-            advancedTurtleEnergieLimit = builder
+            advancedTurtleEnergyCapacity = builder
                 .comment("""
                     The Forge Energy (FE) storage capacity for Advanced Turtles. The default holds as much as a Flux
                     Storage or a Create Crafts & Additions accumulator: 100,000 moves at the default cost.""")
-                .defineInRange("advanced_fuel_limit", Config.advancedTurtleEnergieLimit, 0, Integer.MAX_VALUE);
+                .defineInRange("advanced_energy_capacity", Config.advancedTurtleEnergyCapacity, 0, Integer.MAX_VALUE);
 
             turtleEnergyPerMovement = builder
                 .comment("""
@@ -432,12 +434,24 @@ public final class ConfigSpec {
 
             turtleFuelToEnergyFactor = builder
                 .comment("""
-                    The Forge Energy (FE) produced per tick of an item's burn time when refuelling
-                    (FE = burnTime * factor). Independent of the per-movement cost. Burning fuel in a turtle is meant
+                    The Forge Energy (FE) produced per tick of an item's burn time when it burns in the turtle's
+                    burner (FE = burnTime * factor). Independent of the per-movement cost. Burning fuel in a turtle is meant
                     as an emergency generator: the default gives a third of what a generator makes of it (coal:
                     1600 * 5 = 8,000 FE, 400 moves; Thermal's Stirling Dynamo makes 24,000 FE), so charging the
                     turtle from a generator pays off.""")
                 .defineInRange("fuel_to_energy_factor", Config.turtleFuelToEnergyFactor, 0, Integer.MAX_VALUE);
+
+            turtleBurnRate = builder
+                .comment("""
+                    The Forge Energy (FE/t) a normal turtle's burner gives while an item burns: its energy comes in
+                    over time, not at once. The default is ten times a furnace's speed (coal: 8,000 FE in 160 ticks).""")
+                .defineInRange("normal_burn_rate", Config.turtleBurnRate, 1, Integer.MAX_VALUE);
+
+            advancedTurtleBurnRate = builder
+                .comment("""
+                    The same as normal_burn_rate for an advanced turtle. The default is twenty times a furnace's speed
+                    (coal in 80 ticks).""")
+                .defineInRange("advanced_burn_rate", Config.advancedTurtleBurnRate, 1, Integer.MAX_VALUE);
 
             turtleMaxChargeRate = builder
                 .comment("""
@@ -661,10 +675,12 @@ public final class ConfigSpec {
 
         // Turtles
         Config.turtlesNeedFuel = turtlesNeedFuel.get();
-        Config.turtleEnergieLimit = turtleEnergieLimit.get();
-        Config.advancedTurtleEnergieLimit = advancedTurtleEnergieLimit.get();
+        Config.turtleEnergyCapacity = turtleEnergyCapacity.get();
+        Config.advancedTurtleEnergyCapacity = advancedTurtleEnergyCapacity.get();
         Config.turtleEnergyPerMovement = turtleEnergyPerMovement.get();
         Config.turtleFuelToEnergyFactor = turtleFuelToEnergyFactor.get();
+        Config.turtleBurnRate = turtleBurnRate.get();
+        Config.advancedTurtleBurnRate = advancedTurtleBurnRate.get();
         Config.turtleMaxChargeRate = turtleMaxChargeRate.get();
         Config.turtleMaxDischargeRate = turtleMaxDischargeRate.get();
         Config.advancedTurtleMaxChargeRate = advancedTurtleMaxChargeRate.get();

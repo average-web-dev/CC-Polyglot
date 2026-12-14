@@ -19,10 +19,18 @@ other computers, a shulker box, a tank (or a multi-tank for several fluids) or a
 `equip` (or `equip 3 left` for slot 3 on the left; slots count from 0 to 15).
 
 Moving costs energy (FE); `energy` shows how much the turtle holds, and a turtle item shows its energy in its
-tooltip. `refuel` burns a fuel item from the selected slot (as a furnace does), or charges the turtle from a battery
-there, which it equips for a moment and puts back. `refuel all` fills the turtle up from everything it has: fuel
-items, batteries and other energy items in the inventory, equipped batteries and lava from equipped tanks (energy
-tools are left alone). `refuel --battery` and `refuel --tank` take from one source only. Energy blocks of other mods can charge a
+tooltip. Fuel burns in the turtle's burner, a slot of its own outside the inventory that hoppers and pipes never
+reach. Nothing burns by itself: an item is lit, and its energy comes in over its burn time (a coal: 8,000 FE over 160
+ticks, 8 seconds; an advanced turtle burns twice as fast). `refuel` burns a fuel item from the selected slot that way
+and waits for it, or discharges a battery there into the turtle in the burner. `refuel all` fills the turtle up from
+everything it has: fuel items, batteries and other energy items in the inventory, equipped batteries and lava from
+equipped tanks (energy tools are left alone). `refuel --battery` and `refuel --tank` take from one source only,
+`refuel --status` shows the burner. In the turtle's screen the burner is the slot under the flame, below the
+upgrades: shift-clicking puts fuel and energy items there first, the flame shows what is left of the burning item and
+the bar next to the slots the turtle's energy. A program fills the burner with `turtle.fillBurner` and lights it with
+`turtle.burn`; an equipped tank burns lava with `burn` or feeds the burner with `feedBurner`. To keep the burner going
+by itself, switch on `config set turtle.autoBurn true`: the `auto-burn` service then lights whatever fuel is in the
+burner whenever it is idle. A broken turtle keeps its burner and a flame in it. Energy blocks of other mods can charge a
 turtle too, and `turtle.absorbEnergy` pulls energy from the block next to it. A turtle is also an energy item: a
 charger of another mod (a Mekanism energy cube, say) charges or empties it in its slot, and it keeps that energy when
 it is placed.
@@ -49,7 +57,7 @@ stores energy and uses it for everything else, such as charging its tools.
 | `excavate 5` | Dig a 5 × 5 pit down to bedrock and bring everything up. |
 | `stripmine` | Dig a pattern of tunnels and mine the ores along them. |
 | `craft` | Craft the recipe laid out in the inventory (needs a crafting table). |
-| `refuel` | Burn fuel or charge from a battery in the selected slot; `refuel all`, `refuel --until 1000`. |
+| `refuel` | Burn fuel or discharge a battery from the selected slot in the burner; `refuel all`, `refuel --until 1000`, `refuel --status`. |
 | `energy` | Show the energy level; `energy --json` for scripts. |
 
 Each has `--help` and a `man` page.

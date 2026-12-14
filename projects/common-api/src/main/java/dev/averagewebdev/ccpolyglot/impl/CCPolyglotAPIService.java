@@ -20,7 +20,7 @@ import dev.averagewebdev.ccpolyglot.api.network.wired.WiredNode;
 import dev.averagewebdev.ccpolyglot.api.pocket.IPocketUpgrade;
 import dev.averagewebdev.ccpolyglot.api.redstone.BundledRedstoneProvider;
 import dev.averagewebdev.ccpolyglot.api.turtle.ITurtleUpgrade;
-import dev.averagewebdev.ccpolyglot.api.turtle.TurtleRefuelHandler;
+import dev.averagewebdev.ccpolyglot.api.turtle.TurtleFuelHandler;
 import dev.averagewebdev.ccpolyglot.api.upgrades.UpgradeType;
 import dev.averagewebdev.ccpolyglot.impl.upgrades.TurtleToolSpec;
 import net.minecraft.core.BlockPos;
@@ -69,7 +69,7 @@ public interface CCPolyglotAPIService {
 
     WiredNode createWiredNodeForElement(WiredElement element);
 
-    void registerRefuelHandler(TurtleRefuelHandler handler);
+    void registerFuelHandler(TurtleFuelHandler handler);
 
     ResourceKey<Registry<UpgradeType<? extends ITurtleUpgrade>>> turtleUpgradeRegistryId();
 

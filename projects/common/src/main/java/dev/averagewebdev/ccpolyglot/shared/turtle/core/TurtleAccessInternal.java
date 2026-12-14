@@ -7,6 +7,8 @@ package dev.averagewebdev.ccpolyglot.shared.turtle.core;
 import dev.averagewebdev.ccpolyglot.api.turtle.ITurtleAccess;
 import dev.averagewebdev.ccpolyglot.api.turtle.TurtleSide;
 import dev.averagewebdev.ccpolyglot.core.computer.ComputerSide;
+import dev.averagewebdev.ccpolyglot.shared.computer.core.ComputerFamily;
+import dev.averagewebdev.ccpolyglot.shared.turtle.burner.TurtleBurner;
 import net.minecraft.world.item.ItemStack;
 
 /**
@@ -113,4 +115,18 @@ public interface TurtleAccessInternal extends ITurtleAccess {
      * @param rate The drain rate in mB/t; {@code 0} closes that side.
      */
     void setFluidDrainRate(TurtleSide tank, ComputerSide side, int rate);
+
+    /**
+     * The kind of turtle (normal or advanced), which decides its energy limits.
+     *
+     * @return The turtle's family.
+     */
+    ComputerFamily getFamily();
+
+    /**
+     * The turtle's burner: its energy slot and flame.
+     *
+     * @return The burner.
+     */
+    TurtleBurner getBurner();
 }

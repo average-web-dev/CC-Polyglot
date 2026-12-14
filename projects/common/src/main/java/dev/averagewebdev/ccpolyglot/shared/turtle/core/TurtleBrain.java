@@ -26,6 +26,8 @@ import dev.averagewebdev.ccpolyglot.core.kernel.Kernel;
 import dev.averagewebdev.ccpolyglot.impl.AbstractUpgradeHolder;
 import dev.averagewebdev.ccpolyglot.impl.TurtleUpgrades;
 import dev.averagewebdev.ccpolyglot.shared.computer.core.ComputerFamily;
+import dev.averagewebdev.ccpolyglot.shared.turtle.burner.BurnerContents;
+import dev.averagewebdev.ccpolyglot.shared.turtle.burner.TurtleBurner;
 import dev.averagewebdev.ccpolyglot.shared.computer.core.ServerComputer;
 import dev.averagewebdev.ccpolyglot.shared.config.Config;
 import dev.averagewebdev.ccpolyglot.shared.container.InventoryDelegate;
@@ -79,6 +81,8 @@ public class TurtleBrain implements TurtleAccessInternal {
     private static final String NBT_FLUID_DRAIN_RATES = "FluidDrainRates";
 
     private static final String NBT_SLOT = "Slot";
+    public static final String NBT_BURNER = "Burner";
+    private static final String NBT_BURNER_FEEDER = "BurnerFeeder";
 
     private static final int ANIM_DURATION = 8;
 
@@ -98,6 +102,7 @@ public class TurtleBrain implements TurtleAccessInternal {
     private final Map<TurtleSide, UpgradeHolder> upgrades = new EnumMap<>(TurtleSide.class);
 
     private int selectedSlot = 0;
+    private final TurtleBurner burner = new TurtleBurner(this, () -> owner.onTileEntityChange(), this::queueEvent);
     private int fuelLevel = 0;
     // Per-(turtle-relative-)side Forge Energy I/O rates in FE/t; 0 disables that direction on that side.
     // Charging is unlimited by default (turtles accept energy out of the box), discharging is off.
@@ -138,8 +143,19 @@ public class TurtleBrain implements TurtleAccessInternal {
         return owner;
     }
 
+    @Override
     public ComputerFamily getFamily() {
         return owner.getFamily();
+    }
+
+    @Override
+    public TurtleBurner getBurner() {
+        return burner;
+    }
+
+    private void queueEvent(Record event) {
+        var computer = owner.getServerComputer();
+        if (computer != null) computer.queueEvent(event);
     }
 
     public void setupComputer(ServerComputer computer) {
@@ -160,6 +176,8 @@ public class TurtleBrain implements TurtleAccessInternal {
 
             // Actively push energy out of any side with a discharge rate (FE doesn't flow on its own).
             pushEnergy(world);
+
+            burner.tick();
         }
 
         // Advance animation
@@ -212,6 +230,12 @@ public class TurtleBrain implements TurtleAccessInternal {
 
         // Read state
         selectedSlot = nbt.getInt(NBT_SLOT);
+        var burnerContents = NBTUtil.decodeFrom(BurnerContents.CODEC, registries, nbt, NBT_BURNER);
+        burner.load(burnerContents == null ? BurnerContents.EMPTY : burnerContents);
+        if (nbt.contains(NBT_BURNER_FEEDER, Tag.TAG_STRING)) {
+            var feeder = nbt.getString(NBT_BURNER_FEEDER).equals("left") ? TurtleSide.LEFT : TurtleSide.RIGHT;
+            burner.restoreFeed(feeder);
+        }
 
         // Read owner
         if (nbt.contains("Owner", Tag.TAG_COMPOUND)) {
@@ -230,6 +254,10 @@ public class TurtleBrain implements TurtleAccessInternal {
 
         // Write state
         nbt.putInt(NBT_SLOT, selectedSlot);
+        var burnerContents = burner.contents();
+        if (!burnerContents.isEmpty()) NBTUtil.encodeTo(BurnerContents.CODEC, registries, nbt, NBT_BURNER, burnerContents);
+        var feeder = burner.getFeeder();
+        if (feeder != null) nbt.putString(NBT_BURNER_FEEDER, feeder == TurtleSide.LEFT ? "left" : "right");
 
         // Write owner
         if (owningPlayer != null) {
@@ -675,8 +703,9 @@ public class TurtleBrain implements TurtleAccessInternal {
     @Override
     public void setUpgrade(TurtleSide side, @Nullable UpgradeData<ITurtleUpgrade> upgrade) {
         if (!setUpgradeDirect(side, upgrade) || owner.getLevel() == null) return;
-        // The fluid rates belong to the item on this side, and are lost with it.
+        // The fluid rates belong to the item on this side, and are lost with it, as is a feed of the burner from it.
         resetFluidRates(side);
+        if (!owner.getLevel().isClientSide) burner.onUpgradeChanged(side);
 
         // This is a separate function to avoid updating the block when reading the NBT. We don't need to do this as
         // either the block is newly placed (and so won't have changed) or is being updated with /data, which calls

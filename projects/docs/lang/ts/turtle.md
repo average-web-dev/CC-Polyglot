@@ -397,7 +397,19 @@ import turtle from 'turtle';
 if (turtle.isEnergyNeeded() && turtle.getEnergy() < 1000) console.error('refuel me');
 ```
 
-## refuel {#refuel}
+## burn {#burn}
+
+```ts
+import system from 'system';
+import turtle from 'turtle';
+
+turtle.select(0);
+turtle.fillBurner(1);
+console.log(`The coal gives ${turtle.burn()} FE.`);
+system.once('turtle_burnt', (fuel, energy) => console.log(`${fuel} gave ${energy} FE.`));
+```
+
+## fillBurner {#fillBurner}
 
 ```ts
 import turtle from 'turtle';
@@ -405,11 +417,41 @@ import turtle from 'turtle';
 for (let slot = 0; slot < 16; slot++) {
     turtle.select(slot);
     try {
-        turtle.refuel();   // burns the whole stack
+        turtle.fillBurner();   // the whole stack, if it burns
     } catch {
-        // not fuel: leave it
+        // not fuel, or the burner holds another item: leave it
     }
 }
+```
+
+## emptyBurner {#emptyBurner}
+
+```ts
+import turtle from 'turtle';
+
+turtle.select(15);
+const moved = turtle.emptyBurner();   // the empty bucket a lava bucket left, say
+console.log(`Took ${moved} items out of the burner.`);
+```
+
+## getBurner {#getBurner}
+
+```ts
+import turtle from 'turtle';
+
+const burner = turtle.getBurner();
+if (burner.burning) console.log(`${burner.fuel} burns for ${burner.ticksLeft} more ticks.`);
+else console.log(burner.item === null ? 'The burner is empty.' : `The burner holds ${burner.item.count} × ${burner.item.name}.`);
+```
+
+## setBurnerMode {#setBurnerMode}
+
+```ts
+import turtle from 'turtle';
+
+turtle.select(0);   // a charged battery
+turtle.fillBurner(1);
+turtle.setBurnerMode('discharge');   // charges the turtle from it, tick by tick
 ```
 
 ## compareTo {#compareTo}

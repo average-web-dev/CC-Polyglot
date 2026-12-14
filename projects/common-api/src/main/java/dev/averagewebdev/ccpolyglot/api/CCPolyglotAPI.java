@@ -19,7 +19,7 @@ import dev.averagewebdev.ccpolyglot.api.network.wired.WiredNode;
 import dev.averagewebdev.ccpolyglot.api.peripheral.IComputerAccess;
 import dev.averagewebdev.ccpolyglot.api.redstone.BundledRedstoneProvider;
 import dev.averagewebdev.ccpolyglot.api.turtle.ITurtleAccess;
-import dev.averagewebdev.ccpolyglot.api.turtle.TurtleRefuelHandler;
+import dev.averagewebdev.ccpolyglot.api.turtle.TurtleFuelHandler;
 import dev.averagewebdev.ccpolyglot.impl.CCPolyglotAPIService;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -196,14 +196,14 @@ public final class CCPolyglotAPI {
     }
 
     /**
-     * Register a refuel handler for turtles. This may be used to provide alternative fuel sources, such as consuming RF
-     * batteries.
+     * Register a fuel handler for the turtle's burner. This may be used to provide fuels that a furnace does not burn,
+     * or whose energy depends on more than their burn time. Items a furnace burns are fuel already.
      *
-     * @param handler The turtle refuel handler.
-     * @see TurtleRefuelHandler#refuel(ITurtleAccess, ItemStack, int, int)
+     * @param handler The turtle fuel handler.
+     * @see TurtleFuelHandler#burn(ITurtleAccess, ItemStack)
      */
-    public static void registerRefuelHandler(TurtleRefuelHandler handler) {
-        getInstance().registerRefuelHandler(handler);
+    public static void registerFuelHandler(TurtleFuelHandler handler) {
+        getInstance().registerFuelHandler(handler);
     }
 
     private static CCPolyglotAPIService getInstance() {

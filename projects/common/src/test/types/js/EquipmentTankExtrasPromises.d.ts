@@ -16,6 +16,8 @@ interface EquipmentTankExtrasPromises {
     fill(slot?: number, limit?: number): Promise<number>;
     /** Drain an item in the turtle's inventory into this tank: a water bucket becomes an empty bucket. */
     drain(slot?: number, limit?: number): Promise<number>;
-    /** Burn fluid from this tank as the turtle's fuel. */
-    refuel(limit?: number): Promise<number>;
+    /** Burn fluid from this tank in the turtle's burner, as one flame: the fluid is drained at once, as a bucket in the burner burns, and its energy comes in over time at the turtle's burn rate. */
+    burn(mb?: number, fluid?: string): Promise<number>;
+    /** Let this tank feed the turtle's burner, or stop it. */
+    feedBurner(on: boolean): Promise<void>;
 }

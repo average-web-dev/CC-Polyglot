@@ -2,6 +2,7 @@
   "sources": [
     {"type": "minecraft:single", "resource": "cc_polyglot:gui/turtle_upgrade_left"},
     {"type": "minecraft:single", "resource": "cc_polyglot:gui/turtle_upgrade_right"},
+    {"type": "minecraft:single", "resource": "cc_polyglot:gui/turtle_burner"},
     {"type": "minecraft:single", "resource": "cc_polyglot:entity/printout"},
     {"type": "minecraft:single", "resource": "cc_polyglot:entity/pocket_computer_normal"},
     {"type": "minecraft:single", "resource": "cc_polyglot:entity/pocket_computer_advanced"},

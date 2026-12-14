@@ -1,0 +1,7 @@
+{
+    "description": "Lights the next item in a turtle's burner while it is low on energy (config turtle.autoBurn)",
+    "exec": ["/rom/os/sbin/auto-burn"],
+    "devices": ["turtle"],
+    "restart": "on-failure",
+    "enabled": true
+}
