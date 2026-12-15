@@ -99,6 +99,9 @@ Each phase in short, with what still holds. Details in the history file.
 - [ ] A structured clone between processes goes through the value model (19.3a: a tree; cycles are refused, shared
   references become copies, `null` survives): a `Date`, `Map`, `Set` or class instance still arrives as a plain
   object.
+- [ ] The end of a job gives back the palette of every TTY it changed (OSC 4), as it leaves raw mode and the
+  alternate screen (a ROM topic, for JS programs too). Until then CraftOS does it itself (20.5 B), except for a
+  monitor after SIGKILL, which nothing restores.
 - Possible hardening after 19.6, not planned (#84, 2026-12-11): freeze the built-ins in the root process only (a
   lockdown in the style of SES), as defence in depth. No foreign code runs there (only the ROM or a boot target the
   computer's owner chose), and programs keep their own built-ins, so #84 was closed without it.
@@ -1501,10 +1504,10 @@ CC: Tweaked code: an OS / program of its own, run as `craftos` or booted (20.8),
 - [x] Blocking calls yield the coroutine, as in CC (Q13, 20.1).
 
 ### 20.5 — Terminal
-- [ ] `term` with a cursor, `blit` and a palette, drawn into the TTY with the blit sequence; cursor, colours and
+- [x] `term` with a cursor, `blit` and a palette, drawn into the TTY with the blit sequence; cursor, colours and
   palette are kept on our side and the text is clipped there, as CC's native terminal does. No grid of our own: CC's
-  native terminal cannot be read back (only `window` can, with its own buffer). Done: clipping, the cursor, the
-  glyphs 128–255 (A); open: the palette (B).
+  native terminal cannot be read back (only `window` can, with its own buffer). The palette goes to the TTY with
+  OSC 4 and comes back as it was however CraftOS ends (`StdioCraftOSTest.the_palette_comes_back`).
 - [ ] `term.redirect`.
 - [ ] Monitors through `monitor.getTty()` and `setTextScale`.
 

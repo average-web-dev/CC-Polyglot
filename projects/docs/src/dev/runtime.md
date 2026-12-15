@@ -550,8 +550,11 @@ Lua is the second built-in language (other languages come from addon mods). It r
   - CC's native `term` over the TTY (20.5): it keeps cursor, colours and palette itself (CC's native terminal
     cannot be read back, so there is no grid of our own), places the real cursor before each draw and clips as CC
     does (nothing outside the screen, the cursor still moves). Text goes out as the blit sequence, each byte as its
-    glyph (128–255 as U+0080–U+00FF; ESC, which would end the sequence, as `?`). With `-s` the script's row is
-    unknown, so it moves relatively from the bottom row; into a pipe or a file only the text and its line breaks are
+    glyph (128–255 as U+0080–U+00FF, which the TTY draws as glyphs, C1 controls included; glyph 27, ESC, appears
+    as `?`, as it would end the sequence). `setPaletteColour` changes what the TTY shows (OSC 4, TTY index 15 - the
+    blit digit); the colours shown before come back when CraftOS ends: from `finish`, its `process.on("exit")`
+    listener (an error, a signal it does not catch) and, after SIGKILL, from the `craftos` program, which keeps the
+    console's colours. With `-s` the script's row is unknown, so it moves relatively from the bottom row; into a pipe or a file only the text and its line breaks are
     written. `term.redirect` and `window` are CC's own, over it;
   - `os` (id, label, alarms, clock, time) over `internal/system`; `shutdown` / `reboot` end the process until
     CraftOS is a boot target (20.8); `redstone` and a thin `peripheral` (20.3);

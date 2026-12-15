@@ -378,15 +378,25 @@ local function glyphs(text)
     end))
 end
 
---- A CC native terminal writing with `out` onto `tty` (nil: no TTY, a 51 × 19 screen). `options.plain`: only the text
---- and line breaks (a pipe or a file); `options.relative`: the real cursor's row is not known, it starts on the
---- bottom row and moves relatively.
+--- OSC 4 for CC colour `i`: the TTY's colour index is 15 - i (white is bright white, 15).
+local function paletteSequence(i, rgb)
+    return ESC .. "]4;" .. (15 - i) .. ";#" .. string.format("%06x", rgb) .. ESC .. "\\"
+end
+
+--- A CC native terminal writing with `out` onto `tty` (nil: no TTY, a 51 × 19 screen), and a function that gives the
+--- TTY its palette back as it was before the terminal changed it. `options.plain`: only the text and line breaks (a
+--- pipe or a file); `options.relative`: the real cursor's row is not known, it starts on the bottom row and moves
+--- relatively.
 local function newTerminal(out, tty, options)
     local plain, relative = options.plain, options.relative
     local cursorX, cursorY, blink = 1, 1, false
     local textColour, backgroundColour = 0, 15
-    local palette = {}
-    for i, rgb in ipairs(DEFAULT_PALETTE) do palette[i] = rgb end
+    -- What the TTY shows (a virtual TTY has no colours of its own: CC's defaults), and what it showed before the
+    -- first change.
+    local palette, saved = {}, nil
+    for i, rgb in ipairs(DEFAULT_PALETTE) do
+        palette[i] = (not plain and tty and tty.getPaletteColor(16 - i)) or rgb
+    end
     -- The real cursor's row in relative mode, and whether the real cursor is shown.
     local realY, shown = 1, false
 
@@ -524,11 +534,26 @@ local function newTerminal(out, tty, options)
 
     function term.setPaletteColour(colour, r, g, b)
         local i = index(colour, 1)
-        if g == nil then
-            palette[i + 1] = r
+        if type(r) ~= "number" then error("bad argument #2 (number expected, got " .. type(r) .. ")", 2) end
+        local rgb
+        if g == nil and b == nil then
+            rgb = bit32.band(math.floor(r), 0xFFFFFF)
         else
-            palette[i + 1] = math.floor(r * 255) * 0x10000 + math.floor(g * 255) * 0x100 + math.floor(b * 255)
+            if type(g) ~= "number" then error("bad argument #3 (number expected, got " .. type(g) .. ")", 2) end
+            if type(b) ~= "number" then error("bad argument #4 (number expected, got " .. type(b) .. ")", 2) end
+            local function channel(v) return math.max(0, math.min(255, math.floor(v * 255))) end
+            rgb = channel(r) * 0x10000 + channel(g) * 0x100 + channel(b)
         end
+        if plain then
+            palette[i + 1] = rgb
+            return
+        end
+        if saved == nil then
+            saved = {}
+            for k, value in ipairs(palette) do saved[k] = value end
+        end
+        palette[i + 1] = rgb
+        out(paletteSequence(i, rgb))
     end
 
     function term.nativePaletteColour(colour)
@@ -545,12 +570,23 @@ local function newTerminal(out, tty, options)
     term.getTextColor, term.getBackgroundColor = term.getTextColour, term.getBackgroundColour
     term.getPaletteColor, term.setPaletteColor = term.getPaletteColour, term.setPaletteColour
     term.nativePaletteColor = term.nativePaletteColour
-    return term
+
+    local function restorePalette()
+        if saved == nil then return end
+        local sequence = {}
+        for k, value in ipairs(saved) do
+            palette[k] = value
+            sequence[k] = paletteSequence(k - 1, value)
+        end
+        saved = nil
+        out(table.concat(sequence))
+    end
+    return term, restorePalette
 end
 
 local tty = streams.tty
 local plain = streams.stdout.tty == nil
-local term = newTerminal(write, tty, { plain = plain, relative = script ~= nil or plain })
+local term, restorePalette = newTerminal(write, tty, { plain = plain, relative = script ~= nil or plain })
 
 -- ── os ──────────────────────────────────────────────────────────────────────────
 
@@ -579,6 +615,7 @@ local stdin = streams.stdin.pipe or (streams.stdin.tty and streams.stdin.tty.get
 local raw = false
 local restoreTerminal
 local function finish(code)
+    restorePalette()
     if restoreTerminal then restoreTerminal() end
     if not plain then write(ESC .. "[0m" .. ESC .. "[?25h") end
     exit(code)
@@ -608,6 +645,8 @@ end
 local globals = _G
 -- The process's streams, which io.write and print write to, are made before their globals go.
 local _ = process.stdout, process.stderr
+-- A palette CraftOS changed goes back also when the process ends some other way (an error, a signal).
+process.on("exit", function() restorePalette() end)
 globals.fs, globals.term, globals.redstone, globals.rs, globals.peripheral = fs, term, redstone, redstone, peripheral
 globals._HOST = system.getHost()
 -- Our runtime's helpers that CC has no counterpart of.

@@ -48,6 +48,25 @@ class StdioCraftOSTest {
             .addFile("echo.lua", "print(\"x\" .. (...))")
             .addFile("sub/where.lua", "print(\"dir \" .. shell.dir())")
             .addFile("wait.lua", "while true do os.pullEvent() end")
+            .addFile("pal-before.lua", "io.write(\"\\27]4;1;#010203\\27\\\\\")")
+            .addFile("pal-wait.lua", """
+                term.setPaletteColour(colours.red, 0x123456)
+                local r, g, b = term.getPaletteColour(colours.red)
+                local function byte(v) return math.floor(v * 255 + 0.5) end
+                print(string.format("set %02x%02x%02x", byte(r), byte(g), byte(b)))
+                os.pullEvent("char")
+                """)
+            .addFile("pal-error.lua", "term.setPaletteColour(colours.red, 0x123456) error(\"boom\")")
+            .addFile("pal-term.lua", """
+                term.setPaletteColour(colours.red, 0x123456)
+                local kernel = require("internal/kernel")
+                kernel.kill(kernel.self(), "SIGTERM")
+                """)
+            .addFile("pal-kill.lua", """
+                term.setPaletteColour(colours.red, 0x123456)
+                local kernel = require("internal/kernel")
+                kernel.kill(kernel.self(), "SIGKILL")
+                """)
             .addFile("draw.lua", """
                 term.setBackgroundColour(colours.blue)
                 term.clear()
@@ -147,6 +166,50 @@ class StdioCraftOSTest {
             assertFalse(h.screen().contains("lost"), "nothing drawn below the screen");
             h.enter("exit");
             waitForPrompt(h);
+        }
+    }
+
+    /**
+     * A palette CraftOS changes is shown, and the colours shown before come back however CraftOS ends: at its end, after
+     * an error, Ctrl+C, SIGTERM (its exit listener) and SIGKILL (the craftos program).
+     */
+    @Test
+    void the_palette_comes_back() {
+        var red = 14;
+        var changed = 0x123456;
+        try (var h = TerminalHarness.boot(files(), 51, 19)) {
+            waitForPrompt(h);
+            // bash's red, which CraftOS must give back rather than CC's default.
+            h.enter("/pal-before.lua; echo before $?");
+            h.waitForText("before 0");
+            waitForPrompt(h);
+            var before = h.paletteColour(red);
+            assertEquals(0x010203, before);
+
+            h.enter("craftos -s pal-wait.lua; echo status $?");
+            h.waitForText("set 123456");
+            assertEquals(changed, h.paletteColour(red), "shown while CraftOS runs");
+            h.type("q");
+            h.waitForText("status 0");
+            assertEquals(before, h.paletteColour(red), "at its end");
+            waitForPrompt(h);
+
+            h.enter("craftos -s pal-wait.lua; echo interrupted $?");
+            h.waitFor("the changed colour", x -> x.paletteColour(red) == changed);
+            h.ctrl('C');
+            h.waitForText("interrupted 1");
+            assertEquals(before, h.paletteColour(red), "after Ctrl+C");
+            waitForPrompt(h);
+
+            // An error, SIGTERM and SIGKILL: their exit codes show the script really ended that way.
+            var ends = new String[][]{ { "pal-error.lua", "1" }, { "pal-term.lua", "143" }, { "pal-kill.lua", "137" } };
+            for (var end : ends) {
+                var script = end[0];
+                h.enter("craftos -s " + script + "; echo ended $?");
+                h.waitForText("ended " + end[1]);
+                assertEquals(before, h.paletteColour(red), script);
+                waitForPrompt(h);
+            }
         }
     }
 
