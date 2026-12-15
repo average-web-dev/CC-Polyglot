@@ -13,7 +13,7 @@ SPDX-License-Identifier: MPL-2.0
 
 An item that holds items, fluids or energy (a shulker box, the fluid tank, another mod's battery or tank item),
 equipped in a slot of a pocket computer with `pocket.equip(side?)` or by crafting the item with the pocket computer.
-As on a [turtle](./turtle_equipment.md), it is addressed and behaves like the placed block: its primary type is the one
+As on a [turtle](./turtle_module.md), it is addressed and behaves like the placed block: its primary type is the one
 the placed block has (`minecraft:shulker_box`, `cc_polyglot:tank`), or the item's id for an item that is no block (a
 battery), and its device id is named after it. Its other types are `pocket_equipment` (`peripheral.find('pocket_equipment')`)
 and what it holds (`inventory`, `fluid_storage`, `energy_storage`), with their functions, which move things between the
@@ -24,7 +24,7 @@ holds something can be equipped, also from a stack (the pocket computer takes on
 pack excludes items with the item tag `cc_polyglot:pocket_equipment_excluded` (turtles and pocket computers are
 excluded). A pocket computer has two slots (`top` and `bottom`, for now), so it carries up to two items. A bucket is a tank of 1000 millibuckets that
 stays the same device (type `minecraft:bucket`, the same id) when filling it swaps the item, as on a
-[turtle](./turtle_equipment.md).
+[turtle](./turtle_module.md).
 
 ### Opening a box
 

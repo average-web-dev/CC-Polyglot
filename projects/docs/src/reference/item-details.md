@@ -11,14 +11,14 @@ SPDX-License-Identifier: MPL-2.0
 
 # Item details
 Several functions in CC: Polyglot describe an item stack as a plain object: `turtle.getItemDetail()`,
-`turtle.getEquippedLeft()` / `getEquippedRight()`, and the `list()` / `getItemDetail()` methods of every `inventory`
-device (a chest, a barrel, another mod's storage, a shulker box equipped on a turtle). This page lists the fields those
+`turtle.getModules()`, and the `list()` / `getItemDetail()` methods of every `inventory` device (a chest, a barrel,
+another mod's storage, a shulker box in a turtle's module slot). This page lists the fields those
 objects may have. The TypeScript types are `ItemBasicDetail` and `ItemDetail`.
 
 An inventory's `list()` only returns the [basic information](#basic-information). `turtle.getItemDetail()` returns
 everything below except the [components](#components), the [tooltip](#tooltip) and the fields other mods add, and it
-returns at once. With its `detailed` flag it adds those three, as do an inventory's `getItemDetail()` and the equipped
-items of a turtle; these wait for the next server tick, as the tooltip and other mods' fields are written on the
+returns at once. With its `detailed` flag it adds those three, as do an inventory's `getItemDetail()` and a turtle's
+`getModules()`; these wait for the next server tick, as the tooltip and other mods' fields are written on the
 server thread. An empty slot is `null`.
 
 ```js
@@ -202,7 +202,7 @@ A turtle charges from such an item in its burner (`turtle.setBurnerMode('dischar
 ## What an item holds
 An item that holds items, fluids or energy (a shulker box, another mod's backpack, a bucket, a tank, a battery) says
 which:
- - `holds?: { items: boolean, fluids: boolean, energy: boolean }`: Equipped on a turtle, such an item is an
+ - `holds?: { items: boolean, fluids: boolean, energy: boolean }`: As a turtle's module, such an item is an
    `inventory`, `fluid_storage` or `energy_storage` device. `excavate` and `stripmine` put what they dig into the
    items that hold items.
 

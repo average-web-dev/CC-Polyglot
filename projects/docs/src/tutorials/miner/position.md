@@ -179,7 +179,7 @@ Two things tell the turtle where it is:
   wireless modem on the turtle and at least four hosts; [Setting up GPS](../../guide/gps) shows how. Without them it
   returns `null`.
 - **The compass:** `turtle.getFacing()` says which way the turtle faces, as a vector (`{ x: 0, y: 0, z: -1 }` is north).
-  It needs a compass or a wireless modem equipped, and throws `ERR_NO_COMPASS` otherwise.
+  It needs a compass or a wireless modem as a module, and throws `ERR_NO_COMPASS` otherwise.
 
 With both, the start and the direction are known when the job begins, and every block of the tunnel has its position:
 the start plus the direction times the distance. Without them, the finds are written without a position.

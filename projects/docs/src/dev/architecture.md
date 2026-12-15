@@ -102,5 +102,9 @@ from the static registry `cc_polyglot:upgrade_hook`, called on an `UpgradeCarrie
 `TurtleUpgradeSlots` (in the brain, saved as `Upgrades` and kept in the item as `turtle_upgrades`); it caches the
 modifiers of its items and hands out the values (`TurtleAccessInternal.getAttributes`), which `TurtleEnergy`, the
 burner, the move command and the animations read. A turtle item computes the same from its component
-(`TurtleItem.getAttributes`). The format and the attributes are described for pack authors in
+(`TurtleItem.getAttributes`). Its module slots are `TurtleModules` (as many as the attribute `module_slots`; saved as
+`Modules`, the item component `turtle_modules`): each module is a `TurtleModuleUpgrade` or equipment, and its device
+is attached on no side. Players reach both kinds of slot on the screen's modules page (`TurtleMenu`, `TurtlePartSlot`),
+other computers through the `turtle` device (`TurtlePeripheral`), and crafting puts modules in (`TurtleUpgradeRecipe`,
+`TurtleItem.withModule`). The format and the attributes are described for pack authors in
 [upgrades and attributes](../reference/upgrades.md). These classes become public API later (#97 P7).

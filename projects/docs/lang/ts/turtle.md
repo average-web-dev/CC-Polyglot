@@ -568,39 +568,35 @@ const got = turtle.absorbEnergy('back', 10_000);
 console.log(`got ${got} FE`);
 ```
 
-## equipLeft {#equipLeft}
+## equipModule {#equipModule}
 
 ```ts
-import turtle from 'turtle';
-
-turtle.select(0);   // a diamond pickaxe
-turtle.equipLeft();   // what was there before lands in slot 0
-```
-
-## equipRight {#equipRight}
-
-```ts
+import peripheral from 'peripheral';
 import turtle from 'turtle';
 
 turtle.select(1);   // a wireless modem
-turtle.equipRight();
+const name = turtle.equipModule();
+const modem = peripheral.wrap(name);   // the module's device, on no side
+console.log(`plugged in ${name}: ${modem?.types.join(', ')}`);
 ```
 
-## getEquippedLeft {#getEquippedLeft}
+## unequipModule {#unequipModule}
 
 ```ts
 import turtle from 'turtle';
 
-const tool = turtle.getEquippedLeft();
-console.log(tool ? tool.displayName : 'nothing on the left');
+turtle.select(2);   // an empty slot for it
+if (!turtle.unequipModule(0)) console.log('module slot 0 is empty');
 ```
 
-## getEquippedRight {#getEquippedRight}
+## getModules {#getModules}
 
 ```ts
 import turtle from 'turtle';
 
-console.log(turtle.getEquippedRight()?.name);   // e.g. 'cc_polyglot:wireless_modem_normal'
+for (const module of turtle.getModules()) {
+    console.log(`${module.slot}: ${module.item.displayName} (${module.name ?? 'no device'})`);
+}
 ```
 
 ## isMiningTool {#isMiningTool}

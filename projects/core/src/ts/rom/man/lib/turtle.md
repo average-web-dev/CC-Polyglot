@@ -19,7 +19,7 @@ and whose message is the reason ("Movement obstructed"):
 | `ERR_TURTLE_NO_SPACE` | No room for the items |
 | `ERR_TURTLE_NO_RECIPE` | No recipe (`craft`) |
 | `ERR_TURTLE_NOT_FUEL` | Nothing to burn, or items that neither burn nor hold energy (the burner) |
-| `ERR_TURTLE_UPGRADE` | The item is no upgrade (`equipLeft`, `equipRight`) |
+| `ERR_TURTLE_NOT_MODULE` | No item selected, or it is no module (`equipModule`) |
 | `ERR_TURTLE_INTERRUPTED` | A dig stopped: the turtle moved, the block or the tool changed |
 | `ERR_TURTLE_BUSY` | More than 16 commands are waiting, or the burner is burning or fed by a tank |
 
@@ -38,22 +38,28 @@ The native functions are listed under "Functions" below. What they leave unsaid:
 
 - `dig()` only breaks blocks; `use()` is the tool's right click (a hoe tills, a shovel makes a path, an axe strips a
   log).
-- An equipped item that holds items, fluids or energy (a shulker box, a tank, a battery) is a `turtle_equipment`
-  device (see `man peripheral`). Pipes and pumps next to the turtle reach an equipped tank through its sides, each
+- Modules: a turtle has module slots (two on every tier; an upgrade may add more). `equipModule(slot?)` plugs the
+  selected item in (a modem, a speaker, a compass, a crafting table, or an item that holds items, fluids or energy)
+  and returns its device name, `unequipModule(name | slot)` takes it out, `getModules()` lists them. A module's device
+  is on no side: `'left'` and `'right'` are always the blocks beside the turtle. The `equip` and `unequip` programs do
+  the same from the shell; crafting an item next to a turtle, the turtle's screen and another computer (the `turtle`
+  device, see `man peripheral`) put modules in too.
+- A module that holds items, fluids or energy (a shulker box, a tank, a battery) is a `turtle_module` device (see
+  `man peripheral`). Pipes and pumps next to the turtle reach a tank module through its sides, each
   side at the fill and drain rate the tank's device sets (`setFillRate`, `setDrainRate`; by default every side fills
   and none drains), and a bucket fills or empties it with a right click on the turtle.
-- An equipped battery (equipment that holds energy, not a tool) is part of the turtle: `getEnergy()`,
+- A battery module (a module that holds energy, not a tool) is part of the turtle: `getEnergy()`,
   `getEnergyCapacity()`, `getMaxChargeRate()` and `getMaxDischargeRate()` are the sums of the turtle's own store and
   its batteries', and energy is shared out by capacity, so all keep the same fill ratio. A battery's rate is what its
   item shows: one that takes everything it has room for (or gives everything it holds) shows none and counts with the
   turtle's own rate. Each side's charge and discharge rate (`setChargeRate`, `setDischargeRate`) caps that side.
-- `getFacing()` needs a compass or a wireless modem equipped and throws an error with code `ERR_NO_COMPASS`
+- `getFacing()` needs a compass or a wireless modem as a module and throws an error with code `ERR_NO_COMPASS`
   otherwise.
 - The module adds the energy helpers `absorbUntil`, `transferUntil`, `chargeToFull` and `drainEmpty`.
 
 `isEnergyNeeded()` is false when the server lets turtles move without fuel (`need_fuel = false`). Only moving is free
 then: the turtle still stores energy and uses it for everything else (charging tools, exchanging it with other blocks
-and equipped items), and `getEnergy()` is always a number.
+and modules), and `getEnergy()` is always a number.
 
 Fuel burns in the burner, a slot of its own outside the inventory (hoppers and pipes never reach it). Nothing burns by
 itself: `fillBurner(count?)` moves items from the selected slot into it, `burn()` lights one item and returns the
@@ -64,7 +70,7 @@ advanced one; a coal: 8,000 FE over 160 ticks). The flame pauses while the turtl
 takes items back into the selected slot. `getBurner()` describes the burner (item, flame, energy and ticks left,
 rate, mode). An item that holds energy in the burner is charged from the turtle or discharged into it as
 `setBurnerMode('charge' | 'discharge' | 'off')` says (off at first). The events `turtle_burner` (something was put
-in) and `turtle_burnt` (fuel, energy, source: a flame went out) follow it. An equipped tank burns lava in the same
+in) and `turtle_burnt` (fuel, energy, source: a flame went out) follow it. A tank module burns lava in the same
 burner (`man peripheral`). With the OS setting `turtle.autoBurn` on, the `auto-burn` service lights the burner's fuel
 whenever it is idle (`turtle.autoBurnBelow`: only below that energy level in FE; by default the capacity).
 
@@ -85,18 +91,16 @@ right-clicks the block in front with it (to switch a tool's mode, sneak with the
 that holds energy is charged from the turtle's energy before every dig, attack and use and on every tick of a dig, up
 to its capacity or `tool_charge` FE in the `turtle` section of `cc_polyglot-server.toml` (10 000 by default; 0 never
 charges), whichever is less; every FE is taken from the turtle, also on servers where turtles need no fuel. A tool
-that holds items, fluids or energy (an energy drill, a tool with a pouch or a tank) is also a `turtle_equipment`
-device on its side, with the methods of what it holds (`getEnergy()`, `pushItems()`, …), but its energy is no part of
-the turtle's; other tools are
-no device.
+that holds items, fluids or energy (an energy drill, a tool with a pouch or a tank) can also be a module, a
+`turtle_module` device with the methods of what it holds (`getEnergy()`, `pushItems()`, …); other tools are no device.
 
 `isMiningTool(side)` tells whether the tool on a side digs what a pickaxe digs: a pickaxe, a tool in
 `c:tools/mining_tool`, or one that harvests stone; `isMiningTool(slot)` asks the same of the item in an inventory slot
 (0–15). `excavate` and `stripmine` find their tool with it.
 
 Bows, crossbows, tridents, fishing rods and shields (and what other mods put in their `c:tools` sub-tags) are not
-equipped as tools, as a turtle neither aims nor blocks. Such an item that holds items, fluids or energy is equipped as
-equipment instead.
+equipped as tools, as a turtle neither aims nor blocks. Such an item that holds items, fluids or energy is a module
+instead.
 
 Enchantments work as in a player's hand: Silk Touch, Fortune, Looting, Sharpness, Smite, Bane of Arthropods, Fire
 Aspect, Knockback, Unbreaking and Mending. Mending repairs the tool with the experience its digging or attacking
@@ -157,7 +161,7 @@ turtle.dig(undefined, { force: true });        // break the glass in front by ha
 By default plain tools never wear out, enchanted ones do. A server can change that with `tool_durability` in the
 `[turtle]` section of `cc_polyglot-server.toml` (`never`, `when_enchanted` (the default), `always`); a tool upgrade
 defined by a datapack may set its own `consumeDurability`. A tool that wears loses durability on digging and attacking
-as in a player's hand, `getEquippedLeft()` / `getEquippedRight()` report `damage` and `maxDamage`, and a tool that
+as in a player's hand, and a tool that
 breaks is removed from the turtle and queues `turtle_tool_broken` with the side (`'left'` / `'right'`) and the tool's
 item id:
 

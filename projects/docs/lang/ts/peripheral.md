@@ -19,14 +19,14 @@ cell.pushEnergy(machine.id, 1000);
 ```ts
 import peripheral from 'peripheral';
 
-let [box] = peripheral.find('turtle_equipment', (d) => d.types.includes('inventory'));
+let [box] = peripheral.find('turtle_module', (d) => d.types.includes('inventory'));
 for (let slot = 0; slot < 16; slot++) box?.pullItemsFromTurtle?.(slot);
 ```
 
 ```ts
 import peripheral from 'peripheral';
 
-let [tank] = peripheral.find('turtle_equipment', (d) => d.types.includes('fluid_storage'));
+let [tank] = peripheral.find('turtle_module', (d) => d.types.includes('fluid_storage'));
 if (tank && tank.pumpDown!() > 0) console.log(tank.tanks!().get(1));
 ```
 

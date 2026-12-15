@@ -4,14 +4,14 @@ SPDX-FileCopyrightText: 2026 average-web-dev
 SPDX-License-Identifier: MPL-2.0
 -->
 
-# devices/turtle_equipment
+# devices/turtle_module
 
 ## size {#size}
 
 ```ts
 import peripheral from 'peripheral';
 
-const [box] = peripheral.find('turtle_equipment', (d) => d.types.includes('inventory'));   // an equipped shulker box
+const [box] = peripheral.find('turtle_module', (d) => d.types.includes('inventory'));   // a module: shulker box
 console.log(`the box has ${box.size!()} slots`);
 ```
 
@@ -20,7 +20,7 @@ console.log(`the box has ${box.size!()} slots`);
 ```ts
 import peripheral from 'peripheral';
 
-const [box] = peripheral.find('turtle_equipment', (d) => d.types.includes('inventory'));   // an equipped shulker box
+const [box] = peripheral.find('turtle_module', (d) => d.types.includes('inventory'));   // a module: shulker box
 for (const [slot, item] of box.list!()) console.log(`${slot}: ${item.count} × ${item.name}`);
 ```
 
@@ -29,7 +29,7 @@ for (const [slot, item] of box.list!()) console.log(`${slot}: ${item.count} × $
 ```ts
 import peripheral from 'peripheral';
 
-const [box] = peripheral.find('turtle_equipment', (d) => d.types.includes('inventory'));   // an equipped shulker box
+const [box] = peripheral.find('turtle_module', (d) => d.types.includes('inventory'));   // a module: shulker box
 console.log(box.getItemDetail!(0)?.displayName);
 ```
 
@@ -38,7 +38,7 @@ console.log(box.getItemDetail!(0)?.displayName);
 ```ts
 import peripheral from 'peripheral';
 
-const [box] = peripheral.find('turtle_equipment', (d) => d.types.includes('inventory'));   // an equipped shulker box
+const [box] = peripheral.find('turtle_module', (d) => d.types.includes('inventory'));   // a module: shulker box
 console.log(box.getItemLimit!(0));   // 64
 ```
 
@@ -47,7 +47,7 @@ console.log(box.getItemLimit!(0));   // 64
 ```ts
 import peripheral from 'peripheral';
 
-const [box] = peripheral.find('turtle_equipment', (d) => d.types.includes('inventory'));   // an equipped shulker box
+const [box] = peripheral.find('turtle_module', (d) => d.types.includes('inventory'));   // a module: shulker box
 box.moveItems!(0, undefined, 26);   // the first slot of the box into its last slot
 ```
 
@@ -56,7 +56,7 @@ box.moveItems!(0, undefined, 26);   // the first slot of the box into its last s
 ```ts
 import peripheral from 'peripheral';
 
-const [box] = peripheral.find('turtle_equipment', (d) => d.types.includes('inventory'));   // an equipped shulker box
+const [box] = peripheral.find('turtle_module', (d) => d.types.includes('inventory'));   // a module: shulker box
 const [chest] = peripheral.find('inventory');
 box.pushItems!(chest.id, 0);   // slot 0 of the box into the chest
 ```
@@ -66,7 +66,7 @@ box.pushItems!(chest.id, 0);   // slot 0 of the box into the chest
 ```ts
 import peripheral from 'peripheral';
 
-const [box] = peripheral.find('turtle_equipment', (d) => d.types.includes('inventory'));   // an equipped shulker box
+const [box] = peripheral.find('turtle_module', (d) => d.types.includes('inventory'));   // a module: shulker box
 const [chest] = peripheral.find('inventory');
 box.pullItems!(chest.id, 0, 64);
 ```
@@ -76,7 +76,7 @@ box.pullItems!(chest.id, 0, 64);
 ```ts
 import peripheral from 'peripheral';
 
-const [box] = peripheral.find('turtle_equipment', (d) => d.types.includes('inventory'));   // an equipped shulker box
+const [box] = peripheral.find('turtle_module', (d) => d.types.includes('inventory'));   // a module: shulker box
 box.pushItemsToTurtle!(0, 16, 15);   // 16 items from the box's slot 0 into the turtle's slot 15
 ```
 
@@ -85,7 +85,7 @@ box.pushItemsToTurtle!(0, 16, 15);   // 16 items from the box's slot 0 into the 
 ```ts
 import peripheral from 'peripheral';
 
-const [box] = peripheral.find('turtle_equipment', (d) => d.types.includes('inventory'));   // an equipped shulker box
+const [box] = peripheral.find('turtle_module', (d) => d.types.includes('inventory'));   // a module: shulker box
 for (let slot = 1; slot < 16; slot++) box.pullItemsFromTurtle!(slot);   // stash everything but slot 0
 ```
 
@@ -94,7 +94,7 @@ for (let slot = 1; slot < 16; slot++) box.pullItemsFromTurtle!(slot);   // stash
 ```ts
 import peripheral from 'peripheral';
 
-const [tank] = peripheral.find('turtle_equipment', (d) => d.types.includes('fluid_storage'));   // an equipped tank
+const [tank] = peripheral.find('turtle_module', (d) => d.types.includes('fluid_storage'));   // a module: tank
 const lava = tank.tanks!().get(0);
 console.log(lava ? `${lava.amount} mB of ${lava.name}` : 'empty');
 ```
@@ -104,7 +104,7 @@ console.log(lava ? `${lava.amount} mB of ${lava.name}` : 'empty');
 ```ts
 import peripheral from 'peripheral';
 
-const [tank] = peripheral.find('turtle_equipment', (d) => d.types.includes('fluid_storage'));   // an equipped tank
+const [tank] = peripheral.find('turtle_module', (d) => d.types.includes('fluid_storage'));   // a module: tank
 const [info] = tank.getTanks!();
 console.log(`${info.amount} / ${info.capacity} mB`);
 ```
@@ -114,7 +114,7 @@ console.log(`${info.amount} / ${info.capacity} mB`);
 ```ts
 import peripheral from 'peripheral';
 
-const [tank] = peripheral.find('turtle_equipment', (d) => d.types.includes('fluid_storage'));   // an equipped tank
+const [tank] = peripheral.find('turtle_module', (d) => d.types.includes('fluid_storage'));   // a module: tank
 console.log(tank.getCapacity!());   // 8000
 ```
 
@@ -123,7 +123,7 @@ console.log(tank.getCapacity!());   // 8000
 ```ts
 import peripheral from 'peripheral';
 
-const [tank] = peripheral.find('turtle_equipment', (d) => d.types.includes('fluid_storage'));   // an equipped tank
+const [tank] = peripheral.find('turtle_module', (d) => d.types.includes('fluid_storage'));   // a module: tank
 console.log(tank.getFluidLimits!('minecraft:water').canInsert);
 ```
 
@@ -132,7 +132,7 @@ console.log(tank.getFluidLimits!('minecraft:water').canInsert);
 ```ts
 import peripheral from 'peripheral';
 
-const [tank] = peripheral.find('turtle_equipment', (d) => d.types.includes('fluid_storage'));   // an equipped tank
+const [tank] = peripheral.find('turtle_module', (d) => d.types.includes('fluid_storage'));   // a module: tank
 const [machine] = peripheral.find('fluid_storage');
 tank.pushFluid!(machine.id, 1000);
 ```
@@ -142,7 +142,7 @@ tank.pushFluid!(machine.id, 1000);
 ```ts
 import peripheral from 'peripheral';
 
-const [tank] = peripheral.find('turtle_equipment', (d) => d.types.includes('fluid_storage'));   // an equipped tank
+const [tank] = peripheral.find('turtle_module', (d) => d.types.includes('fluid_storage'));   // a module: tank
 const [source] = peripheral.find('fluid_storage');
 tank.pullFluid!(source.id);
 ```
@@ -152,7 +152,7 @@ tank.pullFluid!(source.id);
 ```ts
 import peripheral from 'peripheral';
 
-const [tank] = peripheral.find('turtle_equipment', (d) => d.types.includes('fluid_storage'));   // an equipped tank
+const [tank] = peripheral.find('turtle_module', (d) => d.types.includes('fluid_storage'));   // a module: tank
 const pumped = tank.pump!();   // the lava source in front
 console.log(`${pumped} mB`);
 ```
@@ -162,7 +162,7 @@ console.log(`${pumped} mB`);
 ```ts
 import peripheral from 'peripheral';
 
-const [tank] = peripheral.find('turtle_equipment', (d) => d.types.includes('fluid_storage'));   // an equipped tank
+const [tank] = peripheral.find('turtle_module', (d) => d.types.includes('fluid_storage'));   // a module: tank
 tank.pumpUp!(250);
 ```
 
@@ -171,7 +171,7 @@ tank.pumpUp!(250);
 ```ts
 import peripheral from 'peripheral';
 
-const [tank] = peripheral.find('turtle_equipment', (d) => d.types.includes('fluid_storage'));   // an equipped tank
+const [tank] = peripheral.find('turtle_module', (d) => d.types.includes('fluid_storage'));   // a module: tank
 while (tank.pumpDown!() > 0) {}   // empty the cauldron below
 ```
 
@@ -180,7 +180,7 @@ while (tank.pumpDown!() > 0) {}   // empty the cauldron below
 ```ts
 import peripheral from 'peripheral';
 
-const [tank] = peripheral.find('turtle_equipment', (d) => d.types.includes('fluid_storage'));   // an equipped tank
+const [tank] = peripheral.find('turtle_module', (d) => d.types.includes('fluid_storage'));   // a module: tank
 tank.pour!();   // a water source in front, as a bucket does
 tank.pour!(1000, 'minecraft:lava');   // from a multi-tank: pick the fluid
 ```
@@ -190,7 +190,7 @@ tank.pour!(1000, 'minecraft:lava');   // from a multi-tank: pick the fluid
 ```ts
 import peripheral from 'peripheral';
 
-const [tank] = peripheral.find('turtle_equipment', (d) => d.types.includes('fluid_storage'));   // an equipped tank
+const [tank] = peripheral.find('turtle_module', (d) => d.types.includes('fluid_storage'));   // a module: tank
 tank.pourUp!(1000);
 ```
 
@@ -199,7 +199,7 @@ tank.pourUp!(1000);
 ```ts
 import peripheral from 'peripheral';
 
-const [tank] = peripheral.find('turtle_equipment', (d) => d.types.includes('fluid_storage'));   // an equipped tank
+const [tank] = peripheral.find('turtle_module', (d) => d.types.includes('fluid_storage'));   // a module: tank
 tank.pourDown!();   // put out the fire below
 ```
 
@@ -209,7 +209,7 @@ tank.pourDown!();   // put out the fire below
 import turtle from 'turtle';
 import peripheral from 'peripheral';
 
-const [tank] = peripheral.find('turtle_equipment', (d) => d.types.includes('fluid_storage'));   // an equipped tank
+const [tank] = peripheral.find('turtle_module', (d) => d.types.includes('fluid_storage'));   // a module: tank
 turtle.select(0);   // an empty bucket
 tank.fill!(0);   // now a lava bucket
 ```
@@ -219,7 +219,7 @@ tank.fill!(0);   // now a lava bucket
 ```ts
 import peripheral from 'peripheral';
 
-const [tank] = peripheral.find('turtle_equipment', (d) => d.types.includes('fluid_storage'));   // an equipped tank
+const [tank] = peripheral.find('turtle_module', (d) => d.types.includes('fluid_storage'));   // a module: tank
 tank.drain!(1);   // the water bucket in slot 1 becomes empty
 ```
 
@@ -228,7 +228,7 @@ tank.drain!(1);   // the water bucket in slot 1 becomes empty
 ```ts
 import peripheral from 'peripheral';
 
-const [tank] = peripheral.find('turtle_equipment', (d) => d.types.includes('fluid_storage'));   // an equipped tank
+const [tank] = peripheral.find('turtle_module', (d) => d.types.includes('fluid_storage'));   // a module: tank
 console.log(`lit ${tank.burn!(1000)} mB of lava`);
 ```
 
@@ -237,7 +237,7 @@ console.log(`lit ${tank.burn!(1000)} mB of lava`);
 ```ts
 import peripheral from 'peripheral';
 
-const [tank] = peripheral.find('turtle_equipment', (d) => d.types.includes('fluid_storage'));   // an equipped tank
+const [tank] = peripheral.find('turtle_module', (d) => d.types.includes('fluid_storage'));   // a module: tank
 tank.feedBurner!(true);   // keeps the turtle full from the tank's lava
 ```
 
@@ -246,7 +246,7 @@ tank.feedBurner!(true);   // keeps the turtle full from the tank's lava
 ```ts
 import peripheral from 'peripheral';
 
-const [tank] = peripheral.find('turtle_equipment', (d) => d.types.includes('fluid_storage'));   // an equipped tank
+const [tank] = peripheral.find('turtle_module', (d) => d.types.includes('fluid_storage'));   // a module: tank
 tank.setFillRate!('back', 100);   // a pipe behind may fill 100 mB/t
 ```
 
@@ -255,7 +255,7 @@ tank.setFillRate!('back', 100);   // a pipe behind may fill 100 mB/t
 ```ts
 import peripheral from 'peripheral';
 
-const [tank] = peripheral.find('turtle_equipment', (d) => d.types.includes('fluid_storage'));   // an equipped tank
+const [tank] = peripheral.find('turtle_module', (d) => d.types.includes('fluid_storage'));   // a module: tank
 console.log(tank.getFillRate!('back'));
 ```
 
@@ -264,7 +264,7 @@ console.log(tank.getFillRate!('back'));
 ```ts
 import peripheral from 'peripheral';
 
-const [tank] = peripheral.find('turtle_equipment', (d) => d.types.includes('fluid_storage'));   // an equipped tank
+const [tank] = peripheral.find('turtle_module', (d) => d.types.includes('fluid_storage'));   // a module: tank
 tank.setDrainRate!('bottom', 50);   // a machine below may take 50 mB/t
 ```
 
@@ -273,7 +273,7 @@ tank.setDrainRate!('bottom', 50);   // a machine below may take 50 mB/t
 ```ts
 import peripheral from 'peripheral';
 
-const [tank] = peripheral.find('turtle_equipment', (d) => d.types.includes('fluid_storage'));   // an equipped tank
+const [tank] = peripheral.find('turtle_module', (d) => d.types.includes('fluid_storage'));   // a module: tank
 console.log(tank.getDrainRate!('bottom'));   // 0 unless set
 ```
 
@@ -282,7 +282,7 @@ console.log(tank.getDrainRate!('bottom'));   // 0 unless set
 ```ts
 import peripheral from 'peripheral';
 
-const [tank] = peripheral.find('turtle_equipment', (d) => d.types.includes('fluid_storage'));   // an equipped tank
+const [tank] = peripheral.find('turtle_module', (d) => d.types.includes('fluid_storage'));   // a module: tank
 tank.setFillRate!('back', tank.getMaxFillRate!());
 ```
 
@@ -291,7 +291,7 @@ tank.setFillRate!('back', tank.getMaxFillRate!());
 ```ts
 import peripheral from 'peripheral';
 
-const [tank] = peripheral.find('turtle_equipment', (d) => d.types.includes('fluid_storage'));   // an equipped tank
+const [tank] = peripheral.find('turtle_module', (d) => d.types.includes('fluid_storage'));   // a module: tank
 console.log(`at most ${tank.getMaxDrainRate!()} mB/t`);
 ```
 
@@ -300,7 +300,7 @@ console.log(`at most ${tank.getMaxDrainRate!()} mB/t`);
 ```ts
 import peripheral from 'peripheral';
 
-const [tank] = peripheral.find('turtle_equipment', (d) => d.types.includes('fluid_storage'));   // an equipped tank
+const [tank] = peripheral.find('turtle_module', (d) => d.types.includes('fluid_storage'));   // a module: tank
 tank.transferFluid!('front', 500, 'minecraft:water');   // into the machine in front
 ```
 
@@ -309,7 +309,7 @@ tank.transferFluid!('front', 500, 'minecraft:water');   // into the machine in f
 ```ts
 import peripheral from 'peripheral';
 
-const [tank] = peripheral.find('turtle_equipment', (d) => d.types.includes('fluid_storage'));   // an equipped tank
+const [tank] = peripheral.find('turtle_module', (d) => d.types.includes('fluid_storage'));   // a module: tank
 tank.absorbFluid!('top', 1000);   // from the tank above
 ```
 
@@ -318,7 +318,7 @@ tank.absorbFluid!('top', 1000);   // from the tank above
 ```ts
 import peripheral from 'peripheral';
 
-const [battery] = peripheral.find('turtle_equipment', (d) => d.types.includes('energy_storage'));
+const [battery] = peripheral.find('turtle_module', (d) => d.types.includes('energy_storage'));
 console.log(`${battery.getEnergy!()} FE in the battery`);
 ```
 
@@ -327,7 +327,7 @@ console.log(`${battery.getEnergy!()} FE in the battery`);
 ```ts
 import peripheral from 'peripheral';
 
-const [battery] = peripheral.find('turtle_equipment', (d) => d.types.includes('energy_storage'));
+const [battery] = peripheral.find('turtle_module', (d) => d.types.includes('energy_storage'));
 console.log(battery.getEnergyCapacity!());
 ```
 
@@ -336,7 +336,7 @@ console.log(battery.getEnergyCapacity!());
 ```ts
 import peripheral from 'peripheral';
 
-const [battery] = peripheral.find('turtle_equipment', (d) => d.types.includes('energy_storage'));
+const [battery] = peripheral.find('turtle_module', (d) => d.types.includes('energy_storage'));
 console.log(battery.getEnergyLimits!().maxExtract);
 ```
 
@@ -345,7 +345,7 @@ console.log(battery.getEnergyLimits!().maxExtract);
 ```ts
 import peripheral from 'peripheral';
 
-const [battery] = peripheral.find('turtle_equipment', (d) => d.types.includes('energy_storage'));
+const [battery] = peripheral.find('turtle_module', (d) => d.types.includes('energy_storage'));
 const [machine] = peripheral.find('energy_storage');
 battery.pushEnergy!(machine.id, 10_000);
 ```
@@ -355,7 +355,7 @@ battery.pushEnergy!(machine.id, 10_000);
 ```ts
 import peripheral from 'peripheral';
 
-const [battery] = peripheral.find('turtle_equipment', (d) => d.types.includes('energy_storage'));
+const [battery] = peripheral.find('turtle_module', (d) => d.types.includes('energy_storage'));
 const [cell] = peripheral.find('energy_storage');
 battery.pullEnergy!(cell.id);
 ```

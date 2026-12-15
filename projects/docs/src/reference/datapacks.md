@@ -15,7 +15,9 @@ ones there are, and steer turtles through tags, without any code.
 
 ## Turtle upgrades {#turtle-upgrades}
 A turtle upgrade is a JSON file at `data/<namespace>/cc_polyglot/turtle_upgrade/<name>.json`; its id is
-`<namespace>:<name>`. The file names the upgrade's `type` and that type's settings. A datapack overrides one of the
+`<namespace>:<name>`. The file names the upgrade's `type` and that type's settings. Modems, speakers, compasses,
+crafting tables and equipment go into a turtle's module slots; tools and the mechanical hand are what the turtle digs
+and uses with. A datapack overrides one of the
 mod's upgrades by putting a file at the same path.
 
 ```json
@@ -30,11 +32,11 @@ mod's upgrades by putting a file at the same path.
 | Type | Settings |
 |---|---|
 | `cc_polyglot:tool` | A tool: see [tools](#tools) |
-| `cc_polyglot:generic_tool` | Any other mod's tool (an item with the `minecraft:tool` component or in `c:tools`), also a `turtle_equipment` device when it holds items, fluids or energy; `item`: the items shown for it |
+| `cc_polyglot:generic_tool` | Any other mod's tool (an item with the `minecraft:tool` component or in `c:tools`), also a module (a `turtle_module` device) when it holds items, fluids or energy; `item`: the items shown for it |
 | `cc_polyglot:equipment` | Any item that holds items, fluids or energy (shulker boxes, the tank and multi-tank, batteries); `item`: the items shown for it, which count even without such a capability |
 | `cc_polyglot:hand` | The mechanical hand; `item` |
 | `cc_polyglot:wireless_modem` | `item`, and `advanced` (`true`: an ender modem with unlimited range) |
-| `cc_polyglot:speaker`, `cc_polyglot:compass`, `cc_polyglot:workbench` | `item`: the item that is equipped |
+| `cc_polyglot:speaker`, `cc_polyglot:compass`, `cc_polyglot:workbench` | `item`: the item that is the module |
 
 ### Tools {#tools}
 | Setting | Meaning |
@@ -69,7 +71,7 @@ Tags of the namespace `cc_polyglot` that a datapack can extend:
 | Tag | Kind | What it does |
 |---|---|---|
 | `turtle_tool_excluded` | item | Tools a turtle never equips as a tool (ranged weapons, fishing rods, shields by default) |
-| `turtle_equipment_excluded` | item | Items that are never equipment, although they hold items, fluids or energy (buckets) |
+| `turtle_equipment_excluded` | item | Items that are never modules, although they hold items, fluids or energy (turtles, pocket computers) |
 | `turtle_hand_cannot_use` | item | Items the mechanical hand refuses to use because one has to aim them |
 | `turtle_can_place` | item | Items `turtle.place()` may use (right-click) |
 | `turtle_hand_cannot_use` | block | Blocks the mechanical hand does not interact with (a bed): it uses the item against them instead |

@@ -14,12 +14,15 @@ A turtle has **attributes**: numbers such as how much energy it holds or how man
 a base value of the turtle's tier, set in the server config. **Upgrades** change them: items in the turtle's upgrade
 slots, like the cards in a PC. A normal turtle has one upgrade slot, an advanced turtle four.
 
-What an item does as an upgrade is data, so a datapack or another mod can make any item an upgrade. The items to the
-left and right of a turtle (tools, modems, equipment) are something else: see [datapacks](datapacks.md#turtle-upgrades).
+What an item does as an upgrade is data, so a datapack or another mod can make any item an upgrade. A turtle's modules (modems,
+items that hold something) and its tools are something else: see [datapacks](datapacks.md#turtle-upgrades).
+
+Players put upgrades in and take them out on the "Modules & Upgrades" page of the turtle's screen; another computer
+does it through the [`turtle`](../api/devices/turtle.md) device. A turtle never changes its own upgrades, and an
+upgrade whose module slots still hold modules cannot be taken out.
 
 ::: info Work in progress (#97)
-The upgrade slots are kept in the turtle and in its item, but players cannot reach them yet: the turtle's screen gets
-them in a later step. Pocket computers get upgrade slots as well; the format below already names them.
+Pocket computers get upgrade slots as well; the format below already names them.
 :::
 
 ## Upgrade definitions {#definitions}
@@ -70,7 +73,7 @@ The result is rounded down to a whole number and kept within the attribute's ran
 | `cc_polyglot:move_ticks` | How long a move takes, in ticks | `normal_move_ticks` (8) | `advanced_move_ticks` (8) | 1 – 1200 |
 | `cc_polyglot:turn_ticks` | How long a turn takes, in ticks | `normal_turn_ticks` (8) | `advanced_turn_ticks` (8) | 1 – 1200 |
 | `cc_polyglot:action_ticks` | How long any other action takes (placing, attacking, a tool's swing, a wait), in ticks | `normal_action_ticks` (8) | `advanced_action_ticks` (8) | 1 – 1200 |
-| `cc_polyglot:module_slots` | The module slots (not used yet) | 2 | 2 | 0 – 32 |
+| `cc_polyglot:module_slots` | The [module slots](../api/turtle.md#equipModule) | 2 | 2 | 0 – 32 |
 
 The base values are the server options in the `turtle` section of `cc_polyglot-server.toml` (defaults in brackets).
 Digging takes its own time (`dig_speed`), whatever `action_ticks` says.

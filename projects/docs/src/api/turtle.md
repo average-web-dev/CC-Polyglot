@@ -12,7 +12,7 @@ SPDX-License-Identifier: MPL-2.0
 # turtle
 
 A turtle's body: moving, turning, digging, placing, using items, its 16 inventory slots, its fuel and energy, and its
-two upgrade sides. The module exists only on turtles. Every action waits until it is done; the promise flavour
+modules. The module exists only on turtles. Every action waits until it is done; the promise flavour
 (`turtle/promises`) gives a promise instead (`turtle/async` in Lua, which waits in the task). Slots count from 0 to
 15, from 1 to 16 in Lua.
 
@@ -33,7 +33,7 @@ says why and whose message gives the reason ("Movement obstructed"):
 | `ERR_TURTLE_NO_SPACE` | No room for the items |
 | `ERR_TURTLE_NO_RECIPE` | No recipe (crafting) |
 | `ERR_TURTLE_NOT_FUEL` | Nothing to burn, or items that neither burn nor hold energy (the burner) |
-| `ERR_TURTLE_UPGRADE` | The item is no upgrade (equipping) |
+| `ERR_TURTLE_NOT_MODULE` | No item selected, or it is no module (`equipModule`) |
 | `ERR_TURTLE_INTERRUPTED` | A dig stopped: the turtle moved, the block or the tool changed |
 | `ERR_TURTLE_BUSY` | More than 16 commands are waiting, or the burner is burning or fed by a tank |
 
@@ -49,16 +49,16 @@ item. Its energy then comes in over its burn time: a furnace's burn time times 5
 and `advanced_burn_rate`), so a coal burns for 160 ticks. The flame pauses while the turtle is full. Items burn as a
 furnace burns them, so other mods' fuels work, and what an item leaves (an empty bucket) stays in the burner. An item
 that holds energy in the burner is charged from the turtle or discharged into it as `setBurnerMode` says. The
-`turtle_burner` event says that something was put into the burner, `turtle_burnt` that a flame went out. An equipped
-tank burns fluid in the same burner (`burn`, `feedBurner`), one flame at a time. A broken turtle keeps its burner and
+`turtle_burner` event says that something was put into the burner, `turtle_burnt` that a flame went out. A tank
+module burns fluid in the same burner (`burn`, `feedBurner`), one flame at a time. A broken turtle keeps its burner and
 a flame in it, which burns on once the turtle is placed again.
 
-A turtle also exchanges energy with the blocks around it. Equipped batteries (equipment that holds energy, not
+A turtle also exchanges energy with the blocks around it. Battery modules (modules that hold energy, not
 energy tools) are part of the turtle: its energy, capacity and rates are the sums of its own and theirs, energy is
 shared out over them by capacity so that all keep the same fill ratio, and the turtle evens out what drifted (a
-battery just equipped) every tick: with a battery at the turtle's own rates, between batteries at theirs. When
+battery just plugged in) every tick: with a battery at the turtle's own rates, between batteries at theirs. When
 the server lets turtles move without fuel (`need_fuel = false`), only moving is free: the turtle still stores energy
-and uses it for everything else (charging tools, exchanging it with blocks and equipped items), and `getEnergy()` is
+and uses it for everything else (charging tools, exchanging it with blocks and modules), and `getEnergy()` is
 always a number.
 
 ### Tools
@@ -71,10 +71,9 @@ a log); digging only breaks blocks.
 Other mods' tools are equipped too: any item with the `minecraft:tool` component or in the `c:tools` tag (not those in
 the item tag `cc_polyglot:turtle_tool_excluded`). The turtle is named after its tool. A tool that holds energy is
 charged from the turtle before every dig, attack and use and on every tick of a dig, up to its capacity or the
-server's `tool_charge` (10,000 FE by default; 0 never charges). A tool that holds items, fluids or energy is also a
-[`turtle_equipment`](devices/turtle_equipment.md) device on its side, with the methods of what it holds; other tools
-are no device. Bows, crossbows, tridents, fishing rods and shields are not equipped as tools: a turtle neither aims
-nor blocks.
+server's `tool_charge` (10,000 FE by default; 0 never charges). A tool that holds items, fluids or energy can also be
+a [module](devices/turtle_module.md), where it is only its store; other tools are no device. Bows, crossbows,
+tridents, fishing rods and shields are not equipped as tools: a turtle neither aims nor blocks.
 
 A tool's energy is the loader's item energy: Forge Energy (`IEnergyStorage`) on NeoForge, Tech Reborn Energy on
 Fabric. Most tech mods offer it for their energy tools (on NeoForge for example Thermal, Powah, Immersive Engineering,
@@ -106,9 +105,15 @@ brush until the block is done by default). Digging with it breaks what the item 
 break by hand when forced (without drops then). The item wears as in a hand. The hand refuses items one aims with,
 food and drink, beds and respawn anchors, and blocks that open a screen do nothing.
 
-### Equipment and the compass
-An equipped item that holds items, fluids or energy is a [`turtle_equipment`](devices/turtle_equipment.md) device. A
-compass or a wireless modem lets the turtle tell which way it faces.
+### Modules
+A turtle has module slots, two on every tier (an upgrade may add more): a modem, a speaker, a compass, a crafting
+table, or any item that holds items, fluids or energy (a shulker box, a tank, a battery) goes in as a module with
+`equipModule`, by crafting it next to the turtle, through the turtle's screen or from another computer through the
+[`turtle`](devices/turtle.md) device. A module's device is on no side: its name comes from `equipModule` and
+`getModules`, and `"left"` and `"right"` are always the blocks beside the turtle. A module that holds items, fluids or
+energy is a [`turtle_module`](devices/turtle_module.md) device, with the methods of what it holds. A compass or a
+wireless modem lets the turtle tell which way it faces. Upgrades (in their own slots) change what the turtle can do,
+and only another computer or a player changes them.
 
 ## absorbUntil {#absorbUntil}
 
@@ -155,8 +160,8 @@ Turns the turtle 90 degrees to the right. Free of fuel.
 ## getFacing {#getFacing}
 
 The direction the turtle faces: north, south, east or west, as a vector of length 1 (east is +x, south is +z, so north
-is z = -1). GPS says where a turtle is, this which way it looks. Needs a compass or a wireless modem equipped on
-either side; fails with `ERR_NO_COMPASS` otherwise.
+is z = -1). GPS says where a turtle is, this which way it looks. Needs a compass or a wireless modem as a module;
+fails with `ERR_NO_COMPASS` otherwise.
 
 ## dig {#dig}
 
@@ -284,7 +289,7 @@ Takes items from below, as `suck` does.
 
 ## getEnergy {#getEnergy}
 
-The energy the turtle holds, in FE, with that of its equipped batteries.
+The energy the turtle holds, in FE, with that of its battery modules.
 
 ## isEnergyNeeded {#isEnergyNeeded}
 
@@ -334,7 +339,7 @@ The selected slot, from 0 to 15 (from 1 to 16 in Lua).
 
 The most energy the turtle can hold, in FE: by default 400,000 for a turtle and 2,000,000 for an advanced one (server
 options `normal_energy_capacity` and `advanced_energy_capacity`), changed by its [upgrades](../reference/upgrades.md),
-plus the capacity of its equipped batteries.
+plus the capacity of its battery modules.
 
 ## getEnergyPerMovement {#getEnergyPerMovement}
 
@@ -379,34 +384,32 @@ rate and what the block takes. Gives the energy moved. The side's discharge rate
 Takes energy, once, from the block on a side: at most the given amount, the room left, the server's maximum charge
 rate and what the block gives. Gives the energy moved. The side's charge rate does not apply.
 
-## equipLeft {#equipLeft}
+## equipModule {#equipModule}
 
-Equips the item of the selected slot on the turtle's left side, putting what was there into the inventory; with an
-empty slot it only takes the old upgrade off. Fails with `ERR_TURTLE_UPGRADE` when the item is no upgrade.
+Plugs the item in the selected slot in as a module, into a module slot (by default the first free one); one item of a
+stack goes, and a module already in that slot comes out into the inventory. Gives the module's device name. Fails with
+`ERR_TURTLE_NOT_MODULE` when no item is selected or it is no module, and with `ERR_TURTLE_NO_SPACE` when the turtle has
+no such slot or no free one.
 
-## equipRight {#equipRight}
+## unequipModule {#unequipModule}
 
-Equips on the right side, as `equipLeft` does.
+Takes a module out, by its device name or its module slot, into the selected slot (or the next one with room; dropped
+when the inventory is full). Gives true once it came out, false when there is no such module.
 
-## getEquippedLeft {#getEquippedLeft}
+## getModules {#getModules}
 
-What is equipped on the left side, described as an item (with its wear for a tool that wears), or nothing.
-
-## getEquippedRight {#getEquippedRight}
-
-What is equipped on the right side, or nothing.
+The turtle's modules, by slot; empty slots are left out.
 
 ## isMiningTool {#isMiningTool}
 
-Whether the tool on a side, or the item in a slot once it is equipped, digs what a pickaxe digs: a pickaxe, a tool in
+Whether the tool on a side, or the item in a slot, digs what a pickaxe digs: a pickaxe, a tool in
 `c:tools/mining_tool`, or another tool that harvests stone (another mod's drill). Digging programs find their tool
 with it.
 
 ## isTool {#isTool}
 
-Whether the upgrade on a side, or the item in a slot once it is equipped, is a tool (a pickaxe, shears, another mod's
-drill) rather than equipment such as a battery or a peripheral such as a modem. An equipped battery is part of the
-turtle's energy, an energy tool is not: it charges itself from the turtle.
+Whether the upgrade on a side, or the item in a slot, is a tool (a pickaxe, shears, another mod's drill) rather than
+a module such as a battery or a modem. A battery module is part of the turtle's energy, an energy tool is not: it charges itself from the turtle.
 
 ## inspect {#inspect}
 
@@ -452,7 +455,7 @@ The turtle's burner, as `getBurner` gives it.
 - `energyLeft` (number): the energy still to come in, in FE.
 - `rate` (number): the burn rate, in FE per tick.
 - `mode` (string): `"charge"`, `"discharge"` or `"off"` (see `setBurnerMode`).
-- `source` (string or null): where the fuel came from: `"burner"`, or the side of the tank, `"left"` or `"right"`.
+- `source` (string or null): where the fuel came from: `"burner"`, or the device name of the tank module.
 - `feeding` (boolean): whether a tank feeds the burner.
 
 ## DirectionVector {#DirectionVector}
@@ -496,9 +499,17 @@ The energy an item holds, in [item details](../reference/item-details.md).
 - `stored` (number): the energy stored, in FE.
 - `capacity` (number): the most energy it can hold, in FE.
 
+## ModuleInfo {#ModuleInfo}
+
+A module of the turtle, as `getModules` gives it.
+
+- `slot` (number): the module slot (from 0, from 1 in Lua).
+- `name` (string or null): the module's device name; null for a module without a device (a crafting table).
+- `item` (item details): the module's item, as the [item details](../reference/item-details.md).
+
 ## ItemHolds {#ItemHolds}
 
-What an item holds, in [item details](../reference/item-details.md): equipped on a turtle, it is the `inventory`,
+What an item holds, in [item details](../reference/item-details.md): as a turtle's module, it is the `inventory`,
 `fluid_storage` or `energy_storage` device.
 
 - `items` (boolean): whether it holds items (a shulker box, another mod's backpack).

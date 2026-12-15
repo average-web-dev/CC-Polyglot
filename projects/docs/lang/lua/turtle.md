@@ -549,40 +549,35 @@ local turtle = require('turtle')
 print('got ' .. turtle.absorbEnergy('back', 10000) .. ' FE')
 ```
 
-## equipLeft {#equipLeft}
+## equipModule {#equipModule}
 
 ```lua
-local turtle = require('turtle')
-
-turtle.select(1)   -- a diamond pickaxe
-turtle.equipLeft()   -- what was there before lands in slot 1
-```
-
-## equipRight {#equipRight}
-
-```lua
+local peripheral = require('peripheral')
 local turtle = require('turtle')
 
 turtle.select(2)   -- a wireless modem
-turtle.equipRight()
+local name = turtle.equipModule()
+local modem = peripheral.wrap(name)   -- the module's device, on no side
+print('plugged in ' .. name .. ': ' .. modem.type)
 ```
 
-## getEquippedLeft {#getEquippedLeft}
+## unequipModule {#unequipModule}
 
 ```lua
 local turtle = require('turtle')
 
-local tool = turtle.getEquippedLeft()
-print(tool and tool.displayName or 'nothing on the left')
+turtle.select(3)   -- an empty slot for it
+if not turtle.unequipModule(1) then print('module slot 1 is empty') end
 ```
 
-## getEquippedRight {#getEquippedRight}
+## getModules {#getModules}
 
 ```lua
 local turtle = require('turtle')
 
-local right = turtle.getEquippedRight()
-print(right and right.name)   -- e.g. cc_polyglot:wireless_modem_normal
+for _, module in ipairs(turtle.getModules()) do
+    print(module.slot .. ': ' .. module.item.displayName .. ' (' .. (module.name or 'no device') .. ')')
+end
 ```
 
 ## isMiningTool {#isMiningTool}

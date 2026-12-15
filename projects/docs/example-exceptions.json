@@ -146,7 +146,7 @@
         "playAudio",
         "stop"
       ],
-      "devices/turtle_equipment": [
+      "devices/turtle_module": [
         "getEnergy",
         "getEnergyCapacity",
         "getEnergyLimits",
