@@ -35,13 +35,15 @@ import java.nio.charset.CharacterCodingException;
 import java.nio.charset.CodingErrorAction;
 import java.nio.charset.StandardCharsets;
 import java.util.IdentityHashMap;
+import java.util.LinkedHashMap;
 
 /**
  * Lua values ⇄ {@link ScriptValue} (D2), as CC: Tweaked converts them:
  * <ul>
  *     <li>a list is a sequence table from 1, a map a table with string keys; a Lua table is a list when its keys are
  *     exactly {@code 1..n} ({@code n > 0}) or its metatable has a true {@code __list} (an empty list), otherwise a map
- *     whose number and boolean keys become strings;</li>
+ *     whose number and boolean keys become strings, or, if its metatable has a true {@code __keyed}, a
+ *     {@link KeyedValue} whose keys keep their types (CraftOS's modem messages, as CC sends them);</li>
  *     <li>numbers: an integral double within ±2⁵³ is an {@link Int}, any other a {@link Float};</li>
  *     <li>strings are byte strings: text is UTF-8 and bytes are the string's bytes; a Lua string comes back as
  *     {@link Text} when it is valid UTF-8, otherwise as {@link Bytes} (design question Q11 of Phase 20);</li>
@@ -168,11 +170,12 @@ final class LuaValues {
         walk.path.put(table, true);
         try {
             var length = table.length();
-            if (length > 0 && table.size() == length || length == 0 && table.size() == 0 && markedList(table)) {
+            if (length > 0 && table.size() == length || length == 0 && table.size() == 0 && marked(table, "__list")) {
                 var list = ListValue.builder(length);
                 for (var i = 1; i <= length; i++) list.add(toValue(table.rawget(i), walk, depth + 1));
                 return list.build();
             }
+            if (marked(table, "__keyed")) return keyed(table, walk, depth);
             var map = MapValue.builder(table.size());
             LuaValue key = Constants.NIL;
             while (true) {
@@ -188,10 +191,28 @@ final class LuaValues {
         }
     }
 
-    /** Whether {@code table} says it is a list ({@code setmetatable({}, { __list = true })}), even when empty. */
-    private static boolean markedList(LuaTable table) {
+    /**
+     * Whether {@code table}'s metatable has a true {@code field}: {@code __list} (a list, even when empty) or
+     * {@code __keyed} (a map whose keys keep their types).
+     */
+    private static boolean marked(LuaTable table, String field) {
         var meta = table.getMetatable(null);
-        return meta != null && meta.rawget("__list").toBoolean();
+        return meta != null && meta.rawget(field).toBoolean();
+    }
+
+    /** A table as a {@link KeyedValue}: number, string and boolean keys as they are, other keys left out. */
+    private ScriptValue keyed(LuaTable table, Walk walk, int depth) throws ScriptException {
+        var entries = new LinkedHashMap<ScriptValue, ScriptValue>(table.size() * 2);
+        LuaValue key = Constants.NIL;
+        while (true) {
+            var next = next(table, key);
+            key = next[0];
+            if (key.isNil()) break;
+            var type = key.type();
+            if (type != Constants.TNUMBER && type != Constants.TSTRING && type != Constants.TBOOLEAN) continue;
+            entries.put(toValue(key, walk, depth + 1), toValue(next[1], walk, depth + 1));
+        }
+        return KeyedValue.of(entries);
     }
 
     private static LuaValue[] next(LuaTable table, LuaValue key) throws ScriptException {

@@ -12,6 +12,7 @@ import dev.averagewebdev.ccpolyglot.api.scripting.value.Bytes;
 import dev.averagewebdev.ccpolyglot.api.scripting.value.Float;
 import dev.averagewebdev.ccpolyglot.api.scripting.value.Handle;
 import dev.averagewebdev.ccpolyglot.api.scripting.value.Int;
+import dev.averagewebdev.ccpolyglot.api.scripting.value.KeyedValue;
 import dev.averagewebdev.ccpolyglot.api.scripting.value.ListValue;
 import dev.averagewebdev.ccpolyglot.api.scripting.value.MapValue;
 import dev.averagewebdev.ccpolyglot.api.scripting.value.ScriptValue;
@@ -81,6 +82,38 @@ class LuaValuesTest {
         mixed.rawset(3, ValueFactory.valueOf("three"));
         mixed.rawset(ValueFactory.valueOf(true), ValueFactory.valueOf("yes"));
         assertEquals(MapValue.of(Map.of("1", Text.of("one"), "3", Text.of("three"), "true", Text.of("yes"))), VALUES.toValue(mixed));
+    }
+
+    @Test
+    void aKeyedTableKeepsItsKeyTypes() throws Exception {
+        var meta = new LuaTable();
+        meta.rawset("__keyed", ValueFactory.valueOf(true));
+        var table = new LuaTable();
+        table.rawset(1, ValueFactory.valueOf("one"));
+        table.rawset(2, ValueFactory.valueOf("two"));
+        table.rawset("n", ValueFactory.valueOf(2));
+        table.rawset(ValueFactory.valueOf(1.5), ValueFactory.valueOf(true));
+        table.rawset(ValueFactory.valueOf(false), ValueFactory.valueOf("no"));
+        table.rawset(new LuaTable(), ValueFactory.valueOf("left out"));
+        table.setMetatable(null, meta);
+
+        var value = assertInstanceOf(KeyedValue.class, VALUES.toValue(table));
+        assertEquals(5, value.size());
+        assertEquals(Text.of("one"), value.get(Int.of(1)));
+        assertEquals(Int.of(2), value.get(Text.of("n")));
+        assertEquals(Bool.TRUE, value.get(new Float(1.5)));
+        assertEquals(Text.of("no"), value.get(Bool.FALSE));
+
+        var back = (LuaTable) VALUES.toLua(value);
+        assertEquals("one", back.rawget(1).toString());
+        assertEquals("two", back.rawget(2).toString());
+        assertEquals(2, back.rawget("n").toInteger());
+
+        // A sequence stays a list, marked or not.
+        var list = new LuaTable();
+        list.rawset(1, ValueFactory.valueOf("a"));
+        list.setMetatable(null, meta);
+        assertEquals(ListValue.of(Text.of("a")), VALUES.toValue(list));
     }
 
     @Test
