@@ -370,8 +370,10 @@ queries (port 53) through `internal/netd`; without the OS a test calls `require(
 Datagrams to the own computer use the event `net_loopback`. Gametests with several computers use ids 2–14.
 Lua's `dgram`, `dns`, `rednet` and `gps` (L5d) are the same layer written in Lua (`internal/net.lua` & co.) on the same
 wire, so JS and Lua programs talk to each other; the answers of a computer stay the OS's (`internal/netd`, JS). Their
-surface is Lua's (L7): `dns.toip` after LuaSocket, `rednet` in CC's form (several results); the waiting functions wait
-in the calling task.
+surface is Lua's (L7): `dns.toip` after LuaSocket, `rednet` in CC's form (several results), `dgram` after LuaSocket's
+UDP (M3: `dgram.udp()`, `setsockname` / `sendto` / `receivefrom` / `setoption`, no events, datagrams queued until
+read); the waiting functions wait in the calling task. Node's event socket stays as `internal/dgram_socket`, which
+`dgram`, `rednet`, `gps` and the hostname queries build on.
 
 ## Turtle command queue
 

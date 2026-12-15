@@ -137,8 +137,8 @@ the program's definition or its man page (`projects/core/src/ts/rom/man/<program
 
 - `checkApiDocs` (`scripts/check-api.mjs`): every module and member of every language has its section, and no
   section or fragment describes something no language has; a shape's section lists exactly its fields; no man page
-  without a program. Seeded sections are
-  counted as a warning.
+  without a program; no page title gets a member section's id (a member named as its module: VitePress refuses the
+  duplicate, so the title takes `{#_title}`, as the seed writes it). Seeded sections are counted as a warning.
 - `checkDocs` (`scripts/check-snippets.mjs`): every `ts` / `js` code block of the pages and fragments type-checks
   against the types package. Mark a block that is not meant to compile `no-check` (` ```js no-check `); give one that
   another block imports a file name (` ```js file=lib/banner.js `).

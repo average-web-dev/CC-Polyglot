@@ -9,7 +9,7 @@
 --- their plane).
 
 local config = require("config")
-local dgram = require("dgram")
+local dgram = require("internal/dgram_socket")
 local async = require("internal/async")
 local geometry = require("geometry")
 local timers = require("internal/timer")

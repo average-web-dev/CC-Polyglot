@@ -1444,7 +1444,13 @@ CC: Tweaked code: an OS / program of its own, run as `craftos` or booted (20.8),
     signal). `history` is a list or a `storage` journal's name; `readline.addHistory` / `history()` are its own
     history. `readline/async.readline` waits in the task. The `Interface` stays; its `question(q)` blocks the same
     way (`nil, err`), the callback forms of `question` and the cursor helpers go.
-  - [ ] M3 (`dgram`), B1 (`fs` with `io.open` / lfs names), B2 (stdio as files), B3 (`io.popen` / `os.execute`).
+  - [x] M3: `dgram` after LuaSocket's UDP: `dgram.udp()` gives a socket without events (`setsockname`, `sendto`,
+    `receivefrom(timeout?)` → `data, address, port, info`, `settimeout`, `setoption("broadcast" | "ttl" |
+    "reuseaddr")`, `getsockname`, `close`); received datagrams wait in a queue (256), failures give `nil, err`
+    (`EADDRINUSE`, `ENOBUFS`, `ENOTFOUND`, `EACCES`, `ETIMEDOUT`, `ECLOSED`). Waiting is in the calling task, as
+    datagrams arrive through the loop, so there is no `dgram/async` (the plan's) beside it. Node's event socket is
+    `internal/dgram_socket`, which `rednet`, `gps` and the hostname queries keep using; the wire is unchanged.
+  - [ ] B1 (`fs` with `io.open` / lfs names), B2 (stdio as files), B3 (`io.popen` / `os.execute`).
 
 ### 20.3 — Translating the APIs onto our native APIs
 - [ ] `fs` with CC handles.

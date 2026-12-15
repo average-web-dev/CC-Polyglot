@@ -13,7 +13,7 @@
 --- last QUEUE_LIMIT messages). Lua's form is CC's: a message is `sender, message, protocol, distance`. The socket keeps the program alive while there are listeners, waiters or hosted names.
 --- The waiting functions wait in the calling task.
 
-local dgram = require("dgram")
+local dgram = require("internal/dgram_socket")
 local net = require("internal/net")
 local lookupModule = require("internal/lookup")
 local async = require("internal/async")

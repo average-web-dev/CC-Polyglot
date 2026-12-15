@@ -9,7 +9,7 @@ SPDX-FileCopyrightText: 2026 average-web-dev
 SPDX-License-Identifier: MPL-2.0
 -->
 
-# readline {#module}
+# readline {#_title}
 
 Reading text line by line: from a terminal, with editing, a history and completion, or from a pipe or a file. The
 module follows Node.js's `readline`. An interface (`Interface`) reads the lines; a few functions move the cursor of a

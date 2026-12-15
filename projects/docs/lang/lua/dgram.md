@@ -6,15 +6,18 @@ SPDX-License-Identifier: MPL-2.0
 
 # dgram
 
-## createSocket {#createSocket}
+## udp {#udp}
 
 ```lua
 local dgram = require('dgram')
 
-local socket = dgram.createSocket('udp4', function(message, rinfo)
-    print(('from computer %s: %s'):format(rinfo.address, tostring(message)))
-end)
-socket:bind(5000)
+local udp = dgram.udp()
+assert(udp:setsockname(5000))
+while true do
+    local message, address, port = udp:receivefrom()
+    if not message then break end
+    print(('from computer %s:%d: %s'):format(address, port, tostring(message)))
+end
 ```
 
 ## BROADCAST {#BROADCAST}
@@ -22,9 +25,10 @@ socket:bind(5000)
 ```lua
 local dgram = require('dgram')
 
-local socket = dgram.createSocket('udp4')
-socket:setBroadcast(true)
-socket:send('anyone there?', 5000, dgram.BROADCAST, function() socket:close() end)
+local udp = dgram.udp()
+udp:setoption('broadcast', true)
+udp:sendto('anyone there?', dgram.BROADCAST, 5000)
+udp:close()
 ```
 
 ## Socket {#Socket}
@@ -32,129 +36,98 @@ socket:send('anyone there?', 5000, dgram.BROADCAST, function() socket:close() en
 ```lua
 local dgram = require('dgram')
 
-local socket = dgram.Socket.new({ type = 'udp4' })
-socket:bind(5000)
+local udp = dgram.udp()   -- a dgram.Socket
+udp:settimeout(5)
 ```
 
-## Socket.on {#Socket.on}
+## Socket.setsockname {#Socket.setsockname}
 
 ```lua
 local dgram = require('dgram')
 
-local socket = dgram.createSocket('udp4')
-socket:on('message', function(message, rinfo)
-    socket:send({ pong = message }, rinfo.port, rinfo.address)   -- answer the sender
-end)
-socket:on('listening', function() print('listening on ' .. socket:address().port) end)
-socket:bind(7)
+local udp = dgram.udp()
+local ok, err = udp:setsockname(5000)
+if not ok then print('cannot listen: ' .. err.code) end   -- EADDRINUSE, ENOBUFS
 ```
 
-## Socket.once {#Socket.once}
+## Socket.getsockname {#Socket.getsockname}
 
 ```lua
 local dgram = require('dgram')
 
-local socket = dgram.createSocket('udp4')
-socket:once('message', function(message)
-    print('first message: ' .. tostring(message))
-    socket:close()
-end)
-socket:bind(5000)
+local udp = dgram.udp()
+udp:setsockname(0)   -- a free port
+local address, port = udp:getsockname()
+print(('listening on %s:%d'):format(address, port))
 ```
 
-## Socket.bind {#Socket.bind}
+## Socket.sendto {#Socket.sendto}
 
 ```lua
 local dgram = require('dgram')
 
-local socket = dgram.createSocket('udp4')
-socket:bind(0, function() print('got port ' .. socket:address().port) end)   -- a free port
+local udp = dgram.udp()
+local size, err = udp:sendto({ kind = 'ping', at = os.time() }, 'base', 5000)   -- a hostname or an id
+if not size then print('not sent: ' .. err.code) end
 ```
 
-## Socket.send {#Socket.send}
+## Socket.receivefrom {#Socket.receivefrom}
 
 ```lua
 local dgram = require('dgram')
 
-local socket = dgram.createSocket('udp4')
-socket:send({ cmd = 'open', door = 2 }, 5000, 'gate', function(err, bytes)
-    if err then print('not sent: ' .. err.message) else print(bytes .. ' bytes sent') end
-    socket:close()
-end)
+local udp = dgram.udp()
+udp:setsockname(5000)
+local message, address, port, info = udp:receivefrom(10)
+if message then
+    print(address, port, message, info.distance)
+    udp:sendto('pong', address, port)
+else
+    print(address.code)   -- ETIMEDOUT
+end
 ```
 
-## Socket.address {#Socket.address}
+## Socket.settimeout {#Socket.settimeout}
 
 ```lua
 local dgram = require('dgram')
 
-local socket = dgram.createSocket('udp4')
-socket:bind(0, function()
-    local here = socket:address()
-    print(('computer %s, port %d'):format(here.address, here.port))
-end)
+local udp = dgram.udp()
+udp:setsockname(5000)
+udp:settimeout(0)   -- receivefrom only takes what is queued
+local message = udp:receivefrom()
+```
+
+## Socket.setoption {#Socket.setoption}
+
+```lua
+local dgram = require('dgram')
+
+local udp = dgram.udp()
+udp:setoption('reuseaddr', true)   -- before setsockname
+udp:setoption('ttl', 0)            -- only the modems in range
+udp:setsockname(5000)
 ```
 
 ## Socket.close {#Socket.close}
 
 ```lua
 local dgram = require('dgram')
-local timer = require('timer')
 
-local socket = dgram.createSocket('udp4')
-socket:bind(5000)
-timer.after(10000, function() socket:close(function() print('closed') end) end)
+local udp = dgram.udp()
+udp:setsockname(5000)
+udp:close()   -- the port is free again
 ```
 
-## Socket.setBroadcast {#Socket.setBroadcast}
+## RemoteInfo {#RemoteInfo}
 
 ```lua
 local dgram = require('dgram')
 
-local socket = dgram.createSocket('udp4')
-socket:setBroadcast(true)
-socket:send({ hello = 'everyone' }, 5000, dgram.BROADCAST)
-```
-
-## Socket.setTTL {#Socket.setTTL}
-
-```lua
-local dgram = require('dgram')
-
-local socket = dgram.createSocket('udp4')
-socket:setTTL(0)   -- only the modems in range, no repeaters
-socket:send('near only', 5000, '7')
-```
-
-## Socket.ref {#Socket.ref}
-
-```lua
-local dgram = require('dgram')
-
-local socket = dgram.createSocket('udp4')
-socket:bind(5000)
-socket:unref()
--- … later, while waiting for an answer, keep the program alive again:
-socket:ref()
-```
-
-## Socket.unref {#Socket.unref}
-
-```lua
-local dgram = require('dgram')
-
-local socket = dgram.createSocket('udp4')
-socket:on('message', function(message) print(message) end)
-socket:bind(5000)
-socket:unref()   -- listens while the program runs, but does not keep it alive
-```
-
-## Socket.hasRef {#Socket.hasRef}
-
-```lua
-local dgram = require('dgram')
-
-local socket = dgram.createSocket('udp4')
-socket:bind(5000)
-print(socket:hasRef())   -- true: the bound socket keeps the program alive
+local udp = dgram.udp()
+udp:setsockname(5000)
+local message, address, port, info = udp:receivefrom()
+if message then
+    print(info.size, info.distance or 'far', info.broadcast)
+end
 ```
