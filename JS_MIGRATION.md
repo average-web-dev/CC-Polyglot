@@ -1463,7 +1463,17 @@ CC: Tweaked code: an OS / program of its own, run as `craftos` or booted (20.8),
     writing mode fails at the open on a read-only mount, a failed close gives `nil, err`), `os.remove`, `os.rename`.
     The escape conformance case no longer lists `io.open`, `os.remove`, `os.rename` and checks that a path cannot climb
     out of the computer's root.
-  - [ ] B2 (stdio as files), B3 (`io.popen` / `os.execute`).
+  - [x] B2: the standard streams are Lua files (`internal/stream`): `process.stdin` / `stdout` / `stderr` are
+    `io.stdin` / `io.stdout` / `io.stderr`, a child's pipes and a TTY object's streams the same classes. A reader has
+    `read` (Lua's formats) / `lines` / `seek` / `close`, a writer `write` (the stream, or `nil, err`: `EPIPE`) /
+    `flush` / `setvbuf` (`"no"` by default) / `seek` / `close`. A read, and a write to a full pipe, waits in the
+    calling task (blocks outside one). A TTY's input keeps its key, mouse and paste events: while one has a listener
+    the stream is in event mode and `read` raises `ERR_INVALID_STATE`. `data` / `end` / `drain` / `finish` / `error`
+    events, `pause` / `resume` / `setEncoding` / `cork` / `uncork`, `readSync` / `readRawSync` and write callbacks
+    go; `io.input` / `io.output` switch the default files of `io.read` / `io.write` / `io.lines()`, `io.close()`
+    closes the default output. `child_process`'s `"close"` follows `"exit"` (the output stays readable); a
+    non-terminal `readline.Interface` reads its lines in a task, a paused one leaves the input.
+  - [ ] B3 (`io.popen` / `os.execute`).
 
 ### 20.3 — Translating the APIs onto our native APIs
 - [ ] `fs` with CC handles.

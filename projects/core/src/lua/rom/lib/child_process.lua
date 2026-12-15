@@ -6,7 +6,7 @@
 ---
 --- ```lua
 --- local child = assert(child_process.spawn("ls", { "-l" }))             -- output through a pipe
---- child.stdout:on("data", function(d) … end) child:on("exit", function(code) … end)
+--- local listing = child.stdout:read("a")                                 -- waits in the task for its end
 --- local result = child_process.spawnSync("ls", {}, { stdio = "pipe" })   -- result.status, result.stdout
 --- local out = child_process.execSync("ls /rom | wc -l")                  -- a command line, through bash -c
 --- local ok, err = child_process.run("edit", { "notes.txt" })            -- as os.execute: true, or nil and err
@@ -17,8 +17,8 @@
 --- `err.status` the exit status, `err.signal` the signal that ended it). A misuse (a bad argument) raises.
 ---
 --- A child is a process of its own, in its parent's process group and session unless `detached`. `stdio` picks its
---- streams: "pipe" (native pipes: child.stdin / child.stdout / child.stderr), "inherit" (the parent's), "ignore", a
---- list of those and streams `{ stdin, stdout, stderr }`, or a TTY (it then leads a new session there, unless it is
+--- streams: "pipe" (native pipes, Lua files: child.stdin / child.stdout / child.stderr), "inherit" (the parent's),
+--- "ignore", a list of those and streams `{ stdin, stdout, stderr }`, or a TTY (it then leads a new session there, unless it is
 --- the parent's). A running child keeps its parent running. Unlike JS's, a Lua parent runs one program, so there is no
 --- job control here: the shell's (bash) does that.
 
@@ -221,8 +221,8 @@ end
 
 -- ── ChildProcess ────────────────────────────────────────────────────────────────
 
---- A running (or finished) child program, as spawn() and exec() return it: "exit" says how it ended, "close" follows
---- once its piped output has been delivered.
+--- A running (or finished) child program, as spawn() returns it: "exit" says how it ended, "close" follows (its piped
+--- output stays readable until it is read).
 local ChildProcess = setmetatable({}, { __index = EventEmitter })
 ChildProcess.__index = ChildProcess
 M.ChildProcess = ChildProcess
@@ -253,25 +253,8 @@ function ChildProcess:_exited(status)
     for _, pipe in ipairs(self._outputs) do pipe:close() end
     if self._handle ~= nil then loop.handleClose(self._handle) end
     self:emit("exit", self.exitCode, self.signalCode)
-    local open = 0
-    for _, output in ipairs({ self.stdout, self.stderr }) do
-        if output ~= nil then open = open + 1 end
-    end
-    if open == 0 then
-        self:emit("close", self.exitCode, self.signalCode)
-        return
-    end
-    -- As in Node, "close" comes once the child's output has been delivered: after its streams ended.
-    local function ended()
-        open = open - 1
-        if open == 0 then self:emit("close", self.exitCode, self.signalCode) end
-    end
-    for _, output in ipairs({ self.stdout, self.stderr }) do
-        if output ~= nil then
-            output:once("end", ended)
-            output:resume()
-        end
-    end
+    -- Its piped output stays readable: the pipes ended, so a read gets the rest and then the end.
+    self:emit("close", self.exitCode, self.signalCode)
 end
 
 --- A failed start: nil and the error when a program must expect it (ENOENT, a start the system refused), else raised.
@@ -280,8 +263,8 @@ local function failedStart(err)
     error(err, 0)
 end
 
---- Start a program and return at once: a ChildProcess, or nil and the error. Without a "data" listener its piped
---- output is kept until it is read.
+--- Start a program and return at once: a ChildProcess, or nil and the error. Its piped output is kept until it is
+--- read (a full pipe holds the child back).
 function M.spawn(program, args, options)
     local prepared, pid, start, ends, tty = pcall(prepare, program, args or {}, options, "pipe", 3)
     if not prepared then return failedStart(pid) end

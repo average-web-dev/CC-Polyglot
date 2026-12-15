@@ -57,7 +57,7 @@ local tty = {}
 
 ---Options of a TTY's input stream.
 ---@class TtyReadStreamOptions
----@field onFlowing? fun(flowing: boolean) Called when the stream starts (true) or stops (false) flowing.
+---@field onFlowing? fun(flowing: boolean) Called when event mode starts (true) or stops (false).
 ---@field accept? fun(): boolean Whether input may reach the listeners now (the TTY's foreground).
 
 ---Decode terminal input into keyboard, mouse and paste events, in order (the counterpart of `CSI`).
@@ -71,14 +71,14 @@ function tty.decodeInput(data, options) end
 ---@return boolean
 function tty.isatty(fd) end
 
----What programs read from a TTY. Listeners of "data" (a line in cooked mode, what was typed in raw mode, keys as a
----terminal traditionally sends them), "keydown" / "keyup" / "mouse" / "paste" (decoded input) and "end" (Ctrl+D) start
----the flow; a flowing stream keeps the process alive.
+---What programs read from a TTY: a Lua file (`io.type` gives "file"). `read` and `lines` read it as Lua's files do (a
+---line at a time in cooked mode; keys as a terminal traditionally sends them in raw mode), waiting in the calling task
+---while the process's other tasks go on (outside a task they block the process). Listeners of "keydown", "keyup",
+---"mouse" and "paste" get the decoded input instead: while one is added the stream is in event mode, where `read`
+---raises (a misuse). A stream that waits or is in event mode keeps the process alive.
 ---@class tty.ReadStream
 ---@field fd integer 0.
 ---@field isTTY boolean
----@field readable boolean
----@field readableFlowing boolean|nil nil until someone reads, true while flowing, false once paused.
 ---@field isRaw boolean Whether the TTY is in raw mode.
 local ReadStream = {}
 
@@ -88,19 +88,43 @@ local ReadStream = {}
 ---@return tty.ReadStream
 function ReadStream.new(tty, options) end
 
----Add a listener.
----@param event string
----@param listener fun(...: any)
+---Read in the formats ("l" a line, "L" with its newline, "n" a number, "a" the rest, a count of bytes; "l" by default):
+---nil for the first one that finds nothing (the end of input, Ctrl+D on a TTY), and none after it. Raises in event
+---mode.
+---@param ... "l"|"L"|"n"|"a"|integer
+---@return string|number|nil ...
+function ReadStream:read(...) end
+
+---An iterator reading in the formats ("l" by default) until the end of input.
+---@param ... "l"|"L"|"n"|"a"|integer
+---@return fun(): string|number|nil
+function ReadStream:lines(...) end
+
+---A stream has no position: nil and an `ESPIPE` error.
+---@param whence? "set"|"cur"|"end"
+---@param offset? integer
+---@return nil
+---@return FsError
+function ReadStream:seek(whence, offset) end
+
+---Close the stream: nothing more is read and its listeners go (a pipe ends for its writer too; a TTY's input stays
+---the TTY's). True.
+---@return true
+function ReadStream:close() end
+
+---Add a listener of "keydown", "keyup", "mouse" or "paste" (event mode while one is added).
+---@param event "keydown"|"keyup"|"mouse"|"paste"
+---@param listener fun(input: TtyKeyInput|TtyMouseInput|TtyPasteInput)
 ---@return tty.ReadStream self
 function ReadStream:on(event, listener) end
 
 ---Add a listener for the next event only.
----@param event string
----@param listener fun(...: any)
+---@param event "keydown"|"keyup"|"mouse"|"paste"
+---@param listener fun(input: TtyKeyInput|TtyMouseInput|TtyPasteInput)
 ---@return tty.ReadStream self
 function ReadStream:once(event, listener) end
 
----Remove a listener.
+---Remove a listener; without key listeners `read` works again.
 ---@param event string
 ---@param listener fun(...: any)
 ---@return tty.ReadStream self
@@ -122,43 +146,13 @@ function ReadStream:emit(event, ...) end
 ---@return integer
 function ReadStream:listenerCount(event) end
 
----Stop the flow ("pause").
----@return tty.ReadStream self
-function ReadStream:pause() end
-
----Start the flow again ("resume").
----@return tty.ReadStream self
-function ReadStream:resume() end
-
----Whether the stream was paused.
----@return boolean
-function ReadStream:isPaused() end
-
----Set `readableFlowing` directly.
----@param value boolean|nil
-function ReadStream:setFlowing(value) end
-
----Input is text already: nothing to do.
----@param encoding? string
----@return tty.ReadStream self
-function ReadStream:setEncoding(encoding) end
-
----Keep the process alive while the stream flows (the default).
+---Keep the process alive while the stream waits or is in event mode (the default).
 ---@return tty.ReadStream self
 function ReadStream:ref() end
 
----Let the process end while the stream flows.
+---Let the process end while the stream waits or is in event mode.
 ---@return tty.ReadStream self
 function ReadStream:unref() end
-
----Wait until input is available and return it (a line in cooked mode, what was typed in raw mode), or nil at the end
----of input. Blocks the process.
----@return string|nil
-function ReadStream:readSync() end
-
----Like `readSync`, keys as the terminal reported them (kitty sequences included).
----@return string|nil
-function ReadStream:readRawSync() end
 
 ---Drop what was typed but not read yet.
 function ReadStream:discard() end
@@ -180,12 +174,11 @@ function ReadStream:getKeyboardProtocol() end
 ---@return boolean
 function ReadStream:isMousePixels() end
 
----What programs write to a TTY (`stdout` or `stderr`). "resize" listeners run when the TTY changes its size.
+---What programs write to a TTY (`stdout` or `stderr`): a Lua file. "resize" listeners run when the TTY changes its
+---size.
 ---@class tty.WriteStream
 ---@field fd integer 1 or 2.
 ---@field isTTY boolean
----@field writable boolean
----@field writableCorked integer How many `cork` calls are not undone by `uncork` yet.
 ---@field columns integer The width in characters.
 ---@field rows integer The height in rows.
 local WriteStream = {}
@@ -197,47 +190,56 @@ local WriteStream = {}
 ---@return tty.WriteStream
 function WriteStream.new(tty, pipe, fd) end
 
----Write a string; `callback(err)` runs after it. False: wait for "drain" before writing more.
----@param chunk string
----@param callback? fun(err: table|nil)
----@return boolean
-function WriteStream:write(chunk, callback) end
+---Write strings and numbers: the stream, for more calls, or nil and the error. When it goes out is `setvbuf`'s.
+---@param ... string|number
+---@return tty.WriteStream|nil
+---@return FsError|nil
+function WriteStream:write(...) end
 
----Write `chunk` (if given) and call `callback`: a TTY is not ended by its programs.
----@param chunk? string
----@param callback? fun()
----@return tty.WriteStream self
-function WriteStream:close(chunk, callback) end
+---Send what is buffered: true, or nil and the error.
+---@return true|nil
+---@return FsError|nil
+function WriteStream:flush() end
 
----Keep the following writes until `uncork`, then send them as one (corks nest).
-function WriteStream:cork() end
+---How much is buffered before it is sent: "no" (each write, the default), "full" (until `flush` or `close`) or "line"
+---(each line). True.
+---@param mode "no"|"full"|"line"
+---@return true
+function WriteStream:setvbuf(mode) end
 
-function WriteStream:uncork() end
+---A stream has no position: nil and an `ESPIPE` error.
+---@param whence? "set"|"cur"|"end"
+---@param offset? integer
+---@return nil
+---@return FsError
+function WriteStream:seek(whence, offset) end
+
+---Send what is buffered (JS's `end`, a keyword in Lua): a TTY is not ended by its programs. True, or nil and the
+---error.
+---@return true|nil
+---@return FsError|nil
+function WriteStream:close() end
 
 ---Move the cursor to column `x`, and row `y` if given (both from 1).
 ---@param x integer
 ---@param y? integer
----@param callback? fun()
----@return boolean
-function WriteStream:cursorTo(x, y, callback) end
+---@return tty.WriteStream self
+function WriteStream:cursorTo(x, y) end
 
 ---Move the cursor by `dx` columns and `dy` rows.
 ---@param dx integer
 ---@param dy integer
----@param callback? fun()
----@return boolean
-function WriteStream:moveCursor(dx, dy, callback) end
+---@return tty.WriteStream self
+function WriteStream:moveCursor(dx, dy) end
 
 ---Clear left of the cursor (-1), right of it (1) or the whole line (0).
 ---@param dir integer
----@param callback? fun()
----@return boolean
-function WriteStream:clearLine(dir, callback) end
+---@return tty.WriteStream self
+function WriteStream:clearLine(dir) end
 
 ---Clear from the cursor to the end of the screen.
----@param callback? fun()
----@return boolean
-function WriteStream:clearScreenDown(callback) end
+---@return tty.WriteStream self
+function WriteStream:clearScreenDown() end
 
 ---`{ columns, rows }`.
 ---@return integer[]
@@ -265,37 +267,37 @@ function WriteStream:hasFramebuffer() end
 ---@return FramebufferHandle
 function WriteStream:openFramebuffer() end
 
----Add a listener ("resize", "drain", "error", …).
----@param event string
----@param listener fun(...: any)
+---Add a "resize" listener.
+---@param event "resize"
+---@param listener fun(stream: tty.WriteStream)
 ---@return tty.WriteStream self
 function WriteStream:on(event, listener) end
 
----Add a listener for the next event only.
----@param event string
----@param listener fun(...: any)
+---Add a "resize" listener for the next resize only.
+---@param event "resize"
+---@param listener fun(stream: tty.WriteStream)
 ---@return tty.WriteStream self
 function WriteStream:once(event, listener) end
 
 ---Remove a listener.
----@param event string
----@param listener fun(...: any)
+---@param event "resize"
+---@param listener fun(stream: tty.WriteStream)
 ---@return tty.WriteStream self
 function WriteStream:off(event, listener) end
 
----Remove the listeners of an event, or of every event.
----@param event? string
+---Remove the "resize" listeners.
+---@param event? "resize"
 ---@return tty.WriteStream self
 function WriteStream:removeAllListeners(event) end
 
----Call the listeners of `event`.
----@param event string
+---Call the "resize" listeners.
+---@param event "resize"
 ---@param ... any
 ---@return boolean
 function WriteStream:emit(event, ...) end
 
----The number of listeners of an event.
----@param event string
+---The number of "resize" listeners.
+---@param event "resize"
 ---@return integer
 function WriteStream:listenerCount(event) end
 

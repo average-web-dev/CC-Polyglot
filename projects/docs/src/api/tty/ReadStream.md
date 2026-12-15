@@ -18,6 +18,31 @@ terminal; in raw mode every key at once, as key events. Text typed while nobody 
 
 Makes the input stream of a terminal.
 
+### In Lua
+
+In Lua the stream is a Lua file, as `io.stdin` is (it is `process.stdin`): `read` and `lines` read it in Lua's
+formats, and a read waits in the calling task while the program's other tasks go on (outside a task it blocks the
+program). Its keys, mouse reports and pastes come as events instead once a listener for them is added: while one is
+there the stream is in event mode, and a read is a mistake that raises an error. There are no `data` and `end`
+events and no pausing: what nobody reads stays in the terminal.
+
+## read {#ReadStream.read}
+
+Reads in Lua's formats: a line (the default), a line with its newline, a number, everything up to the end, or a number
+of bytes. Gives nothing for the first format that finds nothing at the end of the input, as Lua's `file:read`.
+
+## lines {#ReadStream.lines}
+
+Goes through the input line by line (or in the formats given) until its end, as Lua's `file:lines`.
+
+## seek {#ReadStream.seek}
+
+A stream has no position: gives nothing and the error `ESPIPE`, as Lua's standard files do on a pipe.
+
+## close {#ReadStream.close}
+
+Stops reading: nothing more is read and the program's listeners go. A pipe ends for its writer too.
+
 ## setFlowing {#ReadStream.setFlowing}
 
 Sets directly whether the stream hands over its input as it arrives, for job control (a fresh input stream for a

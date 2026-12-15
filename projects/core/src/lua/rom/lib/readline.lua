@@ -16,13 +16,12 @@
 --- first column, `rl.cursor` the first character is 1.
 
 local events = require("events")
+local async = require("internal/async")
 local errors = require("internal/errors")
 local keys = require("internal/keys")
 local CSI = require("internal/csi")
 local inspect = require("internal/inspect")
-local stream = require("internal/stream")
 local lineEditor = require("internal/lineeditor")
-local timers = require("internal/timer")
 local validators = require("internal/validators")
 local term = require("term")
 
@@ -70,36 +69,13 @@ end
 
 -- ── Input ───────────────────────────────────────────────────────────────────────
 
---- Call `onInput` for each key press and each paste in the input of `input`: a TTY stream (process.stdin) delivers
---- them as "keydown" / "paste" events; any other stream is decoded from its "data", where a key's sequence may arrive
---- in pieces. Releases and modifier keys alone are skipped. Returns the events and listeners to add.
-local function inputListeners(input, onInput)
+--- The listeners that call `onInput` for each key press and each paste of a stream's input (its event mode);
+--- releases and modifier keys alone are skipped.
+local function inputListeners(onInput)
     local function press(key)
         if not keys.isModifierKey(key.code) then onInput(key) end
     end
-    if getmetatable(input) == stream.TtyReadStream then
-        return { { "keydown", press }, { "paste", onInput } }
-    end
-    local decoder = keys.InputDecoder.new()
-    local timer = nil
-    local function deliver(inputs)
-        for _, item in ipairs(inputs) do
-            if item.type == keys.InputType.KEY_DOWN then press(item)
-            elseif item.type == keys.InputType.PASTE then onInput(item) end
-        end
-    end
-    return { { "data", function(data)
-        if timer ~= nil then timer:cancel() end
-        timer = nil
-        deliver(decoder:feed(data))
-        if decoder:timesOut() then
-            timer = timers.after(keys.SEQUENCE_TIMEOUT_MS, function()
-                timer = nil
-                deliver(decoder:flush())
-            end)
-            timer:unref()
-        end
-    end } }
+    return { { "keydown", press }, { "paste", onInput } }
 end
 
 -- ── Interface ───────────────────────────────────────────────────────────────────
@@ -252,7 +228,8 @@ function Interface:_bracketedPaste(on)
     end
 end
 
---- An interface reading lines from `input` (a stream with "data" / "end" events, like process.stdin), drawing on
+--- An interface reading lines from `input` (a stream like process.stdin: its key events in terminal mode, else its
+--- lines, read in a task of its own), drawing on
 --- `output`. Takes an options table (`input`, `output`, `completer`, `terminal`, `history`, `historySize`,
 --- `removeHistoryDuplicates`, `prompt`, `crlfDelay`, `tabSize`) or the arguments.
 function Interface.new(input, output, completer, terminal)
@@ -307,32 +284,19 @@ function Interface._new(class, input, output, completer, terminal)
     self:_syncColumns()
     self._oldPrompt = ""
     self._listeners = {}
+    self._inputListeners = {}
 
     if manual then
         self.paused = true
         return self
     end
-    if not self.terminal then
-        self:_listen(input, "data", function(data)
-            if self.paused then return end
-            for _, line in ipairs(self._editor:lines(data)) do self:_onLine(line) end
-        end)
-        self:_listen(input, "end", function()
-            local rest = self._editor:rest()
-            if rest ~= "" then self:_onLine(rest) end
-            self:close()
-        end)
-    else
-        for _, listener in ipairs(inputListeners(input, function(item)
-            -- process.stdin is shared with the shell: an interface that is paused does not take part.
+    if self.terminal then
+        self._inputListeners = inputListeners(function(item)
             if self.paused or self.closed then return end
             -- A paste is inserted as it is (a Tab does not complete); its line endings accept lines.
             if item.type == keys.InputType.PASTE then self:_handle(self._editor:key(item.text, nil, false))
             else self:_handle(self._editor:press(item, self:_completes())) end
-        end)) do
-            self:_listen(input, listener[1], listener[2])
-        end
-        self:_listen(input, "end", function() self:close() end)
+        end)
         if type(input.setRawMode) == "function" then input:setRawMode(true) end
         self:_bracketedPaste(true)
         if output ~= nil and type(output.on) == "function" then
@@ -343,8 +307,47 @@ function Interface._new(class, input, output, completer, terminal)
         end
     end
 
-    if type(input.resume) == "function" then input:resume() end
+    self:_attachInput()
     return self
+end
+
+--- Take part in the input: listen to its keys (terminal mode), or read its lines in a task.
+function Interface:_attachInput()
+    if self.terminal then
+        for _, listener in ipairs(self._inputListeners) do self.input:on(listener[1], listener[2]) end
+        return
+    end
+    if self._readTask ~= nil then return end
+    local task
+    task = async.run(function()
+        while self._readTask == task do
+            local data = self.input:read("L")
+            if data == nil then
+                self._readTask = nil
+                local rest = self._editor:rest()
+                if rest ~= "" then self:_onLine(rest) end
+                self:close()
+                return
+            end
+            for _, line in ipairs(self._editor:lines(data)) do
+                if self.paused then break end
+                self:_onLine(line)
+            end
+        end
+    end)
+    self._readTask = task
+    task:detach()
+end
+
+--- Leave the input to others (a paused interface): its key listeners go, a waiting read is cancelled.
+function Interface:_detachInput()
+    if self.terminal then
+        for _, listener in ipairs(self._inputListeners) do self.input:off(listener[1], listener[2]) end
+        return
+    end
+    local task = self._readTask
+    self._readTask = nil
+    if task ~= nil then task:close() end
 end
 
 --- Set the prompt.
@@ -444,7 +447,7 @@ end
 --- (the interface's listeners are paused). The line, or nil and an EOF / ABORT error.
 function Interface:_readBlocking(query, default)
     local input = self.input
-    if type(input.readRawSync) ~= "function" then
+    if type(input._readRaw) ~= "function" then
         errors.raise(errors.new("Error", "ERR_INVALID_STATE",
             "readline: this input cannot be read blocking; readline/async's forms wait for it", 3))
     end
@@ -466,10 +469,10 @@ function Interface:_readBlocking(query, default)
     return line
 end
 
---- Pause input; a paused interface ignores input.
+--- Pause input: a paused interface leaves the input to others (its key listeners go, a waiting read stops).
 function Interface:pause()
     if self.paused then return self end
-    if type(self.input.pause) == "function" then self.input:pause() end
+    self:_detachInput()
     self:_bracketedPaste(false)
     self.paused = true
     self:emit("pause")
@@ -479,7 +482,7 @@ end
 --- Resume input.
 function Interface:resume()
     if not self.paused then return self end
-    if type(self.input.resume) == "function" then self.input:resume() end
+    self:_attachInput()
     self:_bracketedPaste(true)
     self.paused = false
     self:emit("resume")
@@ -507,7 +510,7 @@ function Interface:getCursorPos()
     return self._editor:getCursorPos()
 end
 
---- Close: restores cooked mode, removes the input listeners, emits "close".
+--- Close: restores cooked mode, leaves the input, emits "close".
 function Interface:close()
     if self.closed then return end
     self:pause()

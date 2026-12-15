@@ -2,14 +2,18 @@
 --
 -- SPDX-License-Identifier: MPL-2.0
 
---- `internal/stream`: the streams of `tty` and `process` (internal/stream.ts and tty.ts in Lua). A Lua process runs one
---- program, so a stream has one owner: its listeners are this process's. Readers listen to the bus event `pipe_data`
---- of their native pipe and acknowledge each push; writers write to the native pipe (back-pressure: `write` returns
---- false and "drain" follows) or, for a file or nothing, through the process's own output.
+--- `internal/stream`: the standard streams of a Lua process as Lua files (20.L L7 B2): `process.stdin` / `stdout` /
+--- `stderr` (also `io.stdin` & co.), a TTY's streams (`tty`) and a child's pipes (`child_process`). A reader has
+--- Lua's `read` / `lines`, a writer `write` / `flush` / `setvbuf`, both `close` and `seek`. Waiting (a read, a write to
+--- a full pipe) happens in the calling task, so the process's other tasks go on; outside a task it blocks the process.
+--- A reader also gives its keys, mouse reports and pastes as events ("keydown", "keyup", "mouse", "paste"): while one
+--- of them has a listener the stream is in event mode, and `read` raises (a misuse). A Lua process runs one program, so
+--- a stream has one owner: its listeners are this process's.
 
 local events = require("events")
 local bus = require("internal/events")
 local loop = require("internal/loop")
+local tasks = require("internal/async")
 local keys = require("internal/keys")
 local CSI = require("internal/csi")
 local errors = require("internal/errors")
@@ -24,17 +28,22 @@ local process = process
 local EventEmitter = events.EventEmitter
 local M = {}
 
---- The events a reader gets from its pipe; the others are plain emitter events.
-local STREAM_EVENTS = { data = true, ["end"] = true, keydown = true, keyup = true, mouse = true, paste = true }
+--- The events of a reader: its input decoded (event mode).
 local KEY_EVENTS = { keydown = true, keyup = true, mouse = true, paste = true }
---- Adding a listener of these starts the flow, as in Node (unless the stream was paused explicitly).
-local STARTS_FLOW = { data = true, keydown = true, keyup = true, mouse = true }
+local KEY_EVENT_NAMES = "keydown, keyup, mouse or paste"
+--- The events of a TTY's writer.
+local WRITE_EVENTS = { resize = true }
 
 --- The kitty keyboard flags a TTY in raw mode asks for: disambiguate, event types, all keys, text.
 local KITTY_FLAGS = 1 + 2 + 8 + 16
 
+local function describe(self)
+    if self._closed then return "file (closed)" end
+    return "file (" .. (self.isTTY and "tty" or "pipe") .. ", fd " .. self.fd .. ")"
+end
+
 --- A class whose instances read some fields through `getters` (JS's getters: `stream.columns`); a subclass has its
---- base's getters too.
+--- base's getters and `__tostring` too.
 local function class(base, getters)
     local all = {}
     for key, getter in pairs(base and rawget(base, "_getters") or {}) do all[key] = getter end
@@ -45,41 +54,69 @@ local function class(base, getters)
         if getter ~= nil then return getter(self) end
         return cls[key]
     end
+    cls.__tostring = base and rawget(base, "__tostring") or nil
     return cls
 end
 
---- Run `fn` once the current task is done (Node's process.nextTick for a write's callback).
-local function later(fn, ...)
-    if type(fn) == "function" then timers.immediate(fn, ...) end
+local function checkOpen(self, level)
+    if self._closed then error("attempt to use a closed file", level or 3) end
 end
 
-local function validateChunk(chunk)
-    if type(chunk) == "number" then return tostring(chunk) end
-    if type(chunk) ~= "string" then errors.raise(errors.invalidArgType("chunk", "string", chunk, 3)) end
-    return chunk
+local function checkEvent(event, allowed, names, level)
+    if allowed[event] == nil then
+        errors.raise(errors.invalidArgValue("event", event, "must be " .. names, level + 1))
+    end
+end
+
+local function systemError(code, description, syscall)
+    return errors.new("Error", code, code .. ": " .. description .. ", " .. syscall, 3, { syscall = syscall })
+end
+
+--- Wait in the calling task for the bus event `event` about `id` (a pipe); the process stays alive meanwhile
+--- (unless `refd` is false).
+local function waitEvent(event, id, refd)
+    local handle = loop.handle()
+    if refd == false then loop.handleRef(handle, false) end
+    local ok, err = pcall(tasks.await, 1, function(done)
+        local function listener(got)
+            if got ~= id then return end
+            bus.off(event, listener)
+            done()
+        end
+        bus.on(event, listener)
+        return { close = function() bus.off(event, listener) end }
+    end)
+    loop.handleClose(handle)
+    if not ok then error(err, 0) end
+end
+
+--- A number as Lua's files write it.
+local function numberText(value)
+    return string.format(value % 1 == 0 and "%d" or "%.14g", value)
 end
 
 -- ── Reading ──────────────────────────────────────────────────────────────────────
 
 local ReadStream = class(EventEmitter, {
-    readableEnded = function(self) return self._pipe:isEnded() and self._pipe:getBuffered() == 0 end,
     isRaw = function() return false end,
 })
+ReadStream._file = true
+ReadStream.__tostring = describe
 M.ReadStream = ReadStream
 
 --- A reader of a native pipe. `options.accept()`: whether pushed input is for this process (a TTY's foreground);
---- `options.onFlowing(flowing)`: called when the flow starts or stops.
+--- `options.onFlowing(flowing)`: called when event mode starts or stops.
 function ReadStream.new(pipe, options)
     return setmetatable({
-        fd = 0, isTTY = false, readable = true, readableFlowing = nil,
-        _pipe = pipe, _pipeId = pipe:getId(), _options = options or {}, _refd = true,
+        fd = 0, isTTY = false, _pipe = pipe, _pipeId = pipe:getId(), _options = options or {}, _refd = true,
+        _buffer = "", _ended = false, _closed = false, _flowing = false,
     }, ReadStream)
 end
 
 --- Whether the end of input ends the stream (a pipe; a TTY stays usable after Ctrl+D).
 function ReadStream:_endsAtEof() return true end
 
---- What a "data" listener or readSync gets for what the pipe delivered ("" to skip it).
+--- What a read gets for what the pipe delivered ("" to skip it).
 function ReadStream:_decodeData(data) return data end
 
 --- Whether a key's sequence may arrive in pieces (anything but a device's TTY, whose keys arrive whole).
@@ -88,102 +125,211 @@ function ReadStream:_mayArriveSplit() return true end
 --- Whether the terminal reports the mouse in pixels (only a TTY's input can).
 function ReadStream:isMousePixels() return false end
 
-function ReadStream:setFlowing(value)
-    local was = self.readableFlowing == true
-    self.readableFlowing = value
-    self._pipe:setFlowing(value == true)
-    if was ~= (value == true) and self._options.onFlowing ~= nil then self._options.onFlowing(value == true) end
-    self:_sync()
-end
-
-function ReadStream:pause()
-    if self.readableFlowing ~= false then
-        self:setFlowing(false)
-        EventEmitter.emit(self, "pause")
-    end
-    return self
-end
-
-function ReadStream:resume()
-    if self.readableFlowing ~= true then
-        self:setFlowing(true)
-        EventEmitter.emit(self, "resume")
-    end
-    return self
-end
-
-function ReadStream:isPaused() return self.readableFlowing == false end
 --- A pipe has no modes: nothing to switch (a TTY's stream switches raw mode).
 function ReadStream:setRawMode() return self end
-function ReadStream:setEncoding() return self end
 
+--- Keep the process alive while the stream waits or is in event mode (the default).
 function ReadStream:ref()
     self._refd = true
     self:_sync()
     return self
 end
 
+--- Let the process end while the stream waits or is in event mode.
 function ReadStream:unref()
     self._refd = false
     self:_sync()
     return self
 end
 
---- Wait until input is available and return it (on a TTY in cooked mode a line, in raw mode what was typed), or nil
---- at the end of input. Blocks the process.
-function ReadStream:readSync()
+local function inEventMode(self)
+    for event in pairs(KEY_EVENTS) do
+        if EventEmitter.listenerCount(self, event) > 0 then return true end
+    end
+    return false
+end
+
+local function atEnd(self)
+    if self:_endsAtEof() then self._ended = true end
+    return false
+end
+
+--- Wait for more input into the buffer: true, or false at the end of input.
+function ReadStream:_waitChunk()
+    if self._ended then return false end
+    local pipe = self._pipe
     while true do
-        local data = self._pipe:read()
-        if data == nil then return nil end
-        data = self:_decodeData(data)
-        if data ~= "" then return data end
+        local data = pipe:tryRead()
+        if data == nil then return atEnd(self) end
+        if data == "" then
+            if not tasks.inTask() then
+                -- Outside a task a read blocks the process, as on any Lua.
+                data = pipe:read()
+                if data == nil then return atEnd(self) end
+            elseif pipe:notifyReadable() then
+                waitEvent("pipe_readable", self._pipeId, self._refd)
+            end
+        end
+        if data ~= "" then
+            data = self:_decodeData(data)
+            if data ~= "" then
+                self._buffer = self._buffer .. data
+                return true
+            end
+        end
     end
 end
 
---- What can be read now, keys as the terminal reported them, without waiting ("" for nothing, nil at the end).
-function ReadStream:tryReadRawSync()
+local function take(self, count)
+    local taken = string.sub(self._buffer, 1, count)
+    self._buffer = string.sub(self._buffer, count + 1)
+    return taken
+end
+
+local function readLine(self, keepNewline)
+    local searched = 0
+    while true do
+        local newline = string.find(self._buffer, "\n", searched + 1, true)
+        if newline ~= nil then
+            local line = take(self, newline)
+            return keepNewline and line or string.sub(line, 1, -2)
+        end
+        searched = #self._buffer
+        if not self:_waitChunk() then
+            if self._buffer == "" then return nil end
+            return take(self, #self._buffer)
+        end
+    end
+end
+
+local function numeral(text)
+    local found = string.match(text, "^[%+%-]?0[xX]%x*%.?%x*") or string.match(text, "^[%+%-]?%d*%.?%d*")
+    local exponent = found ~= "" and string.match(text, "^[eE][%+%-]?%d*", #found + 1) or nil
+    return exponent ~= nil and found .. exponent or found
+end
+
+local function readNumber(self)
+    while true do
+        self._buffer = string.gsub(self._buffer, "^%s+", "")
+        if self._buffer ~= "" or not self:_waitChunk() then break end
+    end
+    -- A numeral may go on in the next chunk (keys typed in raw mode arrive one by one).
+    local text = numeral(self._buffer)
+    while text == self._buffer and text ~= "" and self:_waitChunk() do text = numeral(self._buffer) end
+    take(self, #text)
+    return tonumber(text)
+end
+
+local function readFormat(self, format, i)
+    if type(format) == "number" then
+        local count = math.max(0, math.floor(format))
+        while #self._buffer < math.max(count, 1) and self:_waitChunk() do end
+        if self._buffer == "" then return nil end
+        return take(self, count)
+    end
+    if type(format) ~= "string" then error("bad argument #" .. i .. " to 'read' (invalid format)", 3) end
+    local kind = string.sub(string.gsub(format, "^%*", ""), 1, 1)
+    if kind == "l" then return readLine(self, false) end
+    if kind == "L" then return readLine(self, true) end
+    if kind == "n" then return readNumber(self) end
+    if kind == "a" then
+        while self:_waitChunk() do end
+        return take(self, #self._buffer)
+    end
+    error("bad argument #" .. i .. " to 'read' (invalid format)", 3)
+end
+
+local function checkReadable(self)
+    checkOpen(self, 4)
+    if inEventMode(self) then
+        errors.raise(errors.new("Error", "ERR_INVALID_STATE",
+            "read: the stream is in event mode (it has a " .. KEY_EVENT_NAMES .. " listener)", 3))
+    end
+end
+
+--- Read in the formats ("l" a line, "L" with its newline, "n" a number, "a" the rest, a count of bytes; "l" by
+--- default): nil for the first one that finds nothing (the end of input), and none after it. On a TTY in cooked mode
+--- input comes a line at a time; in raw mode keys come as a terminal traditionally sends them.
+function ReadStream:read(...)
+    checkReadable(self)
+    local count = select("#", ...)
+    if count == 0 then return readLine(self, false) end
+    local results = {}
+    for i = 1, count do
+        local value = readFormat(self, (select(i, ...)), i)
+        results[i] = value
+        if value == nil then return table.unpack(results, 1, i) end
+    end
+    return table.unpack(results, 1, count)
+end
+
+--- An iterator reading in the formats ("l" by default) until the end of input.
+function ReadStream:lines(...)
+    checkReadable(self)
+    local formats = table.pack(...)
+    return function()
+        if self._closed then error("file is already closed", 2) end
+        return self:read(table.unpack(formats, 1, formats.n))
+    end
+end
+
+--- A stream has no position: nil and ESPIPE.
+function ReadStream:seek()
+    checkOpen(self)
+    return nil, systemError("ESPIPE", "illegal seek", "seek")
+end
+
+--- Close the stream: nothing more is read, its listeners are removed (a pipe ends for its writer too; a TTY's input
+--- stays the TTY's).
+function ReadStream:close()
+    checkOpen(self)
+    self._closed = true
+    self._buffer = ""
+    self:_dropListeners()
+    self:_closePipe()
+    return true
+end
+
+function ReadStream:_closePipe() self._pipe:close() end
+
+--- Wait until input is available and return it as the terminal reported it (kitty sequences included; what a read
+--- left first), or nil at the end of input. Blocks the process (term's and readline's blocking reads).
+function ReadStream:_readRaw()
+    if self._buffer ~= "" then return take(self, #self._buffer) end
+    return self._pipe:read()
+end
+
+--- What can be read now, as the terminal reported it, without waiting ("" for nothing, nil at the end).
+function ReadStream:_tryReadRaw()
+    if self._buffer ~= "" then return take(self, #self._buffer) end
     return self._pipe:tryRead()
 end
 
 --- Whether a key's sequence may arrive in pieces (a virtual TTY, a pipe).
 function ReadStream:mayArriveSplit() return self:_mayArriveSplit() end
 
---- Like readSync, but on a TTY keys as the terminal reported them (kitty sequences included).
-function ReadStream:readRawSync()
-    return self._pipe:read()
-end
-
 --- Drop what was written but not read yet.
 function ReadStream:discard()
+    self._buffer = ""
     while true do
         local data = self._pipe:tryRead()
         if data == nil or data == "" then return end
     end
 end
 
---- Close the stream: nothing more is read, its listeners are removed (the pipe ends for the writer too).
-function ReadStream:destroy()
-    self:_dropStreamListeners()
-    self._pipe:close()
-    EventEmitter.emit(self, "close")
-    return self
-end
-
-function ReadStream:_dropStreamListeners()
-    for event in pairs(STREAM_EVENTS) do EventEmitter.removeAllListeners(self, event) end
+function ReadStream:_dropListeners()
+    for event in pairs(KEY_EVENTS) do EventEmitter.removeAllListeners(self, event) end
     self:_sync()
 end
 
-local function wantsInput(self)
-    for event in pairs(STREAM_EVENTS) do
-        if EventEmitter.listenerCount(self, event) > 0 then return true end
-    end
-    return false
-end
-
---- Subscribe to the pipe while there are stream listeners; a flowing, ref'd stream keeps the process alive.
+--- In event mode the pipe pushes its input (`pipe_data`), and the stream keeps the process alive unless unref'd.
 function ReadStream:_sync()
-    local want = wantsInput(self)
+    local want = inEventMode(self) and not self._closed
+    if want ~= self._flowing then
+        self._flowing = want
+        self._pipe:setFlowing(want)
+        if self._options.onFlowing ~= nil then self._options.onFlowing(want) end
+    end
     if want and self._wrapper == nil then
         self._wrapper = function(pipe, data) self:_pushed(pipe, data) end
         bus.on("pipe_data", self._wrapper)
@@ -197,7 +343,7 @@ function ReadStream:_sync()
         if self._timer ~= nil then self._timer:cancel() end
         self._timer = nil
     end
-    if self._handle ~= nil then loop.handleRef(self._handle, self.readableFlowing ~= false and self._refd) end
+    if self._handle ~= nil then loop.handleRef(self._handle, self._refd) end
 end
 
 function ReadStream:_pushed(pipe, data)
@@ -213,22 +359,14 @@ end
 
 function ReadStream:_deliver(data)
     if data == nil then
-        EventEmitter.emit(self, "end")
+        -- The end of a pipe's input ends event mode, so that the process may end.
         if self:_endsAtEof() then
-            self:_dropStreamListeners()
-            EventEmitter.emit(self, "close")
+            self._ended = true
+            self:_dropListeners()
         end
         return
     end
-    if EventEmitter.listenerCount(self, "data") > 0 then
-        local text = self:_decodeData(data)
-        if text ~= "" then EventEmitter.emit(self, "data", text) end
-    end
-    local anyKeys = false
-    for event in pairs(KEY_EVENTS) do
-        if EventEmitter.listenerCount(self, event) > 0 then anyKeys = true end
-    end
-    if anyKeys then self:_deliverKeys(data) end
+    self:_deliverKeys(data)
     self:_sync()
 end
 
@@ -262,20 +400,21 @@ function ReadStream:_dispatchKeys(inputs)
     for _, input in ipairs(inputs) do EventEmitter.emit(self, input.type, input) end
 end
 
-local function listenersChanged(self, event)
-    if STARTS_FLOW[event] and self.readableFlowing == nil then self:resume() end
+--- Add a listener of "keydown", "keyup", "mouse" or "paste": the stream is in event mode while one is added.
+function ReadStream:on(event, listener)
+    checkOpen(self)
+    checkEvent(event, KEY_EVENTS, KEY_EVENT_NAMES, 2)
+    EventEmitter.on(self, event, listener)
     self:_sync()
     return self
 end
 
-function ReadStream:on(event, listener)
-    EventEmitter.on(self, event, listener)
-    return listenersChanged(self, event)
-end
-
 function ReadStream:once(event, listener)
+    checkOpen(self)
+    checkEvent(event, KEY_EVENTS, KEY_EVENT_NAMES, 2)
     EventEmitter.once(self, event, listener)
-    return listenersChanged(self, event)
+    self:_sync()
+    return self
 end
 
 function ReadStream:off(event, listener)
@@ -290,7 +429,7 @@ function ReadStream:removeAllListeners(event)
     return self
 end
 
---- A TTY's input: raw mode, the keyboard protocol, and keys for "data" as a terminal traditionally sends them.
+--- A TTY's input: raw mode, the keyboard protocol, and keys for a read as a terminal traditionally sends them.
 local TtyReadStream = class(ReadStream, {
     isRaw = function(self) return self._tty:isRaw() end,
 })
@@ -312,13 +451,8 @@ function TtyReadStream:_endsAtEof() return false end
 function TtyReadStream:_decodeData(data) return keys.toLegacy(data) end
 function TtyReadStream:_mayArriveSplit() return not self._ownPipe or self._tty:isResizable() end
 function TtyReadStream:isMousePixels() return self._tty:isMousePixels() end
-
---- A terminal's input outlives its programs: destroy() drops this process's listeners, never the TTY's pipe.
-function TtyReadStream:destroy()
-    self:_dropStreamListeners()
-    EventEmitter.emit(self, "close")
-    return self
-end
+--- A terminal's input outlives its programs: closing drops this process's listeners, never the TTY's pipe.
+function TtyReadStream:_closePipe() end
 
 function TtyReadStream:setRawMode(mode)
     self._tty:setRaw(not not mode)
@@ -348,87 +482,100 @@ end
 
 -- ── Writing ──────────────────────────────────────────────────────────────────────
 
-local Writable = class(EventEmitter, {
-    writable = function(self) return not self._ended end,
-    writableEnded = function(self) return self._ended end,
-    writableCorked = function(self) return self._corks end,
-})
+local Writable = class(nil)
+Writable._file = true
+Writable.__tostring = describe
 M.Writable = Writable
 
 local function newWritable(cls, fd, fields)
-    fields.fd, fields.isTTY, fields._ended, fields._corks, fields._held = fd, fields.isTTY or false, false, 0, {}
+    fields.fd, fields.isTTY = fd, fields.isTTY or false
+    fields._closed, fields._buffering, fields._held, fields._corks = false, "no", {}, 0
     return setmetatable(fields, cls)
 end
 
---- Report a failed write as an "error" event if anyone listens; else it is dropped.
-function Writable:_failed(err)
-    later(function()
-        if EventEmitter.listenerCount(self, "error") > 0 then EventEmitter.emit(self, "error", err) end
-    end)
-end
-
-function Writable:_needsDrain() return false end
 function Writable:_endStream() end
 
---- Write a string. False: the reader is behind, wait for "drain" before writing more. `callback(err)` runs after.
-function Writable:write(chunk, callback)
-    local data = validateChunk(chunk)
-    if self._ended then
-        local err = errors.new("Error", "ERR_STREAM_WRITE_AFTER_END", "write after end", 2)
-        later(callback, err)
-        later(function() EventEmitter.emit(self, "error", err) end)
-        return false
-    end
-    if self._corks > 0 then
-        self._held[#self._held + 1] = data
-        if callback ~= nil then later(callback) end
-        return not self:_needsDrain()
-    end
-    self:_writeChunk(data)
-    later(callback)
-    return not self:_needsDrain()
+--- Send what is held: true, or nil and the error.
+function Writable:_flushHeld()
+    if #self._held == 0 then return true end
+    local data = table.concat(self._held)
+    self._held = {}
+    return self:_writeChunk(data)
 end
 
---- Keep the following writes until uncork() (as many as cork() calls), then send them as one.
-function Writable:cork()
+--- Write strings and numbers: the stream, for more calls, or nil and the error (`EPIPE`: the reader closed a
+--- pipe). How soon it goes out is `setvbuf`'s ("no" by default: at once).
+function Writable:write(...)
+    checkOpen(self)
+    local count = select("#", ...)
+    local texts = {}
+    for i = 1, count do
+        local value = select(i, ...)
+        local kind = type(value)
+        if kind == "number" then
+            value = numberText(value)
+        elseif kind ~= "string" then
+            error("bad argument #" .. i .. " to 'write' (string expected, got " .. kind .. ")", 2)
+        end
+        texts[i] = value
+    end
+    local newline = false
+    for i = 1, count do
+        self._held[#self._held + 1] = texts[i]
+        newline = newline or string.find(texts[i], "\n", 1, true) ~= nil
+    end
+    if self._corks == 0 and (self._buffering == "no" or (self._buffering == "line" and newline)) then
+        local ok, err = self:_flushHeld()
+        if not ok then return nil, err end
+    end
+    return self
+end
+
+--- Send what is buffered: true, or nil and the error.
+function Writable:flush()
+    checkOpen(self)
+    if self._corks > 0 then return true end
+    return self:_flushHeld()
+end
+
+--- How much is buffered before it is sent: "no" (each write, the default), "full" (until flush or close) or "line"
+--- (each line).
+function Writable:setvbuf(mode)
+    checkOpen(self)
+    validators.validateOneOf(mode, "mode", { "no", "full", "line" })
+    self._buffering = mode
+    if mode == "no" and self._corks == 0 then self:_flushHeld() end
+    return true
+end
+
+function Writable:seek()
+    checkOpen(self)
+    return nil, systemError("ESPIPE", "illegal seek", "seek")
+end
+
+--- Send what is buffered and end the stream (a pipe's reader gets the end of input): true, or nil and the error;
+--- closed also when the write fails.
+function Writable:close()
+    checkOpen(self)
+    self._corks = 0
+    local ok, err = self:_flushHeld()
+    self._closed = true
+    self:_endStream()
+    if not ok then return nil, err end
+    return true
+end
+
+--- Keep the following writes until as many `_uncork` calls, then send them as one (term's tabulate).
+function Writable:_cork()
     self._corks = self._corks + 1
 end
 
-function Writable:uncork()
+function Writable:_uncork()
     if self._corks == 0 then return end
     self._corks = self._corks - 1
     if self._corks == 0 then self:_flushHeld() end
 end
 
-function Writable:_flushHeld()
-    if #self._held == 0 then return end
-    local data = table.concat(self._held)
-    self._held = {}
-    self:_writeChunk(data)
-end
-
---- End the stream (after writing `chunk`; JS's `end`, a keyword in Lua): "finish" and "close" follow, then
---- `callback`.
-function Writable:close(chunk, callback)
-    if type(chunk) == "function" then chunk, callback = nil, chunk end
-    if self._ended then
-        later(callback)
-        return self
-    end
-    if chunk ~= nil then self:write(chunk) end
-    self._corks = 0
-    self:_flushHeld()
-    self._ended = true
-    self:_endStream()
-    later(function()
-        EventEmitter.emit(self, "finish")
-        EventEmitter.emit(self, "close")
-        if type(callback) == "function" then callback() end
-    end)
-    return self
-end
-
-function Writable:destroy() return self:close() end
 --- A pipe or a file shows no colours (a TTY's stream answers for its TTY).
 function Writable:hasColors() return false end
 
@@ -437,37 +584,38 @@ local PipeWriteStream = class(Writable)
 M.PipeWriteStream = PipeWriteStream
 
 function PipeWriteStream.new(pipe, fd)
-    return newWritable(PipeWriteStream, fd or 1, { pipe = pipe, _drainArmed = false })
+    return newWritable(PipeWriteStream, fd or 1, { pipe = pipe })
 end
 
 function PipeWriteStream:_writeChunk(data)
     local pipe = self.pipe
-    -- A full pipe blocks the process until its reader caught up (Lua blocks everywhere, as readFileSync does).
-    if pipe:isFull() and not pipe:isEnded() then pipe:waitDrain() end
-    if pipe:write(data) then return end
-    if not pipe:isEnded() then
-        self:_failed(errors.new("Error", "ENOBUFS", "ENOBUFS: the pipe is full and its reader does not read"))
-    elseif not self._endedHere and self.onBrokenPipe ~= nil then
-        self.onBrokenPipe()
-    end
+    -- A write larger than the pipe goes in pieces of its capacity, each after the reader caught up, so the pipe never
+    -- has to take more than it may hold beyond its capacity.
+    local capacity = pipe:getCapacity()
+    local from = 1
+    repeat
+        -- A full pipe waits until its reader caught up: in the task, or else the process.
+        while pipe:isFull() and not pipe:isEnded() do
+            if not tasks.inTask() then
+                pipe:waitDrain()
+            elseif pipe:notifyDrain() then
+                waitEvent("pipe_drain", pipe:getId(), true)
+            end
+        end
+        local piece = string.sub(data, from, from + capacity - 1)
+        if not pipe:write(piece) then return self:_writeFailed() end
+        from = from + capacity
+    until from > #data
+    return true
 end
 
-function PipeWriteStream:_needsDrain()
+function PipeWriteStream:_writeFailed()
     local pipe = self.pipe
-    if not pipe:isFull() then return false end
-    if not self._drainArmed and pipe:notifyDrain() then
-        self._drainArmed = true
-        local id = pipe:getId()
-        local onDrain
-        onDrain = function(drained)
-            if drained ~= id then return end
-            bus.off("pipe_drain", onDrain)
-            self._drainArmed = false
-            EventEmitter.emit(self, "drain")
-        end
-        bus.on("pipe_drain", onDrain)
+    if not pipe:isEnded() then
+        return nil, errors.new("Error", "ENOBUFS", "ENOBUFS: the pipe is full and its reader does not read", 2)
     end
-    return true
+    if not self._endedHere and self.onBrokenPipe ~= nil then self.onBrokenPipe() end
+    return nil, systemError("EPIPE", "broken pipe", "write")
 end
 
 function PipeWriteStream:_endStream()
@@ -485,6 +633,7 @@ end
 
 function OutputWriteStream:_writeChunk(data)
     internalProcess.write(self.fd, data)
+    return true
 end
 
 --- What programs write to a TTY (`stdout` or `stderr`). A BEL emits the bus event `tty_bell` (once per write).
@@ -501,33 +650,29 @@ end
 function TtyWriteStream:_writeChunk(data)
     self._pipe:write(data)
     if string.find(data, "\7", 1, true) then bus.emit("tty_bell", self._tty:getId()) end
+    return true
 end
 
---- A TTY is not ended by its programs: close() writes `chunk` and calls `callback`.
-function TtyWriteStream:close(chunk, callback)
-    if type(chunk) == "function" then chunk, callback = nil, chunk end
-    if chunk ~= nil then self:write(chunk) end
-    later(callback)
-    return self
+--- A TTY is not ended by its programs: close() sends what is buffered, and the stream stays open.
+function TtyWriteStream:close()
+    checkOpen(self)
+    self._corks = 0
+    return self:_flushHeld()
 end
 
 --- Move the cursor to column `x` (from 1), and row `y` (from 1) if given.
-function TtyWriteStream:cursorTo(x, y, callback)
-    if type(y) == "function" then y, callback = nil, y end
-    return self:write(CSI.cursorTo(x, y), callback)
+function TtyWriteStream:cursorTo(x, y)
+    return self:write(CSI.cursorTo(x, y))
 end
 
-function TtyWriteStream:moveCursor(dx, dy, callback)
+function TtyWriteStream:moveCursor(dx, dy)
     local data = CSI.moveCursor(dx, dy)
-    if data == "" then
-        later(callback)
-        return true
-    end
-    return self:write(data, callback)
+    if data == "" then return self end
+    return self:write(data)
 end
 
-function TtyWriteStream:clearLine(dir, callback) return self:write(CSI.clearLine(dir), callback) end
-function TtyWriteStream:clearScreenDown(callback) return self:write(CSI.clearScreenDown, callback) end
+function TtyWriteStream:clearLine(dir) return self:write(CSI.clearLine(dir)) end
+function TtyWriteStream:clearScreenDown() return self:write(CSI.clearScreenDown) end
 
 --- `{ columns, rows }`.
 function TtyWriteStream:getWindowSize()
@@ -568,18 +713,19 @@ local function addResize(self, listener, once)
     return self
 end
 
+--- Add a "resize" listener: it runs with the stream when the TTY changes its size.
 function TtyWriteStream:on(event, listener)
-    if event == "resize" then return addResize(self, listener, false) end
-    return EventEmitter.on(self, event, listener)
+    checkEvent(event, WRITE_EVENTS, "resize", 2)
+    return addResize(self, listener, false)
 end
 
 function TtyWriteStream:once(event, listener)
-    if event == "resize" then return addResize(self, listener, true) end
-    return EventEmitter.once(self, event, listener)
+    checkEvent(event, WRITE_EVENTS, "resize", 2)
+    return addResize(self, listener, true)
 end
 
 function TtyWriteStream:off(event, listener)
-    if event ~= "resize" then return EventEmitter.off(self, event, listener) end
+    if event ~= "resize" then return self end
     for i = #self._resize, 1, -1 do
         if self._resize[i].fn == listener then
             bus.off("tty_resize", self._resize[i].native)
@@ -595,12 +741,11 @@ function TtyWriteStream:removeAllListeners(event)
         for _, entry in ipairs(self._resize) do bus.off("tty_resize", entry.native) end
         self._resize = {}
     end
-    if event ~= "resize" then EventEmitter.removeAllListeners(self, event) end
     return self
 end
 
 function TtyWriteStream:emit(event, ...)
-    if event ~= "resize" then return EventEmitter.emit(self, event, ...) end
+    if event ~= "resize" then return false end
     local snapshot = { table.unpack(self._resize) }
     for _, entry in ipairs(snapshot) do entry.fn(self, ...) end
     return #snapshot > 0
@@ -608,7 +753,15 @@ end
 
 function TtyWriteStream:listenerCount(event)
     if event == "resize" then return #self._resize end
-    return EventEmitter.listenerCount(self, event)
+    return 0
+end
+
+--- "file" or "closed file" for a stream, else nil (io.type).
+function M.type(value)
+    if type(value) ~= "table" then return nil end
+    local class = getmetatable(value)
+    if type(class) ~= "table" or not class._file then return nil end
+    return value._closed and "closed file" or "file"
 end
 
 

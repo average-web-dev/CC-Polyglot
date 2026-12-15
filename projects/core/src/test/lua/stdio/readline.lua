@@ -24,7 +24,7 @@ local function open(options)
     rl:on("line", function(line) lines[#lines + 1] = line end)
     return {
         rl = rl, input = input, output = output, lines = lines,
-        feed = function(data) input:emit("data", data) end,
+        feed = function(data) input:feed(data) end,
     }
 end
 
@@ -191,14 +191,14 @@ eq(t.lines[1], "b")
 t.feed("\4")
 eq(t.rl.closed, true)
 
--- A paused interface ignores input; prompt() resumes it.
+-- A paused interface leaves the input (its key listeners go); prompt() resumes it.
 t = open()
 t.rl:pause()
-eq(t.input.paused, true)
+eq(t.input:listenerCount("keydown"), 0)
 t.feed("skipped\r")
 eq(#t.lines, 0)
 t.rl:prompt()
-eq(t.input.paused, false)
+eq(t.input:listenerCount("keydown"), 1)
 t.feed("seen\r")
 eq(t.lines, { "seen" })
 
@@ -214,24 +214,28 @@ t.output.out = ""
 t.feed("\r")
 eq(t.output.out, "\r\n")
 
--- Non-terminal mode splits "data" into lines (\n, \r\n, \r); "end" flushes the rest and closes.
-local input = source()
-local rl = readline.createInterface({ input = input, terminal = false })
+-- Non-terminal mode reads the input's lines in a task of its own and splits them (\n, \r\n, \r); the end of input
+-- flushes the rest and closes.
+local async = require("async")
+local pipe = require("internal/pty").createPipe()
+local rl = readline.createInterface({ input = require("internal/stream").ReadStream.new(pipe), terminal = false })
 local plain = {}
 rl:on("line", function(line) plain[#plain + 1] = line end)
-input:emit("data", "a\nb\r\nc\rd")
-input:emit("data", "e\n")
-input:emit("data", "tail")
-input:emit("end")
+pipe:write("a\nb\r\nc\rd")
+pipe:write("e\n")
+pipe:write("tail")
+pipe:close()
+async.await(1, function(done) rl:on("close", done) end)
 eq(plain, { "a", "b", "c", "de", "tail" })
 eq(rl.closed, true)
+local input
 
 -- readline/async: question waits in the task; closing raises in a waiting one.
 local readlineAsync = require("readline/async")
 local timer = require("timer")
 input = source()
 local rla = readlineAsync.createInterface({ input = input, output = sink(80), terminal = true })
-timer.immediate(function() input:emit("data", "yes\r") end)
+timer.immediate(function() input:feed("yes\r") end)
 eq(rla:question("Sure? "), "yes")
 timer.immediate(function() rla:close() end)
 local aborted = throws(function() rla:question("Again? ") end, "ABORT_ERR")
