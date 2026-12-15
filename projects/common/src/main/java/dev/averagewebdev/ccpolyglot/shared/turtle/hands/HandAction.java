@@ -120,21 +120,24 @@ public final class HandAction {
     }
 
     /**
-     * Whether a hand's item harvests the block in a direction, so that {@code dig} would keep its drops.
+     * How well a hand digs the block in a direction: its progress per tick, as a player's, or a negative value when its
+     * item does not harvest the block (or there is none). Energy tools are charged first, as {@code dig} would.
      *
      * @param turtle    The turtle.
      * @param hand      The hand.
      * @param direction The direction.
-     * @return Whether it harvests the block; {@code false} for air.
+     * @return The hand's progress per tick, or {@code -1}.
      */
-    public static boolean harvests(TurtleAccessInternal turtle, TurtleSide hand, Direction direction) {
+    public static float digScore(TurtleAccessInternal turtle, TurtleSide hand, Direction direction) {
         var level = (ServerLevel) turtle.getLevel();
         var position = turtle.getPosition().relative(direction);
-        if (level.isEmptyBlock(position)) return false;
+        if (level.isEmptyBlock(position)) return -1;
 
+        charge(turtle, hand);
         var held = Held.load(turtle, hand, direction);
         try {
-            return held.player.hasCorrectToolForDrops(level.getBlockState(position));
+            if (!held.player.hasCorrectToolForDrops(level.getBlockState(position))) return -1;
+            return held.turtlePlayer.destroyProgress(level, position);
         } finally {
             held.player.getInventory().clearContent();
         }
@@ -234,9 +237,21 @@ public final class HandAction {
         var animation = stack.getUseAnimation();
         if (animation == UseAnim.EAT || animation == UseAnim.DRINK) return TurtleCommandResult.failure(TurtleErrorCodes.TOOL, "Cannot eat or drink");
 
-        var result = player.gameMode.useItem(player, level, stack, InteractionHand.MAIN_HAND);
-        return result.consumesAction() || result == InteractionResult.CONSUME_PARTIAL
-            ? TurtleCommandResult.success() : TurtleCommandResult.nothing("Cannot use this item here");
+        if (usedInAir(level, player)) return TurtleCommandResult.success();
+
+        // Then from the space in front, back towards the turtle, as it places: a bucket empties into the turtle, a boat
+        // goes onto the water below it.
+        if (level.isInWorldBounds(front) && level.getBlockState(front).canBeReplaced()) {
+            held.turtlePlayer.setPosition(turtle, front, direction.getOpposite());
+            if (options.look() != null) held.turtlePlayer.look(options.look());
+            if (usedInAir(level, player)) return TurtleCommandResult.success();
+        }
+        return TurtleCommandResult.nothing("Cannot use this item here");
+    }
+
+    private static boolean usedInAir(ServerLevel level, ServerPlayer player) {
+        var result = player.gameMode.useItem(player, level, player.getMainHandItem(), InteractionHand.MAIN_HAND);
+        return result.consumesAction() || result == InteractionResult.CONSUME_PARTIAL;
     }
 
     /**

@@ -75,8 +75,9 @@ public final class HandCommand implements TurtleCommand {
         var hands = turtle.getHands();
         return switch (verb) {
             case USE -> List.of(TurtleSide.RIGHT, TurtleSide.LEFT);
-            case DIG -> HandAction.harvests(turtle, TurtleSide.RIGHT, world) || !HandAction.harvests(turtle, TurtleSide.LEFT, world)
-                ? List.of(TurtleSide.RIGHT) : List.of(TurtleSide.LEFT);
+            // The hand that digs it fastest and keeps its drops, as a player picks a tool; the right one on a tie.
+            case DIG -> HandAction.digScore(turtle, TurtleSide.LEFT, world) > HandAction.digScore(turtle, TurtleSide.RIGHT, world)
+                ? List.of(TurtleSide.LEFT) : List.of(TurtleSide.RIGHT);
             case ATTACK -> hands.get(TurtleSide.RIGHT).isEmpty() && !hands.get(TurtleSide.LEFT).isEmpty()
                 ? List.of(TurtleSide.LEFT) : List.of(TurtleSide.RIGHT);
         };

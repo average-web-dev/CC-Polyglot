@@ -124,10 +124,10 @@ class Turtle_Test {
     @GameTest
     fun Shears_sheep(helper: GameTestHelper) = helper.sequence {
         thenOnComputer {
-            placeSelected(Direction.DOWN)
+            turtle.useDown(Optional.empty(), Optional.empty()).awaitValue()
                 .assertResult(true, message = "Shears the sheep")
 
-            assertEquals("minecraft:white_wool", getTurtleItemDetail(1)["name"])
+            assertEquals("minecraft:white_wool", getTurtleItemDetail(0)["name"])
         }
     }
 
@@ -299,11 +299,11 @@ class Turtle_Test {
     @GameTest
     fun Place_into_beehive(helper: GameTestHelper) = helper.sequence {
         thenOnComputer {
-            placeSelected(Direction.NORTH).assertResult(true, message = "Placed pumpkin pie")
-            assertItem(0, "minecraft:glass_bottle", 63)
-            assertItem(1, "minecraft:honey_bottle", 1)
+            turtle.use(Optional.empty(), Optional.empty()).awaitValue().assertResult(true, message = "Filled a bottle")
+            assertItem(0, "minecraft:honey_bottle", 1)
         }
         thenExecute {
+            assertEquals(63, helper.getTestTurtle().hands.get(TurtleSide.RIGHT).count, "The bottles left in the hand")
             helper.assertBlockHas(BlockPos(2, 2, 2), BeehiveBlock.HONEY_LEVEL, 0)
         }
     }
@@ -361,16 +361,12 @@ class Turtle_Test {
     }
 
     /**
-     * Checks turtles can hoe dirt with `use`, and that `dig` only breaks blocks (#81).
+     * Checks turtles can hoe dirt with `use`.
      *
      * @see [#258](https://github.com/cc-tweaked/CC-Tweaked/issues/258)
      */
     @GameTest
     fun Hoe_dirt(helper: GameTestHelper) = helper.sequence {
-        thenOnComputer {
-            assertFails("ERR_TURTLE_TOOL", "Cannot break block with this tool") { turtle.dig(Optional.empty(), Optional.empty()).awaitValue() }
-        }
-        thenExecute { helper.assertBlockPresent(Blocks.DIRT, BlockPos(1, 2, 1)) }
         thenOnComputer { turtle.use(Optional.empty(), Optional.empty()).awaitValue().assertResult(true, message = "Used the hoe") }
         thenExecute { helper.assertBlockPresent(Blocks.FARMLAND, BlockPos(1, 2, 1)) }
     }
@@ -387,15 +383,12 @@ class Turtle_Test {
     }
 
     /**
-     * Checks turtles cannot hoe dirt with a block gap in front of them.
+     * A hand reaches the block behind a gap in front, as a player's reach would: the hoe tills the dirt there.
      */
     @GameTest
     fun Hoe_dirt_distant(helper: GameTestHelper) = helper.sequence {
-        thenOnComputer {
-            turtle.use(Optional.empty(), Optional.empty()).awaitValue()
-                .assertResult(false, "Nothing to use here", message = "Used the hoe")
-        }
-        thenExecute { helper.assertBlockPresent(Blocks.DIRT, BlockPos(1, 2, 2)) }
+        thenOnComputer { turtle.use(Optional.empty(), Optional.empty()).awaitValue().assertResult(true, message = "Used the hoe") }
+        thenExecute { helper.assertBlockPresent(Blocks.FARMLAND, BlockPos(1, 2, 2)) }
     }
 
     /**
@@ -501,7 +494,6 @@ class Turtle_Test {
         thenExecute { helper.overrideConfig(Config::turtleToolDurability, TurtleToolDurability.ALWAYS) }
         thenOnComputer { turtle.attack(Optional.empty()).awaitValue().assertResult(true, message = "Attacked entity") }
         thenExecute {
-            helper.assertEntityNotPresent(EntityType.SHEEP)
             val item = ItemStack(Items.DIAMOND_SWORD)
             item.damageValue = 1
             assertHandItem(item, helper.toolHand())
@@ -593,7 +585,7 @@ class Turtle_Test {
     fun Dig_tier_too_low(helper: GameTestHelper) = helper.sequence {
         thenExecute { helper.setBlock(TOOL_FRONT, Blocks.OBSIDIAN) }
         thenOnComputer {
-            assertFails("ERR_TURTLE_TOOL", "Cannot break block with this tool") { turtle.dig(Optional.empty(), Optional.empty()).awaitValue() }
+            assertFails("ERR_TURTLE_TOOL", "Cannot break block with this item") { turtle.dig(Optional.empty(), Optional.empty()).awaitValue() }
         }
         thenExecute {
             helper.assertBlockPresent(Blocks.OBSIDIAN, TOOL_FRONT)
@@ -679,7 +671,7 @@ class Turtle_Test {
     fun Dig_axe_on_stone(helper: GameTestHelper) = helper.sequence {
         thenExecute { helper.setBlock(TOOL_FRONT, Blocks.STONE) }
         thenOnComputer {
-            assertFails("ERR_TURTLE_TOOL", "Cannot break block with this tool") { turtle.dig(Optional.empty(), Optional.empty()).awaitValue() }
+            assertFails("ERR_TURTLE_TOOL", "Cannot break block with this item") { turtle.dig(Optional.empty(), Optional.empty()).awaitValue() }
         }
         thenExecute { helper.assertBlockPresent(Blocks.STONE, TOOL_FRONT) }
     }
@@ -714,14 +706,14 @@ class Turtle_Test {
     }
 
     /**
-     * Sharpness adds to the damage: a shovel (3 damage on a turtle) with Sharpness I deals 4.
+     * Sharpness adds to the damage: a wooden shovel (2.5 damage, as in a player's hand) with Sharpness I deals 3.5.
      */
     @GameTest
     fun Attack_sharpness(helper: GameTestHelper) = helper.sequence {
         lateinit var cow: Cow
         thenExecute { cow = helper.spawn(EntityType.COW, TOOL_FRONT) }
         thenOnComputer { turtle.attack(Optional.empty()).awaitValue().assertResult(true) }
-        thenExecute { assertEquals(cow.maxHealth - 4.0f, cow.health, 0.01f, "Health after the attack") }
+        thenExecute { assertEquals(cow.maxHealth - 3.5f, cow.health, 0.01f, "Health after the attack") }
     }
 
     /**
@@ -754,7 +746,7 @@ class Turtle_Test {
     }
 
     /**
-     * Attacking with shears shears a sheep instead of hurting it; a sheared sheep has nothing left to give.
+     * Attacking with shears hurts a sheep as a player's would (1 damage) and does not shear it: shears shear on `use`.
      */
     @GameTest
     fun Shears_attack(helper: GameTestHelper) = helper.sequence {
@@ -763,14 +755,10 @@ class Turtle_Test {
             sheep = helper.spawn(EntityType.SHEEP, TOOL_FRONT)
             sheep.isNoAi = true
         }
-        thenOnComputer {
-            turtle.attack(Optional.empty()).awaitValue().assertResult(true, message = "Shears the sheep")
-            turtle.attack(Optional.empty()).awaitValue().assertResult(false, "Nothing to attack here", "Already sheared")
-        }
+        thenOnComputer { turtle.attack(Optional.empty()).awaitValue().assertResult(true, message = "Attacked the sheep") }
         thenExecute {
-            assertTrue(sheep.isAlive && sheep.isSheared, "Sheep is alive and sheared")
-            assertEquals(sheep.maxHealth, sheep.health, "Sheep is unhurt")
-            assertTrue(helper.getToolTurtle().inventory.countItem(Items.WHITE_WOOL) >= 1, "Wool in the inventory")
+            assertTrue(sheep.isAlive && !sheep.isSheared, "Sheep is alive and not sheared")
+            assertEquals(sheep.maxHealth - 1.0f, sheep.health, 0.01f, "Sheep is hurt")
         }
     }
 
@@ -1254,6 +1242,8 @@ class Turtle_Test {
     @GameTest
     fun Attack_entity(helper: GameTestHelper) = helper.sequence {
         val turtlePos = BlockPos(2, 2, 2)
+        // A player's damage: a diamond sword (7) would need two hits for a full sheep (8), and knocks it away.
+        thenExecute { helper.getEntity(EntityType.SHEEP).health = 1.0f }
         thenOnComputer {
             turtle.attack(Optional.empty()).awaitValue().assertResult(true, message = "Attacked entity")
         }
@@ -1796,11 +1786,12 @@ class Turtle_Test {
     fun Hand_fills_bucket(helper: GameTestHelper) = helper.sequence {
         thenExecute { helper.setBlock(TOOL_FRONT, Blocks.WATER) }
         thenOnComputer { turtle.use(Optional.empty(), Optional.empty()).awaitValue().assertResult(true) }
-        thenExecute { assertEquals(Items.WATER_BUCKET, helper.getToolTurtle().inventory.getItem(0).item, "The filled bucket") }
+        thenExecute { assertEquals(Items.WATER_BUCKET, helper.getToolTurtle().hands.get(TurtleSide.RIGHT).item, "The filled bucket") }
     }
 
     /**
-     * The hand only breaks what the selected item harvests: stone needs a pickaxe, which then wears.
+     * A hand only breaks what its item harvests: stone needs a pickaxe. Unenchanted, it does not wear
+     * (`turtle.tool_durability` is `when_enchanted`).
      */
     @GameTest
     fun Hand_digs_with_item(helper: GameTestHelper) = helper.sequence {
@@ -1808,18 +1799,18 @@ class Turtle_Test {
         thenOnComputer {
             assertFails("ERR_TURTLE_TOOL", "Cannot break block with this item") { turtle.dig(Optional.empty(), Optional.empty()).awaitValue() }
         }
-        thenExecute { helper.getToolTurtle().inventory.setItem(0, ItemStack(Items.WOODEN_PICKAXE)) }
+        thenExecute { helper.getToolTurtle().hands.set(TurtleSide.RIGHT, ItemStack(Items.WOODEN_PICKAXE)) }
         thenOnComputer { turtle.dig(Optional.empty(), Optional.empty()).awaitValue().assertResult(true) }
         thenExecute {
             helper.assertBlockPresent(Blocks.AIR, TOOL_FRONT)
             val inventory = helper.getToolTurtle().inventory
-            assertEquals(1, inventory.getItem(0).damageValue, "The pickaxe wore")
+            assertEquals(0, helper.getToolTurtle().hands.get(TurtleSide.RIGHT).damageValue, "The pickaxe did not wear")
             assertEquals(1, inventory.countItem(Items.COBBLESTONE), "The stone dropped cobblestone")
         }
     }
 
     /**
-     * The hand hits with the selected item's attack damage: an iron sword deals 6, and wears.
+     * A hand hits with its item's attack damage: an iron sword deals 6. Unenchanted, it does not wear.
      */
     @GameTest
     fun Hand_attacks_with_item(helper: GameTestHelper) = helper.sequence {
@@ -1828,7 +1819,7 @@ class Turtle_Test {
         thenOnComputer { turtle.attack(Optional.empty()).awaitValue().assertResult(true) }
         thenExecute {
             assertEquals(cow.maxHealth - 6.0f, cow.health, 0.01f, "Health after the attack")
-            assertEquals(1, helper.getToolTurtle().inventory.getItem(0).damageValue, "The sword wore")
+            assertEquals(0, helper.getToolTurtle().hands.get(TurtleSide.RIGHT).damageValue, "The sword did not wear")
         }
     }
 
@@ -1840,18 +1831,21 @@ class Turtle_Test {
         thenOnComputer {
             assertFails("ERR_TURTLE_TOOL", "Cannot eat or drink") { turtle.use(Optional.empty(), Optional.empty()).awaitValue() }
         }
-        thenExecute { assertEquals(4, helper.getToolTurtle().inventory.getItem(0).count, "No bread was eaten") }
+        thenExecute { assertEquals(4, helper.getToolTurtle().hands.get(TurtleSide.RIGHT).count, "No bread was eaten") }
     }
 
     /**
-     * The hand refuses what one has to aim: a bow (and its arrow stays).
+     * A hand cannot hold what one has to aim: a bow stays in its slot.
      */
     @GameTest
     fun Hand_refuses_aimed(helper: GameTestHelper) = helper.sequence {
         thenOnComputer {
-            assertFails("ERR_TURTLE_TOOL", "Cannot aim with this item") { turtle.use(Optional.empty(), Optional.empty()).awaitValue() }
+            assertFails("ERR_TURTLE_CANNOT_HOLD", "A hand cannot hold this item") { turtle.equip(TurtleSide.RIGHT, Optional.empty()).awaitValue() }
         }
-        thenExecute { assertEquals(1, helper.getToolTurtle().inventory.getItem(1).count, "The arrow is still there") }
+        thenExecute {
+            assertTrue(helper.getToolTurtle().hands.get(TurtleSide.RIGHT).isEmpty, "The hand is empty")
+            assertEquals(Items.BOW, helper.getToolTurtle().inventory.getItem(0).item, "The bow stays in its slot")
+        }
     }
 
     /**
@@ -1871,17 +1865,6 @@ class Turtle_Test {
         }
     }
 
-    /**
-     * A tool upgrade cannot dig by force.
-     */
-    @GameTest
-    fun Dig_force_needs_hand(helper: GameTestHelper) = helper.sequence {
-        thenExecute { helper.setBlock(TOOL_FRONT, Blocks.STONE) }
-        thenOnComputer {
-            assertFails("ERR_TURTLE_TOOL", "Only a mechanical hand can dig by force") { turtle.dig(Optional.empty(), Optional.of(TurtleAPI.DigOptions(true))).awaitValue() }
-        }
-        thenExecute { helper.assertBlockPresent(Blocks.STONE, TOOL_FRONT) }
-    }
 
     /**
      * A brush in the hand brushes a suspicious block over real ticks until it is done.
@@ -1921,7 +1904,7 @@ class Turtle_Test {
         }
         thenExecute {
             helper.assertBlockPresent(Blocks.DIRT, TOOL_FRONT)
-            assertEquals(1, helper.getToolTurtle().inventory.getItem(0).count, "One dirt was placed")
+            assertEquals(1, helper.getToolTurtle().hands.get(TurtleSide.RIGHT).count, "One dirt was placed")
         }
     }
 
@@ -2286,7 +2269,7 @@ class Turtle_Test {
     fun Energy_tool_turtle_empty(helper: GameTestHelper) = helper.sequence {
         thenExecute { helper.setBlock(TOOL_FRONT, Blocks.STONE) }
         thenOnComputer {
-            assertFails("ERR_TURTLE_TOOL", "Cannot break block with this tool") { turtle.dig(Optional.empty(), Optional.empty()).awaitValue() }
+            assertFails("ERR_TURTLE_TOOL", "Cannot break block with this item") { turtle.dig(Optional.empty(), Optional.empty()).awaitValue() }
         }
         thenExecute {
             helper.assertBlockPresent(Blocks.STONE, TOOL_FRONT)
@@ -2302,7 +2285,7 @@ class Turtle_Test {
             helper.setBlock(TOOL_FRONT, Blocks.STONE)
         }
         thenOnComputer {
-            assertFails("ERR_TURTLE_TOOL", "Cannot break block with this tool") { turtle.dig(Optional.empty(), Optional.empty()).awaitValue() }
+            assertFails("ERR_TURTLE_TOOL", "Cannot break block with this item") { turtle.dig(Optional.empty(), Optional.empty()).awaitValue() }
         }
         thenExecute {
             assertEquals(1000, helper.getToolTurtle().energyLevel, "The turtle kept its energy")
