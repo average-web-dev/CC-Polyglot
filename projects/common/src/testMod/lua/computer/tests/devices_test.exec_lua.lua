@@ -2,10 +2,12 @@
 --
 -- SPDX-License-Identifier: MPL-2.0
 
--- The Lua twin of devices_test.exec.ts: commands and commands/async on a command computer (Lua has no spawn, L7).
+-- The Lua twin of devices_test.exec.ts: commands and commands/async on a command computer. Lua has no spawn (L7):
+-- commands/async's exec in a task is its form, so the process's other tasks go on while a command runs.
 
 local commands = require("commands")
 local commandsAsync = require("commands/async")
+local async = require("internal/async")
 
 local function eq(expected, actual, message)
     if expected ~= actual then
@@ -47,3 +49,20 @@ local promised = commandsAsync.exec("time query daytime")
 check(promised.stdout:find("^The time is"), "async: " .. promised.stdout)
 local rejected = failure(commandsAsync.exec, "nosuchcommand")
 eq("ERR_COMMAND_FAILED", rejected.code)
+eq("nosuchcommand", rejected.command)
+check(rejected.stderr:find("^Unknown or incomplete command"), "async stderr: " .. rejected.stderr)
+eq(1, rejected.status)
+eq(0, rejected.affected)
+
+-- What spawn gives JS: another task runs while a command waits for the server's main thread.
+local order = {}
+local command = async.run(function()
+    local result = commandsAsync.exec("time query daytime")
+    order[#order + 1] = "command"
+    return result
+end)
+local other = async.run(function() order[#order + 1] = "other" end)
+local result = async.await(command)
+async.await(other)
+eq("other,command", table.concat(order, ","))
+eq(1, result.affected)
