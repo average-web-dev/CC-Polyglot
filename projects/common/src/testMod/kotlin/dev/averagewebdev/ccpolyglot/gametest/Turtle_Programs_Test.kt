@@ -18,6 +18,7 @@ import net.minecraft.world.item.ItemStack
 import net.minecraft.world.item.Items
 import net.minecraft.world.level.block.Blocks
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertTrue
 
 /**
  * The turtle programs of `/rom/bin/turtle` (`go`, `turn`, `refuel`, `tunnel`, `excavate`, `craft`, `dance`). The test
@@ -179,13 +180,17 @@ class Turtle_Programs_Test {
         }
     }
 
-    /** `equip` / `unequip` plug a module in and take it out by name and by slot: afterwards the turtle has none. */
+    /**
+     * `equip` / `unequip` plug a module in and take it out by name and by slot, and fill and empty a hand: afterwards
+     * the turtle has no module and empty hands.
+     */
     @GameTest(timeoutTicks = LONG)
     fun Equip_unequip(helper: GameTestHelper) = helper.sequence {
         thenComputerOk()
         thenExecute {
             val access = helper.getBlockEntity(at(2, 1, 2), ModRegistry.BlockEntities.TURTLE_NORMAL.get()).access
             assertEquals(0, (access as TurtleAccessInternal).modules.usedSlots(), "No module left")
+            assertTrue(access.hands.isEmpty, "Empty hands")
             val inventory = helper.getContainerAt(at(2, 1, 2))
             assertEquals(1, count(inventory, ModRegistry.Items.WIRELESS_MODEM_NORMAL.get()), "The modem is back in the inventory")
             assertEquals(1, count(inventory, Items.DIAMOND_PICKAXE), "The pickaxe stayed in the inventory")

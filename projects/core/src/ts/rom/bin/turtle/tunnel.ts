@@ -2,7 +2,7 @@
 //
 // SPDX-License-Identifier: MPL-2.0
 
-// tunnel — dig a tunnel 1 wide and 2 high straight ahead and walk through it:
+// tunnel — dig a tunnel 1 wide and 2 high straight ahead and walk through it, with a pickaxe in a hand:
 //
 //   tunnel <length> [-t | --torches]     -t places a torch from the inventory every 6 blocks, behind the turtle
 //
@@ -11,12 +11,13 @@
 
 import { defineCommand } from 'util';
 import { fail, requireTurtle } from '/rom/lib/internal/program';
-import { Stop, clear, emptySlot, findItem, move, placeFrom, refuelFor, turtleErrorCode } from '/rom/lib/internal/turtle_work';
+import { Stop, clear, emptySlot, findItem, move, placeFrom, refuelFor, requireMiningTool, turtleErrorCode } from '/rom/lib/internal/turtle_work';
 
 export const command = defineCommand({
     name: 'tunnel',
-    description: 'Dig a tunnel 1 wide and 2 high straight ahead and walk through it. Fuel items in the inventory are '
-        + 'burnt when needed; it stops at bedrock, with a full inventory or out of fuel.',
+    description: 'Dig a tunnel 1 wide and 2 high straight ahead and walk through it, with a pickaxe in one of the '
+        + 'turtle\'s hands (torches go into the other for a moment). Fuel items in the inventory are burnt when needed; '
+        + 'it stops at bedrock, with a full inventory or out of fuel.',
     options: {
         torches: { short: 't', description: 'Place a torch from the inventory every 6 blocks' },
     },
@@ -32,7 +33,7 @@ export function main(argv: string[]): void {
     let torches = args.get('torches');
     let length = args.positionals.length;
     let turtle = requireTurtle('tunnel');
-    if (turtle === undefined) return;
+    if (turtle === undefined || !requireMiningTool(turtle, 'tunnel')) return;
     if (torches && findItem(turtle, TORCH) === -1) return fail('tunnel', 'no torches in the inventory');
 
     let done = 0;

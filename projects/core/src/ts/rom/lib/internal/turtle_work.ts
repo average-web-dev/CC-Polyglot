@@ -6,6 +6,7 @@
 // burnt in the turtle's burner, finding a free slot, digging through obstacles.
 
 import system from 'system';
+import { fail } from '/rom/lib/internal/program';
 
 /** How often a blocked move is retried (falling gravel, mobs) before it counts as obstructed. */
 const MOVE_RETRIES = 8;
@@ -195,6 +196,22 @@ const ATTACKS: Record<Direction, (t: TurtleModule) => boolean> = {
 const USES: Record<Direction, (t: TurtleModule, hand: TurtleSide) => boolean> = {
     forward: (t, hand) => t.use(hand), up: (t, hand) => t.useUp(hand), down: (t, hand) => t.useDown(hand),
 };
+
+/**
+ * Check that the turtle can dig: it has hands, and one of them holds a mining tool. Otherwise report why
+ * (`prog: …`, exit code 1) and give false.
+ */
+export function requireMiningTool(turtle: TurtleModule, program: string): boolean {
+    if (!turtle.hasHands()) {
+        fail(program, 'the turtle has no hands (craft a mechanical hand onto it)');
+        return false;
+    }
+    if (!turtle.isMiningTool('right') && !turtle.isMiningTool('left')) {
+        fail(program, 'no pickaxe in a hand (equip right <slot>)');
+        return false;
+    }
+    return true;
+}
 
 /** The hand placeFrom uses: the one without a mining tool. */
 function placingHand(turtle: TurtleModule): TurtleSide {

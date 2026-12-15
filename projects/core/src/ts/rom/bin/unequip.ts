@@ -2,8 +2,10 @@
 //
 // SPDX-License-Identifier: MPL-2.0
 
-// unequip — take a module out of a turtle, or an upgrade off a pocket computer, back into the inventory:
+// unequip — empty a turtle's hand, take a module out of a turtle, or an upgrade off a pocket computer, back into the
+// inventory:
 //
+//   unequip left|right            turtle: what that hand holds
 //   unequip <device | slot>       turtle: the module of that device name or module slot
 //   unequip [top|bottom]          pocket computer: that slot, else the top one if it has an upgrade, else the bottom
 
@@ -13,11 +15,11 @@ import { actionFailed, fail } from '/rom/lib/internal/program';
 
 export const command = defineCommand({
     name: 'unequip',
-    description: 'Take a module out of a turtle (by its device name or module slot) or the upgrade off a pocket '
-        + 'computer (the given slot, else the top one if it has an upgrade, else the bottom); it goes back into the '
-        + 'inventory.',
-    positionals: [{ name: 'device', placeholder: 'device | slot | top | bottom', complete: 'device' }],
-    examples: ['unequip modem_0', 'unequip 1', 'unequip bottom'],
+    description: 'Empty a turtle\'s left or right hand, take a module out of a turtle (by its device name or module '
+        + 'slot) or the upgrade off a pocket computer (the given slot, else the top one if it has an upgrade, else the '
+        + 'bottom); it goes back into the inventory.',
+    positionals: [{ name: 'device', placeholder: 'left | right | device | slot | top | bottom', complete: 'device' }],
+    examples: ['unequip left', 'unequip modem_0', 'unequip 1', 'unequip bottom'],
 });
 
 export function main(argv: string[]): void {
@@ -47,6 +49,17 @@ export function main(argv: string[]): void {
     }
 
     let turtle = device.turtle;
+    if (which === 'left' || which === 'right') {
+        let held = turtle.getHand(which);
+        try {
+            if (!turtle.unequip(which)) return fail('unequip', `The ${which} hand is empty`);
+        } catch (e) {
+            return actionFailed('unequip', e);
+        }
+        if (held !== null) console.log(`Took ${held.displayName} out of the ${which} hand`);
+        return;
+    }
+
     let modules = turtle.getModules();
     if (which === undefined) {
         if (modules.length === 0) return fail('unequip', 'Nothing to unequip');
