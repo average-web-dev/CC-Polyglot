@@ -4,11 +4,13 @@
 
 package dev.averagewebdev.ccpolyglot.core.computer;
 
+import dev.averagewebdev.ccpolyglot.api.peripheral.IComputerAccess;
 import dev.averagewebdev.ccpolyglot.api.peripheral.IPeripheral;
 import dev.averagewebdev.ccpolyglot.api.scripting.Outcome;
 import dev.averagewebdev.ccpolyglot.api.scripting.ScriptError;
 import dev.averagewebdev.ccpolyglot.api.scripting.ScriptException;
 import dev.averagewebdev.ccpolyglot.api.scripting.ScriptFunction;
+import dev.averagewebdev.ccpolyglot.api.scripting.constraint.Index;
 import dev.averagewebdev.ccpolyglot.core.filesystem.MemoryMount;
 import dev.averagewebdev.ccpolyglot.core.tty.GlfwKeys;
 import org.jspecify.annotations.Nullable;
@@ -137,6 +139,24 @@ class StdioCraftOSTest {
                 print("event " .. event.n .. " " .. tostring(rs.getInput("bottom")) .. " " .. rs.getAnalogInput("bottom")
                     .. " " .. rs.getBundledInput("bottom") .. " " .. tostring(rs.testBundledInput("bottom", colours.white + colours.magenta))
                     .. " " .. tostring(rs.testBundledInput("bottom", colours.orange)))
+                """)
+            .addFile("peripherals.lua", """
+                local function sorted(list) table.sort(list) return table.concat(list, ",") end
+                print("names " .. sorted(peripheral.getNames()))
+                print("types " .. table.concat({ peripheral.getType("left") }, ","))
+                local printer = peripheral.find("printer")
+                print("printer " .. peripheral.getName(printer) .. " " .. sorted(peripheral.getMethods("printer_7")))
+                print("cursor " .. table.concat({ printer.getCursorPos() }, ",") .. " page " .. table.concat({ printer.getPageSize() }, ","))
+                print("hidden " .. select(2, pcall(peripheral.call, "printer_7", "getPaperOrientation")))
+                print("thing " .. sorted(peripheral.getMethods("top")) .. " " .. peripheral.wrap("top").count(4))
+                print("present " .. tostring(peripheral.isPresent("thing_3")) .. " " .. tostring(peripheral.isPresent("nothing")))
+                print("waiting for a detach")
+                local detached = {}
+                while #detached < 2 do
+                    local _, name = os.pullEvent("peripheral_detach")
+                    detached[#detached + 1] = name
+                end
+                print("detached " .. table.concat(detached, ","))
                 """)
             .addFile("mouse.lua", """
                 print("waiting for the mouse")
@@ -365,6 +385,86 @@ class StdioCraftOSTest {
                 "errors bad argument #1 (unknown option nowhere)|bad argument #1 (string expected, got number)|Expected number in range 0-15"),
                 screen);
             assertTrue(screen.contains("event 1 true 9 5 true false"), screen);
+        }
+    }
+
+    /**
+     * CC's peripheral API over our devices: sides and network names, a wired modem as a peripheral_hub, CC's methods
+     * (and shapes) for a type CC knows, another type's methods as they are, and detach events with CC's names.
+     */
+    @Test
+    void peripherals_are_named_and_shaped_as_in_cc() {
+        var hub = new WiredHub();
+        try (var h = TerminalHarness.boot(files(), 150, 30)) {
+            h.computer().getEnvironment().setPeripheral(ComputerSide.LEFT, hub);
+            h.computer().getEnvironment().setPeripheral(ComputerSide.TOP, new Thing());
+            waitForPrompt(h);
+            h.enter("craftos -s peripherals.lua; echo status $?");
+            h.waitForText("waiting for a detach");
+            hub.access.detachDevice("printer_7");
+            h.computer().getEnvironment().setPeripheral(ComputerSide.TOP, null);
+            h.waitForText("status 0");
+            var screen = h.screen();
+            assertTrue(screen.contains("names left,printer_7,thing_3,top"), screen);
+            assertTrue(screen.contains("types modem,peripheral_hub"), screen);
+            assertTrue(screen.contains(
+                "printer printer_7 endPage,getCursorPos,getInkLevel,getPageSize,getPaperLevel,newPage,setCursorPos,setPageTitle,write"),
+                screen);
+            assertTrue(screen.contains("cursor 3,1 page 25,21"), screen);
+            assertTrue(screen.contains("hidden No such method getPaperOrientation"), screen);
+            assertTrue(screen.contains("thing box,count,fail,nothing 4"), screen);
+            assertTrue(screen.contains("present true false"), screen);
+            assertTrue(screen.contains("detached printer_7,top"), screen);
+        }
+    }
+
+    /** A wired modem that reaches a printer and a device of a type CC never had. */
+    public static final class WiredHub extends FakeModem {
+        volatile IComputerAccess access;
+
+        WiredHub() {
+            super(false);
+        }
+
+        @Override
+        public void attach(IComputerAccess computer) {
+            access = computer;
+            computer.attachDevice("printer_7", new Printer());
+            computer.attachDevice("thing_3", new Thing());
+        }
+    }
+
+    /** A printer with our shapes (records) and a method CC's printer does not have. */
+    public static final class Printer implements IPeripheral {
+        public record Cursor(@Index int x, @Index int y) {
+        }
+
+        public record Size(int width, int height) {
+        }
+
+        @ScriptFunction
+        public Cursor getCursorPos() {
+            return new Cursor(2, 0);
+        }
+
+        @ScriptFunction
+        public Size getPageSize() {
+            return new Size(25, 21);
+        }
+
+        @ScriptFunction
+        public String getPaperOrientation() {
+            return "portrait";
+        }
+
+        @Override
+        public String getType() {
+            return "printer";
+        }
+
+        @Override
+        public boolean equals(@Nullable IPeripheral other) {
+            return this == other;
         }
     }
 

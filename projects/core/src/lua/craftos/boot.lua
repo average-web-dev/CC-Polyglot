@@ -700,43 +700,100 @@ local function bundledMask(states)
     return mask
 end
 
-local redstone = {}
+--- CC's redstone methods over `invoke(method, …)`: the computer's own (internal/redstone) or a redstone relay's.
+--- Called directly or as a tail call of peripheral.call, so their errors name the caller.
+local function redstoneMethods(invoke)
+    local api = {}
+    function api.setOutput(side, on) call(2, invoke, "setOutput", sideArg(side), on) end
+    function api.getOutput(side) return call(2, invoke, "getOutput", sideArg(side)) end
+    function api.getInput(side) return call(2, invoke, "getInput", sideArg(side)) end
+    function api.setAnalogOutput(side, value)
+        side, value = sideArg(side), intArg(2, value)
+        if value < 0 or value > 15 then error("Expected number in range 0-15", 2) end
+        call(2, invoke, "setAnalogOutput", side, value)
+    end
+    function api.getAnalogOutput(side) return call(2, invoke, "getAnalogOutput", sideArg(side)) end
+    function api.getAnalogInput(side) return call(2, invoke, "getAnalogInput", sideArg(side)) end
+    function api.setBundledOutput(side, output)
+        side, output = sideArg(side), intArg(2, output)
+        local states = {}
+        for channel = 0, 15 do states[string.format("%d", channel)] = bit32.band(output, bit32.lshift(1, channel)) ~= 0 end
+        call(2, invoke, "setBundledOutput", side, states)
+    end
+    function api.getBundledOutput(side) return bundledMask(call(2, invoke, "getBundledOutput", sideArg(side))) end
+    function api.getBundledInput(side) return bundledMask(call(2, invoke, "getBundledInput", sideArg(side))) end
+    function api.testBundledInput(side, mask)
+        side, mask = sideArg(side), intArg(2, mask)
+        return bit32.band(bundledMask(call(2, invoke, "getBundledInput", side)), mask) == mask
+    end
+    api.setAnalogueOutput, api.getAnalogueOutput = api.setAnalogOutput, api.getAnalogOutput
+    api.getAnalogueInput = api.getAnalogInput
+    return api
+end
+
+local redstone = redstoneMethods(function(method, ...) return nativeRedstone[method](...) end)
 function redstone.getSides()
     local sides = {}
     for i, side in ipairs(REDSTONE_SIDES) do sides[i] = side end
     return sides
 end
-function redstone.setOutput(side, on) call(2, nativeRedstone.setOutput, sideArg(side), on) end
-function redstone.getOutput(side) return call(2, nativeRedstone.getOutput, sideArg(side)) end
-function redstone.getInput(side) return call(2, nativeRedstone.getInput, sideArg(side)) end
-function redstone.setAnalogOutput(side, value)
-    side, value = sideArg(side), intArg(2, value)
-    if value < 0 or value > 15 then error("Expected number in range 0-15", 2) end
-    call(2, nativeRedstone.setAnalogOutput, side, value)
-end
-function redstone.getAnalogOutput(side) return call(2, nativeRedstone.getAnalogOutput, sideArg(side)) end
-function redstone.getAnalogInput(side) return call(2, nativeRedstone.getAnalogInput, sideArg(side)) end
-function redstone.setBundledOutput(side, output)
-    side, output = sideArg(side), intArg(2, output)
-    local states = {}
-    for channel = 0, 15 do states[string.format("%d", channel)] = bit32.band(output, bit32.lshift(1, channel)) ~= 0 end
-    call(2, nativeRedstone.setBundledOutput, side, states)
-end
-function redstone.getBundledOutput(side) return bundledMask(call(2, nativeRedstone.getBundledOutput, sideArg(side))) end
-function redstone.getBundledInput(side) return bundledMask(call(2, nativeRedstone.getBundledInput, sideArg(side))) end
-function redstone.testBundledInput(side, mask)
-    side, mask = sideArg(side), intArg(2, mask)
-    return bit32.band(bundledMask(call(2, nativeRedstone.getBundledInput, side)), mask) == mask
-end
-redstone.setAnalogueOutput, redstone.getAnalogueOutput = redstone.setAnalogOutput, redstone.getAnalogOutput
-redstone.getAnalogueInput = redstone.getAnalogInput
 
 -- CC's redstone event says only that some input changed.
 nativeEvents.redstone = function() hostQueue("redstone") end
 
--- ── peripheral (thin until 20.3 C) ─────────────────────────────────────────────────
+-- ── peripheral: the native layer under CC's rom/apis/peripheral.lua ─────────────────────────
+-- CC names a device on a side by the side and one reached through a network by its network name (here our id); a
+-- wired modem is also a `peripheral_hub` listing the devices it reaches. A device of a type CC knows has exactly CC's
+-- methods for it, in CC's shapes (ours, like a monitor's getTty, are not there); a device of no type CC knows shows its
+-- methods as another mod's peripheral would.
 
--- A monitor has CC's methods, drawn by a terminal over its TTY; our own (getTty, …) are not CraftOS's.
+local SIDES = REDSTONE_SIDES
+
+--- CC's name for an attached device: its side, or for one reached through a network its own name (here its id).
+local function ccName(id)
+    for _, side in ipairs(SIDES) do
+        if native.peripheral.getDeviceOn(side) == id then return side end
+    end
+    return id
+end
+
+--- Our id of the device a CC name names: a side's device, or a network device by its id. Our other names (the id of
+--- a device on a side, a UUID, a /dev path) are not CC's.
+local function deviceOf(name)
+    if type(name) ~= "string" then return nil end
+    if isSide[name] then return native.peripheral.getDeviceOn(name) end
+    if native.peripheral.resolve(name) ~= name or ccName(name) ~= name then return nil end
+    return name
+end
+
+local function nativeTypes(id) return native.peripheral.getType(id) or {} end
+
+--- Whether a device is a wired modem, which CC also shows as a peripheral_hub.
+local function isHub(id)
+    for _, kind in ipairs(nativeTypes(id)) do
+        if kind == "modem" then return native.peripheral.call(id, "isWireless") == false end
+    end
+    return false
+end
+
+--- A device's types as CC shows them.
+local function typesOf(id)
+    local types = nativeTypes(id)
+    if isHub(id) then types[#types + 1] = "peripheral_hub" end
+    return types
+end
+
+--- The devices a hub reaches: every attached device not on a side. The registry does not say which modem reached a
+--- device, so with two networks each hub lists the devices of both.
+local function remoteNames()
+    local names = {}
+    for _, id in ipairs(native.peripheral.getNames()) do
+        if ccName(id) == id then names[#names + 1] = id end
+    end
+    return names
+end
+
+-- A monitor has CC's methods, drawn by a terminal over its TTY.
 local MONITOR_METHODS = {
     "write", "scroll", "getCursorPos", "setCursorPos", "getCursorBlink", "setCursorBlink", "getSize", "clear",
     "clearLine", "getTextColour", "getTextColor", "setTextColour", "setTextColor", "getBackgroundColour",
@@ -744,15 +801,8 @@ local MONITOR_METHODS = {
     "setPaletteColour", "setPaletteColor", "getPaletteColour", "getPaletteColor", "setTextScale", "getTextScale",
 }
 local NATIVE_MONITOR_METHODS = { setTextScale = true, getTextScale = true }
-local monitorMethod = {}
-for _, method in ipairs(MONITOR_METHODS) do monitorMethod[method] = true end
 
-local function isMonitor(name)
-    return type(name) == "string" and native.peripheral.hasType(name, "monitor") == true
-end
-
-local function monitorTerminal(name)
-    local id = native.peripheral.resolve(name)
+local function monitorTerminal(id)
     local monitor = monitors[id]
     if monitor == nil then
         local handle = native.peripheral.call(id, "getTty")
@@ -764,50 +814,157 @@ local function monitorTerminal(name)
     return monitor.term
 end
 
-local SIDES = { "bottom", "top", "back", "front", "right", "left" }
+local REDSTONE_METHODS = {
+    "setOutput", "getOutput", "getInput", "setAnalogOutput", "setAnalogueOutput", "getAnalogOutput",
+    "getAnalogueOutput", "getAnalogInput", "getAnalogueInput", "setBundledOutput", "getBundledOutput",
+    "getBundledInput", "testBundledInput",
+}
+local HUB_METHODS = {
+    "getNamesRemote", "isPresentRemote", "getTypeRemote", "hasTypeRemote", "getMethodsRemote", "callRemote",
+    "getNameLocal",
+}
 
---- CC's name for an attached device: its side, or for one reached through a network its own name (here its id).
-local function ccName(id)
-    for _, side in ipairs(SIDES) do
-        if native.peripheral.getDeviceOn(side) == id then return side end
+-- CC's methods for the types it knows.
+local CC_METHODS = {
+    drive = { "isDiskPresent", "getDiskLabel", "setDiskLabel", "hasData", "getMountPath", "hasAudio", "getAudioTitle",
+        "playAudio", "stopAudio", "ejectDisk", "getDiskID" },
+    printer = { "write", "getCursorPos", "setCursorPos", "getPageSize", "newPage", "endPage", "setPageTitle",
+        "getInkLevel", "getPaperLevel" },
+    speaker = { "playNote", "playSound", "playAudio", "stop" },
+    computer = { "turnOn", "shutdown", "reboot", "getID", "isOn", "getLabel" },
+    command = { "getCommand", "setCommand", "runCommand" },
+    modem = { "open", "isOpen", "close", "closeAll", "transmit", "isWireless" },
+    monitor = MONITOR_METHODS,
+    redstone_relay = REDSTONE_METHODS,
+    workbench = { "craft" },
+    inventory = { "size", "list", "getItemDetail", "getItemLimit", "pushItems", "pullItems" },
+    fluid_storage = { "tanks", "pushFluid", "pullFluid" },
+    energy_storage = { "getEnergy", "getEnergyCapacity" },
+}
+CC_METHODS.turtle = CC_METHODS.computer
+
+local peripheral = {}
+
+--- The methods a device has in CraftOS, as a list and a set.
+local function methodsOf(id)
+    local list, has, known = {}, {}, false
+    local function add(methods)
+        for _, method in ipairs(methods) do
+            if not has[method] then has[method], list[#list + 1] = true, method end
+        end
     end
-    return id
+    for _, kind in ipairs(nativeTypes(id)) do
+        if CC_METHODS[kind] then known = true add(CC_METHODS[kind]) end
+    end
+    if isHub(id) then add(HUB_METHODS) end
+    if not known then add(native.peripheral.getMethods(id) or {}) end
+    return list, has
 end
 
+-- Methods whose shape differs from ours, by type: function(id, …).
+local ADAPTERS = {
+    printer = {
+        getCursorPos = function(id)
+            local position = native.peripheral.call(id, "getCursorPos")
+            return position.x, position.y
+        end,
+        getPageSize = function(id)
+            local size = native.peripheral.call(id, "getPageSize")
+            return size.width, size.height
+        end,
+    },
+    monitor = {},
+    redstone_relay = {},
+    peripheral_hub = {
+        getNamesRemote = function() return remoteNames() end,
+        isPresentRemote = function(_, name)
+            for _, id in ipairs(remoteNames()) do if id == name then return true end end
+            return false
+        end,
+        getTypeRemote = function(hub, name)
+            if not ADAPTERS.peripheral_hub.isPresentRemote(hub, name) then return nil end
+            return peripheral.getType(name)
+        end,
+        hasTypeRemote = function(hub, name, kind)
+            if not ADAPTERS.peripheral_hub.isPresentRemote(hub, name) then return nil end
+            return peripheral.hasType(name, kind)
+        end,
+        getMethodsRemote = function(hub, name)
+            if not ADAPTERS.peripheral_hub.isPresentRemote(hub, name) then return nil end
+            return peripheral.getMethods(name)
+        end,
+        callRemote = function(hub, name, method, ...)
+            if not ADAPTERS.peripheral_hub.isPresentRemote(hub, name) then error("No peripheral attached", 2) end
+            return peripheral.call(name, method, ...)
+        end,
+    },
+}
+for _, method in ipairs(MONITOR_METHODS) do
+    if not NATIVE_MONITOR_METHODS[method] then
+        ADAPTERS.monitor[method] = function(id, ...) return monitorTerminal(id)[method](...) end
+    end
+end
+for _, method in ipairs(REDSTONE_METHODS) do
+    ADAPTERS.redstone_relay[method] = function(id, ...)
+        return redstoneMethods(function(name, ...) return native.peripheral.call(id, name, ...) end)[method](...)
+    end
+end
+
+function peripheral.isPresent(name) return deviceOf(name) ~= nil end
+function peripheral.getType(name)
+    local id = deviceOf(name)
+    if id == nil then return nil end
+    return table.unpack(typesOf(id))
+end
+function peripheral.hasType(name, kind)
+    local id = deviceOf(name)
+    if id == nil then return nil end
+    for _, each in ipairs(typesOf(id)) do if each == kind then return true end end
+    return false
+end
+function peripheral.getMethods(name)
+    local id = deviceOf(name)
+    if id == nil then return nil end
+    return (methodsOf(id))
+end
+function peripheral.call(name, method, ...)
+    if type(name) ~= "string" then error("bad argument #1 (string expected, got " .. type(name) .. ")", 2) end
+    if type(method) ~= "string" then error("bad argument #2 (string expected, got " .. type(method) .. ")", 2) end
+    local id = deviceOf(name)
+    if id == nil then error("No peripheral attached", 2) end
+    local _, has = methodsOf(id)
+    if not has[method] then error("No such method " .. method, 2) end
+    for _, kind in ipairs(typesOf(id)) do
+        local adapter = ADAPTERS[kind] and ADAPTERS[kind][method]
+        -- A tail call, so the adapter's errors name the caller.
+        if adapter then return adapter(id, ...) end
+    end
+    return ccResults(call(2, native.peripheral.call, id, method, ...))
+end
+
+-- The names devices had when they were attached, for their detach, when a side no longer says.
+local deviceNames = {}
+for _, id in ipairs(native.peripheral.getNames()) do deviceNames[id] = ccName(id) end
+
+nativeEvents.peripheral = function(id)
+    local name = ccName(id)
+    deviceNames[id] = name
+    hostQueue("peripheral", name)
+end
 nativeEvents.peripheral_detach = function(id)
     monitors[id] = nil
-    hostQueue("peripheral_detach", id)
+    local name = deviceNames[id] or id
+    deviceNames[id] = nil
+    hostQueue("peripheral_detach", name)
 end
--- CC's monitor events name the monitor as CC does, and monitor_touch has the cell only.
+-- CC's device events name the device as CC does; monitor_touch has the cell only.
+for _, event in ipairs({ "disk", "disk_eject", "speaker_audio_empty", "modem_message", "monitor_resize" }) do
+    nativeEvents[event] = function(id, ...) hostQueue(event, ccName(id), ...) end
+end
 nativeEvents.monitor_touch = function(id, x, y) hostQueue("monitor_touch", ccName(id), x, y) end
-nativeEvents.monitor_resize = function(id) hostQueue("monitor_resize", ccName(id)) end
 -- CC's term_resize is the resize of CraftOS's own terminal; other TTYs (a monitor's has monitor_resize) are not CC's.
 nativeEvents.tty_resize = function(id)
     if tty and id == tty.getId() then hostQueue("term_resize") end
-end
-
-local peripheral = {
-    isPresent = ccFunction(native.peripheral.isPresent),
-    hasType = ccFunction(native.peripheral.hasType),
-}
-function peripheral.getMethods(name)
-    if isMonitor(name) then
-        local methods = {}
-        for i, method in ipairs(MONITOR_METHODS) do methods[i] = method end
-        return methods
-    end
-    return call(2, native.peripheral.getMethods, name)
-end
-function peripheral.call(name, method, ...)
-    if not isMonitor(name) then return ccResults(call(2, native.peripheral.call, name, method, ...)) end
-    if not monitorMethod[method] then error("No such method " .. tostring(method), 2) end
-    if NATIVE_MONITOR_METHODS[method] then return call(2, native.peripheral.call, name, method, ...) end
-    return monitorTerminal(name)[method](...)
-end
-function peripheral.getType(name)
-    local types = call(2, native.peripheral.getType, name)
-    if types == nil then return nil end
-    return table.unpack(types)
 end
 
 -- ── The globals CC's bios expects, then the bios ──────────────────────────────────

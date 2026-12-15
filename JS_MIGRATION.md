@@ -1488,7 +1488,10 @@ CC: Tweaked code: an OS / program of its own, run as `craftos` or booted (20.8),
   `a_cc_script_runs_in_craftos`).
 - [x] `redstone` / `rs`: CC's API in `boot.lua` over `internal/redstone`, bundled cables as bit masks, CC's errors,
   the `redstone` event without arguments (`StdioCraftOSTest.redstone_is_ccs`).
-- [ ] `peripheral`, also with side names.
+- [x] `peripheral`, also with side names: the native layer under CC's `peripheral.lua` (sides, network names,
+  wired modems as `peripheral_hub`), CC's methods and shapes for the types CC knows, others as another mod's,
+  device events with CC's names (`StdioCraftOSTest.peripherals_are_named_and_shaped_as_in_cc`). Item, fluid and
+  energy details keep our fields (CC's plus ours); modem messaging is 20.7.
 - [ ] `commands`, `http`, each in CC's native shape under CC's own ROM API.
 - [ ] `turtle` (after #97 P2b) and `pocket` (after #97 P4: `equipBack` maps onto `equipModule`): deferred.
 - [x] Errors CC programs get from the CraftOS APIs are strings, not the error objects of Q12: `pcall` with

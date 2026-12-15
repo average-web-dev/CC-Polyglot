@@ -560,10 +560,18 @@ Lua is the second built-in language (other languages come from addon mods). It r
   - `os` (id, label, alarms, clock, time) over `internal/system`; `shutdown` / `reboot` end the process until
     CraftOS is a boot target (20.8); `redstone` / `rs` as CC's (20.3 B: sides in any case with CC's
     `unknown option` error, analog values truncated and checked, bundled cables as bit masks over our tables keyed
-    by dye, `testBundledInput`, the `redstone` event without arguments); a thin `peripheral` (20.3), in which a
-    monitor has CC's methods: a terminal of the same factory over the monitor's TTY (`getTty`), its palette given
-    back as the console's; our own methods are not there, and `monitor_touch` / `monitor_resize` name the monitor as CC does
-    (its side, or its id through a network), `monitor_touch` with the cell only;
+    by dye, `testBundledInput`, the `redstone` event without arguments);
+  - `peripheral` (20.3 C): the native layer CC's own `rom/apis/peripheral.lua` expects. A device is named as in CC:
+    by its side, or reached through a network by its network name (our id; a side device's id, a UUID or a `/dev`
+    path are not CC names). A wired modem is also a `peripheral_hub` with CC's remote methods; the registry does
+    not say which modem reached a device, so each hub lists every device not on a side. A device of a type CC
+    knows (drive, printer, speaker, computer / turtle, command, modem, monitor, redstone_relay, workbench,
+    inventory, fluid_storage, energy_storage) has exactly CC's methods for it, in CC's shapes (the printer's
+    positions as two values, a relay as CC's redstone); ours are not there (`No such method`). A device of no type
+    CC knows shows its methods as another mod's peripheral would. A monitor is drawn by a terminal of the same
+    factory over its TTY (`getTty`), its palette given back as the console's. `peripheral`, `peripheral_detach`
+    (the name it had when attached), `disk`, `disk_eject`, `speaker_audio_empty`, `modem_message`,
+    `monitor_resize` and `monitor_touch` (the cell only) name the device as CC does;
   - the natives CraftOS hands to CC code (`ccFunction`, `ccResults`; the handles they return too) answer in CC's
     form: an error object becomes its message, raised at the caller (as Cobalt places a Java error), an argument
     error worded as CC's (`bad argument #1 (number expected, got string)`: no function name, a device method's own
