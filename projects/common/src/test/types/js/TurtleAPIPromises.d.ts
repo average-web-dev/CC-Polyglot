@@ -116,13 +116,13 @@ interface TurtleAPIPromises {
     unequipModule(slot: number): Promise<boolean>;
     /** The turtle's modules, by slot; empty slots are left out. */
     getModules(): Promise<ModuleInfo[]>;
-    /** Whether the tool equipped on a side digs what a pickaxe digs: a pickaxe (minecraft:pickaxes), a mining tool (c:tools/mining_tool), or another tool that harvests stone (another mod's drill). */
-    isMiningTool(side: TurtleSide): Promise<boolean>;
-    /** Whether the item in an inventory slot is a mining tool, as isMiningTool(side) would say once it is equipped. */
+    /** Whether the item in a hand digs what a pickaxe digs: a pickaxe (minecraft:pickaxes), a mining tool (c:tools/mining_tool), or another tool that harvests stone (another mod's drill). */
+    isMiningTool(hand: TurtleSide): Promise<boolean>;
+    /** Whether the item in an inventory slot is a mining tool, as isMiningTool(hand) would say once it is in a hand. */
     isMiningTool(slot: number): Promise<boolean>;
-    /** Whether the upgrade equipped on a side is a tool (a pickaxe, a sword, shears, another mod's drill), not equipment such as a battery or a peripheral such as a modem. */
-    isTool(side: TurtleSide): Promise<boolean>;
-    /** Whether the item in an inventory slot is a tool, as isTool(side) would say once it is equipped. */
+    /** Whether the item in a hand is a tool (a pickaxe, a sword, shears, another mod's drill). */
+    isTool(hand: TurtleSide): Promise<boolean>;
+    /** Whether the item in an inventory slot is a tool, as isTool(hand) would say once it is in a hand. */
     isTool(slot: number): Promise<boolean>;
     /** Get information about the block in front of the turtle. */
     inspect(): Promise<BlockDetail | null>;

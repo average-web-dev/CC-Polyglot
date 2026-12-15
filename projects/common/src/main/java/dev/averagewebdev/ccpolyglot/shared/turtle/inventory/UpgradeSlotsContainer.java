@@ -33,7 +33,7 @@ public final class UpgradeSlotsContainer implements Container {
      * @return Whether it may.
      */
     public boolean mayTake(int slot) {
-        return slots().keepsModules(slot, ItemStack.EMPTY);
+        return slots().keepsContents(slot, ItemStack.EMPTY);
     }
 
     @Override
@@ -67,7 +67,7 @@ public final class UpgradeSlotsContainer implements Container {
 
     @Override
     public boolean canPlaceItem(int slot, ItemStack stack) {
-        return slots().get(slot).isEmpty() && slots().accepts(stack.copyWithCount(1)) && slots().keepsModules(slot, stack);
+        return slots().get(slot).isEmpty() && slots().accepts(stack.copyWithCount(1)) && slots().keepsContents(slot, stack);
     }
 
     @Override

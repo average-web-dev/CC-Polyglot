@@ -12,6 +12,7 @@ import dev.averagewebdev.ccpolyglot.api.upgrades.UpgradeType;
 import dev.averagewebdev.ccpolyglot.shared.ModRegistry;
 import dev.averagewebdev.ccpolyglot.shared.platform.PlatformHelper;
 import dev.averagewebdev.ccpolyglot.shared.turtle.equipment.TurtleEquipmentCarrier;
+import dev.averagewebdev.ccpolyglot.shared.turtle.hands.TurtleHands;
 import dev.averagewebdev.ccpolyglot.shared.turtle.modules.TurtleModule;
 import dev.averagewebdev.ccpolyglot.shared.turtle.modules.TurtleModuleUpgrade;
 import net.minecraft.network.chat.Component;
@@ -104,7 +105,7 @@ public final class TurtleEquipment extends AbstractTurtleUpgrade.StackAware impl
     /**
      * Whether an item is this upgrade: any item with an item, fluid or energy capability, from a stack too (a turtle
      * takes one item of it), unless it is {@linkplain CCPolyglotTags.Items#TURTLE_EQUIPMENT_EXCLUDED excluded} (turtles,
-     * pocket computers) or a {@linkplain GenericTurtleTool#isTool tool} (an energy drill is a tool). In a module slot a
+     * pocket computers) or a {@linkplain TurtleHands#isTool tool} (an energy drill is a tool). In a module slot a
      * tool that holds something is equipment after all ({@link #isModuleItem}).
      *
      * @param stack The item.
@@ -112,7 +113,7 @@ public final class TurtleEquipment extends AbstractTurtleUpgrade.StackAware impl
      */
     @Override
     public boolean isItemSuitable(ItemStack stack) {
-        return isModuleItem(stack) && !GenericTurtleTool.isTool(stack);
+        return isModuleItem(stack) && !TurtleHands.isTool(stack);
     }
 
     /**

@@ -13,7 +13,6 @@ import dev.averagewebdev.ccpolyglot.api.scripting.Outcome
 import dev.averagewebdev.ccpolyglot.api.scripting.ScriptException
 import dev.averagewebdev.ccpolyglot.api.turtle.ITurtleUpgrade
 import dev.averagewebdev.ccpolyglot.api.turtle.TurtleSide
-import dev.averagewebdev.ccpolyglot.api.turtle.TurtleUpgradeType
 import dev.averagewebdev.ccpolyglot.api.turtle.TurtleToolDurability
 import dev.averagewebdev.ccpolyglot.api.upgrades.UpgradeData
 import dev.averagewebdev.ccpolyglot.core.apis.PeripheralAPI
@@ -47,11 +46,11 @@ import dev.averagewebdev.ccpolyglot.shared.turtle.core.TurtleModules
 import dev.averagewebdev.ccpolyglot.shared.turtle.inventory.TurtleMenu
 import dev.averagewebdev.ccpolyglot.shared.turtle.modules.TurtleModuleContents
 import dev.averagewebdev.ccpolyglot.shared.turtle.equipment.TurtleEquipmentCarrier
+import dev.averagewebdev.ccpolyglot.shared.turtle.hands.TurtleHands
 import dev.averagewebdev.ccpolyglot.shared.turtle.items.MultiTankContents
 import dev.averagewebdev.ccpolyglot.shared.turtle.items.TankContents
 import dev.averagewebdev.ccpolyglot.shared.turtle.items.TurtleItem
 import dev.averagewebdev.ccpolyglot.shared.turtle.recipes.TurtleUpgradeRecipe
-import dev.averagewebdev.ccpolyglot.shared.turtle.upgrades.TurtleTool
 import dev.averagewebdev.ccpolyglot.shared.util.WaterloggableHelpers
 import dev.averagewebdev.ccpolyglot.test.core.assertArrayEquals
 import dev.averagewebdev.ccpolyglot.test.core.computer.ScriptTaskContext
@@ -63,7 +62,6 @@ import net.minecraft.core.GlobalPos
 import net.minecraft.core.component.DataComponentPatch
 import net.minecraft.core.component.DataComponents
 import net.minecraft.core.registries.BuiltInRegistries
-import net.minecraft.core.registries.Registries
 import net.minecraft.gametest.framework.GameTest
 import net.minecraft.gametest.framework.GameTestAssertException
 import net.minecraft.gametest.framework.GameTestHelper
@@ -83,7 +81,6 @@ import net.minecraft.world.item.component.ItemContainerContents
 import net.minecraft.world.item.crafting.CraftingBookCategory
 import net.minecraft.world.item.crafting.CraftingInput
 import net.minecraft.world.item.component.LodestoneTracker
-import net.minecraft.world.item.enchantment.Enchantments
 import net.minecraft.world.level.GameType
 import net.minecraft.world.level.block.BeehiveBlock
 import net.minecraft.world.level.block.Blocks
@@ -461,87 +458,6 @@ class Turtle_Test {
     }
 
     /**
-     * Digging using a pickaxe with `{"consumesDurability": "always"}`, consumes durability.
-     */
-    @GameTest
-    fun Dig_consume_durability(helper: GameTestHelper) = helper.sequence {
-        thenOnComputer { turtle.dig(Optional.empty(), Optional.empty()).await() }
-        thenExecute {
-            helper.assertBlockPresent(Blocks.AIR, BlockPos(2, 2, 3))
-            helper.assertContainerExactly(BlockPos(2, 2, 2), listOf(ItemStack(Items.COBBLESTONE)))
-
-            val turtle = helper.getBlockEntity(BlockPos(2, 2, 2), ModRegistry.BlockEntities.TURTLE_NORMAL.get()).access
-            val upgrade = turtle.getUpgrade(TurtleSide.LEFT)
-            assertEquals(
-                helper.level.registryAccess().registryOrThrow(ITurtleUpgrade.REGISTRY)
-                    .get(ResourceLocation.fromNamespaceAndPath("cctest", "wooden_pickaxe")),
-                upgrade,
-                "Upgrade is a wooden pickaxe",
-            )
-
-            val item = ItemStack(Items.WOODEN_PICKAXE)
-            item.damageValue = 1
-            helper.assertUpgradeItem(item, turtle.getUpgradeWithData(TurtleSide.LEFT)!!)
-        }
-    }
-
-    /**
-     * Digging using a pickaxe with `{"consumesDurability": "always"}` and no durability removes the tool.
-     */
-    @GameTest
-    fun Dig_breaks_tool(helper: GameTestHelper) = helper.sequence {
-        thenOnComputer { turtle.dig(Optional.empty(), Optional.empty()).await() }
-        thenExecute {
-            helper.assertBlockPresent(Blocks.AIR, BlockPos(2, 2, 3))
-            helper.assertContainerExactly(BlockPos(2, 2, 2), listOf(ItemStack(Items.COBBLESTONE)))
-
-            val turtle = helper.getBlockEntity(BlockPos(2, 2, 2), ModRegistry.BlockEntities.TURTLE_NORMAL.get()).access
-            val upgrade = turtle.getUpgrade(TurtleSide.LEFT)
-            assertEquals(null, upgrade, "Upgrade broke")
-
-            helper.assertUpgradeItem(
-                ItemStack(Items.WOODEN_PICKAXE),
-                UpgradeData.ofDefault(
-                    helper.level.registryAccess().registryOrThrow(ITurtleUpgrade.REGISTRY)
-                        .getHolder(ResourceLocation.fromNamespaceAndPath("cctest", "wooden_pickaxe")).orElseThrow(),
-                ),
-            )
-        }
-    }
-
-    /**
-     * Digging using a silk-touch enchanted pickaxe with `{"consumesDurability": "when_enchanted"}`, consumes durability
-     * uses silk touch.
-     */
-    @GameTest
-    fun Dig_enchanted_consume_durability(helper: GameTestHelper) = helper.sequence {
-        thenOnComputer { turtle.dig(Optional.empty(), Optional.empty()).await() }
-        thenExecute {
-            helper.assertBlockPresent(Blocks.AIR, BlockPos(2, 2, 3))
-            helper.assertContainerExactly(BlockPos(2, 2, 2), listOf(ItemStack(Items.STONE)))
-
-            val turtle = helper.getBlockEntity(BlockPos(2, 2, 2), ModRegistry.BlockEntities.TURTLE_NORMAL.get()).access
-            val upgrade = turtle.getUpgrade(TurtleSide.LEFT)
-            assertEquals(
-                helper.level.registryAccess().registryOrThrow(ITurtleUpgrade.REGISTRY)
-                    .get(ResourceLocation.fromNamespaceAndPath("cctest", "netherite_pickaxe")),
-                upgrade,
-                "Upgrade is a netherite pickaxe",
-            )
-
-            val item = ItemStack(Items.NETHERITE_PICKAXE)
-            item.damageValue = 1
-            item.enchant(
-                helper.level.registryAccess().registryOrThrow(Registries.ENCHANTMENT)
-                    .getHolderOrThrow(Enchantments.SILK_TOUCH),
-                1,
-            )
-
-            helper.assertUpgradeItem(item, turtle.getUpgradeWithData(TurtleSide.LEFT)!!)
-        }
-    }
-
-    /**
      * With `turtle.tool_durability = always`, digging with a built-in tool (no `consumeDurability` of its own) wears
      * it.
      *
@@ -555,12 +471,12 @@ class Turtle_Test {
             helper.assertBlockPresent(Blocks.AIR, BlockPos(2, 2, 3))
             helper.assertContainerExactly(BlockPos(2, 2, 2), listOf(ItemStack(Items.COBBLESTONE)))
 
-            val upgrade = helper.getToolTurtle().getUpgradeWithData(TurtleSide.LEFT)!!
+            val hand = helper.toolHand()
             val item = ItemStack(Items.DIAMOND_PICKAXE)
             item.damageValue = 1
-            helper.assertUpgradeItem(item, upgrade)
+            assertHandItem(item, hand)
 
-            val details = VanillaDetailRegistries.ITEM_STACK.getDetails(upgrade.upgradeItem)
+            val details = VanillaDetailRegistries.ITEM_STACK.getDetails(hand)
             assertEquals(1, details["damage"], "Damage in the item details")
             assertEquals(Items.DIAMOND_PICKAXE.defaultInstance.maxDamage, details["maxDamage"], "Max damage in the item details")
         }
@@ -577,22 +493,7 @@ class Turtle_Test {
         thenOnComputer { turtle.dig(Optional.empty(), Optional.empty()).awaitValue().assertResult(true) }
         thenExecute {
             helper.assertBlockPresent(Blocks.AIR, BlockPos(2, 2, 3))
-            helper.assertUpgradeItem(ItemStack(Items.DIAMOND_PICKAXE), helper.getToolTurtle().getUpgradeWithData(TurtleSide.LEFT)!!)
-        }
-    }
-
-    /**
-     * A tool upgrade's own `consumeDurability` (here `never`) wins over `turtle.tool_durability`.
-     *
-     * @see [average-web-dev/CC-Polyglot#80](https://github.com/average-web-dev/CC-Polyglot/issues/80)
-     */
-    @GameTest(batch = "turtle_tool_durability_datapack")
-    fun Dig_config_datapack_wins(helper: GameTestHelper) = helper.sequence {
-        thenExecute { helper.overrideConfig(Config::turtleToolDurability, TurtleToolDurability.ALWAYS) }
-        thenOnComputer { turtle.dig(Optional.empty(), Optional.empty()).awaitValue().assertResult(true) }
-        thenExecute {
-            helper.assertBlockPresent(Blocks.AIR, BlockPos(2, 2, 3))
-            helper.assertUpgradeItem(ItemStack(Items.STONE_PICKAXE), helper.getToolTurtle().getUpgradeWithData(TurtleSide.LEFT)!!)
+            assertHandItem(ItemStack(Items.DIAMOND_PICKAXE), helper.toolHand())
         }
     }
 
@@ -614,12 +515,11 @@ class Turtle_Test {
                 "Events while digging",
             )
 
-            assertFails("ERR_TURTLE_TOOL", "No tool to dig with") { turtle.dig(Optional.empty(), Optional.empty()).awaitValue() }
         }
         thenExecute {
             helper.assertBlockPresent(Blocks.AIR, BlockPos(2, 2, 3))
             helper.assertContainerExactly(BlockPos(2, 2, 2), listOf(ItemStack(Items.COBBLESTONE)))
-            assertEquals(null, helper.getToolTurtle().getUpgrade(TurtleSide.LEFT), "Upgrade broke")
+            assertTrue(helper.toolHand().isEmpty, "The tool broke")
         }
     }
 
@@ -636,7 +536,7 @@ class Turtle_Test {
             helper.assertEntityNotPresent(EntityType.SHEEP)
             val item = ItemStack(Items.DIAMOND_SWORD)
             item.damageValue = 1
-            helper.assertUpgradeItem(item, helper.getToolTurtle().getUpgradeWithData(TurtleSide.LEFT)!!)
+            assertHandItem(item, helper.toolHand())
         }
     }
 
@@ -651,7 +551,7 @@ class Turtle_Test {
         thenOnComputer { turtle.dig(Optional.empty(), Optional.empty()).awaitValue().assertResult(true) }
         thenExecute {
             helper.assertContainerExactly(TOOL_TURTLE, listOf(ItemStack(Items.STONE)))
-            assertEquals(1, helper.getToolTurtle().getUpgradeWithData(TurtleSide.LEFT)!!.upgradeItem.damageValue, "Enchanted tool wears")
+            assertEquals(1, helper.toolHand().damageValue, "Enchanted tool wears")
         }
     }
 
@@ -683,7 +583,7 @@ class Turtle_Test {
             thenOnComputer { turtle.dig(Optional.empty(), Optional.empty()).awaitValue().assertResult(true) }
         }
         thenExecute {
-            val damage = helper.getToolTurtle().getUpgradeWithData(TurtleSide.LEFT)!!.upgradeItem.damageValue
+            val damage = helper.toolHand().damageValue
             assertTrue(damage < UNBREAKING_DIGS, "Unbreaking spares the tool (damage $damage after $UNBREAKING_DIGS digs)")
         }
     }
@@ -696,7 +596,7 @@ class Turtle_Test {
         thenExecute { helper.setBlock(TOOL_FRONT, Blocks.DIAMOND_ORE) }
         thenOnComputer { turtle.dig(Optional.empty(), Optional.empty()).awaitValue().assertResult(true) }
         thenExecute {
-            val damage = helper.getToolTurtle().getUpgradeWithData(TurtleSide.LEFT)!!.upgradeItem.damageValue
+            val damage = helper.toolHand().damageValue
             assertTrue(damage < 50, "Mending repaired the tool (damage $damage)")
             helper.assertEntityNotPresent(EntityType.EXPERIENCE_ORB)
         }
@@ -713,7 +613,7 @@ class Turtle_Test {
         }
         thenOnComputer { turtle.dig(Optional.empty(), Optional.empty()).awaitValue().assertResult(true) }
         thenExecute {
-            assertEquals(50, helper.getToolTurtle().getUpgradeWithData(TurtleSide.LEFT)!!.upgradeItem.damageValue)
+            assertEquals(50, helper.toolHand().damageValue)
             helper.assertEntityPresent(EntityType.EXPERIENCE_ORB)
         }
     }
@@ -903,16 +803,6 @@ class Turtle_Test {
             assertTrue(sheep.isAlive && sheep.isSheared, "Sheep is alive and sheared")
             assertEquals(sheep.maxHealth, sheep.health, "Sheep is unhurt")
             assertTrue(helper.getToolTurtle().inventory.countItem(Items.WHITE_WOOL) >= 1, "Wool in the inventory")
-        }
-    }
-
-    private fun GameTestHelper.assertUpgradeItem(expected: ItemStack, upgrade: UpgradeData<ITurtleUpgrade>) {
-        if (!ItemStack.matches(expected, upgrade.upgradeItem)) {
-            fail("Invalid upgrade item\n Expected => ${expected.componentsPatch}\n    Actual => ${upgrade.upgradeItem.componentsPatch}")
-        }
-
-        if (!ItemStack.matches(ItemStack(expected.item), upgrade.upgrade().craftingItem)) {
-            fail("Original upgrade item has changed (is now ${upgrade.upgrade().craftingItem})")
         }
     }
 
@@ -2326,33 +2216,27 @@ class Turtle_Test {
     }
 
     /**
-     * Other mods' tools (anything with the `minecraft:tool` component, as `cctest:energy_drill`, and the mace) are
-     * equipped as the generic tool upgrade, named after the item, while the vanilla tools keep their own upgrades and
-     * an energy tool is no equipment. `isMiningTool` knows pickaxes and what harvests stone.
+     * Which items are tools (`isTool`) and mining tools (`isMiningTool`), and which a hand cannot hold: what needs
+     * aiming. A shield can be held.
      */
     @GameTest(template = Structures.DEFAULT)
-    fun Generic_tool_upgrade(helper: GameTestHelper) = helper.sequence {
+    fun Hand_items(helper: GameTestHelper) = helper.sequence {
         thenExecute {
-            fun upgradeOf(stack: ItemStack): UpgradeData<ITurtleUpgrade>? = TurtleUpgrades.instance().get(helper.level.registryAccess(), stack)
+            assertTrue(TurtleHands.isTool(ItemStack(energyDrill())), "The drill is a tool")
+            assertTrue(TurtleHands.isTool(ItemStack(Items.MACE)), "The mace is a tool")
+            assertTrue(TurtleHands.isTool(ItemStack(Items.SHEARS)), "Shears are a tool")
+            assertFalse(TurtleHands.isTool(ItemStack(Items.TORCH)), "A torch is no tool")
 
-            val drill = upgradeOf(ItemStack(energyDrill()))
-            assertEquals(ModRegistry.TurtleUpgradeTypes.GENERIC_TOOL.get(), drill?.upgrade()?.type, "The drill is a tool, not equipment")
+            assertFalse(TurtleHands.canHold(ItemStack(Items.BOW)), "A bow needs aiming")
+            assertFalse(TurtleHands.canHold(ItemStack(Items.TRIDENT)), "A trident needs aiming")
+            assertFalse(TurtleHands.canHold(ItemStack(Items.FISHING_ROD)), "A fishing rod is refused (turtle_hand_cannot_hold)")
+            assertTrue(TurtleHands.canHold(ItemStack(Items.SHIELD)), "A shield can be held")
+            assertTrue(TurtleHands.canHold(ItemStack(Items.COBBLESTONE, 64)), "A stack of blocks can be held")
 
-            val mace = upgradeOf(ItemStack(Items.MACE))
-            assertEquals(ModRegistry.TurtleUpgradeTypes.GENERIC_TOOL.get(), mace?.upgrade()?.type, "The mace is a tool")
-            assertEquals("Mace", mace!!.upgrade().getAdjective(mace.getUpgradeItem()).string, "The turtle is named after its tool")
-
-            assertEquals(null, upgradeOf(ItemStack(Items.BOW))?.upgrade(), "A bow is excluded (turtle_tool_excluded)")
-            assertEquals(null, upgradeOf(ItemStack(Items.SHIELD))?.upgrade(), "A shield is excluded")
-
-            val pickaxe = upgradeOf(ItemStack(Items.DIAMOND_PICKAXE))
-            assertEquals(ModRegistry.TurtleUpgradeTypes.TOOL.get(), pickaxe?.upgrade()?.type, "A vanilla tool keeps its upgrade")
-            assertEquals(TurtleUpgradeType.TOOL, pickaxe?.upgrade()?.upgradeType, "A vanilla tool is no device")
-
-            assertTrue(TurtleTool.isMiningTool(ItemStack(Items.WOODEN_PICKAXE)), "A pickaxe is a mining tool")
-            assertTrue(TurtleTool.isMiningTool(ItemStack(energyDrill())), "The drill harvests stone")
-            assertFalse(TurtleTool.isMiningTool(ItemStack(Items.DIAMOND_AXE)), "An axe is no mining tool")
-            assertFalse(TurtleTool.isMiningTool(ItemStack(Items.MACE)), "The mace is no mining tool")
+            assertTrue(TurtleHands.isMiningTool(ItemStack(Items.WOODEN_PICKAXE)), "A pickaxe is a mining tool")
+            assertTrue(TurtleHands.isMiningTool(ItemStack(energyDrill())), "The drill harvests stone")
+            assertFalse(TurtleHands.isMiningTool(ItemStack(Items.DIAMOND_AXE)), "An axe is no mining tool")
+            assertFalse(TurtleHands.isMiningTool(ItemStack(Items.MACE)), "The mace is no mining tool")
         }
     }
 
@@ -2424,7 +2308,7 @@ class Turtle_Test {
             assertEquals(setOf(EquipmentPeripheral.ENERGY_STORAGE, TurtleEquipmentCarrier.TYPE), drill.additionalTypes, "The drill holds energy")
             assertEquals(energyDrill(), module.item().item, "The drill is the module's item")
             assertEquals(setOf(ModRegistry.DataComponents.DEVICE_ID.get()), module.data().entrySet().map { it.key }.toSet(), "Only the device id is added")
-            assertEquals(ModRegistry.TurtleUpgradeTypes.GENERIC_TOOL.get(), TurtleUpgrades.instance().get(registries, ItemStack(energyDrill()))?.upgrade()?.type, "Elsewhere the drill is a tool")
+            assertTrue(TurtleHands.isTool(ItemStack(energyDrill())), "Elsewhere the drill is a tool")
             assertEquals(null, TurtleModules.moduleOf(registries, ItemStack(Items.MACE)), "The mace holds nothing, so is no module")
         }
     }
@@ -2483,16 +2367,12 @@ class Turtle_Test {
         thenExecute {
             val overlay = helper.level.registryAccess().registryOrThrow(TurtleOverlay.REGISTRY)
                 .get(ResourceLocation.fromNamespaceAndPath(CCPolyglotAPI.MOD_ID, "trans_flag"))!!
-            val upgrade = helper.level.registryAccess().registryOrThrow(ITurtleUpgrade.REGISTRY)
-                .get(ResourceLocation.withDefaultNamespace("diamond_pickaxe"))!!
 
             val turtleBe = helper.getBlockEntity(BlockPos(1, 2, 1), ModRegistry.BlockEntities.TURTLE_NORMAL.get())
             assertEquals(overlay, turtleBe.overlay)
-            assertEquals(upgrade, turtleBe.getUpgrade(TurtleSide.LEFT))
 
             val turtleItem = turtleBe.getItem(0)
             assertEquals(overlay, TurtleItem.getOverlay(turtleItem))
-            assertEquals(upgrade, TurtleItem.getUpgrade(turtleItem, TurtleSide.LEFT))
         }
     }
 
@@ -2819,7 +2699,7 @@ private fun energyDrill(): Item = BuiltInRegistries.ITEM.get(ResourceLocation.fr
 
 /** The energy of the drill on the left of the [tool turtle][getToolTurtle]. */
 private fun GameTestHelper.drillEnergy(): Int =
-    EnergyDrillItem.energy.get(getToolTurtle().getUpgradeWithData(TurtleSide.LEFT)!!.upgradeItem)
+    EnergyDrillItem.energy.get(toolHand())
 
 private suspend fun ScriptTaskContext.transferEnergy(side: ComputerSide, amount: Int): Any? =
     context.executeMainThreadTask { turtle.transferEnergy(side, amount) }.awaitValue()
@@ -2842,7 +2722,16 @@ private val TOOL_TURTLE = BlockPos(2, 2, 2)
 private val TOOL_FRONT = BlockPos(2, 2, 3)
 
 private fun GameTestHelper.getToolTurtle() =
-    getBlockEntity(BlockPos(2, 2, 2), ModRegistry.BlockEntities.TURTLE_NORMAL.get()).access
+    getBlockEntity(BlockPos(2, 2, 2), ModRegistry.BlockEntities.TURTLE_NORMAL.get()).access as TurtleAccessInternal
+
+/** The item in the left hand of the [tool turtle][getToolTurtle]. */
+private fun GameTestHelper.toolHand(): ItemStack = getToolTurtle().hands.get(TurtleSide.LEFT)
+
+private fun assertHandItem(expected: ItemStack, actual: ItemStack) {
+    if (!ItemStack.matches(expected, actual)) {
+        throw AssertionError("Wrong item in the hand\n Expected => $expected ${expected.componentsPatch}\n    Actual => $actual ${actual.componentsPatch}")
+    }
+}
 
 /** The digs of [Turtle_Test.Dig_unbreaking]. */
 private const val UNBREAKING_DIGS = 5

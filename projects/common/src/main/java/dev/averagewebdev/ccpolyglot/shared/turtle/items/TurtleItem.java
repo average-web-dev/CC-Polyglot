@@ -10,7 +10,6 @@ import dev.averagewebdev.ccpolyglot.api.CCPolyglotAPI;
 import dev.averagewebdev.ccpolyglot.api.turtle.ITurtleUpgrade;
 import dev.averagewebdev.ccpolyglot.api.turtle.TurtleSide;
 import dev.averagewebdev.ccpolyglot.api.upgrades.UpgradeData;
-import dev.averagewebdev.ccpolyglot.impl.TurtleUpgrades;
 import dev.averagewebdev.ccpolyglot.shared.CommonHooks;
 import dev.averagewebdev.ccpolyglot.shared.ModRegistry;
 import dev.averagewebdev.ccpolyglot.shared.computer.core.ComputerFamily;
@@ -19,6 +18,7 @@ import dev.averagewebdev.ccpolyglot.shared.platform.PlatformHelper;
 import dev.averagewebdev.ccpolyglot.shared.turtle.TurtleOverlay;
 import dev.averagewebdev.ccpolyglot.shared.turtle.blocks.TurtleBlock;
 import dev.averagewebdev.ccpolyglot.shared.turtle.core.TurtleModules;
+import dev.averagewebdev.ccpolyglot.shared.turtle.hands.HandNames;
 import dev.averagewebdev.ccpolyglot.shared.turtle.core.TurtleUpgradeSlots;
 import dev.averagewebdev.ccpolyglot.shared.turtle.modules.TurtleModuleContents;
 import dev.averagewebdev.ccpolyglot.shared.turtle.upgrades.TurtleEquipment;
@@ -26,9 +26,12 @@ import dev.averagewebdev.ccpolyglot.shared.upgrade.CarrierAttributeValues;
 import dev.averagewebdev.ccpolyglot.shared.upgrade.CarrierKind;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.HolderLookup;
+import net.minecraft.core.NonNullList;
 import net.minecraft.core.cauldron.CauldronInteraction;
 import net.minecraft.core.component.DataComponents;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.ItemInteractionResult;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.ItemStack;
@@ -49,17 +52,8 @@ public class TurtleItem extends BlockItem {
     @Override
     public Component getName(ItemStack stack) {
         var baseString = getDescriptionId(stack);
-        var left = getUpgradeWithData(stack, TurtleSide.LEFT);
-        var right = getUpgradeWithData(stack, TurtleSide.RIGHT);
-        if (left != null && right != null) {
-            return Component.translatable(baseString + ".upgraded_twice", adjective(right), adjective(left));
-        } else if (left != null) {
-            return Component.translatable(baseString + ".upgraded", adjective(left));
-        } else if (right != null) {
-            return Component.translatable(baseString + ".upgraded", adjective(right));
-        } else {
-            return Component.translatable(baseString);
-        }
+        if (!hasHands(stack)) return Component.translatable(baseString);
+        return Component.translatable(baseString + ".upgraded", HandNames.adjective(getHand(stack, TurtleSide.LEFT), getHand(stack, TurtleSide.RIGHT)));
     }
 
     /** The translation key of the energy line in a turtle's tooltip. */
@@ -328,27 +322,13 @@ public class TurtleItem extends BlockItem {
         return getBlock() == ModRegistry.Blocks.TURTLE_ADVANCED.get() ? ComputerFamily.ADVANCED : ComputerFamily.NORMAL;
     }
 
-    private static Component adjective(UpgradeData<ITurtleUpgrade> upgrade) {
-        return upgrade.upgrade().getAdjective(upgrade.getUpgradeItem());
-    }
-
     @ForgeOverride
     public String getCreatorModId(ItemStack stack) {
-        // Determine our "creator mod" from the upgrades. We attempt to find the first non-vanilla/non-CC
-        // upgrade (starting from the left).
-
-        var left = getUpgradeWithData(stack, TurtleSide.LEFT);
-        if (left != null) {
-            var mod = TurtleUpgrades.instance().getOwner(left.holder());
-            if (!mod.equals(CCPolyglotAPI.MOD_ID)) return mod;
+        // The mod of the first item in a hand that is neither vanilla's nor ours, starting from the left.
+        for (var hand : TurtleSide.values()) {
+            var mod = BuiltInRegistries.ITEM.getKey(getHand(stack, hand).getItem()).getNamespace();
+            if (!mod.equals(ResourceLocation.DEFAULT_NAMESPACE) && !mod.equals(CCPolyglotAPI.MOD_ID)) return mod;
         }
-
-        var right = getUpgradeWithData(stack, TurtleSide.RIGHT);
-        if (right != null) {
-            var mod = TurtleUpgrades.instance().getOwner(right.holder());
-            if (!mod.equals(CCPolyglotAPI.MOD_ID)) return mod;
-        }
-
         return CCPolyglotAPI.MOD_ID;
     }
 
@@ -357,13 +337,28 @@ public class TurtleItem extends BlockItem {
         return getCreatorModId(stack);
     }
 
-    public static @Nullable ITurtleUpgrade getUpgrade(ItemStack stack, TurtleSide side) {
-        var upgrade = getUpgradeWithData(stack, side);
-        return upgrade == null ? null : upgrade.upgrade();
+    /**
+     * The item in one of a turtle item's hands.
+     *
+     * @param stack The turtle item.
+     * @param hand  The hand.
+     * @return A copy of its item, or an empty stack.
+     */
+    public static ItemStack getHand(ItemStack stack, TurtleSide hand) {
+        var items = NonNullList.withSize(2, ItemStack.EMPTY);
+        stack.getOrDefault(ModRegistry.DataComponents.TURTLE_HANDS.get(), ItemContainerContents.EMPTY).copyInto(items);
+        return items.get(hand == TurtleSide.LEFT ? 0 : 1);
     }
 
-    public static @Nullable UpgradeData<ITurtleUpgrade> getUpgradeWithData(ItemStack stack, TurtleSide side) {
-        return stack.get(side == TurtleSide.LEFT ? ModRegistry.DataComponents.LEFT_TURTLE_UPGRADE.get() : ModRegistry.DataComponents.RIGHT_TURTLE_UPGRADE.get());
+    /**
+     * Whether a turtle item has hands: the mechanical hand among its upgrades.
+     *
+     * @param stack The turtle item.
+     * @return Whether it has hands.
+     */
+    public static boolean hasHands(ItemStack stack) {
+        return stack.getOrDefault(ModRegistry.DataComponents.TURTLE_UPGRADES.get(), ItemContainerContents.EMPTY)
+            .nonEmptyStream().anyMatch(x -> x.is(ModRegistry.Items.MECHANICAL_HAND.get()));
     }
 
     public static @Nullable TurtleOverlay getOverlay(ItemStack stack) {

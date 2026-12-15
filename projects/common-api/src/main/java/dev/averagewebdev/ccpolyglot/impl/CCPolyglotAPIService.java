@@ -22,7 +22,6 @@ import dev.averagewebdev.ccpolyglot.api.redstone.BundledRedstoneProvider;
 import dev.averagewebdev.ccpolyglot.api.turtle.ITurtleUpgrade;
 import dev.averagewebdev.ccpolyglot.api.turtle.TurtleFuelHandler;
 import dev.averagewebdev.ccpolyglot.api.upgrades.UpgradeType;
-import dev.averagewebdev.ccpolyglot.impl.upgrades.TurtleToolSpec;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.Registry;
@@ -76,8 +75,6 @@ public interface CCPolyglotAPIService {
     Codec<ITurtleUpgrade> turtleUpgradeCodec();
 
     ResourceKey<Registry<UpgradeType<? extends IPocketUpgrade>>> pocketUpgradeRegistryId();
-
-    ITurtleUpgrade createTurtleTool(TurtleToolSpec spec);
 
     Codec<IPocketUpgrade> pocketUpgradeCodec();
 

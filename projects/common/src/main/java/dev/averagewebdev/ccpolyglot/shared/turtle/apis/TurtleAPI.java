@@ -18,7 +18,6 @@ import dev.averagewebdev.ccpolyglot.api.turtle.TurtleSide;
 import dev.averagewebdev.ccpolyglot.core.computer.ComputerSide;
 import dev.averagewebdev.ccpolyglot.core.metrics.Metrics;
 import dev.averagewebdev.ccpolyglot.core.metrics.MetricsObserver;
-import dev.averagewebdev.ccpolyglot.impl.TurtleUpgrades;
 import dev.averagewebdev.ccpolyglot.shared.ModRegistry;
 import dev.averagewebdev.ccpolyglot.shared.details.BlockDetails.BlockDetail;
 import dev.averagewebdev.ccpolyglot.shared.details.EntityDetails.EntityDetail;
@@ -33,10 +32,11 @@ import dev.averagewebdev.ccpolyglot.shared.turtle.burner.TurtleBurner;
 import dev.averagewebdev.ccpolyglot.shared.turtle.core.TurtleModules;
 import dev.averagewebdev.ccpolyglot.shared.turtle.core.TurtleModuleCommand;
 import dev.averagewebdev.ccpolyglot.shared.turtle.core.*;
+import dev.averagewebdev.ccpolyglot.shared.turtle.hands.HandAction;
+import dev.averagewebdev.ccpolyglot.shared.turtle.hands.HandCommand;
+import dev.averagewebdev.ccpolyglot.shared.turtle.hands.TurtleHands;
 import dev.averagewebdev.ccpolyglot.shared.turtle.upgrades.TurtleCompass;
-import dev.averagewebdev.ccpolyglot.shared.turtle.upgrades.TurtleHand;
 import dev.averagewebdev.ccpolyglot.shared.turtle.upgrades.TurtleModem;
-import dev.averagewebdev.ccpolyglot.shared.turtle.upgrades.TurtleTool;
 import dev.averagewebdev.ccpolyglot.shared.util.DirectionUtil;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.phys.Vec3;
@@ -248,7 +248,7 @@ public class TurtleAPI implements IComputerAPI {
     private MethodResult dig(InteractDirection direction, Optional<TurtleSide> side, Optional<DigOptions> options) throws ScriptException {
         metrics.observe(Metrics.TURTLE_OPS);
         var force = options.map(DigOptions::force).orElse(null);
-        return trackCommand(TurtleToolCommand.dig(direction, side.orElse(null), new TurtleHand.Options(false, null, force != null && force)));
+        return trackCommand(HandCommand.dig(direction, side.orElse(null), new HandAction.Options(false, null, force != null && force)));
     }
 
     /**
@@ -328,7 +328,7 @@ public class TurtleAPI implements IComputerAPI {
      * @cc-r.options
      */
     public record UseOptions(
-        @Nullable Boolean sneak, @IntegerValued @Range(min = 1, max = TurtleHand.MAX_USE_TICKS) @Nullable Integer ticks
+        @Nullable Boolean sneak, @IntegerValued @Range(min = 1, max = HandAction.MAX_USE_TICKS) @Nullable Integer ticks
     ) {
     }
 
@@ -336,8 +336,8 @@ public class TurtleAPI implements IComputerAPI {
         metrics.observe(Metrics.TURTLE_OPS);
         var sneak = options.map(UseOptions::sneak).orElse(null);
         var ticks = options.map(UseOptions::ticks).orElse(null);
-        var handOptions = new TurtleHand.Options(sneak != null && sneak, ticks, false);
-        return trackCommand(TurtleToolCommand.use(direction, side.orElse(null), handOptions));
+        var handOptions = new HandAction.Options(sneak != null && sneak, ticks, false);
+        return trackCommand(HandCommand.use(direction, side.orElse(null), handOptions));
     }
 
     /**
@@ -667,7 +667,7 @@ public class TurtleAPI implements IComputerAPI {
      */
     @ScriptFunction
     public final MethodResult attack(Optional<TurtleSide> side) throws ScriptException {
-        return trackCommand(TurtleToolCommand.attack(InteractDirection.FORWARD, side.orElse(null)));
+        return trackCommand(HandCommand.attack(InteractDirection.FORWARD, side.orElse(null)));
     }
 
     /**
@@ -682,7 +682,7 @@ public class TurtleAPI implements IComputerAPI {
      */
     @ScriptFunction
     public final MethodResult attackUp(Optional<TurtleSide> side) throws ScriptException {
-        return trackCommand(TurtleToolCommand.attack(InteractDirection.UP, side.orElse(null)));
+        return trackCommand(HandCommand.attack(InteractDirection.UP, side.orElse(null)));
     }
 
     /**
@@ -697,7 +697,7 @@ public class TurtleAPI implements IComputerAPI {
      */
     @ScriptFunction
     public final MethodResult attackDown(Optional<TurtleSide> side) throws ScriptException {
-        return trackCommand(TurtleToolCommand.attack(InteractDirection.DOWN, side.orElse(null)));
+        return trackCommand(HandCommand.attack(InteractDirection.DOWN, side.orElse(null)));
     }
 
     /**
@@ -1264,57 +1264,51 @@ public class TurtleAPI implements IComputerAPI {
     }
 
     /**
-     * Whether the tool equipped on a side digs what a pickaxe digs: a pickaxe ({@code minecraft:pickaxes}), a mining
-     * tool ({@code c:tools/mining_tool}), or another tool that harvests stone (another mod's drill). Programs that dig
+     * Whether the item in a hand digs what a pickaxe digs: a pickaxe ({@code minecraft:pickaxes}), a mining tool
+     * ({@code c:tools/mining_tool}), or another tool that harvests stone (another mod's drill). Programs that dig
      * (`excavate`, `stripmine`) look for their tool with this.
      *
-     * @param side The side, {@code "left"} or {@code "right"}.
-     * @return Whether a mining tool is equipped there; {@code false} for no tool or another upgrade.
+     * @param hand The hand, {@code "left"} or {@code "right"}.
+     * @return Whether the hand holds a mining tool; {@code false} for an empty hand or a turtle without hands.
      */
     @ScriptFunction(mainThread = true)
-    public final boolean isMiningTool(TurtleSide side) {
-        var upgrade = turtle.getUpgradeWithData(side);
-        return upgrade != null && upgrade.upgrade() instanceof TurtleTool && TurtleTool.isMiningTool(upgrade.getUpgradeItem());
+    public final boolean isMiningTool(TurtleSide hand) {
+        return turtle.getHands().present() && TurtleHands.isMiningTool(turtle.getHands().get(hand));
     }
 
     /**
-     * Whether the item in an inventory slot is a mining tool, as {@code isMiningTool(side)} would say once it is
-     * equipped.
+     * Whether the item in an inventory slot is a mining tool, as {@code isMiningTool(hand)} would say once it is in a
+     * hand.
      *
      * @param slot The slot, 0 to 15.
      * @return Whether the item there is a mining tool; {@code false} for an empty slot.
      */
     @ScriptFunction(mainThread = true)
     public final boolean isMiningTool(@Index @IntegerValued @Range(min = 0, max = SLOTS - 1) int slot) {
-        return TurtleTool.isMiningTool(turtle.getInventory().getItem(slot));
+        return TurtleHands.isMiningTool(turtle.getInventory().getItem(slot));
     }
 
     /**
-     * Whether the upgrade equipped on a side is a tool (a pickaxe, a sword, shears, another mod's drill), not
-     * equipment such as a battery or a peripheral such as a modem. A tool that holds energy charges itself from the
-     * turtle, so `refuel` leaves it alone unless asked (`--battery`).
+     * Whether the item in a hand is a tool (a pickaxe, a sword, shears, another mod's drill). A tool that holds energy
+     * charges itself from the turtle, so `refuel` leaves it alone unless asked (`--battery`).
      *
-     * @param side The side, {@code "left"} or {@code "right"}.
-     * @return Whether a tool is equipped there.
+     * @param hand The hand, {@code "left"} or {@code "right"}.
+     * @return Whether the hand holds a tool; {@code false} for a turtle without hands.
      */
     @ScriptFunction(mainThread = true)
-    public final boolean isTool(TurtleSide side) {
-        var upgrade = turtle.getUpgradeWithData(side);
-        return upgrade != null && upgrade.upgrade() instanceof TurtleTool;
+    public final boolean isTool(TurtleSide hand) {
+        return turtle.getHands().present() && TurtleHands.isTool(turtle.getHands().get(hand));
     }
 
     /**
-     * Whether the item in an inventory slot is a tool, as {@code isTool(side)} would say once it is equipped.
+     * Whether the item in an inventory slot is a tool, as {@code isTool(hand)} would say once it is in a hand.
      *
      * @param slot The slot, 0 to 15.
-     * @return Whether the item there becomes a tool when equipped; {@code false} for an empty slot.
+     * @return Whether the item there is a tool; {@code false} for an empty slot.
      */
     @ScriptFunction(mainThread = true)
     public final boolean isTool(@Index @IntegerValued @Range(min = 0, max = SLOTS - 1) int slot) {
-        var stack = turtle.getInventory().getItem(slot);
-        if (stack.isEmpty()) return false;
-        var upgrade = TurtleUpgrades.instance().get(turtle.getLevel().registryAccess(), stack);
-        return upgrade != null && upgrade.upgrade() instanceof TurtleTool;
+        return TurtleHands.isTool(turtle.getInventory().getItem(slot));
     }
 
     /**

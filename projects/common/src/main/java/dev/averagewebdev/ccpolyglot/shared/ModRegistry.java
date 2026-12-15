@@ -106,14 +106,12 @@ import dev.averagewebdev.ccpolyglot.shared.turtle.items.TankItem;
 import dev.averagewebdev.ccpolyglot.shared.turtle.items.TurtleItem;
 import dev.averagewebdev.ccpolyglot.shared.turtle.modules.TurtleModuleContents;
 import dev.averagewebdev.ccpolyglot.shared.turtle.recipes.TurtleUpgradeRecipe;
-import dev.averagewebdev.ccpolyglot.shared.turtle.upgrades.GenericTurtleTool;
 import dev.averagewebdev.ccpolyglot.shared.turtle.upgrades.TurtleCompass;
 import dev.averagewebdev.ccpolyglot.shared.turtle.upgrades.TurtleCraftingTable;
 import dev.averagewebdev.ccpolyglot.shared.turtle.upgrades.TurtleEquipment;
-import dev.averagewebdev.ccpolyglot.shared.turtle.upgrades.TurtleHand;
+import dev.averagewebdev.ccpolyglot.shared.turtle.hands.TurtleHands;
 import dev.averagewebdev.ccpolyglot.shared.turtle.upgrades.TurtleModem;
 import dev.averagewebdev.ccpolyglot.shared.turtle.upgrades.TurtleSpeaker;
-import dev.averagewebdev.ccpolyglot.shared.turtle.upgrades.TurtleTool;
 import dev.averagewebdev.ccpolyglot.shared.upgrade.CarrierAttribute;
 import dev.averagewebdev.ccpolyglot.shared.upgrade.CarrierKind;
 import dev.averagewebdev.ccpolyglot.shared.upgrade.UpgradeHook;
@@ -379,24 +377,6 @@ public final class ModRegistry {
         );
 
         /**
-         * The left upgrade of a turtle.
-         *
-         * @see TurtleItem
-         */
-        public static final RegistryEntry<DataComponentType<UpgradeData<ITurtleUpgrade>>> LEFT_TURTLE_UPGRADE = register("left_turtle_upgrade", b -> b
-            .persistent(dev.averagewebdev.ccpolyglot.impl.TurtleUpgrades.instance().upgradeDataCodec()).networkSynchronized(dev.averagewebdev.ccpolyglot.impl.TurtleUpgrades.instance().upgradeDataStreamCodec())
-        );
-
-        /**
-         * The right upgrade of a turtle.
-         *
-         * @see TurtleItem
-         */
-        public static final RegistryEntry<DataComponentType<UpgradeData<ITurtleUpgrade>>> RIGHT_TURTLE_UPGRADE = register("right_turtle_upgrade", b -> b
-            .persistent(dev.averagewebdev.ccpolyglot.impl.TurtleUpgrades.instance().upgradeDataCodec()).networkSynchronized(dev.averagewebdev.ccpolyglot.impl.TurtleUpgrades.instance().upgradeDataStreamCodec())
-        );
-
-        /**
          * The fuel level of a turtle.
          */
         public static final RegistryEntry<DataComponentType<Integer>> FUEL = register("fuel", b -> b
@@ -422,6 +402,13 @@ public final class ModRegistry {
          */
         public static final RegistryEntry<DataComponentType<TurtleModuleContents>> TURTLE_MODULES = register("turtle_modules", b -> b
             .persistent(TurtleModuleContents.CODEC).networkSynchronized(TurtleModuleContents.STREAM_CODEC)
+        );
+
+        /**
+         * The items in a turtle's hands (#97): left, then right.
+         */
+        public static final RegistryEntry<DataComponentType<ItemContainerContents>> TURTLE_HANDS = register("turtle_hands", b -> b
+            .persistent(ItemContainerContents.CODEC).networkSynchronized(ItemContainerContents.STREAM_CODEC)
         );
 
         /**
@@ -533,11 +520,6 @@ public final class ModRegistry {
         public static final RegistryEntry<UpgradeType<TurtleEquipment>> EQUIPMENT =
             REGISTRY.register("equipment", () -> UpgradeType.simpleWithCustomIngredient(TurtleEquipment::new));
 
-        public static final RegistryEntry<UpgradeType<TurtleTool>> TOOL = REGISTRY.register("tool", () -> UpgradeType.create(TurtleTool.CODEC));
-        public static final RegistryEntry<UpgradeType<GenericTurtleTool>> GENERIC_TOOL =
-            REGISTRY.register("generic_tool", () -> UpgradeType.simpleWithCustomIngredient(GenericTurtleTool::new));
-        public static final RegistryEntry<UpgradeType<TurtleHand>> HAND =
-            REGISTRY.register("hand", () -> UpgradeType.simpleWithCustomItem(TurtleHand::new));
     }
 
     public static class PocketUpgradeTypes {
@@ -694,6 +676,10 @@ public final class ModRegistry {
     /** The code upgrades run (#97); none built in yet (the hands' hook comes with #97 P2b). */
     public static class UpgradeHooks {
         static final RegistrationHelper<UpgradeHook> REGISTRY = PlatformHelper.get().createRegistrationHelper(UpgradeHook.REGISTRY);
+
+        /** The mechanical hand's: the turtle has hands while it is fitted ({@link TurtleHands#present()}). */
+        public static final RegistryEntry<UpgradeHook> HANDS = REGISTRY.register("hands", () -> new UpgradeHook() {
+        });
     }
 
     public static class Permissions {

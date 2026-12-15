@@ -93,10 +93,10 @@ public final class TurtleUpgradeSlots implements UpgradeCarrier {
      * @param slot  The slot.
      * @param stack The upgrade, or an empty stack.
      * @return Whether it was put there: not for a slot the tier lacks, an item that is no turtle upgrade, or a change
-     * that would take module slots in use away ({@link #keepsModules}).
+     * that would take module slots in use or hands holding items away ({@link #keepsContents}).
      */
     public boolean set(int slot, ItemStack stack) {
-        if (slot < 0 || slot >= size() || !accepts(stack) || !keepsModules(slot, stack)) return false;
+        if (slot < 0 || slot >= size() || !accepts(stack) || !keepsContents(slot, stack)) return false;
 
         var old = items.get(slot);
         if (attached) hook(slot, old, false);
@@ -108,19 +108,36 @@ public final class TurtleUpgradeSlots implements UpgradeCarrier {
     }
 
     /**
-     * Whether the turtle would still have a slot for each of its modules with this item in an upgrade slot.
+     * Whether the turtle would keep what its slots hold with this item in an upgrade slot: a slot for each of its
+     * modules, and its hands while they hold items.
      *
      * @param slot  The upgrade slot.
      * @param stack The new item, or an empty stack.
-     * @return Whether no module would lose its slot.
+     * @return Whether nothing would lose its place.
      */
-    public boolean keepsModules(int slot, ItemStack stack) {
-        var used = brain.getModules().usedSlots();
-        if (used == 0) return true;
+    public boolean keepsContents(int slot, ItemStack stack) {
         var changed = new ArrayList<>(items);
         changed.set(slot, stack);
+
+        if (!brain.getHands().isEmpty() && changed.stream().noneMatch(x -> hookOf(x) == ModRegistry.UpgradeHooks.HANDS.get())) return false;
+
+        var used = brain.getModules().usedSlots();
+        if (used == 0) return true;
         var slots = values(brain.getLevel().registryAccess(), brain.getFamily(), changed).getInt(ModRegistry.CarrierAttributes.MODULE_SLOTS.get());
         return slots >= used;
+    }
+
+    /**
+     * Whether one of the upgrades runs a hook.
+     *
+     * @param hook The hook.
+     * @return Whether an upgrade in a slot the turtle has runs it.
+     */
+    public boolean hasHook(UpgradeHook hook) {
+        for (var slot = 0; slot < size(); slot++) {
+            if (hookOf(items.get(slot)) == hook) return true;
+        }
+        return false;
     }
 
     /**

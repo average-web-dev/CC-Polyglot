@@ -60,10 +60,10 @@ Generated from the declarations of the native module `internal/turtle`.
 - `unequipModule(name: string): boolean`: Take a module out, by its device name, into the selected slot (or the next one with room; dropped if the inventory is full).
 - `unequipModule(slot: number): boolean`: Take the module in a module slot out into the selected slot (or the next one with room; dropped if the inventory is full).
 - `getModules(): ModuleInfo[]`: The turtle's modules, by slot; empty slots are left out.
-- `isMiningTool(side: TurtleSide): boolean`: Whether the tool equipped on a side digs what a pickaxe digs: a pickaxe (minecraft:pickaxes), a mining tool (c:tools/mining_tool), or another tool that harvests stone (another mod's drill).
-- `isMiningTool(slot: number): boolean`: Whether the item in an inventory slot is a mining tool, as isMiningTool(side) would say once it is equipped.
-- `isTool(side: TurtleSide): boolean`: Whether the upgrade equipped on a side is a tool (a pickaxe, a sword, shears, another mod's drill), not equipment such as a battery or a peripheral such as a modem.
-- `isTool(slot: number): boolean`: Whether the item in an inventory slot is a tool, as isTool(side) would say once it is equipped.
+- `isMiningTool(hand: TurtleSide): boolean`: Whether the item in a hand digs what a pickaxe digs: a pickaxe (minecraft:pickaxes), a mining tool (c:tools/mining_tool), or another tool that harvests stone (another mod's drill).
+- `isMiningTool(slot: number): boolean`: Whether the item in an inventory slot is a mining tool, as isMiningTool(hand) would say once it is in a hand.
+- `isTool(hand: TurtleSide): boolean`: Whether the item in a hand is a tool (a pickaxe, a sword, shears, another mod's drill).
+- `isTool(slot: number): boolean`: Whether the item in an inventory slot is a tool, as isTool(hand) would say once it is in a hand.
 - `inspect(): BlockDetail | null`: Get information about the block in front of the turtle.
 - `inspectUp(): BlockDetail | null`: Get information about the block above the turtle.
 - `inspectDown(): BlockDetail | null`: Get information about the block below the turtle.

@@ -280,22 +280,22 @@ function turtle.unequipModule(slot) end
 ---@return ModuleInfo[]
 function turtle.getModules() end
 
----Whether the tool equipped on a side digs what a pickaxe digs: a pickaxe (minecraft:pickaxes), a mining tool (c:tools/mining_tool), or another tool that harvests stone (another mod's drill).
----@param side TurtleSide
+---Whether the item in a hand digs what a pickaxe digs: a pickaxe (minecraft:pickaxes), a mining tool (c:tools/mining_tool), or another tool that harvests stone (another mod's drill).
+---@param hand TurtleSide
 ---@return boolean
-function turtle.isMiningTool(side) end
+function turtle.isMiningTool(hand) end
 
----Whether the item in an inventory slot is a mining tool, as isMiningTool(side) would say once it is equipped.
+---Whether the item in an inventory slot is a mining tool, as isMiningTool(hand) would say once it is in a hand.
 ---@param slot number Counts from 1.
 ---@return boolean
 function turtle.isMiningTool(slot) end
 
----Whether the upgrade equipped on a side is a tool (a pickaxe, a sword, shears, another mod's drill), not equipment such as a battery or a peripheral such as a modem.
----@param side TurtleSide
+---Whether the item in a hand is a tool (a pickaxe, a sword, shears, another mod's drill).
+---@param hand TurtleSide
 ---@return boolean
-function turtle.isTool(side) end
+function turtle.isTool(hand) end
 
----Whether the item in an inventory slot is a tool, as isTool(side) would say once it is equipped.
+---Whether the item in an inventory slot is a tool, as isTool(hand) would say once it is in a hand.
 ---@param slot number Counts from 1.
 ---@return boolean
 function turtle.isTool(slot) end

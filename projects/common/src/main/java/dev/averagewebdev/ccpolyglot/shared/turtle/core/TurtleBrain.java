@@ -10,20 +10,14 @@ import dev.averagewebdev.ccpolyglot.api.scripting.Outcome;
 import dev.averagewebdev.ccpolyglot.api.scripting.ScriptError;
 import dev.averagewebdev.ccpolyglot.api.scripting.ScriptException;
 import dev.averagewebdev.ccpolyglot.api.scripting.TaskCompletion;
-import dev.averagewebdev.ccpolyglot.api.turtle.AbstractTurtleUpgrade;
-import dev.averagewebdev.ccpolyglot.api.turtle.ITurtleUpgrade;
 import dev.averagewebdev.ccpolyglot.api.turtle.TurtleAnimation;
 import dev.averagewebdev.ccpolyglot.api.turtle.TurtleCommand;
 import dev.averagewebdev.ccpolyglot.api.turtle.TurtleCommandResult;
 import dev.averagewebdev.ccpolyglot.api.turtle.TurtleErrorCodes;
 import dev.averagewebdev.ccpolyglot.api.turtle.TurtleSide;
-import dev.averagewebdev.ccpolyglot.api.upgrades.UpgradeData;
-import dev.averagewebdev.ccpolyglot.api.upgrades.UpgradeHandle;
 import dev.averagewebdev.ccpolyglot.core.apis.events.CoreEvents;
 import dev.averagewebdev.ccpolyglot.core.computer.ComputerSide;
 import dev.averagewebdev.ccpolyglot.core.kernel.Kernel;
-import dev.averagewebdev.ccpolyglot.impl.AbstractUpgradeHolder;
-import dev.averagewebdev.ccpolyglot.impl.TurtleUpgrades;
 import dev.averagewebdev.ccpolyglot.shared.ModRegistry;
 import dev.averagewebdev.ccpolyglot.shared.computer.core.ComputerFamily;
 import dev.averagewebdev.ccpolyglot.shared.computer.core.ServerComputer;
@@ -34,8 +28,8 @@ import dev.averagewebdev.ccpolyglot.shared.turtle.TurtleOverlay;
 import dev.averagewebdev.ccpolyglot.shared.turtle.blocks.TurtleBlockEntity;
 import dev.averagewebdev.ccpolyglot.shared.turtle.burner.BurnerContents;
 import dev.averagewebdev.ccpolyglot.shared.turtle.burner.TurtleBurner;
+import dev.averagewebdev.ccpolyglot.shared.turtle.hands.TurtleHands;
 import dev.averagewebdev.ccpolyglot.shared.turtle.modules.TurtleModuleContents;
-import dev.averagewebdev.ccpolyglot.shared.turtle.upgrades.GenericTurtleTool;
 import dev.averagewebdev.ccpolyglot.shared.upgrade.CarrierAttributeValues;
 import dev.averagewebdev.ccpolyglot.shared.util.BlockEntityHelpers;
 import dev.averagewebdev.ccpolyglot.shared.util.DirectionUtil;
@@ -45,7 +39,6 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.Holder;
 import net.minecraft.core.HolderLookup;
-import net.minecraft.core.component.DataComponentPatch;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.Tag;
@@ -75,8 +68,7 @@ public class TurtleBrain implements TurtleAccessInternal {
     public static final String NBT_FUEL = "Fuel";
     public static final String NBT_OVERLAY = "Overlay";
     public static final String NBT_COLOUR = "Color";
-    public static final String NBT_LEFT_UPGRADE = "LeftUpgrade";
-    public static final String NBT_RIGHT_UPGRADE = "RightUpgrade";
+    public static final String NBT_HANDS = "Hands";
     private static final String NBT_CHARGE_RATES = "ChargeRates";
     private static final String NBT_DISCHARGE_RATES = "DischargeRates";
     private static final String NBT_FLUID_FILL_RATES = "FluidFillRates";
@@ -104,13 +96,13 @@ public class TurtleBrain implements TurtleAccessInternal {
     private final Queue<TurtleCommandQueueEntry> commandQueue = new ArrayDeque<>();
     private @Nullable Kernel watchedKernel;
 
-    private final Map<TurtleSide, UpgradeHolder> upgrades = new EnumMap<>(TurtleSide.class);
 
     private int selectedSlot = 0;
     private final TurtleBurner burner = new TurtleBurner(this, () -> owner.onTileEntityChange(), this::queueEvent);
     private final TurtleEnergy energy = new TurtleEnergy(this);
     private final TurtleUpgradeSlots upgradeSlots = new TurtleUpgradeSlots(this);
     private final TurtleModules modules = new TurtleModules(this);
+    private final TurtleHands hands = new TurtleHands(this);
     // Battery items written by the energy's tick reach clients at most this often (#133), other changes at once.
     private static final int BATTERY_SYNC_INTERVAL = 20;
     private boolean quietUpgradeChange;
@@ -249,12 +241,6 @@ public class TurtleBrain implements TurtleAccessInternal {
 
         // Advance animation
         updateAnimation();
-
-        // Advance upgrades
-        for (var side : TurtleSide.values()) {
-            var upgrade = upgrades.get(side);
-            if (upgrade != null) upgrade.getUpgrade().update(this, side);
-        }
     }
 
     /**
@@ -276,9 +262,8 @@ public class TurtleBrain implements TurtleAccessInternal {
         var moduleContents = NBTUtil.decodeFrom(TurtleModuleContents.CODEC, registries, nbt, NBT_MODULES);
         modules.load(moduleContents == null ? TurtleModuleContents.EMPTY : moduleContents);
 
-        // Read upgrades
-        setUpgradeDirect(TurtleSide.LEFT, NBTUtil.decodeFrom(TurtleUpgrades.instance().upgradeDataCodec(), registries, nbt, NBT_LEFT_UPGRADE));
-        setUpgradeDirect(TurtleSide.RIGHT, NBTUtil.decodeFrom(TurtleUpgrades.instance().upgradeDataCodec(), registries, nbt, NBT_RIGHT_UPGRADE));
+        var handContents = NBTUtil.decodeFrom(ItemContainerContents.CODEC, registries, nbt, NBT_HANDS);
+        hands.load(handContents == null ? ItemContainerContents.EMPTY : handContents);
     }
 
     private void writeCommon(CompoundTag nbt, HolderLookup.Provider registries) {
@@ -293,9 +278,8 @@ public class TurtleBrain implements TurtleAccessInternal {
         var moduleContents = modules.contents();
         if (!moduleContents.isEmpty()) NBTUtil.encodeTo(TurtleModuleContents.CODEC, registries, nbt, NBT_MODULES, moduleContents);
 
-        // Write upgrades
-        NBTUtil.encodeTo(TurtleUpgrades.instance().upgradeDataCodec(), registries, nbt, NBT_LEFT_UPGRADE, getUpgradeWithData(TurtleSide.LEFT));
-        NBTUtil.encodeTo(TurtleUpgrades.instance().upgradeDataCodec(), registries, nbt, NBT_RIGHT_UPGRADE, getUpgradeWithData(TurtleSide.RIGHT));
+        var handContents = hands.contents();
+        if (!handContents.equals(ItemContainerContents.EMPTY)) NBTUtil.encodeTo(ItemContainerContents.CODEC, registries, nbt, NBT_HANDS, handContents);
     }
 
     public void readFromNBT(CompoundTag nbt, HolderLookup.Provider registries) {
@@ -830,38 +814,13 @@ public class TurtleBrain implements TurtleAccessInternal {
     }
 
     @Override
-    public @Nullable ITurtleUpgrade getUpgrade(TurtleSide side) {
-        var upgrade = upgrades.get(side);
-        return upgrade == null ? null : upgrade.getUpgrade();
+    public TurtleHands getHands() {
+        return hands;
     }
 
-    @Override
-    public @Nullable UpgradeData<ITurtleUpgrade> getUpgradeWithData(TurtleSide side) {
-        var upgrade = upgrades.get(side);
-        return upgrade == null ? null : upgrade.getUpgradeData();
-    }
-
-    @Override
-    public void setUpgrade(TurtleSide side, @Nullable UpgradeData<ITurtleUpgrade> upgrade) {
-        if (!setUpgradeDirect(side, upgrade) || owner.getLevel() == null) return;
-
-        // This is a separate function to avoid updating the block when reading the NBT. We don't need to do this as
-        // either the block is newly placed (and so won't have changed) or is being updated with /data, which calls
-        // updateBlock for us.
-        BlockEntityHelpers.updateBlock(owner);
-    }
-
-    private boolean setUpgradeDirect(TurtleSide side, @Nullable UpgradeData<ITurtleUpgrade> upgrade) {
-        var oldUpgrade = upgrades.get(side);
-        if (Objects.equals(oldUpgrade == null ? null : oldUpgrade.getUpgradeData(), upgrade)) return false;
-
-        if (upgrade != null) {
-            upgrades.put(side, new UpgradeHolder(side, upgrade));
-        } else {
-            upgrades.remove(side);
-        }
-
-        return true;
+    /** A hand's item changed: save it and show it on clients. */
+    public void handsChanged() {
+        if (owner.getLevel() != null) BlockEntityHelpers.updateBlock(owner);
     }
 
     void requirePresent() {
@@ -872,32 +831,6 @@ public class TurtleBrain implements TurtleAccessInternal {
 
         if (!server.isSameThread()) throw new IllegalStateException("Must be called from the main thread");
         if (isRemoved()) throw new IllegalStateException("Turtle has been removed");
-    }
-
-    @Override
-    public @Nullable UpgradeHandle<ITurtleUpgrade> getUpgradeHandle(TurtleSide side) {
-        requirePresent();
-        var upgrade = upgrades.get(side);
-        return upgrade == null ? null : upgrade.getHandle();
-    }
-
-    @Override
-    public DataComponentPatch getUpgradeData(TurtleSide side) {
-        var upgrade = upgrades.get(side);
-        return upgrade == null ? DataComponentPatch.EMPTY : upgrade.getData();
-    }
-
-    @Override
-    public void setUpgradeData(TurtleSide side, DataComponentPatch data) {
-        var upgrade = upgrades.get(side);
-        if (upgrade == null || Objects.equals(upgrade.getData(), data)) return;
-
-        upgrade.setData(data);
-        // An upgrade that keeps the item it was equipped with stores its data (a device id) beside it.
-        var keepsItem = upgrade.getUpgrade() instanceof AbstractTurtleUpgrade.StackAware || upgrade.getUpgrade() instanceof GenericTurtleTool;
-        if (!keepsItem) upgrade.recomputeItem();
-
-        BlockEntityHelpers.updateBlock(owner);
     }
 
     public Vec3 getRenderOffset(float f) {
@@ -1173,30 +1106,5 @@ public class TurtleBrain implements TurtleAccessInternal {
     @Override
     public ItemStack getItemSnapshot(int slot) {
         return owner.getItemSnapshot(slot);
-    }
-
-    private final class UpgradeHolder extends AbstractUpgradeHolder<ITurtleUpgrade> {
-        private final TurtleSide side;
-
-        private UpgradeHolder(TurtleSide side, UpgradeData<ITurtleUpgrade> upgrade) {
-            super(upgrade);
-            this.side = side;
-        }
-
-        @Override
-        protected void requireValid() {
-            if (upgrades.get(side) != this) throw new IllegalStateException("Upgrade is no longer present");
-            requirePresent();
-        }
-
-        @Override
-        protected void setChanged() {
-            BlockEntityHelpers.updateBlock(owner);
-        }
-
-        @Override
-        protected void remove() {
-            setUpgrade(side, null);
-        }
     }
 }

@@ -16,6 +16,7 @@ import dev.averagewebdev.ccpolyglot.client.model.LecternPocketModel;
 import dev.averagewebdev.ccpolyglot.client.model.LecternPrintoutModel;
 import dev.averagewebdev.ccpolyglot.data.client.ExtraModelsProvider;
 import dev.averagewebdev.ccpolyglot.shared.turtle.TurtleOverlay;
+import dev.averagewebdev.ccpolyglot.shared.upgrade.UpgradeDefinition;
 import dev.averagewebdev.ccpolyglot.shared.turtle.inventory.BurnerSlot;
 import dev.averagewebdev.ccpolyglot.shared.turtle.inventory.TurtlePartSlot;
 import net.minecraft.Util;
@@ -62,6 +63,7 @@ public final class DataProviders {
                 builder.add(ITurtleUpgrade.REGISTRY, TurtleUpgradeProvider::addUpgrades);
                 builder.add(IPocketUpgrade.REGISTRY, PocketUpgradeProvider::addUpgrades);
                 builder.add(TurtleOverlay.REGISTRY, TurtleOverlays::register);
+                builder.add(UpgradeDefinition.REGISTRY, UpgradeDefinitionProvider::register);
             }));
         var fullRegistries = fullRegistryPatch.thenApply(RegistrySetBuilder.PatchedRegistries::full);
 

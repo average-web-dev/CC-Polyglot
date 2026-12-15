@@ -73,17 +73,10 @@ public class CCPolyglotTags {
         public static final TagKey<Item> POCKET_EQUIPMENT_EXCLUDED = make("pocket_equipment_excluded");
 
         /**
-         * Items which a turtle never equips as a tool, although they are one (they have the {@code minecraft:tool}
-         * component or are in {@code c:tools}). An excluded item with an item, fluid or energy capability is still
-         * turtle equipment.
+         * Items a turtle's hand cannot hold, as one has to aim them, in addition to bows, crossbows, tridents and
+         * anything thrown or shot (ender pearls, fishing rods).
          */
-        public static final TagKey<Item> TURTLE_TOOL_EXCLUDED = make("turtle_tool_excluded");
-
-        /**
-         * Items a turtle's mechanical hand refuses to use, as one has to aim them, in addition to bows, crossbows,
-         * tridents and anything thrown or shot (ender pearls, fishing rods).
-         */
-        public static final TagKey<Item> TURTLE_HAND_CANNOT_USE = make("turtle_hand_cannot_use");
+        public static final TagKey<Item> TURTLE_HAND_CANNOT_HOLD = make("turtle_hand_cannot_hold");
 
         private static TagKey<Item> make(String name) {
             return TagKey.create(Registries.ITEM, ResourceLocation.fromNamespaceAndPath(CCPolyglotAPI.MOD_ID, name));
@@ -103,31 +96,6 @@ public class CCPolyglotTags {
          * modems}).
          */
         public static final TagKey<Block> PERIPHERAL_HUB_IGNORE = make("peripheral_hub_ignore");
-
-        /**
-         * Blocks which can be broken by any turtle tool.
-         */
-        public static final TagKey<Block> TURTLE_ALWAYS_BREAKABLE = make("turtle_always_breakable");
-
-        /**
-         * Blocks which can be broken by the default shovel tool.
-         */
-        public static final TagKey<Block> TURTLE_SHOVEL_BREAKABLE = make("turtle_shovel_harvestable");
-
-        /**
-         * Blocks which can be broken with the default sword tool.
-         */
-        public static final TagKey<Block> TURTLE_SWORD_BREAKABLE = make("turtle_sword_harvestable");
-
-        /**
-         * Blocks which can be broken with the default hoe tool.
-         */
-        public static final TagKey<Block> TURTLE_HOE_BREAKABLE = make("turtle_hoe_harvestable");
-
-        /**
-         * Blocks which can be broken with the default shears tool.
-         */
-        public static final TagKey<Block> TURTLE_SHEARS_BREAKABLE = make("turtle_shears_harvestable");
 
         /**
          * Block which can be {@linkplain BlockState#useItemOn(ItemStack, Level, Player, InteractionHand, BlockHitResult) used}

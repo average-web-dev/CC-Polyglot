@@ -60,34 +60,6 @@ class TagProvider {
 
         tags.tag(CCPolyglotTags.Blocks.PERIPHERAL_HUB_IGNORE).addTag(CCPolyglotTags.Blocks.WIRED_MODEM);
 
-        tags.tag(CCPolyglotTags.Blocks.TURTLE_ALWAYS_BREAKABLE).addTag(BlockTags.LEAVES).add(
-            Blocks.BAMBOO, Blocks.BAMBOO_SAPLING // Bamboo isn't instabreak for some odd reason.
-        );
-
-        tags.tag(CCPolyglotTags.Blocks.TURTLE_SHOVEL_BREAKABLE).addTag(BlockTags.MINEABLE_WITH_SHOVEL).add(
-            Blocks.MELON,
-            Blocks.PUMPKIN,
-            Blocks.CARVED_PUMPKIN,
-            Blocks.JACK_O_LANTERN
-        );
-
-        tags.tag(CCPolyglotTags.Blocks.TURTLE_HOE_BREAKABLE).addTag(BlockTags.CROPS).addTag(BlockTags.MINEABLE_WITH_HOE).add(
-            Blocks.CACTUS,
-            Blocks.MELON,
-            Blocks.PUMPKIN,
-            Blocks.CARVED_PUMPKIN,
-            Blocks.JACK_O_LANTERN
-        );
-
-        tags.tag(CCPolyglotTags.Blocks.TURTLE_SWORD_BREAKABLE).addTag(BlockTags.WOOL).add(Blocks.COBWEB);
-
-        // What shears harvest, dropping the block itself.
-        tags.tag(CCPolyglotTags.Blocks.TURTLE_SHEARS_BREAKABLE).addTag(BlockTags.LEAVES).addTag(BlockTags.WOOL).add(
-            Blocks.COBWEB, Blocks.VINE, Blocks.GLOW_LICHEN, Blocks.SHORT_GRASS, Blocks.TALL_GRASS, Blocks.FERN,
-            Blocks.LARGE_FERN, Blocks.DEAD_BUSH, Blocks.SEAGRASS, Blocks.TALL_SEAGRASS, Blocks.HANGING_ROOTS,
-            Blocks.NETHER_SPROUTS, Blocks.TWISTING_VINES, Blocks.WEEPING_VINES
-        );
-
         tags.tag(CCPolyglotTags.Blocks.TURTLE_CAN_USE);
 
         // A turtle's fake player must not sleep or blow itself up.
@@ -159,18 +131,14 @@ class TagProvider {
             .add(ModRegistry.Items.TURTLE_NORMAL.get(), ModRegistry.Items.TURTLE_ADVANCED.get())
             .add(ModRegistry.Items.POCKET_COMPUTER_NORMAL.get(), ModRegistry.Items.POCKET_COMPUTER_ADVANCED.get());
 
-        // Items in c:tools a turtle cannot wield (it neither aims nor blocks): ranged weapons, fishing rods and shields.
-        tags.tag(CCPolyglotTags.Items.TURTLE_TOOL_EXCLUDED)
-            .add(Items.BOW, Items.CROSSBOW, Items.TRIDENT, Items.FISHING_ROD, Items.SHIELD)
+        // Aimed or thrown items a turtle's hand cannot hold besides bows, crossbows, tridents and projectiles.
+        tags.tag(CCPolyglotTags.Items.TURTLE_HAND_CANNOT_HOLD)
+            .add(Items.ENDER_PEARL, Items.FISHING_ROD)
             .addOptionalTag(ResourceLocation.fromNamespaceAndPath("c", "tools/ranged_weapon"))
             .addOptionalTag(ResourceLocation.fromNamespaceAndPath("c", "tools/bow"))
             .addOptionalTag(ResourceLocation.fromNamespaceAndPath("c", "tools/crossbow"))
             .addOptionalTag(ResourceLocation.fromNamespaceAndPath("c", "tools/spear"))
-            .addOptionalTag(ResourceLocation.fromNamespaceAndPath("c", "tools/fishing_rod"))
-            .addOptionalTag(ResourceLocation.fromNamespaceAndPath("c", "tools/shield"));
-
-        // Aimed or thrown items the mechanical hand refuses besides bows, crossbows, tridents and projectiles.
-        tags.tag(CCPolyglotTags.Items.TURTLE_HAND_CANNOT_USE).add(Items.ENDER_PEARL, Items.FISHING_ROD);
+            .addOptionalTag(ResourceLocation.fromNamespaceAndPath("c", "tools/fishing_rod"));
     }
 
     /**

@@ -19,9 +19,8 @@ import dev.averagewebdev.ccpolyglot.shared.config.ConfigFile;
 import dev.averagewebdev.ccpolyglot.shared.config.ConfigSpec;
 import dev.averagewebdev.ccpolyglot.shared.pocket.core.PocketActions;
 import dev.averagewebdev.ccpolyglot.shared.turtle.items.TurtleItem;
-import dev.averagewebdev.ccpolyglot.shared.turtle.upgrades.GenericTurtleTool;
+import dev.averagewebdev.ccpolyglot.shared.turtle.hands.HandNames;
 import dev.averagewebdev.ccpolyglot.shared.turtle.upgrades.TurtleEquipment;
-import dev.averagewebdev.ccpolyglot.shared.turtle.upgrades.TurtleHand;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.data.CachedOutput;
@@ -100,11 +99,9 @@ public final class LanguageProvider implements DataProvider {
 
         add(ModRegistry.Items.TURTLE_NORMAL.get(), "Turtle");
         add(ModRegistry.Blocks.TURTLE_NORMAL.get().getDescriptionId() + ".upgraded", "%s Turtle");
-        add(ModRegistry.Blocks.TURTLE_NORMAL.get().getDescriptionId() + ".upgraded_twice", "%s %s Turtle");
 
         add(ModRegistry.Items.TURTLE_ADVANCED.get(), "Advanced Turtle");
         add(ModRegistry.Blocks.TURTLE_ADVANCED.get().getDescriptionId() + ".upgraded", "Advanced %s Turtle");
-        add(ModRegistry.Blocks.TURTLE_ADVANCED.get().getDescriptionId() + ".upgraded_twice", "Advanced %s %s Turtle");
 
         add(ModRegistry.Items.DISK.get(), "Floppy Disk");
         add(ModRegistry.Items.PRINTED_PAGE.get(), "Printed Page");
@@ -127,12 +124,13 @@ public final class LanguageProvider implements DataProvider {
         add(CCPolyglotTags.Items.TURTLE_CAN_PLACE, "Turtle-placeable items");
 
         // Turtle/pocket upgrades
-        add("upgrade.cc_polyglot.diamond_sword.adjective", "Melee");
-        add("upgrade.cc_polyglot.diamond_shovel.adjective", "Digging");
-        add("upgrade.cc_polyglot.diamond_pickaxe.adjective", "Mining");
-        add("upgrade.cc_polyglot.diamond_axe.adjective", "Felling");
-        add("upgrade.cc_polyglot.diamond_hoe.adjective", "Farming");
-        add("upgrade.cc_polyglot.shears.adjective", "Shearing");
+        add(HandNames.MELEE, "Melee");
+        add(HandNames.DIGGING, "Digging");
+        add(HandNames.MINING, "Mining");
+        add(HandNames.FELLING, "Felling");
+        add(HandNames.FARMING, "Farming");
+        add(HandNames.SHEARING, "Shearing");
+        add(HandNames.HANDY, "Handy");
         add("upgrade.cc_polyglot.crafting_table.adjective", "Crafty");
         add("upgrade.cc_polyglot.wireless_modem_normal.adjective", "Wireless");
         add("upgrade.cc_polyglot.wireless_modem_advanced.adjective", "Ender");
@@ -142,8 +140,6 @@ public final class LanguageProvider implements DataProvider {
         add("upgrade.cc_polyglot.compass.adjective", "Navigating");
         add("upgrade.cc_polyglot.recovery_compass.adjective", "Recovering");
         add(TurtleEquipment.ADJECTIVE, "Equipped");
-        add(TurtleHand.ADJECTIVE, "Handy");
-        add(GenericTurtleTool.ADJECTIVE, "Tooled");
 
         add("chat.cc_polyglot.wired_modem.peripheral_connected", "Peripheral \"%s\" connected to network");
         add("chat.cc_polyglot.wired_modem.peripheral_disconnected", "Peripheral \"%s\" disconnected from network");

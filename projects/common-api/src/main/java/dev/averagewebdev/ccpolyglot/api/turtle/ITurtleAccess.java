@@ -8,14 +8,9 @@ import com.mojang.authlib.GameProfile;
 import dev.averagewebdev.ccpolyglot.api.scripting.ICallback;
 import dev.averagewebdev.ccpolyglot.api.scripting.MethodResult;
 import dev.averagewebdev.ccpolyglot.api.scripting.ScriptException;
-import dev.averagewebdev.ccpolyglot.api.upgrades.UpgradeBase;
-import dev.averagewebdev.ccpolyglot.api.upgrades.UpgradeData;
-import dev.averagewebdev.ccpolyglot.api.upgrades.UpgradeHandle;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
-import net.minecraft.core.component.DataComponentPatch;
 import net.minecraft.world.Container;
-import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import org.jetbrains.annotations.ApiStatus;
 import org.jspecify.annotations.Nullable;
@@ -234,71 +229,4 @@ public interface ITurtleAccess {
      * @see TurtleAnimation
      */
     void playAnimation(TurtleAnimation animation);
-
-    /**
-     * Returns the upgrade on the specified side of the turtle, if there is one.
-     *
-     * @param side The side to get the upgrade from.
-     * @return The upgrade on the specified side of the turtle, if there is one.
-     * @see #getUpgradeWithData(TurtleSide)
-     * @see #setUpgrade(TurtleSide, UpgradeData)
-     */
-    @Nullable
-    ITurtleUpgrade getUpgrade(TurtleSide side);
-
-    /**
-     * Returns the upgrade on the specified side of the turtle, along with its {@linkplain UpgradeHandle#getItem() item}
-     * and {@linkplain UpgradeHandle#getData() data}.
-     *
-     * @param side The side to get the upgrade from.
-     * @return The upgrade on the specified side of the turtle, along with its upgrade data, if there is one.
-     * @see #getUpgradeHandle(TurtleSide)
-     * @see #setUpgrade(TurtleSide, UpgradeData)
-     */
-    @Nullable UpgradeData<ITurtleUpgrade> getUpgradeWithData(TurtleSide side);
-
-    /**
-     * Get a handle to the equipped upgrade.
-     * <p>
-     * This function is not thread safe and must be called from the server thread.
-     *
-     * @param side The side to get the upgrade from.
-     * @return The currently equipped upgrade.
-     * @see #setUpgrade(TurtleSide, UpgradeData)
-     */
-    @Nullable UpgradeHandle<ITurtleUpgrade> getUpgradeHandle(TurtleSide side);
-
-    /**
-     * Set the upgrade for a given side and its upgrade data.
-     *
-     * @param side    The side to set the upgrade on.
-     * @param upgrade The upgrade to set, may be {@code null} to clear.
-     * @see #getUpgradeWithData(TurtleSide)
-     */
-    void setUpgrade(TurtleSide side, @Nullable UpgradeData<ITurtleUpgrade> upgrade);
-
-    /**
-     * Get an upgrade-specific NBT compound, which can be used to store arbitrary data.
-     * <p>
-     * This will be persisted across turtle restarts and chunk loads, as well as being synced to the client. You can
-     * call {@link #setUpgrade(TurtleSide, UpgradeData)} to modify it.
-     *
-     * @param side The side to get the upgrade data for.
-     * @return The upgrade-specific data.
-     * @see #setUpgradeData(TurtleSide, DataComponentPatch)
-     * @see #getUpgradeHandle(TurtleSide)
-     * @see UpgradeBase#getUpgradeItem(DataComponentPatch)
-     * @see UpgradeBase#getUpgradeData(ItemStack)
-     */
-    DataComponentPatch getUpgradeData(TurtleSide side);
-
-    /**
-     * Update the upgrade-specific data.
-     *
-     * @param side The side to set the upgrade data for.
-     * @param data The new upgrade data.
-     * @see #getUpgradeData(TurtleSide)
-     * @see #getUpgradeHandle(TurtleSide)
-     */
-    void setUpgradeData(TurtleSide side, DataComponentPatch data);
 }
