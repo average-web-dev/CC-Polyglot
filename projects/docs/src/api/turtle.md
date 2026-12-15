@@ -125,7 +125,8 @@ The crafting upgrade (a crafting table in an upgrade slot) gives the turtle a 3 
 `fromGrid` and `clearGrid`; `craft` crafts with the grid as a crafting table would. Every craft uses one item of each
 filled slot, what a recipe leaves (an empty bucket) stays in the grid, and the results go into the inventory. The
 upgrade cannot be taken out while the grid holds items. The `craft` program keeps a pattern in the grid and refills it
-from the inventory.
+from the inventory. Players reach the same grid on the "Crafting" page of the turtle's screen, which shows the result
+as a crafting table does.
 
 ## absorbUntil {#absorbUntil}
 

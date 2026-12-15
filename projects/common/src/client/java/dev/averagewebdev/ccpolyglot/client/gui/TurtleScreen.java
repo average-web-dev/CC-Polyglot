@@ -19,6 +19,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.player.Inventory;
+import org.jspecify.annotations.Nullable;
 
 import java.text.NumberFormat;
 import java.util.ArrayList;
@@ -72,6 +73,12 @@ public class TurtleScreen extends AbstractComputerScreen<TurtleMenu> {
 
     private static final int FULL_TEX_SIZE = 512;
 
+    // The crafting page's arrow, drawn as a crafting table's: a shaft and a head pointing at the result.
+    private static final int ARROW_COLOUR = 0xFF8B8B8B;
+    private static final int ARROW_SHAFT = 6;
+
+    private @Nullable PageTab craftingTab;
+
     public TurtleScreen(TurtleMenu container, Inventory player, Component title) {
         super(container, player, title, BORDER);
 
@@ -92,11 +99,25 @@ public class TurtleScreen extends AbstractComputerScreen<TurtleMenu> {
             leftPos, y + PageTab.HEIGHT + PageTab.GAP, family, PageTab.MODULES_ICON, Component.translatable("gui.cc_polyglot.turtle.page.modules"),
             () -> menu.getPage() == PAGE_MODULES, () -> showPage(PAGE_MODULES)
         ));
+        craftingTab = addRenderableWidget(new PageTab(
+            leftPos, y + 2 * (PageTab.HEIGHT + PageTab.GAP), family, PageTab.CRAFTING_ICON, Component.translatable("gui.cc_polyglot.turtle.page.crafting"),
+            () -> menu.getPage() == PAGE_CRAFTING, () -> showPage(PAGE_CRAFTING)
+        ));
+        craftingTab.visible = menu.hasCrafting();
         showPage(menu.getPage());
     }
 
+    @Override
+    public void containerTick() {
+        super.containerTick();
+        // The crafting tab is there only with the crafting upgrade; its page closes when the upgrade goes.
+        var crafting = menu.hasCrafting();
+        if (craftingTab != null) craftingTab.visible = crafting;
+        if (!crafting && menu.getPage() == PAGE_CRAFTING) showPage(PAGE_TERMINAL);
+    }
+
     /**
-     * Show a page, telling the server, which shows the module and upgrade slots only while their page is up. The
+     * Show a page, telling the server, which shows a page's slots only while it is up. The
      * hidden terminal loses the focus, which lets go of held keys and buttons; the computer runs on meanwhile.
      */
     private void showPage(int page) {
@@ -114,7 +135,7 @@ public class TurtleScreen extends AbstractComputerScreen<TurtleMenu> {
     @Override
     public boolean mouseClicked(double x, double y, int button) {
         var changed = super.mouseClicked(x, y, button);
-        // A tab takes the focus when clicked: give it back to the terminal, or to nothing on the modules page.
+        // A tab takes the focus when clicked: give it back to the terminal, or to nothing on the other pages.
         if (getFocused() instanceof PageTab) setFocused(menu.getPage() == PAGE_TERMINAL ? getTerminal() : null);
         return changed;
     }
@@ -146,6 +167,7 @@ public class TurtleScreen extends AbstractComputerScreen<TurtleMenu> {
 
         renderBurner(graphics);
         if (menu.getPage() == PAGE_MODULES) renderModulesPage(graphics, texture, advanced);
+        if (menu.getPage() == PAGE_CRAFTING) renderCraftingPage(graphics, texture, advanced);
 
         // Render sidebar
         graphics.blitSprite(
@@ -160,15 +182,35 @@ public class TurtleScreen extends AbstractComputerScreen<TurtleMenu> {
         for (var slot = 0; slot < menu.getModuleSlots(); slot++) renderSlotBox(graphics, texture, slot, MODULES_Y);
     }
 
+    private void renderCraftingPage(GuiGraphics graphics, ResourceLocation texture, boolean advanced) {
+        graphics.fill(leftPos + PAGE_X, topPos + PAGE_Y, leftPos + PAGE_X + PAGE_WIDTH, topPos + PAGE_Y + PAGE_HEIGHT, advanced ? PANEL_ADVANCED : PANEL_NORMAL);
+        for (var slot = 0; slot < 9; slot++) renderBox(graphics, texture, GRID_X + slot % 3 * SLOT_SIZE, GRID_Y + slot / 3 * SLOT_SIZE);
+        renderBox(graphics, texture, RESULT_X, RESULT_Y);
+
+        var x = leftPos + ARROW_X;
+        var middle = topPos + ARROW_Y + ARROW_HEIGHT / 2;
+        var head = ARROW_HEIGHT / 2 + 1;
+        graphics.fill(x, middle - ARROW_SHAFT / 2, x + ARROW_WIDTH - head, middle + ARROW_SHAFT / 2, ARROW_COLOUR);
+        for (var i = 0; i < head; i++) {
+            graphics.fill(x + ARROW_WIDTH - head + i, middle - (head - 1 - i), x + ARROW_WIDTH - head + i + 1, middle + (head - i), ARROW_COLOUR);
+        }
+    }
+
     private void renderSlotBox(GuiGraphics graphics, ResourceLocation texture, int slot, int top) {
-        graphics.blit(
-            texture, leftPos + TurtleMenu.slotX(slot) - 1, topPos + TurtleMenu.slotY(top, slot) - 1, 0,
-            SLOT_U, SLOT_V, SLOT_SIZE, SLOT_SIZE, FULL_TEX_SIZE, FULL_TEX_SIZE
-        );
+        renderBox(graphics, texture, TurtleMenu.slotX(slot) - 1, TurtleMenu.slotY(top, slot) - 1);
+    }
+
+    /** An empty slot's box from the texture, its top left at (x, y) of the screen. */
+    private void renderBox(GuiGraphics graphics, ResourceLocation texture, int x, int y) {
+        graphics.blit(texture, leftPos + x, topPos + y, 0, SLOT_U, SLOT_V, SLOT_SIZE, SLOT_SIZE, FULL_TEX_SIZE, FULL_TEX_SIZE);
     }
 
     @Override
     protected void renderLabels(GuiGraphics graphics, int mouseX, int mouseY) {
+        if (menu.getPage() == PAGE_CRAFTING) {
+            graphics.drawString(font, Component.translatable("gui.cc_polyglot.turtle.crafting"), GRID_X, GRID_LABEL_Y, LABEL_COLOUR, false);
+            return;
+        }
         if (menu.getPage() != PAGE_MODULES) return;
         var upgrades = menu.getUpgradeSlots();
         var modules = menu.getModuleSlots();

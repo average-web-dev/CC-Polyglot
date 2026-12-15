@@ -24,6 +24,9 @@ import dev.averagewebdev.ccpolyglot.api.turtle.TurtleAnimation
 import dev.averagewebdev.ccpolyglot.api.turtle.TurtleCommandResult
 import dev.averagewebdev.ccpolyglot.api.turtle.TurtleSide
 import dev.averagewebdev.ccpolyglot.shared.ModRegistry
+import java.util.UUID
+import com.mojang.authlib.GameProfile
+import dev.averagewebdev.ccpolyglot.shared.platform.PlatformHelper
 import dev.averagewebdev.ccpolyglot.shared.config.Config
 import dev.averagewebdev.ccpolyglot.shared.turtle.blocks.TurtleBlockEntity
 import dev.averagewebdev.ccpolyglot.shared.turtle.blocks.TurtlePeripheral
@@ -502,6 +505,54 @@ class Turtle_Upgrade_Test {
         }
     }
 
+    /**
+     * The turtle screen's crafting page: its grid and result are there only with the crafting upgrade and while the
+     * page is shown; the result follows the grid (also when a script changes it), taking it crafts as a crafting table
+     * does, and shift-clicking fills the grid first.
+     */
+    @GameTest(template = Structures.DEFAULT)
+    fun Crafting_screen(helper: GameTestHelper) = helper.sequence {
+        thenExecute {
+            val turtle = helper.placeTurtle()
+            val brain = turtle.internal as TurtleBrain
+            // The result is the server's: a fake server player, which no player list knows.
+            val player = PlatformHelper.get().createFakePlayer(helper.level, GameProfile(UUID.fromString("3e7c1f5a-2b9d-4c8e-a6f1-7d0b5e9c2a14"), "[CC-Polyglot]"))
+            val menu = TurtleMenu.ofBrain(0, player.inventory, brain)
+            val grid = menu.getSlot(TurtleMenu.GRID_SLOTS)
+            val result = menu.getSlot(TurtleMenu.RESULT_SLOT)
+
+            assertTrue(menu.clickMenuButton(player, TurtleMenu.PAGE_CRAFTING))
+            assertFalse(grid.isActive, "No grid without the upgrade")
+            brain.upgradeSlots.set(0, ItemStack(Items.CRAFTING_TABLE))
+            assertTrue(menu.hasCrafting())
+            assertTrue(grid.isActive && result.isActive)
+
+            // Player inventory slot 9 + n is the menu's slot 16 + n.
+            player.inventory.setItem(9, ItemStack(Items.OAK_LOG, 3))
+            menu.quickMoveStack(player, 16)
+            assertEquals(3, brain.crafting.grid().getItem(0).count, "The logs into the grid's first slot")
+            assertEquals(Items.OAK_PLANKS, result.item.item, "Logs make planks")
+            assertEquals(4, result.item.count)
+
+            menu.clicked(TurtleMenu.RESULT_SLOT, 0, ClickType.QUICK_MOVE, player)
+            assertEquals(12, player.inventory.countItem(Items.OAK_PLANKS), "Shift-clicking the result crafts until the logs run out")
+            assertTrue(brain.crafting.grid().isEmpty)
+            assertTrue(result.item.isEmpty, "No logs, no result")
+
+            brain.crafting.grid().setItem(4, ItemStack(Items.OAK_PLANKS, 2))
+            brain.crafting.grid().setItem(7, ItemStack(Items.OAK_PLANKS, 2))
+            assertEquals(Items.STICK, result.item.item, "The result follows what a script puts into the grid")
+            TurtleGridCommand.clear().execute(brain)
+            assertTrue(result.item.isEmpty)
+
+            assertTrue(menu.clickMenuButton(player, TurtleMenu.PAGE_TERMINAL))
+            assertFalse(grid.isActive, "Hidden on the terminal page")
+            menu.removed(player)
+            brain.crafting.grid().setItem(0, ItemStack(Items.OAK_LOG))
+            assertTrue(result.item.isEmpty, "A closed screen no longer follows the grid")
+        }
+    }
+
     /** Another computer reaches the crafting grid through the turtle's device. */
     @GameTest(template = Structures.DEFAULT)
     fun Crafting_outside_access(helper: GameTestHelper) = helper.sequence {
@@ -674,6 +725,38 @@ class Turtle_Upgrade_Test {
         thenIdle(5)
         thenExecute { assertEquals(TurtleMenu.PAGE_TERMINAL, serverPage()) }
         thenOnClient { minecraft.screen?.onClose() }
+    }
+
+    /**
+     * The turtle's screen has a crafting tab with the crafting upgrade: its page shows the grid and the result. Takes a
+     * screenshot of the crafting page.
+     */
+    @ClientGameTest(template = Structures.DEFAULT)
+    fun Crafting_page_renders(helper: GameTestHelper) = helper.sequence {
+        thenExecute {
+            val turtle = helper.placeTurtle(advanced = true)
+            turtle.internal.upgradeSlots.set(0, ItemStack(Items.CRAFTING_TABLE))
+            turtle.internal.crafting.grid().setItem(4, ItemStack(Items.OAK_PLANKS, 2))
+            turtle.internal.crafting.grid().setItem(7, ItemStack(Items.OAK_PLANKS, 2))
+            helper.positionAt(BlockPos(2, 1, 1))
+            helper.useBlock(pos, helper.level.randomPlayer!!)
+        }
+        thenIdle(5)
+        thenOnClient {
+            val menu = getOpenMenu(ModRegistry.Menus.TURTLE.get())
+            assertTrue(menu.hasCrafting(), "The turtle has the crafting upgrade")
+            // Client classes only inside the client tasks: this class is loaded on the dedicated server too.
+            minecraft.screen!!.children().filterIsInstance<AbstractButton>().single { it.message.string == "Crafting" }.onPress()
+            assertEquals(TurtleMenu.PAGE_CRAFTING, menu.page)
+        }
+        thenIdle(5)
+        thenExecute { assertEquals(TurtleMenu.PAGE_CRAFTING, (helper.level.randomPlayer!!.containerMenu as TurtleMenu).page) }
+        thenScreenshot(showGui = true)
+        thenOnClient {
+            val menu = getOpenMenu(ModRegistry.Menus.TURTLE.get())
+            assertEquals(Items.STICK, menu.getSlot(TurtleMenu.RESULT_SLOT).item.item, "The result is synced")
+            minecraft.screen?.onClose()
+        }
     }
 }
 

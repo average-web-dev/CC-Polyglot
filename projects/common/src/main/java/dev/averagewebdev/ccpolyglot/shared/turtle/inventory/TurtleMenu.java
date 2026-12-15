@@ -17,6 +17,9 @@ import dev.averagewebdev.ccpolyglot.shared.upgrade.PartSlot;
 import dev.averagewebdev.ccpolyglot.shared.upgrade.UpgradeDefinition;
 import dev.averagewebdev.ccpolyglot.shared.upgrade.UpgradeSlots;
 import dev.averagewebdev.ccpolyglot.shared.upgrade.UpgradeSlotsContainer;
+import dev.averagewebdev.ccpolyglot.shared.upgrade.crafting.CraftingGrid;
+import dev.averagewebdev.ccpolyglot.shared.upgrade.crafting.GridResult;
+import dev.averagewebdev.ccpolyglot.shared.upgrade.crafting.GridSlot;
 import net.minecraft.world.Container;
 import net.minecraft.world.SimpleContainer;
 import net.minecraft.world.entity.player.Inventory;
@@ -55,6 +58,8 @@ public final class TurtleMenu extends AbstractComputerMenu {
     public static final int PAGE_TERMINAL = 0;
     /** The page that shows the module and upgrade slots, in the terminal's place. */
     public static final int PAGE_MODULES = 1;
+    /** The page that shows the crafting grid, while the crafting upgrade is fitted. */
+    public static final int PAGE_CRAFTING = 2;
     /** Where a page goes: the inside of the terminal's frame. */
     public static final int PAGE_X = SIDEBAR_WIDTH + 9;
     public static final int PAGE_Y = 9;
@@ -68,6 +73,16 @@ public final class TurtleMenu extends AbstractComputerMenu {
     public static final int UPGRADES_Y = PAGE_Y + 14;
     public static final int MODULES_LABEL_Y = UPGRADES_Y + 18 + 5;
     public static final int MODULES_Y = MODULES_LABEL_Y + 10;
+    /** The crafting page: the grid's first box, the arrow (22 × 15) and the result's box, in the middle of the page. */
+    public static final int GRID_X = PAGE_X + (PAGE_WIDTH - (3 * 18 + 8 + 22 + 8 + 18)) / 2;
+    public static final int GRID_Y = PAGE_Y + (PAGE_HEIGHT - 3 * 18) / 2 + 4;
+    public static final int GRID_LABEL_Y = GRID_Y - 11;
+    public static final int ARROW_X = GRID_X + 3 * 18 + 8;
+    public static final int ARROW_Y = GRID_Y + 18 + 1;
+    public static final int ARROW_WIDTH = 22;
+    public static final int ARROW_HEIGHT = 15;
+    public static final int RESULT_X = ARROW_X + ARROW_WIDTH + 8;
+    public static final int RESULT_Y = GRID_Y + 18;
 
     private static final int TURTLE_SLOTS = 16;
     private static final int PLAYER_SLOTS_END = TURTLE_SLOTS + 36;
@@ -79,15 +94,19 @@ public final class TurtleMenu extends AbstractComputerMenu {
     private static final int PART_SLOTS_END = MODULE_SLOTS + TurtleModules.MAX_SLOTS;
     /** The left hand's slot in the menu, then the right hand's. */
     public static final int HAND_SLOTS = PART_SLOTS_END;
-    private static final int SLOTS_END = HAND_SLOTS + HandsContainer.SIZE;
+    /** The crafting grid's first slot in the menu, then its result. */
+    public static final int GRID_SLOTS = HAND_SLOTS + HandsContainer.SIZE;
+    public static final int RESULT_SLOT = GRID_SLOTS + CraftingGrid.SIZE;
+    private static final int SLOTS_END = RESULT_SLOT + 1;
 
     private final ContainerData data;
+    private final GridResult gridResult;
     private int page = PAGE_TERMINAL;
 
     private TurtleMenu(
         int id, Predicate<Player> canUse, ComputerFamily family, @Nullable ServerComputer computer, @Nullable ComputerContainerData menuData,
         Inventory playerInventory, Container inventory, Container burner, Container upgrades, Container modules, Container hands,
-        ContainerData data
+        CraftingGrid grid, ContainerData data
     ) {
         super(ModRegistry.Menus.TURTLE.get(), id, canUse, family, computer, menuData);
         this.data = data;
@@ -135,6 +154,13 @@ public final class TurtleMenu extends AbstractComputerMenu {
         for (var slot = 0; slot < HandsContainer.SIZE; slot++) {
             addSlot(new HandSlot(hands, slot, SIDE_TAB_X, HANDS_Y + slot * 18, this::hasHands));
         }
+
+        for (var slot = 0; slot < CraftingGrid.SIZE; slot++) {
+            addSlot(new GridSlot(grid, slot, GRID_X + 1 + slot % 3 * 18, GRID_Y + 1 + slot / 3 * 18, this::showsCrafting));
+        }
+        gridResult = new GridResult(grid, playerInventory.player);
+        addSlot(gridResult.slot(RESULT_X + 1, RESULT_Y + 1, this::showsCrafting));
+        gridResult.open();
     }
 
     /** The x of a slot's item on the modules page. */
@@ -152,7 +178,7 @@ public final class TurtleMenu extends AbstractComputerMenu {
             // Laziness in turtle.getOwner() is important here!
             id, p -> turtle.getOwner().stillValid(p), turtle.getFamily(), turtle.getOwner().createServerComputer(), null,
             player, turtle.getInventory(), new BurnerContainer(turtle.getBurner()), new UpgradeSlotsContainer(turtle.getUpgradeSlots()),
-            new ModuleSlotsContainer(turtle), new HandsContainer(turtle), new TurtleMenuData(turtle)
+            new ModuleSlotsContainer(turtle), new HandsContainer(turtle), turtle.getCrafting().grid(), new TurtleMenuData(turtle)
         );
     }
 
@@ -161,13 +187,13 @@ public final class TurtleMenu extends AbstractComputerMenu {
             id, x -> true, data.family(), null, data,
             player, new SimpleContainer(TurtleBlockEntity.INVENTORY_SIZE), new SimpleContainer(1),
             new SimpleContainer(UpgradeSlots.MAX_SLOTS), new SimpleContainer(TurtleModules.MAX_SLOTS),
-            new SimpleContainer(HandsContainer.SIZE), new SimpleContainerData(TurtleMenuData.COUNT)
+            new SimpleContainer(HandsContainer.SIZE), new CraftingGrid(), new SimpleContainerData(TurtleMenuData.COUNT)
         );
     }
 
     /**
-     * The page shown, {@link #PAGE_TERMINAL} or {@link #PAGE_MODULES}. The client tells the server through
-     * {@link #clickMenuButton}, as the module and upgrade slots work only while their page is shown.
+     * The page shown, {@link #PAGE_TERMINAL}, {@link #PAGE_MODULES} or {@link #PAGE_CRAFTING}. The client tells the
+     * server through {@link #clickMenuButton}, as the slots of a page work only while it is shown.
      *
      * @return The page.
      */
@@ -177,7 +203,7 @@ public final class TurtleMenu extends AbstractComputerMenu {
 
     @Override
     public boolean clickMenuButton(Player player, int id) {
-        if (id != PAGE_TERMINAL && id != PAGE_MODULES) return false;
+        if (id != PAGE_TERMINAL && id != PAGE_MODULES && id != PAGE_CRAFTING) return false;
         page = id;
         return true;
     }
@@ -195,6 +221,15 @@ public final class TurtleMenu extends AbstractComputerMenu {
     /** Whether the turtle has hands, so that the hands' slots are shown. */
     public boolean hasHands() {
         return data.get(TurtleMenuData.HANDS) != 0;
+    }
+
+    /** Whether the turtle has the crafting upgrade, so that the crafting page can be shown. */
+    public boolean hasCrafting() {
+        return data.get(TurtleMenuData.CRAFTING) != 0;
+    }
+
+    private boolean showsCrafting() {
+        return page == PAGE_CRAFTING && hasCrafting();
     }
 
     public int getSelectedSlot() {
@@ -271,16 +306,52 @@ public final class TurtleMenu extends AbstractComputerMenu {
     }
 
     @Override
+    public boolean canTakeItemForPickAll(ItemStack stack, Slot slot) {
+        return !gridResult.isResult(slot.container) && super.canTakeItemForPickAll(stack, slot);
+    }
+
+    @Override
+    public void removed(Player player) {
+        super.removed(player);
+        gridResult.close();
+    }
+
+    @Override
     public ItemStack quickMoveStack(Player player, int slotNum) {
-        if (slotNum >= 0 && slotNum < TURTLE_SLOTS || slotNum >= BURNER_SLOT && slotNum < SLOTS_END) {
+        if (slotNum == RESULT_SLOT) {
+            return quickCraft(player);
+        } else if (slotNum >= 0 && slotNum < TURTLE_SLOTS || slotNum >= BURNER_SLOT && slotNum < SLOTS_END) {
             return tryItemMerge(player, slotNum, TURTLE_SLOTS, PLAYER_SLOTS_END, true);
         } else if (slotNum >= TURTLE_SLOTS && slotNum < PLAYER_SLOTS_END) {
-            return page == PAGE_MODULES
+            return switch (page) {
                 // Upgrades and modules go into their slots first, then into the turtle's inventory.
-                ? tryItemMerge(player, slotNum, UPGRADE_SLOTS, PART_SLOTS_END, 0, TURTLE_SLOTS)
+                case PAGE_MODULES -> tryItemMerge(player, slotNum, UPGRADE_SLOTS, PART_SLOTS_END, 0, TURTLE_SLOTS);
+                case PAGE_CRAFTING -> tryItemMerge(player, slotNum, GRID_SLOTS, RESULT_SLOT, 0, TURTLE_SLOTS);
                 // Fuel and energy items go into the burner first.
-                : tryItemMerge(player, slotNum, BURNER_SLOT, BURNER_SLOT + 1, 0, TURTLE_SLOTS);
+                default -> tryItemMerge(player, slotNum, BURNER_SLOT, BURNER_SLOT + 1, 0, TURTLE_SLOTS);
+            };
         }
         return ItemStack.EMPTY;
+    }
+
+    /** Shift-click on the result: craft once into the player's inventory, as a crafting table does (it repeats). */
+    private ItemStack quickCraft(Player player) {
+        var slot = slots.get(RESULT_SLOT);
+        if (!slot.hasItem()) return ItemStack.EMPTY;
+
+        var stack = slot.getItem();
+        var original = stack.copy();
+        stack.getItem().onCraftedBy(stack, player.level(), player);
+        if (!moveItemStackTo(stack, TURTLE_SLOTS, PLAYER_SLOTS_END, true)) return ItemStack.EMPTY;
+        slot.onQuickCraft(stack, original);
+
+        if (stack.isEmpty()) {
+            slot.setByPlayer(ItemStack.EMPTY);
+        } else {
+            slot.setChanged();
+        }
+        if (stack.getCount() == original.getCount()) return ItemStack.EMPTY;
+        slot.onTake(player, stack);
+        return original;
     }
 }

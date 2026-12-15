@@ -136,6 +136,7 @@ path = [
     "projects/common/src/main/resources/assets/cc_polyglot/textures/gui/turtle_upgrade_slot.png",
     "projects/common/src/main/resources/assets/cc_polyglot/textures/gui/sprites/buttons/page_terminal.png",
     "projects/common/src/main/resources/assets/cc_polyglot/textures/gui/sprites/buttons/page_modules.png",
+    "projects/common/src/main/resources/assets/cc_polyglot/textures/gui/sprites/buttons/page_crafting.png",
 ]
 
 [[annotations]]

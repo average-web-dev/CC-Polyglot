@@ -24,6 +24,7 @@ import java.util.function.BooleanSupplier;
 public final class PageTab extends AbstractButton {
     public static final ResourceLocation TERMINAL_ICON = ResourceLocation.fromNamespaceAndPath(CCPolyglotAPI.MOD_ID, "buttons/page_terminal");
     public static final ResourceLocation MODULES_ICON = ResourceLocation.fromNamespaceAndPath(CCPolyglotAPI.MOD_ID, "buttons/page_modules");
+    public static final ResourceLocation CRAFTING_ICON = ResourceLocation.fromNamespaceAndPath(CCPolyglotAPI.MOD_ID, "buttons/page_crafting");
     public static final int WIDTH = 17;
     public static final int HEIGHT = 20;
     public static final int GAP = 2;

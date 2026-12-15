@@ -156,7 +156,8 @@ slots count row by row from 0 (from 1 in Lua): 0 to 2 are the top row. `toGrid(g
 the selected slot into the grid, `fromGrid(gridSlot, count?)` back into the selected slot (or the next with room),
 `clearGrid()` empties it into the inventory, and `getGrid()` lists what it holds. `craft(count?)` crafts with the grid
 as a crafting table would: every craft uses one item of each filled slot, what a recipe leaves (an empty bucket) stays
-in the grid, and the results go into the inventory. The upgrade cannot be taken out while the grid holds items.
+in the grid, and the results go into the inventory. The upgrade cannot be taken out while the grid holds items. Players
+reach the same grid on the "Crafting" page of the turtle's screen, which shows the result as a crafting table does.
 
 ```ts
 import turtle from 'turtle';

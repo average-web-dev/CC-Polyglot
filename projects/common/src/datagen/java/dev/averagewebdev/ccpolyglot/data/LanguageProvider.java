@@ -249,6 +249,8 @@ public final class LanguageProvider implements DataProvider {
         add("gui.cc_polyglot.turtle.flame.paused", "Paused while the turtle is full");
         add("gui.cc_polyglot.turtle.page.terminal", "Terminal");
         add("gui.cc_polyglot.turtle.page.modules", "Modules & Upgrades");
+        add("gui.cc_polyglot.turtle.page.crafting", "Crafting");
+        add("gui.cc_polyglot.turtle.crafting", "Crafting");
         add("gui.cc_polyglot.turtle.upgrades", "Upgrades %s / %s");
         add("gui.cc_polyglot.turtle.modules", "Modules %s / %s");
         add("gui.cc_polyglot.upload.failed", "Upload Failed");
