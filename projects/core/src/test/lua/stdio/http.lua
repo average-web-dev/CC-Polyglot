@@ -24,6 +24,19 @@ body, status, headers = assert(http.request(base .. "/json"))
 eq(headers["content-type"], "application/json", "names are lower case")
 eq(json.decode(body).hello, "world")
 
+-- A header sent twice: joined in headers, apart in rawheaders (Set-Cookie's values cannot be joined).
+local rawheaders
+body, status, headers, statusText, rawheaders = assert(http.request(base .. "/cookies"))
+eq(headers["set-cookie"], "a=1; Expires=Wed, 21 Oct 2026 07:28:00 GMT, b=2")
+local cookies = {}
+for _, header in ipairs(rawheaders) do
+    if header[1] == "set-cookie" then cookies[#cookies + 1] = header[2] end
+end
+eq(cookies, { "a=1; Expires=Wed, 21 Oct 2026 07:28:00 GMT", "b=2" })
+local streamed = assert(http.request({ url = base .. "/cookies", stream = true }))
+eq(#streamed.rawheaders, #rawheaders, "the stream form has them too")
+streamed:close()
+
 body, status = http.request(base .. "/status/404")
 eq(body, "nothing here", "an error status is a response")
 eq(status, 404)

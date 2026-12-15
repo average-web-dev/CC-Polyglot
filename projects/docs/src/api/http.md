@@ -59,6 +59,11 @@ The reason phrase.
 
 The headers: names lower case, the values of a repeated name joined with `, `.
 
+## HttpResponse.rawheaders {#HttpResponse.rawheaders}
+
+Every header on its own, as a name (lower case) and a value, in the order they came: a header sent several times, such
+as `Set-Cookie`, whose values cannot be joined, is several entries. `request` gives the same list as its fifth result.
+
 ## HttpResponse.read {#HttpResponse.read}
 
 Read from the body as `file:read` does: a count of bytes, `"l"` (a line without its end, the default), `"L"` (a line

@@ -53,6 +53,13 @@ local ws = assert(require('websocket').connect('wss://example.com/chat'))
 print(ws.headers['sec-websocket-protocol'])
 ```
 
+## WebSocketConnection.rawheaders {#WebSocketConnection.rawheaders}
+
+```lua
+local ws = assert(require('websocket').connect('wss://example.com/chat'))
+for _, header in ipairs(ws.rawheaders) do print(header[1], header[2]) end
+```
+
 ## WebSocketConnection.send {#WebSocketConnection.send}
 
 ```lua

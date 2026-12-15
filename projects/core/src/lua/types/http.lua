@@ -24,6 +24,8 @@ local http = {}
 ---@field status integer The status code.
 ---@field statusText string The reason phrase.
 ---@field headers table<string, string> The headers, names lower case (a repeated name's values joined with `, `).
+---@field rawheaders { [1]: string, [2]: string }[] Every header on its own, `{ name, value }` (name lower case) in the
+---order received: a header sent several times (`Set-Cookie`) is several entries.
 local HttpResponse = {}
 
 ---Read as `file:read` does: a count of bytes, `"l"` (a line without its end, the default), `"L"` (with it) or `"a"`
@@ -39,14 +41,15 @@ function HttpResponse:lines() end
 ---Close the response.
 function HttpResponse:close() end
 
----Make a request and wait for its response: the body, the status code, the headers (names lower case) and the reason
----phrase. An error status is a response too. A failure (network, timeout, HTTP turned off, a blocked address) gives
+---Make a request and wait for its response: the body, the status code, the headers (names lower case), the reason
+---phrase and every header on its own (`rawheaders`, as `HttpResponse`'s). An error status is a response too. A failure (network, timeout, HTTP turned off, a blocked address) gives
 ---nil and an error (`ERR_HTTP_REQUEST`, `ERR_HTTP_DISABLED`).
 ---@param request string|HttpOptions
 ---@return string|HttpResponse|nil body
 ---@return integer|table|nil status
 ---@return table<string, string>|nil headers
 ---@return string|nil statusText
+---@return { [1]: string, [2]: string }[]|nil rawheaders
 function http.request(request) end
 
 ---A `Content-Type` (or any MIME type) as the MIME Sniffing Standard parses it: its type, its subtype (lower case) and
