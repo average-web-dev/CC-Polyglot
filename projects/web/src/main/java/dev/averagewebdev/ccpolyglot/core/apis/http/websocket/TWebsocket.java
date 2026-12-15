@@ -20,7 +20,7 @@ import org.teavm.jso.websocket.WebSocket;
 
 import java.net.URI;
 import java.nio.ByteBuffer;
-import java.util.Map;
+import java.util.List;
 
 /**
  * Replaces {@link Websocket} with a version which uses Javascript's built-in {@link WebSocket} client.
@@ -87,7 +87,7 @@ public class TWebsocket extends Resource<TWebsocket> implements WebsocketClient 
     private void success(Options options) {
         if (isClosed()) return;
 
-        var handle = new WebsocketHandle(environment, id, this, Map.of(), options);
+        var handle = new WebsocketHandle(environment, id, this, List.of(), options);
         environment.queueEvent(new CoreEvents.WebsocketSuccess(id, address, handle));
         createOwnerReference(handle);
 

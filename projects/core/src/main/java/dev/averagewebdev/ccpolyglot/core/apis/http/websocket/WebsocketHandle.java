@@ -17,6 +17,7 @@ import java.nio.charset.CharacterCodingException;
 import java.nio.charset.CharsetDecoder;
 import java.nio.charset.CodingErrorAction;
 import java.nio.charset.StandardCharsets;
+import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
@@ -44,14 +45,14 @@ public class WebsocketHandle implements ObjectProperties {
     private final IAPIEnvironment environment;
     private final int id;
     private final WebsocketClient websocket;
-    private final Map<String, String> responseHeaders;
+    private final List<String[]> responseHeaders;
     private final Options options;
 
-    public WebsocketHandle(IAPIEnvironment environment, int id, WebsocketClient websocket, Map<String, String> responseHeaders, Options options) {
+    public WebsocketHandle(IAPIEnvironment environment, int id, WebsocketClient websocket, List<String[]> responseHeaders, Options options) {
         this.environment = environment;
         this.id = id;
         this.websocket = websocket;
-        this.responseHeaders = responseHeaders;
+        this.responseHeaders = List.copyOf(responseHeaders);
         this.options = options;
     }
 
@@ -158,8 +159,8 @@ public class WebsocketHandle implements ObjectProperties {
     }
 
     /**
-     * Get an object containing the headers from the handshake response, in a format similar to that required by
-     * {@link HTTPAPI#request}. If multiple headers are sent with the same name, they will be combined with a comma.
+     * Get the headers of the handshake response, in a format similar to that required by {@link HTTPAPI#request}. A
+     * header sent several times is several pairs, in the order received.
      *
      * @return The response's headers, as [name, value] pairs (what {@code new Headers()} takes).
      * @cc-r.return [string, string][]
@@ -168,8 +169,7 @@ public class WebsocketHandle implements ObjectProperties {
     @ScriptFunction
     public final String[][] getResponseHeaders() {
         var pairs = new String[responseHeaders.size()][];
-        var i = 0;
-        for (var entry : responseHeaders.entrySet()) pairs[i++] = new String[]{ entry.getKey(), entry.getValue() };
+        for (var i = 0; i < pairs.length; i++) pairs[i] = responseHeaders.get(i).clone();
         return pairs;
     }
 

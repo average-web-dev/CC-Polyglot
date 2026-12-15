@@ -21,8 +21,8 @@ import java.net.URI;
 import java.net.URISyntaxException;
 import java.nio.charset.Charset;
 import java.nio.charset.StandardCharsets;
-import java.util.HashMap;
-import java.util.Map;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Objects;
 
 import static dev.averagewebdev.ccpolyglot.core.apis.http.request.HttpRequest.getHeaderSize;
@@ -171,11 +171,8 @@ public final class HttpRequestHandler extends SimpleChannelInboundHandler<HttpOb
 
         // Decode the headers
         var status = responseStatus;
-        Map<String, String> headers = new HashMap<>();
-        for (var header : responseHeaders) {
-            var existing = headers.get(header.getKey());
-            headers.put(header.getKey(), existing == null ? header.getValue() : existing + "," + header.getValue());
-        }
+        List<String[]> headers = new ArrayList<>();
+        for (var header : responseHeaders) headers.add(new String[]{ header.getKey(), header.getValue() });
 
         // Fire off a stats event
         request.environment().observe(Metrics.HTTP_DOWNLOAD, getHeaderSize(responseHeaders) + bytes.length);

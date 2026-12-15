@@ -55,7 +55,11 @@ end
 
 local function headersOf(handle)
     local headers = {}
-    for _, pair in ipairs(handle:getResponseHeaders()) do headers[string.lower(pair[1])] = pair[2] end
+    for _, pair in ipairs(handle:getResponseHeaders()) do
+        local name = string.lower(pair[1])
+        local existing = headers[name]
+        headers[name] = existing == nil and pair[2] or existing .. ", " .. pair[2]
+    end
     return headers
 end
 
