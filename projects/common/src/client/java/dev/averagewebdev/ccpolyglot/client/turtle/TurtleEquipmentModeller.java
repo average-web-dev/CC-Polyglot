@@ -99,7 +99,30 @@ public final class TurtleEquipmentModeller implements TurtleUpgradeModeller<Turt
         if (model.isCustomRenderer()) model = minecraft.getBlockRenderer().getBlockModel(blockItem.getBlock().defaultBlockState());
         if (!model.isGui3d() || !hasQuads(model)) return null;
         if (item.hasFoil()) model = ClientPlatformHelper.get().createdFoiledModel(model);
-        return new TransformedModel(model, side == TurtleSide.LEFT ? LEFT_BLOCK : RIGHT_BLOCK);
+        return new TransformedModel(model, blockTransform(side));
+    }
+
+    /**
+     * Whether an item is drawn as a small block at a turtle's side: a block item whose model is a 3D one, with quads or
+     * drawn by its own renderer.
+     *
+     * @param item The item.
+     * @return Whether it is drawn as a block, otherwise flat.
+     */
+    public static boolean isSmallBlock(ItemStack item) {
+        if (!(item.getItem() instanceof BlockItem)) return false;
+        var model = Minecraft.getInstance().getItemRenderer().getItemModelShaper().getItemModel(item);
+        return model.isGui3d() && (model.isCustomRenderer() || hasQuads(model));
+    }
+
+    /**
+     * Where a small block sits at a turtle's side, as a transformation of the block's model space.
+     *
+     * @param side The side.
+     * @return The transformation.
+     */
+    public static Transformation blockTransform(TurtleSide side) {
+        return side == TurtleSide.LEFT ? LEFT_BLOCK : RIGHT_BLOCK;
     }
 
     private static boolean hasQuads(BakedModel model) {

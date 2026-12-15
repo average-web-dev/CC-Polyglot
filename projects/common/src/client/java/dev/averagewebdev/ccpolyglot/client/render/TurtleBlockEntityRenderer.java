@@ -11,6 +11,7 @@ import dev.averagewebdev.ccpolyglot.api.CCPolyglotAPI;
 import dev.averagewebdev.ccpolyglot.api.turtle.TurtleSide;
 import dev.averagewebdev.ccpolyglot.client.platform.ClientPlatformHelper;
 import dev.averagewebdev.ccpolyglot.client.turtle.HandModels;
+import dev.averagewebdev.ccpolyglot.client.turtle.look.TurtleLooks;
 import dev.averagewebdev.ccpolyglot.shared.turtle.TurtleOverlay;
 import dev.averagewebdev.ccpolyglot.shared.turtle.blocks.TurtleBlockEntity;
 import dev.averagewebdev.ccpolyglot.shared.util.Holiday;
@@ -24,6 +25,7 @@ import net.minecraft.client.resources.model.BakedModel;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.CommonColors;
 import net.minecraft.util.FastColor;
+import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
 import org.jspecify.annotations.Nullable;
@@ -115,9 +117,18 @@ public class TurtleBlockEntityRenderer implements BlockEntityRenderer<TurtleBloc
         transform.mulPose(Axis.XN.rotationDegrees(toolAngle));
         transform.translate(0.0f, -0.5f, -0.5f);
 
-        var model = HandModels.model(item, side);
-        applyTransformation(transform, model.matrix());
-        renderModel(transform, buffers, lightmapCoord, overlayLight, model.model(), null);
+        var look = TurtleLooks.of(item).hand();
+        if (look.isPresent()) {
+            renderModel(transform, buffers, lightmapCoord, overlayLight, look.get().model(side), null);
+        } else {
+            // Through the item renderer, so an item drawn by its own renderer (a chest, a shield), animated textures and
+            // the glint show as they do elsewhere. The item renderer centres the model itself.
+            applyTransformation(transform, HandModels.placement(item, side));
+            transform.translate(0.5f, 0.5f, 0.5f);
+            Minecraft.getInstance().getItemRenderer().renderStatic(
+                item, ItemDisplayContext.NONE, lightmapCoord, overlayLight, transform, buffers, turtle.getLevel(), 0
+            );
+        }
 
         transform.popPose();
     }
