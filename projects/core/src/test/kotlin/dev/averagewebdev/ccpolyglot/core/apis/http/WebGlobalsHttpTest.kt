@@ -22,7 +22,8 @@ import java.util.*
  * `fetch` and `WebSocket` (M2, 17.9 / 17.10) on a real computer with the ROM mounted, against the local test server
  * of the HTTP tests. The programs are the TypeScript fixtures `fetch.ts`, `websocket.ts` and `fetch-disabled.ts`
  * (`src/test/ts/stdio/`), and `download.ts` for the programs `wget` and `curl` (M5); the port of the server is in `/server.js`.
- * Lua's `http` and `websocket` (20.L L6d, L6e) run `src/test/lua/stdio/http.lua`, `websocket.lua` and `http-disabled.lua`, with the port in `/server.lua`.
+ * Lua's `http` and `websocket` (20.L L6d, L6e) run `src/test/lua/stdio/http.lua`, `websocket.lua` and `http-disabled.lua`, with the port in `/server.lua`;
+ * CraftOS's `http` (20.3 D) runs the CC scripts `src/test/lua/craftos/http.lua` and `http-disabled.lua`.
  */
 class WebGlobalsHttpTest {
     companion object {
@@ -68,6 +69,25 @@ class WebGlobalsHttpTest {
                 .addFile("test.js", runner)
                 .addFile("prelude.lua", luaResource("prelude.lua"))
                 .addFile("test.lua", luaResource(name))
+                .addFile("server.lua", "return { port = $port }")
+            ComputerBootstrap.run(mount, { }, MAX_SECONDS)
+        }
+
+        /** A CC script (`src/test/lua/craftos/`) run by `craftos -s`; it passes when it prints `<name> ok`. */
+        private fun runCraftOS(name: String, port: Int) {
+            val stream = WebGlobalsHttpTest::class.java.classLoader.getResourceAsStream("lua-fixtures/craftos/$name")
+            val script = String(requireNotNull(stream) { name }.use { it.readAllBytes() }, Charsets.UTF_8)
+            val marker = name.removeSuffix(".lua") + " ok"
+            val runner = """
+                import { spawnSync } from 'child_process';
+                const result = spawnSync('craftos', ['-s', '/cc.lua'], { stdio: 'pipe' });
+                if (result.status !== 0 || !String(result.stdout).includes('$marker')) {
+                    throw new Error(`craftos ended with ${'$'}{result.status ?? result.signal}\n${'$'}{result.stdout}${'$'}{result.stderr}`);
+                }
+            """.trimIndent()
+            val mount = MemoryMount()
+                .addFile("test.js", runner)
+                .addFile("cc.lua", script)
                 .addFile("server.lua", "return { port = $port }")
             ComputerBootstrap.run(mount, { }, MAX_SECONDS)
         }
@@ -129,21 +149,16 @@ class WebGlobalsHttpTest {
 
     @Test
     fun `CraftOS's http against the test server`() {
-        runServer { server ->
-            val stream = WebGlobalsHttpTest::class.java.classLoader.getResourceAsStream("lua-fixtures/craftos/http.lua")
-            val script = String(requireNotNull(stream).use { it.readAllBytes() }, Charsets.UTF_8)
-            val runner = """
-                import { spawnSync } from 'child_process';
-                const result = spawnSync('craftos', ['-s', '/cc.lua'], { stdio: 'pipe' });
-                if (result.status !== 0 || !String(result.stdout).includes('http ok')) {
-                    throw new Error(`craftos ended with ${'$'}{result.status ?? result.signal}\n${'$'}{result.stdout}${'$'}{result.stderr}`);
-                }
-            """.trimIndent()
-            val mount = MemoryMount()
-                .addFile("test.js", runner)
-                .addFile("cc.lua", script)
-                .addFile("server.lua", "return { port = ${server.port} }")
-            ComputerBootstrap.run(mount, { }, MAX_SECONDS)
+        runServer { server -> runCraftOS("http.lua", server.port) }
+    }
+
+    @Test
+    fun `CraftOS has no http when HTTP is turned off`() {
+        CoreConfig.httpEnabled = false
+        try {
+            runCraftOS("http-disabled.lua", 0)
+        } finally {
+            CoreConfig.httpEnabled = true
         }
     }
 

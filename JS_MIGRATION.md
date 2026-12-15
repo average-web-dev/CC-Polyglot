@@ -1497,7 +1497,10 @@ CC: Tweaked code: an OS / program of its own, run as `craftos` or booted (20.8),
 - [x] `http` in CC's native shape under CC's own ROM API: request / checkURL / websocket answering `true` or
   `false, reason`, CC's events paired by URL, CC's response and websocket handles (`WebGlobalsHttpTest`
   "CraftOS's http", script `src/test/lua/craftos/http.lua`).
-- [ ] `commands` in CC's native shape under CC's own ROM API.
+- [x] `commands` in CC's native shape under CC's own ROM API: exec's three values, failures as `false` and the
+  messages, `execAsync` with CC's `task_complete`, block position and infos in CC's form, none of ours
+  (gametest `Devices_Test.Craftos_commands`). CraftOS without HTTP has no `http` (`WebGlobalsHttpTest`
+  "CraftOS has no http").
 - [ ] `turtle` (after #97 P2b) and `pocket` (after #97 P4: `equipBack` maps onto `equipModule`): deferred.
 - [x] Errors CC programs get from the CraftOS APIs are strings, not the error objects of Q12: `pcall` with
   `err:match` must work (`ccFunction` in `boot.lua`; `StdioCraftOSTest.natives_fail_and_answer_as_in_cc`).

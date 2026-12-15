@@ -1103,6 +1103,69 @@ if nativeHttpOk and nativeHttp ~= nil then
     nativeEvents.websocket_closed = function(_, url, reason, code) hostQueue("websocket_closed", url, reason, code) end
 end
 
+-- ── commands: the native layer under CC's rom/apis/command/commands.lua ─────────────────────────
+-- Only on a command computer (internal/commands). exec answers as CC's: success, the command's messages as lines and
+-- the affected count; a failed command or disabled command blocks are false and the messages, not errors. execAsync
+-- runs the command without blocking CraftOS and queues CC's task_complete. Ours (getDimension, getEntities) are not
+-- CC's.
+
+-- Our task_complete events (of loop.call's work; CraftOS's natives otherwise block) carry our ids, not CC's: only
+-- execAsync's own, with CraftOS's ids, reach CC code.
+nativeEvents.task_complete = function() end
+
+local nativeCommandsOk, nativeCommands = pcall(require, "internal/commands")
+local commands
+if nativeCommandsOk and nativeCommands ~= nil then
+    commands = {}
+
+    local function lines(text, into)
+        for line in tostring(text or ""):gmatch("([^\n]*)\n") do into[#into + 1] = line end
+        return into
+    end
+
+    --- Whether a native failure is a command's own outcome rather than an error.
+    local function expected(err)
+        return type(err) == "table" and (err.code == "ERR_COMMAND_FAILED" or err.code == "ERR_COMMANDS_DISABLED")
+    end
+
+    --- CC's results of a command from the native's output or expected failure.
+    local function ccExec(err, output)
+        if err == nil then return true, lines(output.stderr, lines(output.stdout, {})), output.affected end
+        if err.code == "ERR_COMMANDS_DISABLED" then return false, { "Command blocks disabled by server" } end
+        return false, lines(err.stderr, lines(err.stdout, {})), 0
+    end
+
+    function commands.exec(command)
+        local ok, result = pcall(nativeCommands.exec, command)
+        if ok then return ccExec(nil, result) end
+        if expected(result) then return ccExec(result) end
+        error(message(result), 2)
+    end
+
+    local lastTask = 0
+    function commands.execAsync(command)
+        if type(command) ~= "string" then error("bad argument #1 (string expected, got " .. type(command) .. ")", 2) end
+        lastTask = lastTask + 1
+        local id = lastTask
+        loop.call(function(err, output)
+            if err == nil or expected(err) then
+                hostQueue("task_complete", id, true, ccExec(err, output))
+            else
+                hostQueue("task_complete", id, false, message(err))
+            end
+        end, nativeCommands.exec, command)
+        return id
+    end
+
+    function commands.list(...) return call(2, nativeCommands.list, ...) end
+    function commands.getBlockPosition()
+        local position = call(2, nativeCommands.getBlockPosition)
+        return position.x, position.y, position.z
+    end
+    commands.getBlockInfo = ccFunction(nativeCommands.getBlockInfo)
+    commands.getBlockInfos = ccFunction(nativeCommands.getBlockInfos)
+end
+
 -- ── The globals CC's bios expects, then the bios ──────────────────────────────────
 
 local globals = _G
@@ -1111,7 +1174,7 @@ local _ = process.stdout, process.stderr
 -- A palette CraftOS changed goes back also when the process ends some other way (an error, a signal).
 process.on("exit", function() restorePalette() end)
 globals.fs, globals.term, globals.redstone, globals.rs, globals.peripheral = fs, term, redstone, redstone, peripheral
-globals.http = http
+globals.http, globals.commands = http, commands
 globals._HOST = system.getHost()
 -- Our runtime's helpers that CC has no counterpart of.
 os.exit, os.getenv = nil, nil

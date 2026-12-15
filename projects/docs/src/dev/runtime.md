@@ -577,7 +577,14 @@ Lua is the second built-in language (other languages come from addon mods). It r
     requests and disabled websockets raise, as in CC); the events are CC's, paired by URL (our request ids
     dropped). A response is CC's handle (our read handle, `getResponseCode` as code and message, the headers as a
     table with repeated ones joined by commas); a websocket's `receive(timeout)` waits for its URL's
-    `websocket_message` in CraftOS's own event queue, as CC's does;
+    `websocket_message` in CraftOS's own event queue, as CC's does; without HTTP there is no `http` global, and
+    CC's `wget` says so itself;
+  - `commands` (20.3 E): the native layer under CC's `rom/apis/command/commands.lua`, on a command computer only.
+    `exec` answers as CC's (success, the messages as lines, the affected count); a failed command or disabled
+    command blocks are `false` and the messages, not errors. `execAsync` runs the command through `loop.call`
+    without blocking CraftOS and queues CC's `task_complete`; `getBlockPosition` is three values, block infos keep
+    CC's fields (`tags` as a set, `nbt`); ours (`getDimension`, `getEntities`) are not there. Our own
+    `task_complete` events (our task ids) never reach CC code;
   - the natives CraftOS hands to CC code (`ccFunction`, `ccResults`; the handles they return too) answer in CC's
     form: an error object becomes its message, raised at the caller (as Cobalt places a Java error), an argument
     error worded as CC's (`bad argument #1 (number expected, got string)`: no function name, a device method's own
