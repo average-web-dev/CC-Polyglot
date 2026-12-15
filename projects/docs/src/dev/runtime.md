@@ -557,7 +557,10 @@ Lua is the second built-in language (other languages come from addon mods). It r
     console's colours. With `-s` the script's row is unknown, so it moves relatively from the bottom row; into a pipe or a file only the text and its line breaks are
     written. `term.redirect` and `window` are CC's own, over it;
   - `os` (id, label, alarms, clock, time) over `internal/system`; `shutdown` / `reboot` end the process until
-    CraftOS is a boot target (20.8); `redstone` and a thin `peripheral` (20.3);
+    CraftOS is a boot target (20.8); `redstone` and a thin `peripheral` (20.3), in which a monitor has CC's
+    methods: a terminal of the same factory over the monitor's TTY (`getTty`), its palette given back as the
+    console's; our own methods are not there, and `monitor_touch` / `monitor_resize` name the monitor as CC does (its side,
+    or its id through a network), `monitor_touch` with the cell only;
   - input: stdin flowing. Once raw, CraftOS asks the terminal for the kitty keyboard protocol and bracketed paste,
     so its keys become CC's `key` (repeats with `isHeld`), `key_up`, `char` and `paste` events, a modifier key alone
     too (edit's menu opens with Ctrl). Ctrl+C and Ctrl+T held for a second are `terminate`;

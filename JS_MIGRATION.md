@@ -1509,13 +1509,16 @@ CC: Tweaked code: an OS / program of its own, run as `craftos` or booted (20.8),
   native terminal cannot be read back (only `window` can, with its own buffer). The palette goes to the TTY with
   OSC 4 and comes back as it was however CraftOS ends (`StdioCraftOSTest.the_palette_comes_back`).
 - [ ] `term.redirect`.
-- [ ] Monitors through `monitor.getTty()` and `setTextScale`.
+- [x] Monitors through `monitor.getTty()` and `setTextScale`: in CraftOS a monitor has CC's methods (a terminal of
+  the factory over its TTY, made on first use, dropped on `peripheral_detach`), not ours; its palette comes back
+  as the console's (gametest `Monitor_Test.Craftos_monitor`, with CC's `monitor` program).
 
 ### 20.6 — Input events from the TTY
 - [x] In raw mode with the kitty protocol, recover `key` / `key_up` / `char` / `paste` from the TTY's input (a fix
   pulled forward: edit's menu needs Ctrl alone; `StdioCraftOSTest.keys_reach_craftos_programs`). Ctrl+T held for a
   second terminates, as in CC; Ctrl+R / Ctrl+S held reboot or shut down the computer (the client does that).
-- [ ] `mouse_*` / `term_resize` / `monitor_touch` from the TTY's input.
+- [ ] `mouse_*` / `term_resize` from the TTY's input. (`monitor_touch` done in 20.5 C: native, named by CC's side
+  and trimmed to x, y.)
 - [x] Ctrl+C (SIGINT, or the key in raw mode) becomes `terminate`.
 
 ### 20.7 — Network

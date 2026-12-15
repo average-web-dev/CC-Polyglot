@@ -64,7 +64,13 @@ local function hostPull()
     return table.unpack(event, 1, event.n)
 end
 
-events.listenAll(hostQueue)
+-- Native events whose form differs from CC's, by name: the filter queues CC's event (or none).
+local nativeEvents = {}
+events.listenAll(function(name, ...)
+    local filter = nativeEvents[name]
+    if filter then return filter(...) end
+    hostQueue(name, ...)
+end)
 
 local function hostStartTimer(seconds)
     if type(seconds) ~= "number" then error("bad argument #1 (number expected, got " .. type(seconds) .. ")", 2) end
@@ -586,7 +592,7 @@ end
 
 local tty = streams.tty
 local plain = streams.stdout.tty == nil
-local term, restorePalette = newTerminal(write, tty, { plain = plain, relative = script ~= nil or plain })
+local term, restoreConsole = newTerminal(write, tty, { plain = plain, relative = script ~= nil or plain })
 
 -- ── os ──────────────────────────────────────────────────────────────────────────
 
@@ -614,6 +620,15 @@ local stdin = streams.stdin.pipe or (streams.stdin.tty and streams.stdin.tty.get
 --- End the process, giving the terminal back as it was.
 local raw = false
 local restoreTerminal
+-- The monitors CraftOS drew on (CC's monitor methods), by device id: their terminals and palette restores.
+local monitors = {}
+
+--- Give every TTY CraftOS changed its palette back.
+local function restorePalette()
+    restoreConsole()
+    for _, monitor in pairs(monitors) do monitor.restore() end
+end
+
 local function finish(code)
     restorePalette()
     if restoreTerminal then restoreTerminal() end
@@ -628,12 +643,70 @@ function os.reboot() finish(exitCode) end
 local redstone = {}
 for name, f in pairs(native.redstone) do redstone[name] = f end
 
+-- A monitor has CC's methods, drawn by a terminal over its TTY; our own (getTty, …) are not CraftOS's.
+local MONITOR_METHODS = {
+    "write", "scroll", "getCursorPos", "setCursorPos", "getCursorBlink", "setCursorBlink", "getSize", "clear",
+    "clearLine", "getTextColour", "getTextColor", "setTextColour", "setTextColor", "getBackgroundColour",
+    "getBackgroundColor", "setBackgroundColour", "setBackgroundColor", "isColour", "isColor", "blit",
+    "setPaletteColour", "setPaletteColor", "getPaletteColour", "getPaletteColor", "setTextScale", "getTextScale",
+}
+local NATIVE_MONITOR_METHODS = { setTextScale = true, getTextScale = true }
+local monitorMethod = {}
+for _, method in ipairs(MONITOR_METHODS) do monitorMethod[method] = true end
+
+local function isMonitor(name)
+    return type(name) == "string" and native.peripheral.hasType(name, "monitor") == true
+end
+
+local function monitorTerminal(name)
+    local id = native.peripheral.resolve(name)
+    local monitor = monitors[id]
+    if monitor == nil then
+        local handle = native.peripheral.call(id, "getTty")
+        local stdout = handle.getStdout()
+        local monitorTerm, restore = newTerminal(function(data) stdout.write(data) end, handle, {})
+        monitor = { term = monitorTerm, restore = restore }
+        monitors[id] = monitor
+    end
+    return monitor.term
+end
+
+local SIDES = { "bottom", "top", "back", "front", "right", "left" }
+
+--- CC's name for an attached device: its side, or for one reached through a network its own name (here its id).
+local function ccName(id)
+    for _, side in ipairs(SIDES) do
+        if native.peripheral.getDeviceOn(side) == id then return side end
+    end
+    return id
+end
+
+nativeEvents.peripheral_detach = function(id)
+    monitors[id] = nil
+    hostQueue("peripheral_detach", id)
+end
+-- CC's monitor events name the monitor as CC does, and monitor_touch has the cell only.
+nativeEvents.monitor_touch = function(id, x, y) hostQueue("monitor_touch", ccName(id), x, y) end
+nativeEvents.monitor_resize = function(id) hostQueue("monitor_resize", ccName(id)) end
+
 local peripheral = {
     isPresent = native.peripheral.isPresent,
     hasType = native.peripheral.hasType,
-    getMethods = native.peripheral.getMethods,
-    call = native.peripheral.call,
 }
+function peripheral.getMethods(name)
+    if isMonitor(name) then
+        local methods = {}
+        for i, method in ipairs(MONITOR_METHODS) do methods[i] = method end
+        return methods
+    end
+    return native.peripheral.getMethods(name)
+end
+function peripheral.call(name, method, ...)
+    if not isMonitor(name) then return native.peripheral.call(name, method, ...) end
+    if not monitorMethod[method] then error("No such method " .. tostring(method), 2) end
+    if NATIVE_MONITOR_METHODS[method] then return native.peripheral.call(name, method, ...) end
+    return monitorTerminal(name)[method](...)
+end
 function peripheral.getType(name)
     local types = native.peripheral.getType(name)
     if types == nil then return nil end
