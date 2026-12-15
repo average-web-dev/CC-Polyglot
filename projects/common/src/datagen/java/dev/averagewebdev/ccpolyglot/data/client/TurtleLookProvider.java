@@ -6,7 +6,7 @@ package dev.averagewebdev.ccpolyglot.data.client;
 
 import dev.averagewebdev.ccpolyglot.api.CCPolyglotAPI;
 import dev.averagewebdev.ccpolyglot.api.turtle.TurtleSide;
-import dev.averagewebdev.ccpolyglot.client.turtle.TurtleEquipmentModeller;
+import dev.averagewebdev.ccpolyglot.client.turtle.TurtleEquipmentModels;
 import dev.averagewebdev.ccpolyglot.client.turtle.look.TurtleLook;
 import dev.averagewebdev.ccpolyglot.shared.ModRegistry;
 import dev.averagewebdev.ccpolyglot.shared.turtle.upgrades.TurtleEquipment;
@@ -27,16 +27,16 @@ public final class TurtleLookProvider {
 
     public static void addLooks(BiConsumer<ResourceLocation, TurtleLook> out) {
         for (var shulker : TurtleEquipment.SHULKER_BOXES) {
-            var model = TurtleEquipmentModeller.shulkerModel(shulker);
-            add(out, shulker, slabs(model).withBack(TurtleEquipmentModeller.backModel(model)));
+            var model = TurtleEquipmentModels.shulkerModel(shulker);
+            add(out, shulker, slabs(model).withBack(TurtleEquipmentModels.backModel(model)));
         }
-        add(out, ModRegistry.Items.TANK.get(), slabs(TurtleEquipmentModeller.TANK_MODEL));
+        add(out, ModRegistry.Items.TANK.get(), slabs(TurtleEquipmentModels.TANK_MODEL));
     }
 
     private static TurtleLook slabs(String model) {
         var hand = new TurtleLook.Hand(
-            TurtleEquipmentModeller.slabModel(model, TurtleSide.LEFT),
-            TurtleEquipmentModeller.slabModel(model, TurtleSide.RIGHT)
+            TurtleEquipmentModels.slabModel(model, TurtleSide.LEFT),
+            TurtleEquipmentModels.slabModel(model, TurtleSide.RIGHT)
         );
         return new TurtleLook(Optional.of(hand), Optional.empty(), Optional.empty());
     }

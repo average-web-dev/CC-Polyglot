@@ -6,19 +6,13 @@ package dev.averagewebdev.ccpolyglot.client.turtle;
 
 import dev.averagewebdev.ccpolyglot.api.CCPolyglotAPI;
 import dev.averagewebdev.ccpolyglot.api.client.TransformedModel;
-import dev.averagewebdev.ccpolyglot.api.client.turtle.TurtleUpgradeModeller;
-import dev.averagewebdev.ccpolyglot.api.turtle.ITurtleAccess;
-import dev.averagewebdev.ccpolyglot.api.turtle.ITurtleUpgrade;
 import dev.averagewebdev.ccpolyglot.api.turtle.TurtleSide;
-import dev.averagewebdev.ccpolyglot.api.upgrades.UpgradeData;
 import dev.averagewebdev.ccpolyglot.client.turtle.look.TurtleLooks;
-import dev.averagewebdev.ccpolyglot.shared.turtle.upgrades.TurtleEquipment;
 import com.mojang.math.Transformation;
 import dev.averagewebdev.ccpolyglot.impl.client.ClientPlatformHelper;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.resources.model.BakedModel;
 import net.minecraft.core.Direction;
-import net.minecraft.core.component.DataComponentPatch;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.RandomSource;
@@ -28,13 +22,12 @@ import net.minecraft.world.item.ItemStack;
 import org.joml.Matrix4f;
 import org.jspecify.annotations.Nullable;
 
-import java.util.stream.Stream;
 
 /**
- * {@link TurtleUpgradeModeller} for {@link TurtleEquipment}: a shulker box or our tank as a slab on the turtle's side,
- * another block item as a small copy of its model at the side, any other item flat, like a tool.
+ * The models of equipment on a turtle: a shulker box or our tank as a slab at a hand, worn on the back, another block
+ * item as a small copy of its model at a hand. The looks name these models; {@link HandModels} draws them.
  */
-public final class TurtleEquipmentModeller implements TurtleUpgradeModeller<TurtleEquipment> {
+public final class TurtleEquipmentModels {
     /** The name of the models of our tank on a turtle, without the {@code _left} / {@code _right} suffix. */
     public static final String TANK_MODEL = "block/turtle_tank";
 
@@ -142,25 +135,5 @@ public final class TurtleEquipmentModeller implements TurtleUpgradeModeller<Turt
             if (!model.getQuads(null, direction, random).isEmpty()) return true;
         }
         return false;
-    }
-
-    @Override
-    public TransformedModel getModel(TurtleEquipment upgrade, @Nullable ITurtleAccess turtle, TurtleSide side, DataComponentPatch data) {
-        var model = sideModel(upgrade.getUpgradeItem(data), side);
-        return model != null ? model : TurtleUpgradeModeller.<TurtleEquipment>flatItem().getModel(upgrade, turtle, side, data);
-    }
-
-    @Override
-    public TransformedModel getModel(TurtleEquipment upgrade, UpgradeData<ITurtleUpgrade> data, TurtleSide side) {
-        var model = sideModel(data.getUpgradeItem(), side);
-        return model != null ? model : TurtleUpgradeModeller.<TurtleEquipment>flatItem().getModel(upgrade, data, side);
-    }
-
-    @Override
-    public Stream<ResourceLocation> getDependencies() {
-        return Stream.concat(
-            TurtleEquipment.SHULKER_BOXES.stream().map(TurtleEquipmentModeller::shulkerModel),
-            Stream.of(TANK_MODEL)
-        ).flatMap(name -> Stream.of(model(name, TurtleSide.LEFT), model(name, TurtleSide.RIGHT)));
     }
 }

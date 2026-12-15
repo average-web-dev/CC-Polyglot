@@ -12,7 +12,10 @@ import dev.averagewebdev.ccpolyglot.api.upgrades.UpgradeType;
  * <p>
  * This interface is largely intended to be used from multi-loader code, to allow sharing registration code between
  * multiple loaders.
+ * <p>
+ * Turtles no longer draw upgrade modellers: a turtle's looks (#97 P6) replace them.
  */
+// TODO(#125): replaced by the turtle looks in the mod API (#97 P7); kept until then.
 @FunctionalInterface
 public interface RegisterTurtleUpgradeModeller {
     /**

@@ -110,3 +110,23 @@ is attached on no side. Players reach both kinds of slot on the screen's modules
 other computers through the `turtle` device (`TurtlePeripheral`), and crafting puts modules in (`TurtleUpgradeRecipe`,
 `TurtleItem.withModule`). The format and the attributes are described for pack authors in
 [upgrades and attributes](../reference/upgrades.md). These classes become public API later (#97 P7).
+
+## Drawing turtles and pocket computers
+
+What a turtle's parts look like is client data: a [turtle look](../reference/turtle-looks.md) per item
+(`TurtleLooks`, read from `assets/cc_polyglot/turtle_looks/` on each resource reload, its models registered as extra
+models), with a `hand` model per side, a `back` model and a `body` model. The placed turtle is drawn by
+`TurtleBlockEntityRenderer`, the turtle item by `TurtleModelParts` (the same parts, baked into one model):
+
+- **Hands** (`HandModels`): the look's hand model, else a small copy of a block item's model, else the item through the
+  item renderer (an item with its own renderer in the item frame's pose).
+- **Module icons** (`ModuleIcons`): a button per module slot on the top (a 2 × 2 to 4 × 4 grid, as many as the
+  attribute `module_slots`), the module's inventory icon lying on it.
+- **Back** (`TurtleModules.backSlot`): the first module that holds items is worn on the back, its look's back model or
+  the item as in an item frame. The server chooses it and sends it with the block (`BackModule`, `ModuleSlots`).
+- **Body**: the first module whose look has a `body` replaces the turtle's body, overlay and elf; the client chooses it.
+
+Icons and the back item are drawn within 32 blocks only (`DETAIL_DISTANCE`); the baked parts always. A pocket
+computer shows its modules' icons in the bottom bar, left of the light, held and on a lectern (`PocketModuleIcons`).
+The upgrade modellers of the API (`TurtleUpgradeModeller`) are no longer drawn; they stay until the mod API (#97 P7)
+offers the looks instead.

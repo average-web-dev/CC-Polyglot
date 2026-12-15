@@ -74,11 +74,6 @@ public final class ForgeClientRegistry {
     }
 
     @SubscribeEvent
-    public static void onTurtleModellers(RegisterTurtleModellersEvent event) {
-        ClientRegistry.registerTurtleModellers(event);
-    }
-
-    @SubscribeEvent
     public static void onItemColours(RegisterColorHandlersEvent.Item event) {
         ClientRegistry.registerItemColours(event::register);
     }

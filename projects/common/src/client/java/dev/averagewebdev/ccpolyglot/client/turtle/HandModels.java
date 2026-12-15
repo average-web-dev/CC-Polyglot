@@ -49,7 +49,7 @@ public final class HandModels {
      * @return The transformation.
      */
     public static Transformation placement(ItemStack stack, TurtleSide hand) {
-        if (TurtleEquipmentModeller.isSmallBlock(stack)) return TurtleEquipmentModeller.blockTransform(hand);
+        if (TurtleEquipmentModels.isSmallBlock(stack)) return TurtleEquipmentModels.blockTransform(hand);
         return hand == TurtleSide.LEFT ? LEFT : RIGHT;
     }
 
@@ -63,7 +63,7 @@ public final class HandModels {
      * @return The display context.
      */
     public static ItemDisplayContext displayContext(ItemStack stack) {
-        if (TurtleEquipmentModeller.isSmallBlock(stack)) return ItemDisplayContext.NONE;
+        if (TurtleEquipmentModels.isSmallBlock(stack)) return ItemDisplayContext.NONE;
         var model = Minecraft.getInstance().getItemRenderer().getModel(stack, null, null, 0);
         return model.isCustomRenderer() ? ItemDisplayContext.FIXED : ItemDisplayContext.NONE;
     }
@@ -79,7 +79,7 @@ public final class HandModels {
      * @return Its model at that side.
      */
     public static TransformedModel model(ItemStack stack, TurtleSide hand) {
-        var side = TurtleEquipmentModeller.sideModel(stack, hand);
+        var side = TurtleEquipmentModels.sideModel(stack, hand);
         if (side != null) return side;
 
         var model = Minecraft.getInstance().getItemRenderer().getItemModelShaper().getItemModel(stack);

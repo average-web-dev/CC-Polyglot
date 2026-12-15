@@ -7,7 +7,7 @@ package dev.averagewebdev.ccpolyglot.gametest
 import dev.averagewebdev.ccpolyglot.api.turtle.TurtleSide
 import dev.averagewebdev.ccpolyglot.client.turtle.HandModels
 import dev.averagewebdev.ccpolyglot.client.turtle.ModuleIcons
-import dev.averagewebdev.ccpolyglot.client.turtle.TurtleEquipmentModeller
+import dev.averagewebdev.ccpolyglot.client.turtle.TurtleEquipmentModels
 import dev.averagewebdev.ccpolyglot.client.turtle.look.TurtleLooks
 import dev.averagewebdev.ccpolyglot.gametest.api.ClientGameTest
 import dev.averagewebdev.ccpolyglot.gametest.api.ClientTestHelper
@@ -92,9 +92,9 @@ class Turtle_Render_Test {
             assertEquals(Items.SHIELD, shield.item, "The client knows the right hand")
 
             assertTrue(TurtleLooks.of(chest).hand().isEmpty, "A chest has no look of its own")
-            assertEquals(TurtleEquipmentModeller.blockTransform(TurtleSide.LEFT), HandModels.placement(chest, TurtleSide.LEFT), "A chest is a small block")
+            assertEquals(TurtleEquipmentModels.blockTransform(TurtleSide.LEFT), HandModels.placement(chest, TurtleSide.LEFT), "A chest is a small block")
             assertTrue(TurtleLooks.of(shield).hand().isEmpty, "A shield has no look of its own")
-            assertTrue(!TurtleEquipmentModeller.isSmallBlock(shield), "A shield is drawn flat")
+            assertTrue(!TurtleEquipmentModels.isSmallBlock(shield), "A shield is drawn flat")
             assertEquals(ItemDisplayContext.FIXED, HandModels.displayContext(shield), "A shield is drawn as an item frame shows it")
             assertEquals(ItemDisplayContext.NONE, HandModels.displayContext(chest))
         }
@@ -118,7 +118,7 @@ class Turtle_Render_Test {
                 assertTrue(look.isPresent, "The $side hand's item has a look")
             }
             assertEquals(
-                TurtleEquipmentModeller.slabModel(TurtleEquipmentModeller.TANK_MODEL, TurtleSide.LEFT),
+                TurtleEquipmentModels.slabModel(TurtleEquipmentModels.TANK_MODEL, TurtleSide.LEFT),
                 TurtleLooks.of(turtle.getHandItem(TurtleSide.LEFT)).hand().get().left(),
             )
         }
