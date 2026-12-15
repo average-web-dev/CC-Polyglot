@@ -17,7 +17,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import process from 'node:process';
-import { INTRO_ID, REFERENCE_SHAPES, SEED_MARKER, groupOf, memberSections, moduleFile, onlySeeded, pageOf, splitCode, titleOf } from './api-pages.mjs';
+import { INTRO_ID, REFERENCE_SHAPES, SEED_MARKER, TITLE_ID, groupOf, headingSlug, memberSections, moduleFile, onlySeeded, pageOf, splitCode, titleOf } from './api-pages.mjs';
 
 const args = process.argv.slice(2);
 const refresh = args[0] === '--refresh';
@@ -98,9 +98,11 @@ for (const [module, { doc, members }] of Object.entries(model.modules)) {
                 ? members[page.class].forms[0].instanceDoc ?? ''
                 : manIntro(module) ?? doc ?? '');
             if (code.length > 0) addFragment(module, INTRO_ID, 'Introduction', code);
+            // A member named as its module would get the title's id too, which VitePress refuses.
+            const titleId = page.ids.includes(headingSlug(title)) ? ` {#${TITLE_ID}}` : '';
             text = `---\nmodule: ${yaml(module)}\n` +
                 (page.class !== undefined ? `class: ${yaml(page.class)}\n` : `group: ${yaml(groupOf(module))}\n`) +
-                `---\n\n${header}\n# ${title}\n\n${SEED_MARKER}\n${intro}\n`;
+                `---\n\n${header}\n# ${title}${titleId}\n\n${SEED_MARKER}\n${intro}\n`;
             files++;
         }
         const present = new Set(memberSections(text).map((section) => section.id));
