@@ -2,7 +2,8 @@
 //
 // SPDX-License-Identifier: MPL-2.0
 
-// /rom/lib/internal/shell/settings.ts — the shell's config keys (/etc/bash.json, /etc/motd.json; `config list`).
+// /rom/lib/internal/shell/settings.ts — the shell's config keys (/etc/bash.json, /etc/motd.json, /etc/console.json;
+// `config list`).
 
 import config from 'config';
 
@@ -27,6 +28,14 @@ export const bashConfig = config.define('bash', {
 export const motdConfig = config.define('motd', {
     enabled: {
         type: 'boolean', default: true, description: 'Show /etc/motd (or a tip) when a console\'s shell starts.',
+    },
+});
+
+export const consoleConfig = config.define('console', {
+    shell: {
+        type: 'string', enum: ['bash', 'craftos'], default: 'bash',
+        description: 'What the OS starts on the first console at boot: bash, or craftos (CC: Tweaked\'s OS; `exit` there '
+            + 'returns to bash until the next boot).',
     },
 });
 
