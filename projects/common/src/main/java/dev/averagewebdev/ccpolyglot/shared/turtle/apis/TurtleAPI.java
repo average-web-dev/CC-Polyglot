@@ -80,18 +80,23 @@ import java.util.Optional;
  * > {@code inspect} when there is no block. When an action *fails in the world*, it throws an {@code Error} whose
  * > {@code code} says why (the message is CC's): {@code ERR_TURTLE_OBSTRUCTED}, {@code ERR_TURTLE_NO_FUEL},
  * > {@code ERR_TURTLE_WORLD_LIMIT}, {@code ERR_TURTLE_PROTECTED}, {@code ERR_TURTLE_UNBREAKABLE}, {@code ERR_TURTLE_TOOL},
- * > {@code ERR_TURTLE_NO_SPACE}, {@code ERR_TURTLE_NO_RECIPE}, {@code ERR_TURTLE_NOT_FUEL}, {@code ERR_TURTLE_NOT_MODULE},
- * > {@code ERR_TURTLE_INTERRUPTED} or {@code ERR_TURTLE_BUSY}. The promise forms reject with the same error. A program
- * > that does not catch it stops there, which is usually right; catch the codes it can handle (a mob in the way:
- * > {@code ERR_TURTLE_OBSTRUCTED}).
+ * > {@code ERR_TURTLE_NO_SPACE}, {@code ERR_TURTLE_NO_RECIPE}, {@code ERR_TURTLE_NO_CRAFTING}, {@code ERR_TURTLE_NOT_FUEL},
+ * > {@code ERR_TURTLE_NOT_MODULE}, {@code ERR_TURTLE_INTERRUPTED} or {@code ERR_TURTLE_BUSY}. The promise forms reject
+ * > with the same error. A program that does not catch it stops there, which is usually right; catch the codes it can
+ * > handle (a mob in the way: {@code ERR_TURTLE_OBSTRUCTED}).
  * <p>
  * ## Modules
  * A turtle has module slots (two, more with upgrades), numbered from 0. A module is a device the turtle plugs in
- * itself: a [speaker][`speaker`], a [compass][`compass`], an Ender or Wireless [modem][`modem`], a crafting table, or an
- * item that holds items, fluids or energy (a shulker box, a tank, a battery). Plug one in with [`turtle.equipModule`]
+ * itself: a [speaker][`speaker`], a [compass][`compass`], an Ender or Wireless [modem][`modem`], or an item that holds
+ * items, fluids or energy (a shulker box, a tank, a battery). Plug one in with [`turtle.equipModule`]
  * or by crafting a turtle with it, take it out with [`turtle.unequipModule`]. Its device is on no side: wrap it by its
  * name ([`turtle.getModules`]). `"left"` and `"right"` are always the blocks beside the turtle. A compass or a wireless
  * modem also tells the turtle which way it faces ([`turtle.getFacing`]).
+ * <p>
+ * ## Crafting
+ * The crafting upgrade (a crafting table in an upgrade slot) gives the turtle a 3 × 3 crafting grid of its own
+ * ([`turtle.hasCrafting`]): move items in with [`turtle.toGrid`], out with [`turtle.fromGrid`] or [`turtle.clearGrid`],
+ * and craft with [`turtle.craft`].
  * <p>
  * ## Recipes
  * <div class="recipe-container">

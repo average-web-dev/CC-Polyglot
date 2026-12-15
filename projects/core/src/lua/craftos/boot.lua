@@ -757,7 +757,11 @@ local SIDES = REDSTONE_SIDES
 -- appear on "left" and "right" (20.3, Q1), in module slot order, and hide the blocks beside on those sides, as an
 -- upgrade does in CC; a pocket computer's module slot 1 is CC's "back" (Q4). Further modules keep their ids; none is
 -- in a hub's list. getModules waits for the server, so the sides are kept until a device comes or goes.
-local nativeCarrier, sideOf
+-- With the crafting upgrade, CC's workbench is on the first of "left" / "right" that no module takes (#97 P3, Q12): a
+-- device of CraftOS's own, crafting from the inventory as CC's did (internal/craftos_turtle). Its side is looked at
+-- with the modules, so a change of the upgrade shows once a device comes or goes.
+local WORKBENCH = "craftos:workbench"
+local nativeCarrier, sideOf, craftosTurtle
 do
     local ok, turtleNative = pcall(require, "internal/turtle")
     local pocketOk, pocketNative = pcall(require, "internal/pocket")
@@ -765,6 +769,8 @@ do
         local TURTLE_SIDES = { "left", "right" }
         nativeCarrier = turtleNative
         sideOf = function(_, devices) return TURTLE_SIDES[devices] end
+        local craftosOk, craftosNative = pcall(require, "internal/craftos_turtle")
+        if craftosOk then craftosTurtle = craftosNative end
     elseif pocketOk and pocketNative then
         nativeCarrier = pocketNative
         sideOf = function(slot) return slot == 1 and "back" or nil end
@@ -787,6 +793,16 @@ local function moduleMap()
                 if side and not modules.bySide[side] then
                     modules.bySide[side], modules.side[module.name] = module.name, side
                 end
+            end
+        end
+    end
+    local craftingOk, crafting = false, false
+    if craftosTurtle then craftingOk, crafting = pcall(nativeCarrier.hasCrafting) end
+    if craftingOk and crafting then
+        for _, side in ipairs({ "left", "right" }) do
+            if not modules.bySide[side] then
+                modules.bySide[side], modules.side[WORKBENCH], modules.all[WORKBENCH] = WORKBENCH, side, true
+                break
             end
         end
     end
@@ -820,7 +836,10 @@ local function deviceOf(name)
     return name
 end
 
-local function nativeTypes(id) return native.peripheral.getType(id) or {} end
+local function nativeTypes(id)
+    if id == WORKBENCH then return { "workbench" } end
+    return native.peripheral.getType(id) or {}
+end
 
 --- Whether a device is a wired modem, which CC also shows as a peripheral_hub.
 local function isHub(id)
@@ -931,6 +950,18 @@ ADAPTERS = {
     },
     monitor = {},
     redstone_relay = {},
+    -- CC's workbench: true, or false and CC's reason.
+    workbench = {
+        craft = function(_, limit)
+            local result = table.pack(pcall(craftosTurtle.craft, limit))
+            if result[1] then return true end
+            local err = result[2]
+            if type(err) == "table" and type(err.code) == "string" and err.code:find("^ERR_TURTLE_") then
+                return false, message(err)
+            end
+            error(message(err), 2)
+        end,
+    },
     peripheral_hub = {
         getNamesRemote = function() return remoteNames() end,
         isPresentRemote = function(_, name)

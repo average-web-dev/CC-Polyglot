@@ -572,7 +572,10 @@ Lua is the second built-in language (other languages come from addon mods). It r
     knows (drive, printer, speaker, computer / turtle, command, modem, monitor, redstone_relay, workbench,
     inventory, fluid_storage, energy_storage) has exactly CC's methods for it, in CC's shapes (the printer's
     positions as two values, a relay as CC's redstone); ours are not there (`No such method`). A device of no type
-    CC knows shows its methods as another mod's peripheral would. A monitor is drawn by a terminal of the same
+    CC knows shows its methods as another mod's peripheral would. With the crafting upgrade, a turtle has CC's
+    `workbench` on the first of `left` / `right` that no module takes (#97 P3): a device of CraftOS's own whose
+    `craft` crafts from the inventory as CC's did (the hidden native `internal/craftos_turtle`, in a grid of its own,
+    so the turtle's crafting grid stays as it is). A monitor is drawn by a terminal of the same
     factory over its TTY (`getTty`), its palette given back as the console's. `peripheral`, `peripheral_detach`
     (the name it had when attached), `disk`, `disk_eject`, `speaker_audio_empty`, `modem_message`,
     `monitor_resize` and `monitor_touch` (the cell only) name the device as CC does;

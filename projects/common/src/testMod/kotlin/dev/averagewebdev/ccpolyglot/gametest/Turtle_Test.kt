@@ -12,6 +12,7 @@ import dev.averagewebdev.ccpolyglot.api.scripting.MethodResult
 import dev.averagewebdev.ccpolyglot.api.scripting.Outcome
 import dev.averagewebdev.ccpolyglot.api.scripting.ScriptException
 import dev.averagewebdev.ccpolyglot.api.turtle.ITurtleUpgrade
+import dev.averagewebdev.ccpolyglot.api.turtle.TurtleErrorCodes
 import dev.averagewebdev.ccpolyglot.api.turtle.TurtleSide
 import dev.averagewebdev.ccpolyglot.api.turtle.TurtleToolDurability
 import dev.averagewebdev.ccpolyglot.api.upgrades.UpgradeData
@@ -2414,6 +2415,38 @@ class Turtle_Test {
                 assertTrue(TurtleGridCommand.craft(1).execute(turtle).isSuccess, "Crafting at $offset succeeded")
                 helper.assertContainerExactly(BlockPos(2, 2, 2), listOf(ItemStack(Items.STICK, 4)) + List(15) { ItemStack.EMPTY })
             }
+        }
+    }
+
+    /**
+     * CraftOS's workbench crafts from the inventory as CC's did, wherever the recipe lies, and leaves the crafting grid
+     * as it is; anything outside the recipe's 3 × 3 means no recipe.
+     */
+    @GameTest(template = Structures.DEFAULT)
+    fun Craft_inventory(helper: GameTestHelper) = helper.sequence {
+        thenExecute {
+            val turtle = helper.craftingTurtle(0 to ItemStack(Items.DIAMOND, 3))
+            turtle.inventory.setItem(5, ItemStack(Items.OAK_PLANKS, 2))
+            turtle.inventory.setItem(9, ItemStack(Items.OAK_PLANKS, 2))
+            assertTrue(TurtleGridCommand.craftInventory(64).execute(turtle).isSuccess, "Crafting succeeded")
+            assertEquals(8, (0 until 16).sumOf { if (turtle.inventory.getItem(it).item == Items.STICK) turtle.inventory.getItem(it).count else 0 })
+            assertEquals(3, turtle.crafting.grid().getItem(0).count, "The grid is left as it is")
+
+            turtle.inventory.setItem(5, ItemStack(Items.OAK_PLANKS))
+            turtle.inventory.setItem(15, ItemStack(Items.OAK_PLANKS))
+            assertEquals(TurtleErrorCodes.NO_RECIPE, TurtleGridCommand.craftInventory(1).execute(turtle).errorCode)
+            assertEquals(1, turtle.inventory.getItem(15).count, "No recipe changes nothing")
+        }
+        thenExecute {
+            // 20 shears from two stacks of iron: the 16 slots take 16, the other 4 are dropped. Nothing stays behind in
+            // the command's own grid, which lives only for the command.
+            val turtle = helper.craftingTurtle()
+            turtle.inventory.setItem(1, ItemStack(Items.IRON_INGOT, 20))
+            turtle.inventory.setItem(4, ItemStack(Items.IRON_INGOT, 20))
+            assertTrue(TurtleGridCommand.craftInventory(64).execute(turtle).isSuccess, "Crafting succeeded")
+            assertEquals(16, (0 until 16).count { turtle.inventory.getItem(it).item == Items.SHEARS }, "The inventory is full of shears")
+            helper.assertItemEntityCountIs(Items.SHEARS, BlockPos(2, 2, 2), 2.0, 4)
+            assertTrue(turtle.crafting.grid().isEmpty, "The crafting grid stays empty")
         }
     }
 

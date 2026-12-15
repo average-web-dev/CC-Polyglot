@@ -95,6 +95,7 @@ import dev.averagewebdev.ccpolyglot.shared.tank.TankBlock;
 import dev.averagewebdev.ccpolyglot.shared.tank.TankBlockEntity;
 import dev.averagewebdev.ccpolyglot.shared.turtle.FurnaceFuelHandler;
 import dev.averagewebdev.ccpolyglot.shared.turtle.TurtleOverlay;
+import dev.averagewebdev.ccpolyglot.shared.turtle.apis.CraftOSTurtleAPI;
 import dev.averagewebdev.ccpolyglot.shared.turtle.apis.TurtleAPI;
 import dev.averagewebdev.ccpolyglot.shared.turtle.blocks.TurtleBlock;
 import dev.averagewebdev.ccpolyglot.shared.turtle.blocks.TurtleBlockEntity;
@@ -794,6 +795,11 @@ public final class ModRegistry {
             var turtle = computer.getComponent(ComputerComponents.TURTLE);
             var metrics = Objects.requireNonNull(computer.getComponent(ServerComputer.METRICS));
             return turtle == null ? null : new TurtleAPI(metrics, (TurtleAccessInternal) turtle);
+        });
+
+        CCPolyglotAPI.registerAPIFactory(computer -> {
+            var turtle = computer.getComponent(ComputerComponents.TURTLE);
+            return turtle == null ? null : new CraftOSTurtleAPI((TurtleAccessInternal) turtle);
         });
 
         CCPolyglotAPI.registerAPIFactory(computer -> {

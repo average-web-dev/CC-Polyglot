@@ -13,6 +13,8 @@ import dev.averagewebdev.ccpolyglot.shared.turtle.core.TurtleAccessInternal;
 import dev.averagewebdev.ccpolyglot.shared.upgrade.crafting.CraftingGrid;
 import dev.averagewebdev.ccpolyglot.shared.util.InventoryUtil;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.Container;
+import org.jspecify.annotations.Nullable;
 
 /**
  * What a turtle does with its crafting grid (#97 P3): moving items between the inventory and the grid, and crafting.
@@ -128,5 +130,57 @@ public final class TurtleGridCommand {
             if (!results.isEmpty()) turtle.playAnimation(TurtleAnimation.WAIT);
             return TurtleCommandResult.success();
         });
+    }
+
+    /**
+     * Craft from the turtle's inventory as CC's workbench did, for CraftOS (#97 P3, Q12): the recipe lies in a 3 × 3
+     * window of the inventory and nothing is outside it. The window is crafted in a grid of its own, so the crafting
+     * grid is left as it is; the upgrade must still be fitted. Results go into the inventory from the selected slot on.
+     *
+     * @param limit The most crafts; {@code 0} only checks that a recipe matches.
+     * @return The command.
+     */
+    public static TurtleCommand craftInventory(int limit) {
+        return withGrid((turtle, unused) -> {
+            if (!(turtle.getLevel() instanceof ServerLevel level)) return TurtleCommandResult.failure();
+            var inventory = turtle.getInventory();
+            var width = (int) Math.round(Math.sqrt(inventory.getContainerSize()));
+            var height = inventory.getContainerSize() / width;
+
+            for (var top = 0; top + CraftingGrid.HEIGHT <= height; top++) {
+                for (var left = 0; left + CraftingGrid.WIDTH <= width; left++) {
+                    var window = window(level, inventory, width, left, top);
+                    if (window == null) continue;
+                    var results = window.craft(level, limit);
+                    if (results == null) continue;
+
+                    for (var slot = 0; slot < CraftingGrid.SIZE; slot++) {
+                        inventory.setItem(left + slot % CraftingGrid.WIDTH + (top + slot / CraftingGrid.WIDTH) * width, window.getItem(slot));
+                    }
+                    for (var stack : results) TurtleUtil.storeItemOrDrop(turtle, stack);
+                    inventory.setChanged();
+
+                    if (!results.isEmpty()) turtle.playAnimation(TurtleAnimation.WAIT);
+                    return TurtleCommandResult.success();
+                }
+            }
+            return TurtleCommandResult.failure(TurtleErrorCodes.NO_RECIPE, "No matching recipes");
+        });
+    }
+
+    /** A copy of a 3 × 3 window of the inventory as a grid, if nothing lies outside the window and a recipe matches. */
+    private static @Nullable CraftingGrid window(ServerLevel level, Container inventory, int width, int left, int top) {
+        var grid = new CraftingGrid();
+        for (var slot = 0; slot < inventory.getContainerSize(); slot++) {
+            var x = slot % width - left;
+            var y = slot / width - top;
+            var stack = inventory.getItem(slot);
+            if (x >= 0 && x < CraftingGrid.WIDTH && y >= 0 && y < CraftingGrid.HEIGHT) {
+                grid.setItem(x + y * CraftingGrid.WIDTH, stack.copy());
+            } else if (!stack.isEmpty()) {
+                return null;
+            }
+        }
+        return grid.findRecipe(level) == null ? null : grid;
     }
 }
