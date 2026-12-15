@@ -59,6 +59,38 @@ const { health, maxHealth, food, onFire } = player.getState();   // needs the pl
 console.log(`health ${health}/${maxHealth}, food ${food}${onFire ? ', burning!' : ''}`);
 ```
 
+## chargeItem {#chargeItem}
+
+```ts
+import player from 'player';
+
+console.log(`${player.chargeItem(40)} FE into the offhand`);   // needs the charger upgrade
+```
+
+## dischargeItem {#dischargeItem}
+
+```ts
+import player from 'player';
+
+console.log(`${player.dischargeItem(0, 1000)} FE from the first hotbar slot`);
+```
+
+## setAutoCharge {#setAutoCharge}
+
+```ts
+import player from 'player';
+
+player.setAutoCharge(true);   // whatever the player holds is charged every tick
+```
+
+## isAutoCharge {#isAutoCharge}
+
+```ts
+import player from 'player';
+
+console.log(player.isAutoCharge() ? 'charging the hands' : 'not charging');
+```
+
 ## listContainer {#listContainer}
 
 ```ts

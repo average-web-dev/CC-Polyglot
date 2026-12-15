@@ -25,8 +25,8 @@ const LABEL = 'Open inventory';
 /** The type every equipped shulker box has, whatever its colour. */
 const SHULKER_BOX = 'minecraft:shulker_box';
 
-function box(): PocketEquipmentDevice | undefined {
-    let [device] = peripheral.find('pocket_equipment', (d) => d.types.includes(SHULKER_BOX));
+function box(): PocketModuleDevice | undefined {
+    let [device] = peripheral.find('pocket_module', (d) => d.types.includes(SHULKER_BOX));
     return device;
 }
 

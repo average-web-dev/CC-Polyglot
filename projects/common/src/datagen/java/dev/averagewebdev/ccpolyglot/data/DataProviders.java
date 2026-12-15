@@ -16,10 +16,10 @@ import dev.averagewebdev.ccpolyglot.client.model.LecternPocketModel;
 import dev.averagewebdev.ccpolyglot.client.model.LecternPrintoutModel;
 import dev.averagewebdev.ccpolyglot.data.client.ExtraModelsProvider;
 import dev.averagewebdev.ccpolyglot.shared.turtle.TurtleOverlay;
-import dev.averagewebdev.ccpolyglot.shared.upgrade.UpgradeDefinition;
 import dev.averagewebdev.ccpolyglot.shared.turtle.inventory.BurnerSlot;
 import dev.averagewebdev.ccpolyglot.shared.turtle.inventory.HandSlot;
-import dev.averagewebdev.ccpolyglot.shared.turtle.inventory.TurtlePartSlot;
+import dev.averagewebdev.ccpolyglot.shared.upgrade.PartSlot;
+import dev.averagewebdev.ccpolyglot.shared.upgrade.UpgradeDefinition;
 import net.minecraft.Util;
 import net.minecraft.client.renderer.texture.atlas.SpriteSource;
 import net.minecraft.client.renderer.texture.atlas.SpriteSources;
@@ -87,8 +87,8 @@ public final class DataProviders {
 
         generator.addFromCodec("Block atlases", PackType.CLIENT_RESOURCES, "atlases", SpriteSources.FILE_CODEC, out -> {
             out.accept(ResourceLocation.withDefaultNamespace("blocks"), makeSprites(Stream.of(
-                TurtlePartSlot.MODULE_ICON,
-                TurtlePartSlot.UPGRADE_ICON,
+                PartSlot.MODULE_ICON,
+                PartSlot.UPGRADE_ICON,
                 HandSlot.LEFT_ICON, HandSlot.RIGHT_ICON,
                 BurnerSlot.EMPTY_ICON,
                 LecternPrintoutModel.TEXTURE,

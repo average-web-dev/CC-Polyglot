@@ -6,7 +6,9 @@
   "pattern": ["#", "P"],
   "result": {
     "components": {
-      "cc_polyglot:pocket_upgrade": {"id": "cc_polyglot:equipment", "item": {"count": 1, "id": "cc_polyglot:tank"}}
+      "cc_polyglot:pocket_modules": [
+        {"module": {"id": "cc_polyglot:equipment", "item": {"count": 1, "id": "cc_polyglot:tank"}}, "slot": 0}
+      ]
     },
     "count": 1,
     "id": "cc_polyglot:pocket_computer_normal"

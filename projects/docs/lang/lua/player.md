@@ -59,6 +59,38 @@ local state = player.getState()   -- needs the player upgrade
 if state.onFire then print('burning!') end
 ```
 
+## chargeItem {#chargeItem}
+
+```lua
+local player = require('player')
+
+print(player.chargeItem(41) .. ' FE into the offhand')   -- slots count from 1 in Lua
+```
+
+## dischargeItem {#dischargeItem}
+
+```lua
+local player = require('player')
+
+print(player.dischargeItem(1, 1000) .. ' FE from the first hotbar slot')
+```
+
+## setAutoCharge {#setAutoCharge}
+
+```lua
+local player = require('player')
+
+player.setAutoCharge(true)
+```
+
+## isAutoCharge {#isAutoCharge}
+
+```lua
+local player = require('player')
+
+print(player.isAutoCharge() and 'charging the hands' or 'not charging')
+```
+
 ## listContainer {#listContainer}
 
 ```lua

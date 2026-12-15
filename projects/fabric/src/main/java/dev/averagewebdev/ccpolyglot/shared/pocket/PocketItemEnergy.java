@@ -7,7 +7,6 @@ package dev.averagewebdev.ccpolyglot.shared.pocket;
 import dev.averagewebdev.ccpolyglot.shared.energy.EnergyPool;
 import dev.averagewebdev.ccpolyglot.shared.platform.FabricEnergyStores;
 import dev.averagewebdev.ccpolyglot.shared.pocket.core.PocketEnergy;
-import dev.averagewebdev.ccpolyglot.shared.pocket.core.PocketSide;
 import dev.averagewebdev.ccpolyglot.shared.pocket.peripherals.PocketEquipment;
 import net.fabricmc.fabric.api.transfer.v1.context.ContainerItemContext;
 import net.fabricmc.fabric.api.transfer.v1.item.ItemVariant;
@@ -18,8 +17,8 @@ import org.jspecify.annotations.Nullable;
 import team.reborn.energy.api.EnergyStorage;
 
 import java.util.ArrayList;
-import java.util.EnumMap;
 import java.util.List;
+import java.util.TreeMap;
 import java.util.function.ToLongFunction;
 
 /**
@@ -51,13 +50,13 @@ public record PocketItemEnergy(ContainerItemContext context) implements EnergySt
 
         try (var nested = transaction.openNested()) {
             var stores = new ArrayList<EnergyPool.Store>(2);
-            var batteries = new EnumMap<PocketSide, FabricEnergyStores.Battery>(PocketSide.class);
+            var batteries = new TreeMap<Integer, FabricEnergyStores.Battery>();
             for (var equipped : PocketEquipment.equippedAll(pocket, PocketEnergy::mayBeBattery)) {
                 var slot = new FabricEnergyStores.Battery(equipped.item());
                 var energy = slot.energy();
                 if (energy == null) continue;
                 stores.add(FabricEnergyStores.store(energy, nested));
-                batteries.put(equipped.side(), slot);
+                batteries.put(equipped.slot(), slot);
             }
 
             var moved = action.applyAsLong(stores);

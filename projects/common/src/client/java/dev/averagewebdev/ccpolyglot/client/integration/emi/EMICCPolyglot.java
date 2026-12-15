@@ -4,12 +4,8 @@
 
 package dev.averagewebdev.ccpolyglot.client.integration.emi;
 
-import dev.averagewebdev.ccpolyglot.api.pocket.IPocketUpgrade;
-import dev.averagewebdev.ccpolyglot.api.upgrades.UpgradeData;
 import dev.averagewebdev.ccpolyglot.shared.ModRegistry;
 import dev.averagewebdev.ccpolyglot.shared.integration.RecipeModHelpers;
-import dev.averagewebdev.ccpolyglot.shared.pocket.core.PocketSide;
-import dev.averagewebdev.ccpolyglot.shared.pocket.items.PocketComputerItem;
 import dev.emi.emi.api.EmiEntrypoint;
 import dev.emi.emi.api.EmiPlugin;
 import dev.emi.emi.api.EmiRegistry;
@@ -17,7 +13,6 @@ import dev.emi.emi.api.stack.Comparison;
 import dev.emi.emi.api.stack.EmiStack;
 import net.minecraft.client.Minecraft;
 import net.minecraft.world.item.ItemStack;
-import org.jspecify.annotations.Nullable;
 
 import java.util.List;
 import java.util.function.BiPredicate;
@@ -48,14 +43,8 @@ public class EMICCPolyglot implements EmiPlugin {
     private static final Comparison turtleComparison = compareStacks((left, right)
         -> RecipeModHelpers.modulesKey(left).equals(RecipeModHelpers.modulesKey(right)));
 
-    // TODO(#97): temporary second pocket slot.
     private static final Comparison pocketComparison = compareStacks((left, right)
-        -> PocketComputerItem.getUpgrade(left) == PocketComputerItem.getUpgrade(right)
-        && upgradeOf(PocketSide.BOTTOM.get(left)) == upgradeOf(PocketSide.BOTTOM.get(right)));
-
-    private static @Nullable IPocketUpgrade upgradeOf(@Nullable UpgradeData<IPocketUpgrade> upgrade) {
-        return upgrade == null ? null : upgrade.upgrade();
-    }
+        -> RecipeModHelpers.pocketPartsKey(left).equals(RecipeModHelpers.pocketPartsKey(right)));
 
     private static Comparison compareStacks(BiPredicate<ItemStack, ItemStack> test) {
         return Comparison.of((left, right) -> {

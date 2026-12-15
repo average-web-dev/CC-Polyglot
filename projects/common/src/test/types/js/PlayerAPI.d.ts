@@ -11,6 +11,14 @@ interface PlayerAPI {
     inspect(): PlayerTarget | null;
     /** The player's state: health, hunger, air, fire, effects. */
     getState(): PlayerState;
+    /** Charge an item of the player from the pocket computer's batteries. */
+    chargeItem(slot: number, limit?: number): number;
+    /** Take energy from an item of the player into the pocket computer's batteries. */
+    dischargeItem(slot: number, limit?: number): number;
+    /** Charge the items in the player's hands every tick, as much as they and the pocket computer's batteries allow. */
+    setAutoCharge(enabled: boolean): void;
+    /** Whether the items in the player's hands are charged every tick. */
+    isAutoCharge(): boolean;
     /** List the items inside an item that holds items in one of the player's slots (a shulker box, another mod's backpack), as list does for the player. */
     listContainer(slot: number): Map<number, ItemBasicDetail> | null;
     /** Detailed information about an item inside an item container in one of the player's slots. */

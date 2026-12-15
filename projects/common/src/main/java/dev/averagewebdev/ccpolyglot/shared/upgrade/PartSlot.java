@@ -2,7 +2,7 @@
 //
 // SPDX-License-Identifier: MPL-2.0
 
-package dev.averagewebdev.ccpolyglot.shared.turtle.inventory;
+package dev.averagewebdev.ccpolyglot.shared.upgrade;
 
 import com.mojang.datafixers.util.Pair;
 import dev.averagewebdev.ccpolyglot.api.CCPolyglotAPI;
@@ -18,15 +18,10 @@ import java.util.function.IntPredicate;
 import java.util.function.Predicate;
 
 /**
- * A module or upgrade slot on the turtle screen's "Modules & Upgrades" page. It is there only while that page is shown
- * and the turtle has the slot, and takes one item of its kind.
- * <p>
- * The client's container is a plain one, so the slot asks the item's kind itself; the turtle's containers
- * ({@link ModuleSlotsContainer}, {@link UpgradeSlotsContainer}) refuse what the turtle would not take.
- *
- * @see TurtleMenu
+ * A module or upgrade slot of a carrier's screen: one item, shown only while its page is up and the carrier has the
+ * slot. An upgrade that keeps modules in their slots stays ({@link UpgradeSlotsContainer#mayTake}).
  */
-public final class TurtlePartSlot extends Slot {
+public final class PartSlot extends Slot {
     public static final ResourceLocation MODULE_ICON = ResourceLocation.fromNamespaceAndPath(CCPolyglotAPI.MOD_ID, "gui/turtle_module_slot");
     public static final ResourceLocation UPGRADE_ICON = ResourceLocation.fromNamespaceAndPath(CCPolyglotAPI.MOD_ID, "gui/turtle_upgrade_slot");
 
@@ -34,7 +29,7 @@ public final class TurtlePartSlot extends Slot {
     private final Predicate<ItemStack> fits;
     private final ResourceLocation icon;
 
-    TurtlePartSlot(Container container, int slot, int x, int y, IntPredicate shown, Predicate<ItemStack> fits, ResourceLocation icon) {
+    public PartSlot(Container container, int slot, int x, int y, IntPredicate shown, Predicate<ItemStack> fits, ResourceLocation icon) {
         super(container, slot, x, y);
         this.shown = shown;
         this.fits = fits;

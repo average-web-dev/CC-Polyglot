@@ -76,7 +76,7 @@ ratio; a battery just plugged in is evened out over the next ticks (with the tur
 other battery at the batteries' rates). The rate a program sets for a side (`setChargeRate`, `setDischargeRate`) caps
 that side only. Energy tools (another mod's drill) never count: they charge themselves from the turtle as they work.
 A turtle item shows the sum in its tooltip, and a charger fills its batteries along with it. A pocket computer has
-no store of its own: its energy is the sum of its batteries (`pocket.getEnergy()`), from which an equipped charger
+no store of its own: its energy is the sum of its batteries (`pocket.getEnergy()`), from which the charger upgrade
 charges the player's items.
 
 A battery is as fast as its item says. Item energy APIs (NeoForge's `IEnergyStorage`, Tech Reborn Energy on Fabric)

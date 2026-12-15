@@ -16,12 +16,6 @@
   },
   "missing": {
     "lua": {
-      "devices/charger": [
-        "chargePlayerItem",
-        "dischargePlayerItem",
-        "setAutoCharge",
-        "isAutoCharge"
-      ],
       "devices/command": [
         "getCommand",
         "setCommand",
@@ -90,7 +84,7 @@
         "getTextScale",
         "getTty"
       ],
-      "devices/pocket_equipment": [
+      "devices/pocket_module": [
         "size",
         "list",
         "getItemDetail",

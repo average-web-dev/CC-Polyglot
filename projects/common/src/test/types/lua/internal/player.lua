@@ -30,6 +30,26 @@ function player.inspect() end
 ---@return PlayerState
 function player.getState() end
 
+---Charge an item of the player from the pocket computer's batteries.
+---@param slot number Counts from 1.
+---@param limit? number
+---@return number
+function player.chargeItem(slot, limit) end
+
+---Take energy from an item of the player into the pocket computer's batteries.
+---@param slot number Counts from 1.
+---@param limit? number
+---@return number
+function player.dischargeItem(slot, limit) end
+
+---Charge the items in the player's hands every tick, as much as they and the pocket computer's batteries allow.
+---@param enabled boolean
+function player.setAutoCharge(enabled) end
+
+---Whether the items in the player's hands are charged every tick.
+---@return boolean
+function player.isAutoCharge() end
+
 ---List the items inside an item that holds items in one of the player's slots (a shulker box, another mod's backpack), as list does for the player.
 ---@param slot number Counts from 1.
 ---@return table<number, ItemBasicDetail>|nil

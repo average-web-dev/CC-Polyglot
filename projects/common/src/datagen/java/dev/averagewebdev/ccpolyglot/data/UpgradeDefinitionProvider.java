@@ -16,6 +16,7 @@ import net.minecraft.data.worldgen.BootstrapContext;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.Item;
+import net.minecraft.world.item.Items;
 
 import java.util.List;
 import java.util.Optional;
@@ -36,6 +37,16 @@ final class UpgradeDefinitionProvider {
             HolderSet.direct(items.getOrThrow(item(ModRegistry.Items.MECHANICAL_HAND.get()))),
             List.of(CarrierKind.TURTLE), List.of(),
             Optional.of(hooks.getOrThrow(ResourceKey.create(UpgradeHook.REGISTRY, ModRegistry.UpgradeHooks.HANDS.id())))
+        ));
+
+        // The player upgrade lets a pocket computer act on its player. TODO(#97): own player upgrade item.
+        context.register(id("player"), new UpgradeDefinition(
+            HolderSet.direct(items.getOrThrow(item(Items.ARMOR_STAND))), List.of(CarrierKind.POCKET), List.of(),
+            Optional.of(hooks.getOrThrow(ResourceKey.create(UpgradeHook.REGISTRY, ModRegistry.UpgradeHooks.PLAYER.id())))
+        ));
+        context.register(id("charger"), new UpgradeDefinition(
+            HolderSet.direct(items.getOrThrow(item(ModRegistry.Items.POCKET_CHARGER.get()))), List.of(CarrierKind.POCKET), List.of(),
+            Optional.of(hooks.getOrThrow(ResourceKey.create(UpgradeHook.REGISTRY, ModRegistry.UpgradeHooks.CHARGER.id())))
         ));
     }
 

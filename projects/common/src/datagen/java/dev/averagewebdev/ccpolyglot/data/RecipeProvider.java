@@ -15,6 +15,7 @@ import dev.averagewebdev.ccpolyglot.core.util.Colour;
 import dev.averagewebdev.ccpolyglot.data.recipe.ShapedSpecBuilder;
 import dev.averagewebdev.ccpolyglot.data.recipe.ShapelessSpecBuilder;
 import dev.averagewebdev.ccpolyglot.shared.ModRegistry;
+import dev.averagewebdev.ccpolyglot.shared.pocket.core.PocketModuleContents;
 import dev.averagewebdev.ccpolyglot.shared.common.ClearColourRecipe;
 import dev.averagewebdev.ccpolyglot.shared.common.ColourableRecipe;
 import dev.averagewebdev.ccpolyglot.shared.media.recipes.DiskRecipe;
@@ -219,7 +220,7 @@ final class RecipeProvider extends net.minecraft.data.recipes.RecipeProvider {
             registries.lookupOrThrow(IPocketUpgrade.REGISTRY).listElements().forEach(upgradeHolder -> {
                 var upgrade = upgradeHolder.value();
                 ShapedSpecBuilder
-                    .shaped(RecipeCategory.REDSTONE, DataComponentUtil.createStack(pocket, ModRegistry.DataComponents.POCKET_UPGRADE.get(), UpgradeData.ofDefault(upgradeHolder)))
+                    .shaped(RecipeCategory.REDSTONE, DataComponentUtil.createStack(pocket, ModRegistry.DataComponents.POCKET_MODULES.get(), PocketModuleContents.EMPTY.with(0, UpgradeData.ofDefault(upgradeHolder))))
                     .group(name.toString())
                     .pattern("#")
                     .pattern("P")
@@ -475,6 +476,16 @@ final class RecipeProvider extends net.minecraft.data.recipes.RecipeProvider {
             .define('I', Items.IRON_INGOT)
             .define('P', Items.PISTON)
             .define('L', Items.LEVER)
+            .unlockedBy("has_computer", inventoryChange(COMPUTER))
+            .save(add);
+
+        ShapedRecipeBuilder
+            .shaped(RecipeCategory.TOOLS, ModRegistry.Items.POCKET_CHARGER.get())
+            .pattern("CLC")
+            .pattern(" R ")
+            .define('C', Items.COPPER_INGOT)
+            .define('L', Items.LIGHTNING_ROD)
+            .define('R', Items.REDSTONE)
             .unlockedBy("has_computer", inventoryChange(COMPUTER))
             .save(add);
 

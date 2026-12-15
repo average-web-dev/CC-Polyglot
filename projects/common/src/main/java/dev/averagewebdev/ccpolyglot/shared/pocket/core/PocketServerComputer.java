@@ -114,6 +114,7 @@ public final class PocketServerComputer extends ServerComputer {
     @Override
     protected void onRemoved() {
         super.onRemoved();
+        brain.unload();
         ServerNetworking.sendToAllPlayers(new PocketComputerDeletedClientMessage(getInstanceUUID()), getLevel().getServer());
     }
 }

@@ -11,23 +11,26 @@ SPDX-License-Identifier: MPL-2.0
 
 # pocket
 
-A pocket computer's upgrades, which way it faces and its action keys; the module exists only on pocket computers. The
+A pocket computer's modules, which way it faces and its action keys; the module exists only on pocket computers. The
 player carrying it, what they look at and acting as them are the [`player`](./player.md) module.
 
-A pocket computer has two upgrade slots, `top` and `bottom`, each with its device on that side of the computer
-(`peripheral.wrap('top')`). The bottom slot is temporary: upgrade slots will be reworked (#97). Crafting an upgrade onto
-a pocket computer fills the top slot, or the bottom one when the top is taken.
+A pocket computer has two numbered module slots (more with an upgrade that adds some). A module is a device the
+pocket computer plugs in itself: a wireless modem, a speaker, a compass, or any item that holds items, fluids or energy
+(a shulker box, a tank, a battery; one taken from a stack, keeping what it holds, a
+[`pocket_module` device](./devices/pocket_module.md)). Turtles and pocket computers are no modules. A module's device is
+attached on no side: wrap it by its name (`getModules`). Crafting a module onto a pocket computer fills the first free
+module slot.
 
-Equipping and unequipping fail with `ERR_POCKET_NO_PLAYER` when no player holds the pocket computer. Which way it faces
-is the way its holder looks: the nearest of north, south, east and west as a vector (as a turtle has it), and the exact
-yaw and pitch in degrees as the debug screen shows them (yaw 0 is south, 90 west, -90 east, -180 north; pitch -90 is
-up). That needs a compass or a wireless modem in one of the slots (`ERR_NO_COMPASS` otherwise). A compass (or recovery
-compass) is also a [`compass` device](./devices/compass.md), which tells where its needle points.
+Its upgrades are another matter: they change what the pocket computer can do, and only the player changes them, in the
+pocket computer's screen or by crafting ([upgrades](../reference/upgrades.md)). The player upgrade lets the
+[`player`](./player.md) module act on the player, the charger upgrade charges the player's items from the batteries
+among the modules.
 
-Any item that holds items, fluids or energy (a shulker box, a tank, a battery) can be equipped too, one taken from a
-stack; it keeps what it holds and is a [`pocket_equipment` device](./devices/pocket_equipment.md). Turtles and pocket
-computers cannot. The [charger](./devices/charger.md) (a lightning rod for now) charges the player's items from an
-energy item in the other slot.
+Plugging modules in and out fails with `ERR_POCKET_NO_PLAYER` when no player holds the pocket computer. Which way it
+faces is the way its holder looks: the nearest of north, south, east and west as a vector (as a turtle has it), and the
+exact yaw and pitch in degrees as the debug screen shows them (yaw 0 is south, 90 west, -90 east, -180 north; pitch -90
+is up). That needs a compass or a wireless modem among the modules (`ERR_NO_COMPASS` otherwise). A compass (or
+recovery compass) is also a [`compass` device](./devices/compass.md), which tells where its needle points.
 
 The game's controls have four action keys, "Pocket Action 1" to "4" (unbound until the player binds them). A process
 takes one with a label; when the player holding the pocket computer presses it, the computer gets a
@@ -35,18 +38,26 @@ takes one with a label; when the player holding the pocket computer presses it, 
 may hold an action as a fallback, which gives way to a normal registration and has the key again once that one is gone:
 a program can take a key that a service offers meanwhile.
 
-## equip {#equip}
+## equipModule {#equipModule}
 
-Puts the first other upgrade from the player's inventory into a slot (`top` if left out), and the old one into the
-inventory. Fails with `ERR_POCKET_UPGRADE` when the player carries no upgrade the pocket computer can use.
+Plugs a module in from the player's inventory: the first item that is one, from the selected slot on, then the offhand.
+It goes into a module slot (by default the first free one); one item of a stack goes, and a module already in that
+slot comes out into the inventory. Gives the module's device name. Fails with `ERR_POCKET_NOT_MODULE` when the player
+carries no module (other than the one in that slot), and with `ERR_POCKET_NO_SPACE` when the pocket computer has no
+such slot or no free one.
 
-## unequip {#unequip}
+## unequipModule {#unequipModule}
 
-Takes the upgrade in a slot (`top` if left out) off, into the player's inventory. False when there was none.
+Takes a module out, by its device name or its module slot, into the player's inventory (dropped when it is full). Gives
+true once it came out, false when there is no such module.
+
+## getModules {#getModules}
+
+The pocket computer's modules, by slot; empty slots are left out.
 
 ## getEnergy {#getEnergy}
 
-The energy the pocket computer carries, in FE: the sum of its batteries, the items with energy equipped in its slots.
+The energy the pocket computer carries, in FE: the sum of its batteries, the modules that hold energy.
 Energy tools do not count, and a pocket computer has no store of its own, so it is `0` without a battery. A charger
 charging the pocket computer shares the energy out over its batteries by capacity, and while it runs the pocket
 computer evens out their fill ratios.
@@ -90,6 +101,14 @@ A registration of an action key.
 - `fallback` (boolean): whether it gives way to a normal registration.
 - `pid` (number): the process holding it.
 - `active` (boolean): whether a key press goes to it now (a fallback is not while a normal registration is there).
+
+## PocketModuleInfo {#PocketModuleInfo}
+
+A module of the pocket computer, as `getModules` gives it.
+
+- `slot` (number): the module slot (from 0, from 1 in Lua).
+- `name` (string or null): the module's device name.
+- `item` (item details): the module's item, as the [item details](../reference/item-details.md).
 
 ## PocketFacing {#PocketFacing}
 
