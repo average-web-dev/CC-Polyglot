@@ -49,6 +49,7 @@ local function isPort(value, min)
 end
 
 local clone = require("internal/clone").data
+local timers = require("internal/timer")
 
 local function sizeOf(data)
     if type(data) == "string" then return #data end
@@ -137,7 +138,7 @@ end
 --- Open the modems' channel, then emit "listening" (later). If no modem can open it, an explicit bind fails with
 --- "error"; an implicit one leaves that to the send.
 function Socket:_announce(explicit)
-    setImmediate(function()
+    timers.immediate(function()
         if self._port == nil then return end
         local opened = net.openChannel()
         if #opened.ids == 0 and #opened.failed > 0 then
@@ -173,7 +174,7 @@ function Socket:bind(port, callback, third)
     if port ~= nil and not isPort(port, 0) then errors.raise(badPort(port)) end
     local ok, err = pcall(self._attach, self, port or 0)
     if not ok then
-        setImmediate(function() self:emit("error", err) end)
+        timers.immediate(function() self:emit("error", err) end)
         return self
     end
     self:_announce(true)
@@ -183,18 +184,18 @@ end
 --- The computer id `address` names: numbers and broadcast at once, hostnames after a lookup.
 function Socket:_resolve(address, fail, ready)
     if address == nil then
-        setImmediate(function() ready(net.computerId()) end)
+        timers.immediate(function() ready(net.computerId()) end)
     elseif type(address) == "number" or string.find(address, "^%d+$") then
         local id = tonumber(address)
         if id == nil or id ~= math.floor(id) or id < 0 or id > 9007199254740991 then
             errors.raise(errors.outOfRange("address", "a computer id", address, 3))
         end
-        setImmediate(function() ready(id) end)
+        timers.immediate(function() ready(id) end)
     elseif address == dgram.BROADCAST then
         if not self._broadcast then
-            setImmediate(function() fail(dgramError("EACCES", "send: permission denied (setBroadcast(true) first)")) end)
+            timers.immediate(function() fail(dgramError("EACCES", "send: permission denied (setBroadcast(true) first)")) end)
         else
-            setImmediate(function() ready(net.BROADCAST) end)
+            timers.immediate(function() ready(net.BROADCAST) end)
         end
     else
         async.run(function()
@@ -259,7 +260,7 @@ function Socket:send(data, ...)
     if self._port == nil then
         local ok, err = pcall(self._attach, self, 0)
         if not ok then
-            setImmediate(function() done(err) end)
+            timers.immediate(function() done(err) end)
             return
         end
         self:_announce(false)
@@ -283,7 +284,7 @@ function Socket:close(callback)
     if self._closed then return self end
     self._closed = true
     self:_release()
-    setImmediate(function() self:emit("close") end)
+    timers.immediate(function() self:emit("close") end)
     return self
 end
 

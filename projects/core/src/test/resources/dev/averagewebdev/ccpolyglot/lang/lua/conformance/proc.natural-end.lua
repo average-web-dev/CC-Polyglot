@@ -2,7 +2,7 @@
 --
 -- SPDX-License-Identifier: MPL-2.0
 
-setTimeout(function()
+require("timer").after(50, function()
     print("tick")
     process.exitCode = 4
-end, 50)
+end)

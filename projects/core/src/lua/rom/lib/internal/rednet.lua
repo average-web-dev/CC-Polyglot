@@ -20,6 +20,7 @@ local async = require("internal/async")
 local errors = require("internal/errors")
 local validators = require("internal/validators")
 local EventEmitter = require("events").EventEmitter
+local timers = require("internal/timer")
 
 local M = {}
 
@@ -156,7 +157,7 @@ function M.receive(protocol, timeout, from)
         local timer
         local waiter = { matches = matches }
         function waiter.done(message)
-            if timer ~= nil then clearTimeout(timer) end
+            if timer ~= nil then timer:cancel() end
             st.waiters[waiter] = nil
             for i, w in ipairs(st.waiterOrder) do
                 if w == waiter then table.remove(st.waiterOrder, i) break end
@@ -164,7 +165,7 @@ function M.receive(protocol, timeout, from)
             refresh(st)
             settle(message)
         end
-        if timeout ~= nil then timer = setTimeout(function() waiter.done(nil) end, timeout * 1000) end
+        if timeout ~= nil then timer = timers.after(timeout * 1000, function() waiter.done(nil) end) end
         st.waiters[waiter] = true
         st.waiterOrder[#st.waiterOrder + 1] = waiter
         refresh(st)
@@ -205,7 +206,7 @@ local function lookupOnce(protocol, name, all, timeout)
         local function finish()
             if finished then return end
             finished = true
-            if timer ~= nil then clearTimeout(timer) end
+            if timer ~= nil then timer:cancel() end
             st.lookups[lookup] = nil
             refresh(st)
             settle(found)
@@ -217,7 +218,7 @@ local function lookupOnce(protocol, name, all, timeout)
         end
         st.lookups[lookup] = true
         refresh(st)
-        timer = setTimeout(finish, timeout * 1000)
+        timer = timers.after(timeout * 1000, finish)
         -- This computer's own hosts count too.
         local mine = st.hosted[protocol]
         if mine ~= nil and (name == nil or mine[name]) then lookup.found(net.computerId()) end

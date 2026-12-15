@@ -20,10 +20,11 @@ end)
 
 ```lua
 local rednet = require('rednet')
+local timer = require('timer')
 
 local function log(sender, message) print(sender, message) end
 rednet.on('message', log)
-setTimeout(function() rednet.off('message', log) end, 60000)   -- listen for a minute
+timer.after(60000, function() rednet.off('message', log) end)   -- listen for a minute
 ```
 
 ## host {#host}

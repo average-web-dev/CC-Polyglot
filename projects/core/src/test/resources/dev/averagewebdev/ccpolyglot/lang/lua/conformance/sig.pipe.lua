@@ -4,4 +4,4 @@
 
 print("ready")
 receive()
-setInterval(function() print("more") end, 10)
+require("timer").every(10, function() print("more") end)

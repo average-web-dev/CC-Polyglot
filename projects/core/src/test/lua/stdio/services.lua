@@ -49,7 +49,7 @@ service.on("stop", function()
     async.sleep(50)
     fs.writeFileSync("/srv/saved", "yes")
 end)
-setInterval(function() end, 1000)
+require("timer").every(1000, function() end)
 ]])
 
 eq(service.register({ name = "beacon", exec = { "/srv/beacon.lua" }, description = "A beacon" }), "beacon")
@@ -112,11 +112,11 @@ service.stop("plain")
 
 -- type 'notify': start returns once the Lua service called ready().
 fs.writeFileSync("/srv/slow.lua", [[
-setTimeout(function()
+require("timer").after(100, function()
     require("fs").writeFileSync("/srv/ready", "yes")
     require("service").ready()
-end, 100)
-setInterval(function() end, 1000)
+end)
+require("timer").every(1000, function() end)
 ]])
 service.register({ name = "slow", exec = { "/srv/slow.lua" }, type = "notify" })
 service.start("slow")

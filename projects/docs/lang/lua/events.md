@@ -10,9 +10,10 @@ SPDX-License-Identifier: MPL-2.0
 
 ```lua
 local events = require('events')
+local timer = require('timer')
 
 local door = events.EventEmitter.new()
-setTimeout(function() door:emit('open', 'north') end, 1000)
+timer.after(1000, function() door:emit('open', 'north') end)
 local side = events.once(door, 'open')   -- waits in the current task, gives the arguments
 print('The ' .. side .. ' door opened.')
 
@@ -24,9 +25,10 @@ if err ~= nil then print('Nobody closed it.') end
 
 ```lua
 local events = require('events')
+local timer = require('timer')
 
 local sensor = events.EventEmitter.new()
-setInterval(function() sensor:emit('reading', math.random()) end, 500)
+timer.every(500, function() sensor:emit('reading', math.random()) end)
 local readings = events.on(sensor, 'reading')
 for args in readings do
     print(args[1])
@@ -113,9 +115,10 @@ print(bus:listenerCount('error'))   -- 1
 ```lua
 local events = require('events')
 local system = require('system')
+local timer = require('timer')
 
 local changes = events.on(system, 'redstone')
-setTimeout(function() changes:close() end, 10000)
+timer.after(10000, function() changes:close() end)
 for args in changes do print('Redstone on ' .. args[1]) end   -- for ten seconds
 ```
 

@@ -15,6 +15,7 @@ local system = require("system")
 local peripheral = require("peripheral")
 local config = require("config")
 local loop = require("internal/loop")
+local timers = require("internal/timer")
 
 local net = {}
 
@@ -160,9 +161,9 @@ end
 local REOPEN_SECONDS = 5
 
 local function keepOpen()
-    local timer = setInterval(net.openChannel, REOPEN_SECONDS * 1000)
+    local timer = timers.every(REOPEN_SECONDS * 1000, net.openChannel)
     timer:unref()
-    return function() clearInterval(timer) end
+    return function() timer:cancel() end
 end
 
 --- The datagrams seen, to drop copies: `check(packet)` says whether it was seen before and remembers it.
@@ -225,7 +226,7 @@ function net.listen(handler)
     local function onLoopback(packet, origin)
         if type(packet) ~= "table" or (packet.dst ~= net.BROADCAST and packet.dst ~= own) then return end
         -- Emitted by another process, this runs as one of its listeners: the immediate makes it a task of our own.
-        setImmediate(function() handler({ packet = packet, distance = nil }, origin) end)
+        timers.immediate(function() handler({ packet = packet, distance = nil }, origin) end)
     end
     system.on("modem_message", onModem)
     system.on(net.LOOPBACK, onLoopback)

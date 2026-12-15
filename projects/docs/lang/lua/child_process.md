@@ -102,12 +102,13 @@ out:on('end', function() print(out.readableEnded) end)   -- true
 
 ```lua
 local child_process = require('child_process')
+local timer = require('timer')
 
 local child = assert(child_process.spawn('ls', { '/rom' }))
 local out = child.stdout   -- a PipeReadable
 out:on('data', function(data)
     out:pause()   -- stop for a moment
-    setTimeout(function() out:resume() end, 100)
+    timer.after(100, function() out:resume() end)
 end)
 ```
 
@@ -352,9 +353,10 @@ print(child.killed)   -- true
 
 ```lua
 local child_process = require('child_process')
+local timer = require('timer')
 
 local child = assert(child_process.spawn('sleep', { '100' }))
-setTimeout(function() child:kill('SIGINT') end, 1000)
+timer.after(1000, function() child:kill('SIGINT') end)
 ```
 
 ## ChildProcess.on {#ChildProcess.on}

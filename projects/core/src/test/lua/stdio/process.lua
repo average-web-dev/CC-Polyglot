@@ -51,7 +51,7 @@ throws(process.on, "ERR_INVALID_ARG_VALUE", "data", listener)
 local caught
 process.once("SIGUSR2", function(name) caught = name end)
 eq(process.kill(process.pid, "SIGUSR2"), true)
-require("timers/async").setTimeout(50)
+require("timer/async").after(50)
 eq(caught, "SIGUSR2")
 throws(process.kill, "ESRCH", 9999)
 throws(process.kill, "ERR_UNKNOWN_SIGNAL", process.pid, "SIGNOPE")
@@ -59,9 +59,9 @@ throws(process.kill, "ERR_INVALID_ARG_TYPE", "1")
 
 -- nextTick runs before timers.
 local order = {}
-setTimeout(function() order[#order + 1] = "timeout" end, 0)
+require("timer").after(0, function() order[#order + 1] = "timeout" end)
 process.nextTick(function(v) order[#order + 1] = "tick " .. v end, 1)
-require("timers/async").setTimeout(100)
+require("timer/async").after(100)
 eq(order, { "tick 1", "timeout" })
 throws(process.nextTick, "ERR_INVALID_ARG_TYPE", 5)
 

@@ -12,6 +12,7 @@ local hostname = require("internal/hostname")
 local async = require("internal/async")
 local errors = require("internal/errors")
 local validators = require("internal/validators")
+local timers = require("internal/timer")
 
 local M = {}
 
@@ -41,7 +42,7 @@ local function ask(name, all, seconds)
         local function finish(err)
             if settled then return end
             settled = true
-            if timer ~= nil then clearTimeout(timer) end
+            if timer ~= nil then timer:cancel() end
             socket:close()
             if err ~= nil then settle(nil, err)
             elseif #found > 0 then settle(found)
@@ -62,7 +63,7 @@ local function ask(name, all, seconds)
                 finish(err.code == "ENETUNREACH" and lookupError(name) or err)
             end)
         end)
-        timer = setTimeout(function() finish() end, seconds * 1000)
+        timer = timers.after(seconds * 1000, function() finish() end)
     end)
 end
 

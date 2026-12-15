@@ -288,9 +288,11 @@ end)
 ## ReadStream.pause {#ReadStream.pause}
 
 ```lua
+local timer = require('timer')
+
 process.stdin:on('data', function(line)
     process.stdin:pause()   -- no more input until the work is done
-    setTimeout(function() process.stdin:resume() end, 1000)
+    timer.after(1000, function() process.stdin:resume() end)
 end)
 ```
 
@@ -1022,7 +1024,9 @@ fb:resetPalette()
 ## FramebufferHandle.close {#FramebufferHandle.close}
 
 ```lua
+local timer = require('timer')
+
 local fb = process.stdout:openFramebuffer()   -- the display, until close() or the program's end
 fb:clear(4)
-setTimeout(function() fb:close() end, 3000)   -- the TTY shows again
+timer.after(3000, function() fb:close() end)   -- the TTY shows again
 ```

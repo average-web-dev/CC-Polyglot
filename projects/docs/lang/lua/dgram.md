@@ -99,10 +99,11 @@ end)
 
 ```lua
 local dgram = require('dgram')
+local timer = require('timer')
 
 local socket = dgram.createSocket('udp4')
 socket:bind(5000)
-setTimeout(function() socket:close(function() print('closed') end) end, 10000)
+timer.after(10000, function() socket:close(function() print('closed') end) end)
 ```
 
 ## Socket.setBroadcast {#Socket.setBroadcast}

@@ -8,6 +8,7 @@ local prelude = require("/prelude")
 local eq, ok, throws = prelude.eq, prelude.ok, prelude.throws
 local events = require("events")
 local async = require("internal/async")
+local timer = require("timer")
 local EventEmitter = events.EventEmitter
 
 local e = EventEmitter.new()
@@ -64,18 +65,18 @@ eq(got, 7)
 
 -- events.once waits in a task; an "error" first is raised.
 local emitter = EventEmitter.new()
-setImmediate(function() emitter:emit("ready", 1, nil, 3) end)
+timer.immediate(function() emitter:emit("ready", 1, nil, 3) end)
 local x, y, z = events.once(emitter, "ready")
 eq({ x, y, z }, { 1, nil, 3 })
 eq(emitter:listenerCount("ready"), 0, "once removes its listener")
 eq(emitter:listenerCount("error"), 0)
-setImmediate(function() emitter:emit("error", { name = "Error", code = "EX", message = "failed" }) end)
+timer.immediate(function() emitter:emit("error", { name = "Error", code = "EX", message = "failed" }) end)
 local failed = throws(events.once, "EX", emitter, "ready")
 eq(failed.message, "failed")
 local none, late = events.once(emitter, "ready", { timeout = 20 })
 eq({ none, late.code }, { nil, "ERR_TIMEOUT" }, "nil and the error after the timeout")
 eq(emitter:listenerCount("ready"), 0, "the timeout removes the listener")
-setImmediate(function() emitter:emit("ready", "in time") end)
+timer.immediate(function() emitter:emit("ready", "in time") end)
 eq(events.once(emitter, "ready", { timeout = 1000 }), "in time")
 throws(events.once, "ERR_OUT_OF_RANGE", emitter, "ready", { timeout = -1 })
 
@@ -92,7 +93,7 @@ local task = async.run(function()
 end)
 stream:emit("data", "a")
 stream:emit("data", "b")
-setImmediate(function() stream:emit("data", "c") end)
+timer.immediate(function() stream:emit("data", "c") end)
 eq(async.await(task), { "a", "b", "c" })
 eq(stream:listenerCount("data"), 0, "close removes the listener")
 
@@ -100,7 +101,7 @@ local failing = EventEmitter.new()
 local iterate = async.run(function()
     for _ in events.on(failing, "data") do end
 end)
-setImmediate(function() failing:emit("error", { name = "Error", code = "EBAD", message = "x" }) end)
+timer.immediate(function() failing:emit("error", { name = "Error", code = "EBAD", message = "x" }) end)
 local okIterate, iterateErr = pcall(async.await, iterate)
 eq(okIterate, false)
 eq(iterateErr.code, "EBAD")
@@ -109,7 +110,7 @@ ok(failing:listenerCount("data") == 0)
 -- events.on with a timeout: a wait longer than it ends the loop.
 local quiet = EventEmitter.new()
 local count = 0
-setImmediate(function() quiet:emit("tick") end)
+timer.immediate(function() quiet:emit("tick") end)
 for _ in events.on(quiet, "tick", { timeout = 30 }) do count = count + 1 end
 eq(count, 1)
 eq(quiet:listenerCount("tick"), 0)

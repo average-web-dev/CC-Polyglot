@@ -138,8 +138,10 @@ saved = saved + 1
 ## once {#once}
 
 ```lua
+local timer = require('timer')
+
 process.once('SIGINT', function() print('Press Ctrl+C again to quit.') end)
-setTimeout(function() end, 10000)
+timer.after(10000, function() end)
 ```
 
 ## off {#off}

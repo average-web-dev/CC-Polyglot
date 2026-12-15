@@ -23,6 +23,7 @@ local CSI = require("internal/csi")
 local inspect = require("internal/inspect")
 local stream = require("internal/stream")
 local lineEditor = require("internal/lineeditor")
+local timers = require("internal/timer")
 
 local EventEmitter = events.EventEmitter
 local M = {}
@@ -35,7 +36,7 @@ local MIN_CRLF_DELAY = 100
 -- ── Cursor helpers ──────────────────────────────────────────────────────────────
 
 local function callbackLater(callback)
-    if type(callback) == "function" then setImmediate(callback) end
+    if type(callback) == "function" then timers.immediate(callback) end
 end
 
 local function isNaN(value)
@@ -102,14 +103,14 @@ local function inputListeners(input, onInput)
         end
     end
     return { { "data", function(data)
-        if timer ~= nil then clearTimeout(timer) end
+        if timer ~= nil then timer:cancel() end
         timer = nil
         deliver(decoder:feed(data))
         if decoder:timesOut() then
-            timer = setTimeout(function()
+            timer = timers.after(keys.SEQUENCE_TIMEOUT_MS, function()
                 timer = nil
                 deliver(decoder:flush())
-            end, keys.SEQUENCE_TIMEOUT_MS)
+            end)
             timer:unref()
         end
     end } }

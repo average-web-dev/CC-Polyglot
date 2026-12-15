@@ -15,6 +15,7 @@ local system = require("system")
 local json = require("json")
 local errors = require("internal/errors")
 local validators = require("internal/validators")
+local timers = require("internal/timer")
 
 local config = {}
 
@@ -211,7 +212,7 @@ local function addListener(owner, event, listener, filter, once)
         if not filter(change) then return end
         if once then removeListener(owner, event, listener, wrapper) end
         -- Emitted in another process, this runs as one of its listeners: the immediate makes it a task of our own.
-        setImmediate(function() listener(change) end)
+        timers.immediate(function() listener(change) end)
     end
     local byListener = wrappers[owner] or {}
     wrappers[owner] = byListener

@@ -80,23 +80,25 @@ if not ok then print(err.message) end   -- no speaker
 
 ```lua
 local audio = require('audio')
+local timer = require('timer')
 local music = assert(audio.newSource('/home/music/theme.dfpwm'))
 
 assert(music:play())
-setTimeout(function()
+timer.after(5000, function()
     music:pause()
     print(('paused at %.1f s'):format(music:tell()))
-end, 5000)
+end)
 ```
 
 ## AudioSource.stop {#AudioSource.stop}
 
 ```lua
 local audio = require('audio')
+local timer = require('timer')
 local music = assert(audio.newSource('/home/music/theme.dfpwm'))
 
 assert(music:play())
-setTimeout(function() music:stop() end, 10000)   -- silent, back at the start
+timer.after(10000, function() music:stop() end)   -- silent, back at the start
 ```
 
 ## AudioSource.isPlaying {#AudioSource.isPlaying}
@@ -123,12 +125,13 @@ assert(music:play())
 
 ```lua
 local audio = require('audio')
+local timer = require('timer')
 local music = assert(audio.newSource('/home/music/theme.dfpwm'))
 
 assert(music:play())
-setInterval(function()
+timer.every(1000, function()
     print(('%.0f / %.0f s'):format(music:tell(), music:getDuration()))
-end, 1000)
+end)
 ```
 
 ## AudioSource.getDuration {#AudioSource.getDuration}

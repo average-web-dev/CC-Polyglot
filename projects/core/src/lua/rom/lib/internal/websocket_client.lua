@@ -13,6 +13,7 @@ local loop = require("internal/loop")
 local async = require("internal/async")
 local errors = require("internal/errors")
 local validators = require("internal/validators")
+local timers = require("internal/timer")
 
 local M = {}
 
@@ -119,7 +120,7 @@ local function receiveAsync(self, timeout)
             local function stop(reason)
                 bus.off("websocket_message", onMessage)
                 bus.off("websocket_closed", onClosed)
-                if timer ~= nil then clearTimeout(timer) end
+                if timer ~= nil then timer:cancel() end
                 callback(reason)
             end
             onMessage = function(id) if id == handle.id then stop("message") end end
@@ -131,12 +132,12 @@ local function receiveAsync(self, timeout)
                 stop("again")
                 return
             end
-            if timeout ~= nil then timer = setTimeout(function() stop("timeout") end, timeout * 1000) end
+            if timeout ~= nil then timer = timers.after(timeout * 1000, function() stop("timeout") end) end
             return {
                 close = function()
                     bus.off("websocket_message", onMessage)
                     bus.off("websocket_closed", onClosed)
-                    if timer ~= nil then clearTimeout(timer) end
+                    if timer ~= nil then timer:cancel() end
                 end,
             }
         end)

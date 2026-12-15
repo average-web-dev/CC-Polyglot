@@ -1430,8 +1430,16 @@ CC: Tweaked code: an OS / program of its own, run as `craftos` or booted (20.8),
     `timeout`; the callback forms `child_process.exec` and `commands.spawn` go. `arg` / `...` already held the
     arguments; the docs use them. All JS differences are `mapped` entries (or member exceptions for Node's listener
     limit, `deprecate` and `debuglog`).
-  - [ ] The middle items (timers, `readline`, `dgram`) and the big ones (`fs` with `io.open` / lfs names, stdio as
-    files, `io.popen` / `os.execute`): plans in the coordinator's notes (`p20-L7-plans.md`), waiting for decisions.
+  - The plans of the middle and big items are approved (the coordinator, 2026-12-15, `p20-L7-plans.md`): M1 without
+    timer globals or aliases (nothing to migrate before a release), M2 keeps readline's `Interface` beside
+    `readline.readline`, B1 gives `io.open` our error object and `fs.attributes` lfs's names (times in seconds), B2
+    raises for a blocking `read` once `on("key")` put the stream in event mode; order B1, B2, B3.
+  - [x] M1: `timer` (after luv's timers and hump.timer) replaces `timers` and the timer globals: `after(ms, fn, ...)`,
+    `every`, `immediate` give a `Timer` (`cancel`, `reset`, `isActive`, `ref` / `unref` / `hasRef`); `timer/async`
+    (`timer.async`) has `after`, `immediate` and `every` (an iterator). The ROM's Lua libraries use
+    `internal/timer`; CraftOS no longer needs to hide the globals.
+  - [ ] M2 (`readline`), M3 (`dgram`), B1 (`fs` with `io.open` / lfs names), B2 (stdio as files), B3 (`io.popen` /
+    `os.execute`).
 
 ### 20.3 — Translating the APIs onto our native APIs
 - [ ] `fs` with CC handles.

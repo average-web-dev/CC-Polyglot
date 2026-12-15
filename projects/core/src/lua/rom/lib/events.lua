@@ -10,6 +10,7 @@
 local errors = require("internal/errors")
 local validators = require("internal/validators")
 local async = require("internal/async")
+local timers = require("internal/timer")
 
 local M = {}
 
@@ -141,15 +142,15 @@ function M.once(emitter, event, options)
     local result = table.pack(async.await(1, function(callback)
         local onEvent, onError, timer
         local function cleanup()
-            if timer ~= nil then clearTimeout(timer) end
+            if timer ~= nil then timer:cancel() end
             remove(emitter, event, onEvent)
             if event ~= "error" then remove(emitter, "error", onError) end
         end
         if ms ~= nil then
-            timer = setTimeout(function()
+            timer = timers.after(ms, function()
                 cleanup()
                 callback(nil, timedOut(event, ms))
-            end, ms)
+            end)
         end
         onEvent = function(...)
             cleanup()
@@ -229,12 +230,12 @@ function M.on(emitter, event, options)
                 async.await(1, function(callback)
                     local timer
                     waiter = function()
-                        if timer ~= nil then clearTimeout(timer) end
+                        if timer ~= nil then timer:cancel() end
                         callback()
                     end
-                    if ms ~= nil then timer = setTimeout(function() iterator:close() end, ms) end
+                    if ms ~= nil then timer = timers.after(ms, function() iterator:close() end) end
                     return { close = function()
-                        if timer ~= nil then clearTimeout(timer) end
+                        if timer ~= nil then timer:cancel() end
                         waiter = nil
                         iterator:close()
                     end }

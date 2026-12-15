@@ -16,7 +16,7 @@
         "types#FsError.cause": "Lua's error objects have no cause (Q26 of 20.L): an error raised while handling another one is raised as it is.",
         "events#prototype": "JS's module is the EventEmitter class itself (with its prototype); Lua's is a table holding the class, as the class's methods (emitter:once) and the helpers (events.once) would share one table.",
         "types#EventIterator": "Lua's form of events.on: an iterator for a for loop (with close), where JS returns an async iterator (for await).",
-        "types#IntervalIterator": "Lua's form of timers.async.setInterval: an iterator for a for loop (with close), where JS returns an async iterator (for await).",
+        "types#IntervalIterator": "Lua's form of timer.async.every: an iterator for a for loop (with close), where JS returns an async iterator (for await).",
         "util#inherits": "JS's prototypes: a Lua class inherits with setmetatable(Sub, { __index = Base }).",
         "util#promisify": "Lua has no promises (Q22 of 20.L): async.await(argc, fn, ...) waits for an error-first callback function.",
         "util#types": "Checks of JS's built-in types (Date, Promise, typed arrays, Map, ...), which Lua does not have; type() tells a Lua value's type.",
@@ -61,10 +61,6 @@
         "types#FsError.stack": {
             "lua": "traceback",
             "reason": "Lua's error objects carry Lua's stack traceback as traceback (Q26 of 20.L); stack is JS's name for it."
-        },
-        "timers#promises": {
-            "lua": "async",
-            "reason": "A JS module's /promises flavour is /async in Lua (Q22 of 20.L): timers.async is timers/async."
         },
         "dns#promises": {
             "lua": "async",
@@ -434,45 +430,45 @@
         },
         "globals#setTimeout": {
             "lua": [
-                "timers#setTimeout"
+                "timer#after"
             ],
-            "reason": "Lua's globals too (L2), from the module timers."
+            "reason": "Lua has no timer globals (L7): require(\"timer\") after luv's timers and hump.timer."
         },
         "globals#clearTimeout": {
             "lua": [
-                "timers#clearTimeout"
+                "timer#Timer.cancel"
             ],
-            "reason": "Lua's globals too (L2), from the module timers."
+            "reason": "Lua has no timer globals (L7): require(\"timer\") after luv's timers and hump.timer."
         },
         "globals#setInterval": {
             "lua": [
-                "timers#setInterval"
+                "timer#every"
             ],
-            "reason": "Lua's globals too (L2), from the module timers."
+            "reason": "Lua has no timer globals (L7): require(\"timer\") after luv's timers and hump.timer."
         },
         "globals#clearInterval": {
             "lua": [
-                "timers#clearInterval"
+                "timer#Timer.cancel"
             ],
-            "reason": "Lua's globals too (L2), from the module timers."
+            "reason": "Lua has no timer globals (L7): require(\"timer\") after luv's timers and hump.timer."
         },
         "globals#setImmediate": {
             "lua": [
-                "timers#setImmediate"
+                "timer#immediate"
             ],
-            "reason": "Lua's globals too (L2), from the module timers."
+            "reason": "Lua has no timer globals (L7): require(\"timer\") after luv's timers and hump.timer."
         },
         "globals#clearImmediate": {
             "lua": [
-                "timers#clearImmediate"
+                "timer#Timer.cancel"
             ],
-            "reason": "Lua's globals too (L2), from the module timers."
+            "reason": "Lua has no timer globals (L7): require(\"timer\") after luv's timers and hump.timer."
         },
         "globals#queueMicrotask": {
             "lua": [
-                "timers#setImmediate"
+                "timer#immediate"
             ],
-            "reason": "Lua has no microtask queue: setImmediate runs a function on the loop's next turn."
+            "reason": "Lua has no microtask queue: timer.immediate runs a function on the loop's next turn."
         },
         "globals#Event": {
             "lua": [
@@ -694,7 +690,7 @@
                 "types#Task.close",
                 "async#timeout"
             ],
-            "reason": "A wait of timers.async runs in a task: closing the task (task:close()) ends it, async.timeout(ms, task) bounds it."
+            "reason": "A wait of timer.async runs in a task: closing the task (task:close()) ends it, async.timeout(ms, task) bounds it."
         },
         "types#SocketOptions.signal": {
             "lua": [
@@ -907,6 +903,67 @@
                 "types#NftRow"
             ],
             "reason": "CC's nft names the blit rows of a text image text, foreground and background."
+        },
+        "timers#setTimeout": {
+            "lua": [
+                "timer#after"
+            ],
+            "reason": "Lua's timers are the module timer (L7), after luv's timers and hump.timer: a Timer handle from after / every / immediate, cancelled with timer:cancel()."
+        },
+        "timers#clearTimeout": {
+            "lua": [
+                "timer#Timer.cancel"
+            ],
+            "reason": "Lua's timers are the module timer (L7), after luv's timers and hump.timer: a Timer handle from after / every / immediate, cancelled with timer:cancel()."
+        },
+        "timers#setInterval": {
+            "lua": [
+                "timer#every"
+            ],
+            "reason": "Lua's timers are the module timer (L7), after luv's timers and hump.timer: a Timer handle from after / every / immediate, cancelled with timer:cancel()."
+        },
+        "timers#clearInterval": {
+            "lua": [
+                "timer#Timer.cancel"
+            ],
+            "reason": "Lua's timers are the module timer (L7), after luv's timers and hump.timer: a Timer handle from after / every / immediate, cancelled with timer:cancel()."
+        },
+        "timers#setImmediate": {
+            "lua": [
+                "timer#immediate"
+            ],
+            "reason": "Lua's timers are the module timer (L7), after luv's timers and hump.timer: a Timer handle from after / every / immediate, cancelled with timer:cancel()."
+        },
+        "timers#clearImmediate": {
+            "lua": [
+                "timer#Timer.cancel"
+            ],
+            "reason": "Lua's timers are the module timer (L7), after luv's timers and hump.timer: a Timer handle from after / every / immediate, cancelled with timer:cancel()."
+        },
+        "types#Timeout": {
+            "lua": [
+                "types#Timer"
+            ],
+            "reason": "Lua's timers are the module timer (L7), after luv's timers and hump.timer: a Timer handle from after / every / immediate, cancelled with timer:cancel()."
+        },
+        "types#Immediate": {
+            "lua": [
+                "types#Timer"
+            ],
+            "reason": "Lua's timers are the module timer (L7), after luv's timers and hump.timer: a Timer handle from after / every / immediate, cancelled with timer:cancel()."
+        },
+        "timers#promises": {
+            "lua": [
+                "timer#async"
+            ],
+            "reason": "A JS module's /promises flavour is /async in Lua (Q22 of 20.L): timer.async is timer/async, with after, immediate and every."
+        },
+        "timers#scheduler": {
+            "lua": [
+                "timer#after",
+                "timer#immediate"
+            ],
+            "reason": "scheduler.wait(ms) is timer.async.after(ms), scheduler.yield() is timer.async.immediate()."
         }
     }
 }

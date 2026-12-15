@@ -539,8 +539,6 @@ globals._HOST = system.getHost()
 -- Our runtime's helpers that CC has no counterpart of.
 os.exit, os.getenv = nil, nil
 globals.process, globals.console = nil, nil
-globals.setTimeout, globals.setInterval, globals.clearTimeout, globals.clearInterval = nil, nil, nil, nil
-globals.setImmediate, globals.clearImmediate = nil, nil
 -- CC programs get their require from the shell (cc.require), whose package.loaded starts as a copy of the registry's
 -- _LOADED: the native modules put there are found by name (`require("internal/fs")`), without a change to CC's files.
 local registry = debug.getregistry()
