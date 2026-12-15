@@ -128,6 +128,26 @@ class WebGlobalsHttpTest {
     }
 
     @Test
+    fun `CraftOS's http against the test server`() {
+        runServer { server ->
+            val stream = WebGlobalsHttpTest::class.java.classLoader.getResourceAsStream("lua-fixtures/craftos/http.lua")
+            val script = String(requireNotNull(stream).use { it.readAllBytes() }, Charsets.UTF_8)
+            val runner = """
+                import { spawnSync } from 'child_process';
+                const result = spawnSync('craftos', ['-s', '/cc.lua'], { stdio: 'pipe' });
+                if (result.status !== 0 || !String(result.stdout).includes('http ok')) {
+                    throw new Error(`craftos ended with ${'$'}{result.status ?? result.signal}\n${'$'}{result.stdout}${'$'}{result.stderr}`);
+                }
+            """.trimIndent()
+            val mount = MemoryMount()
+                .addFile("test.js", runner)
+                .addFile("cc.lua", script)
+                .addFile("server.lua", "return { port = ${server.port} }")
+            ComputerBootstrap.run(mount, { }, MAX_SECONDS)
+        }
+    }
+
+    @Test
     fun `Lua's http fails when HTTP is turned off`() {
         CoreConfig.httpEnabled = false
         try {

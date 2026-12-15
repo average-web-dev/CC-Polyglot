@@ -967,6 +967,142 @@ nativeEvents.tty_resize = function(id)
     if tty and id == tty.getId() then hostQueue("term_resize") end
 end
 
+-- ── http: the native layer under CC's rom/apis/http/http.lua ─────────────────────────────────
+-- CC's native request, checkURL and websocket answer true, or false and a reason, and pair their events by URL: our
+-- events' request ids are dropped. Responses and websockets are CC's handles. Without internal/http (HTTP turned off
+-- on the server) there is no http global, as in CC.
+
+local nativeHttpOk, nativeHttp = pcall(require, "internal/http")
+local http
+if nativeHttpOk and nativeHttp ~= nil then
+    http = {}
+
+    --- The string headers of a table; CC skips others.
+    local function stringHeaders(headers)
+        local result = {}
+        if type(headers) ~= "table" then return result end
+        for name, value in pairs(headers) do
+            if type(name) == "string" and type(value) == "string" then result[name] = value end
+        end
+        return result
+    end
+
+    --- A failure CC raises rather than answers with false.
+    local function raises(text)
+        return text:find("^Too many") ~= nil or text == "Websocket connections are disabled"
+    end
+
+    --- Queue a native request: true, or false and the reason.
+    local function queued(level, f, options)
+        local ok, err = pcall(f, options)
+        if ok then return true end
+        local text = message(err)
+        if raises(text) then error(text, level + 1) end
+        return false, text
+    end
+
+    --- CC's response handle: our read handle's methods, the status as two values, the headers as a table (repeated
+    --- ones joined by commas).
+    local function ccResponse(response)
+        if response == nil then return nil end
+        local handle = ccHandle(response)
+        function handle.getResponseCode()
+            local status = call(2, response.getResponseCode)
+            return status.code, status.message
+        end
+        function handle.getResponseHeaders()
+            local headers = {}
+            for _, pair in ipairs(call(2, response.getResponseHeaders)) do
+                local name, value = pair[1], pair[2]
+                headers[name] = headers[name] and headers[name] .. "," .. value or value
+            end
+            return headers
+        end
+        return handle
+    end
+
+    --- CC's websocket handle: receive waits for this URL's websocket_message in CraftOS's event queue.
+    local function ccWebsocket(url, websocket)
+        local handle, closed = {}, false
+        local function isClosed()
+            if not closed then
+                local ok, status = pcall(websocket.getCloseStatus)
+                closed = ok and status ~= nil
+            end
+            return closed
+        end
+        function handle.receive(timeout)
+            if timeout ~= nil and type(timeout) ~= "number" then
+                error("bad argument #1 (number expected, got " .. type(timeout) .. ")", 2)
+            end
+            if isClosed() then error("attempt to use a closed file", 2) end
+            local timer = timeout and hostStartTimer(timeout)
+            while true do
+                local event, first, second, third = os.pullEvent()
+                if event == "websocket_message" and first == url then
+                    if timer then os.cancelTimer(timer) end
+                    return second, third
+                elseif event == "websocket_closed" and first == url then
+                    closed = true
+                    if timer then os.cancelTimer(timer) end
+                    return nil
+                elseif event == "timer" and first == timer then
+                    return nil
+                end
+            end
+        end
+        function handle.send(text, binary)
+            if type(text) == "number" then text = tostring(text) end
+            if type(text) ~= "string" then error("bad argument #1 (string expected, got " .. type(text) .. ")", 2) end
+            if isClosed() then error("attempt to use a closed file", 2) end
+            call(2, websocket.send, text, binary == true)
+        end
+        function handle.close()
+            closed = true
+            call(2, websocket.close)
+        end
+        return handle
+    end
+
+    function http.request(url, body, headers, binary)
+        local options
+        if type(url) == "table" then
+            options = {
+                url = url.url, body = url.body, headers = stringHeaders(url.headers), binary = url.binary == true,
+                method = type(url.method) == "string" and url.method:upper() or nil, redirect = url.redirect,
+                timeout = url.timeout,
+            }
+        else
+            options = { url = url, body = body, headers = stringHeaders(headers), binary = binary == true }
+        end
+        if options.method == "CONNECT" then error("Unsupported HTTP method", 2) end
+        return queued(2, nativeHttp.request, options)
+    end
+
+    function http.checkURL(url) return queued(2, nativeHttp.checkURL, url) end
+
+    function http.websocket(url, headers)
+        local options
+        if type(url) == "table" then
+            options = { url = url.url, headers = stringHeaders(url.headers), timeout = url.timeout }
+        else
+            options = { url = url, headers = stringHeaders(headers) }
+        end
+        return queued(2, nativeHttp.websocket, options)
+    end
+
+    nativeEvents.http_success = function(_, url, response) hostQueue("http_success", url, ccResponse(response)) end
+    nativeEvents.http_failure = function(_, url, reason, response)
+        hostQueue("http_failure", url, reason, ccResponse(response))
+    end
+    nativeEvents.websocket_success = function(_, url, websocket)
+        hostQueue("websocket_success", url, ccWebsocket(url, websocket))
+    end
+    nativeEvents.websocket_failure = function(_, url, reason) hostQueue("websocket_failure", url, reason) end
+    nativeEvents.websocket_message = function(_, url, text, binary) hostQueue("websocket_message", url, text, binary) end
+    nativeEvents.websocket_closed = function(_, url, reason, code) hostQueue("websocket_closed", url, reason, code) end
+end
+
 -- ── The globals CC's bios expects, then the bios ──────────────────────────────────
 
 local globals = _G
@@ -975,6 +1111,7 @@ local _ = process.stdout, process.stderr
 -- A palette CraftOS changed goes back also when the process ends some other way (an error, a signal).
 process.on("exit", function() restorePalette() end)
 globals.fs, globals.term, globals.redstone, globals.rs, globals.peripheral = fs, term, redstone, redstone, peripheral
+globals.http = http
 globals._HOST = system.getHost()
 -- Our runtime's helpers that CC has no counterpart of.
 os.exit, os.getenv = nil, nil

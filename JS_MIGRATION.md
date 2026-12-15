@@ -1491,8 +1491,13 @@ CC: Tweaked code: an OS / program of its own, run as `craftos` or booted (20.8),
 - [x] `peripheral`, also with side names: the native layer under CC's `peripheral.lua` (sides, network names,
   wired modems as `peripheral_hub`), CC's methods and shapes for the types CC knows, others as another mod's,
   device events with CC's names (`StdioCraftOSTest.peripherals_are_named_and_shaped_as_in_cc`). Item, fluid and
-  energy details keep our fields (CC's plus ours); modem messaging is 20.7.
-- [ ] `commands`, `http`, each in CC's native shape under CC's own ROM API.
+  energy details keep our fields (CC's plus ours, as other mods' detail providers add theirs in CC), CC's
+  in CC's form: slots and tanks from 1, the `nbt` hash, mB (gametest `Inventory_Test.Craftos_details`); modem
+  messaging is 20.7.
+- [x] `http` in CC's native shape under CC's own ROM API: request / checkURL / websocket answering `true` or
+  `false, reason`, CC's events paired by URL, CC's response and websocket handles (`WebGlobalsHttpTest`
+  "CraftOS's http", script `src/test/lua/craftos/http.lua`).
+- [ ] `commands` in CC's native shape under CC's own ROM API.
 - [ ] `turtle` (after #97 P2b) and `pocket` (after #97 P4: `equipBack` maps onto `equipModule`): deferred.
 - [x] Errors CC programs get from the CraftOS APIs are strings, not the error objects of Q12: `pcall` with
   `err:match` must work (`ccFunction` in `boot.lua`; `StdioCraftOSTest.natives_fail_and_answer_as_in_cc`).

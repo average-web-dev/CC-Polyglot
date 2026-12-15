@@ -572,6 +572,12 @@ Lua is the second built-in language (other languages come from addon mods). It r
     factory over its TTY (`getTty`), its palette given back as the console's. `peripheral`, `peripheral_detach`
     (the name it had when attached), `disk`, `disk_eject`, `speaker_audio_empty`, `modem_message`,
     `monitor_resize` and `monitor_touch` (the cell only) name the device as CC does;
+  - `http` (20.3 D): the native layer CC's own `rom/apis/http/http.lua` expects, only when `internal/http` exists
+    (HTTP turned on). `request`, `checkURL` and `websocket` answer `true`, or `false` and the reason (too many
+    requests and disabled websockets raise, as in CC); the events are CC's, paired by URL (our request ids
+    dropped). A response is CC's handle (our read handle, `getResponseCode` as code and message, the headers as a
+    table with repeated ones joined by commas); a websocket's `receive(timeout)` waits for its URL's
+    `websocket_message` in CraftOS's own event queue, as CC's does;
   - the natives CraftOS hands to CC code (`ccFunction`, `ccResults`; the handles they return too) answer in CC's
     form: an error object becomes its message, raised at the caller (as Cobalt places a Java error), an argument
     error worded as CC's (`bad argument #1 (number expected, got string)`: no function name, a device method's own
