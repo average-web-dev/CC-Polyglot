@@ -14,6 +14,7 @@ local http = {}
 ---@return integer|table|nil status
 ---@return table<string, string>|nil headers
 ---@return string|nil statusText
+---@return { [1]: string, [2]: string }[]|nil rawheaders
 function http.request(request) end
 
 ---The same as `http.parseContentType`.

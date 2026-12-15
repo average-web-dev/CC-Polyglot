@@ -17,6 +17,11 @@ local url = "ws://127.0.0.1:" .. require("/server").port .. "/ws"
 local ws = assert(websocket.connect(url))
 eq(ws.url, url)
 eq(type(ws.headers), "table")
+local upgrade
+for _, header in ipairs(ws.rawheaders) do
+    if header[1] == "upgrade" then upgrade = header[2] end
+end
+eq(string.lower(upgrade), "websocket", "every handshake header on its own, names lower case")
 eq(ws:send("hello"), true)
 local message, opcode = ws:receive(5)
 eq(message, "HELLO")

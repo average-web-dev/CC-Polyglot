@@ -17,7 +17,10 @@ local websocket = {}
 ---An open connection. It keeps the messages it receives until they are read, and the program alive until closed.
 ---@class WebSocketConnection
 ---@field url string The URL connected to.
----@field headers table<string, string> The handshake response's headers, names lower case.
+---@field headers table<string, string> The handshake response's headers, names lower case (a repeated name's values
+---joined with `, `).
+---@field rawheaders { [1]: string, [2]: string }[] Every header on its own, `{ name, value }` (name lower case) in the
+---order received: a header sent several times (`Set-Cookie`) is several entries.
 local WebSocketConnection = {}
 
 ---Send a message: `opcode` `"text"` (the default; the bytes must be UTF-8) or `"binary"`. True, or nil and an error

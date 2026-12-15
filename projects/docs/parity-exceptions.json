@@ -1263,6 +1263,13 @@
                 "types#PipeWritable.write"
             ],
             "reason": "A pipe's writer has no events in Lua (L7 B2): write gives nil and the error (EPIPE) instead of 'error', and a full pipe waits in the task instead of 'drain'."
+        },
+        "globals#Headers.getSetCookie": {
+            "lua": [
+                "types#HttpResponse.rawheaders",
+                "types#WebSocketConnection.rawheaders"
+            ],
+            "reason": "Lua's headers join a repeated header's values as LuaSocket's do; every header on its own, Set-Cookie too, is rawheaders, as lua-http's headers:each() gives them."
         }
     }
 }
