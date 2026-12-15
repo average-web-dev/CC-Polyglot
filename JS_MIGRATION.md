@@ -1599,8 +1599,10 @@ check the caller), `term` on console 0's TTY without the alternate screen, and `
   `watchdog.hard` (Lua code cannot go on after the first step: the interrupt passes `pcall`, and there are no exit
   hooks).
 - [ ] Gametests with typical CC scripts:
-  - turtle, monitor, redstone, `parallel`;
-  - `craftos -s` with an exit code.
+  - [x] monitor (`Monitor_Test.Craftos_monitor`), redstone with `parallel` (`Craftos_Test.Redstone_and_parallel`),
+    peripherals over a wired network (`Craftos_Test.Wired_network`);
+  - [x] `craftos -s` with an exit code and its arguments (`Craftos_Test.Exit_code`);
+  - [ ] turtle (with 20.3's turtle part).
 - [ ] Gametests for both boot targets and for switching between them.
 
 Accept:

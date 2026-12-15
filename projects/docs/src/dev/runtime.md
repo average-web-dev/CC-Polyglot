@@ -619,6 +619,8 @@ Lua is the second built-in language (other languages come from addon mods). It r
 Tests: `lang/lua/LuaValuesTest`, `core/computer/StdioLuaTest` (Lua programs from the real bash),
 `core/computer/StdioLuaLibraryTest` (the ROM libraries, programs in `src/test/lua/stdio/`, the twins of
 `src/test/ts/stdio/`),
-`core/computer/StdioCraftOSTest` (a CC script with `craftos -s`, the CraftOS shell),
+`core/computer/StdioCraftOSTest` (a CC script with `craftos -s`, the CraftOS shell), the gametests `Craftos_Test`
+(typical CC scripts in a world: redstone with `parallel`, a wired network, the exit code), `Monitor_Test.Craftos_monitor`,
+`Inventory_Test.Craftos_details`, `Devices_Test.Craftos_commands`,
 `lang/js/GraalJSProcessTest` (the watchdog and SIGKILL on a Lua process), and the conformance suite
 (`lang/lua/LuaConformance`, see [Testing](testing.md#conformance-suite)).
