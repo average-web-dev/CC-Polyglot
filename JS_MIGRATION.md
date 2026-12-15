@@ -1549,7 +1549,13 @@ on Linux. The plan is
 - [x] Ctrl+C (SIGINT, or the key in raw mode) becomes `terminate`.
 
 ### 20.7 — Network
-- [ ] `rednet` / `gps` in CC's format, over modems.
+- [x] `rednet` / `gps` in CC's format, over modems: CC's own `rednet.lua` / `gps.lua` over CC's modem methods
+  (`boot.lua`). CraftOS keeps its channels apart from other processes' (the JS OS's datagram channel 65533 is
+  neither closed by CC's `close` / `closeAll` nor seen as `modem_message`), messages keep their number and boolean
+  keys (`__keyed` → `KeyedValue`), channel errors are CC's (`StdioCraftOSTest.the_modem_is_ccs`).
+  Limit: a channel CraftOS opened first and a program of another language opened too is closed for both by
+  CraftOS's `close`.
+- [x] Gametest `Craftos_Test.Network`: four CraftOS `gps host`s, `gps.locate`, rednet lookup / send / broadcast.
 - [ ] Optional, decided later: interop with our `dgram`-based `rednet`.
 
 ### 20.8 — CraftOS on the first console
