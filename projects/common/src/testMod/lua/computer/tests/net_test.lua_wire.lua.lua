@@ -35,37 +35,59 @@ child_process.spawn("/netd.js", {}, { stdio = "ignore" })
 -- Answers the JS computer's raw GPS question.
 require("internal/gps").serve({ 1007, 1008, 1009 })
 
---- Send `message` every half second until a datagram that `accept` takes arrives (at most `tries` times, 40).
-local function ask(socket, message, port, address, accept, tries)
-    local heard, from
-    local function onMessage(m, rinfo)
-        if heard == nil and accept(m) then heard, from = m, rinfo end
-    end
-    socket:on("message", onMessage)
+--- Send `message` every half second until `take(accept)` finds a datagram that `accept` takes (at most `tries`
+--- times, 40): its message, address, port and info.
+local function ask(socket, message, port, address, accept, take, tries)
     for _ = 1, tries or 40 do
-        socket:send(message, port, address, function() end)
+        socket:sendto(message, address, port)
         async.sleep(500)
-        if heard ~= nil then break end
+        local found = take(accept)
+        if found ~= nil then return found[1], found[2], found[3], found[4] end
     end
-    socket:off("message", onMessage)
-    check(heard ~= nil, "no answer to " .. require("json").encode(message))
-    return heard, from
+    check(false, "no answer to " .. require("json").encode(message))
 end
 
+--- The first queued datagram of `socket` that `accept` takes (the ones before it are dropped), or nil.
+local function receiveFrom(socket)
+    return function(accept)
+        while true do
+            local message, address, port, info = socket:receivefrom(0)
+            if message == nil then return nil end
+            if accept(message) then return { message, address, port, info } end
+        end
+    end
+end
+
+-- The socket on 6100 answers the JS side's questions in a task of its own; the answers to this side's questions wait
+-- in `inbox`.
 local done = false
-local socket = dgram.createSocket("udp4")
-socket:on("message", function(message, rinfo)
-    if type(message) ~= "table" then return end
-    if message.kind == "hello" then
-        local list = message.list
-        local isList = type(list) == "table" and #list == 2 and list[1] == 1 and list[2] == 2
-        socket:send({ kind = "hello back", got = message, luaSawList = isList }, rinfo.port, rinfo.address)
-    elseif message.kind == "done" then
-        done = true
-        socket:send({ kind = "bye" }, rinfo.port, rinfo.address)
+local inbox = {}
+local socket = dgram.udp()
+assert(socket:setsockname(6100))
+async.run(function()
+    while true do
+        local message, address, port, info = socket:receivefrom()
+        if message == nil then return end
+        local kind = type(message) == "table" and message.kind or nil
+        if kind == "hello" then
+            local list = message.list
+            local isList = type(list) == "table" and #list == 2 and list[1] == 1 and list[2] == 2
+            socket:sendto({ kind = "hello back", got = message, luaSawList = isList }, address, port)
+        elseif kind == "done" then
+            done = true
+            socket:sendto({ kind = "bye" }, address, port)
+        else
+            inbox[#inbox + 1] = { message, address, port, info }
+        end
     end
 end)
-async.await(1, function(callback) socket:bind(6100, callback) end)
+local function fromInbox(accept)
+    while #inbox > 0 do
+        local found = table.remove(inbox, 1)
+        if accept(found[1]) then return found end
+    end
+    return nil
+end
 
 rednet.host("chat", "lualobby")
 rednet.on("message", function(sender, message, protocol)
@@ -75,7 +97,7 @@ end)
 -- Tell the JS side this side is ready (netd, hosts and sockets run) until it answers: a cold start takes real time,
 -- while the timers count game ticks, which run faster here.
 while not fs.existsSync("/netd-ready") do async.sleep(100) end
-ask(socket, { kind = "ready" }, 6100, "13", function(m) return type(m) == "table" and m.kind == "go" end, 2000)
+ask(socket, { kind = "ready" }, 6100, "13", function(m) return type(m) == "table" and m.kind == "go" end, fromInbox, 2000)
 
 -- dgram to the JS computer by its hostname (a Lua query, answered by the JS computer's netd).
 --- Datagrams can still be lost: ask again until it answers.
@@ -89,11 +111,11 @@ end
 
 local found = retry(function() return dnsAsync.toip("jsbox", { timeout = 2 }) end)
 eq(13, found)
-local pong, from = ask(socket, { kind = "ping", list = { 3, 4 }, nested = { flag = false } }, 6100, "jsbox",
-    function(m) return type(m) == "table" and m.kind == "pong" end)
-eq("13", from.address)
-eq(6100, from.port)
-eq(nil, from.distance, "a wired network has no distance")
+local pong, fromAddress, fromPort, fromInfo = ask(socket, { kind = "ping", list = { 3, 4 }, nested = { flag = false } },
+    6100, "jsbox", function(m) return type(m) == "table" and m.kind == "pong" end, fromInbox)
+eq("13", fromAddress)
+eq(6100, fromPort)
+eq(nil, fromInfo.distance, "a wired network has no distance")
 eq(true, pong.isArray, "a Lua list arrives as a JS array")
 eq(2, #pong.got.list)
 eq(3, pong.got.list[1])
@@ -113,13 +135,13 @@ eq(13, answerer)
 eq(11, answer.n)
 
 -- The JS computer's GPS host answers.
-local gpsSocket = dgram.createSocket("udp4")
-gpsSocket:setBroadcast(true)
-gpsSocket:setTTL(0)
-async.await(1, function(callback) gpsSocket:bind(0, callback) end)
-local position, gpsFrom = ask(gpsSocket, { gps = "locate" }, 65534, dgram.BROADCAST,
-    function(m) return type(m) == "table" and m.gps == "position" and m.x == 2004 end)
-eq("13", gpsFrom.address)
+local gpsSocket = dgram.udp()
+gpsSocket:setoption("broadcast", true)
+gpsSocket:setoption("ttl", 0)
+assert(gpsSocket:setsockname(0))
+local position, gpsAddress = ask(gpsSocket, { gps = "locate" }, 65534, dgram.BROADCAST,
+    function(m) return type(m) == "table" and m.gps == "position" and m.x == 2004 end, receiveFrom(gpsSocket))
+eq("13", gpsAddress)
 eq(2005, position.y)
 eq(2006, position.z)
 gpsSocket:close()

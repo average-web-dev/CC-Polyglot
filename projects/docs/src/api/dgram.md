@@ -25,14 +25,20 @@ The sender's address can be forged by anyone on the network: it proves nothing. 
 or for anything that must be authentic.
 
 JS and Lua programs use the same datagrams, also between computers: a Lua table that is a list arrives as an array, an
-array as a list. In Lua the socket's methods are called with a colon (`socket:send(…)`), the class is `dgram.Socket`
-(`dgram.Socket.new`), and the callbacks run as tasks of their own.
+array as a list. Lua's sockets follow LuaSocket's UDP instead of Node's: `dgram.udp()` makes one without events,
+`setsockname` binds it, `sendto` sends and `receivefrom` waits for the next datagram, which the socket queues until it
+is read (the newest 256). The waiting happens in the calling task, so the program's other tasks go on. A failure the
+program must expect (a port in use, an unknown host, a timeout) gives nil and an error.
 
 ## createSocket {#createSocket}
 
 Makes a socket, optionally with a function for its messages. The type (`udp4` by convention) is ignored; with
 `reuseAddr`, several sockets of the computer may bind the same port and each gets the datagrams; a signal closes the
 socket when it aborts.
+
+## udp {#udp}
+
+In Lua: makes a socket, not bound yet.
 
 ## BROADCAST {#BROADCAST}
 
@@ -41,6 +47,36 @@ The address that reaches every computer. A socket needs broadcasting allowed to 
 ## Socket {#Socket}
 
 A datagram socket: it binds a port to receive and sends to ports of other computers.
+
+## Socket.setsockname {#Socket.setsockname}
+
+In Lua: binds the socket to a port (0 or none: a free port from 49152 up) and opens the modems' channel. It fails with
+`EADDRINUSE` for a port in use, and with `ENOBUFS` when no modem can open the channel.
+
+## Socket.getsockname {#Socket.getsockname}
+
+In Lua: this computer's id (as text) and the socket's port; an error for a socket that is not bound.
+
+## Socket.sendto {#Socket.sendto}
+
+In Lua: sends a message to a port of a computer (an id, a hostname or `BROADCAST`); an unbound socket binds a free port
+first. It gives the message's size, or fails with `ENOTFOUND` for an unknown hostname, `EACCES` for a broadcast that
+is not allowed, and `ENETUNREACH` or `ENOBUFS` when no modem sends it.
+
+## Socket.receivefrom {#Socket.receivefrom}
+
+In Lua: the next datagram, a queued one at once: the message, the sender's id and port, and what else is known about
+it (its size, the distance, whether it was broadcast). It fails with `ETIMEDOUT` after the timeout (its own, else the
+socket's) and with `ECLOSED` when the socket is closed meanwhile. While it waits, the socket keeps the program alive.
+
+## Socket.settimeout {#Socket.settimeout}
+
+In Lua: how long `receivefrom` waits, in seconds: for ever by default, not at all with 0.
+
+## Socket.setoption {#Socket.setoption}
+
+In Lua: `broadcast` allows sending to `BROADCAST`, `ttl` sets how many repeaters may pass the datagrams on (8 by
+default), and `reuseaddr`, before binding, lets several sockets of this computer bind the same port.
 
 ## Socket.on {#Socket.on}
 
@@ -67,7 +103,7 @@ Where the socket is bound: this computer's id, the family and the port.
 
 ## Socket.close {#Socket.close}
 
-Closes the socket; `close` follows.
+Closes the socket, whose port is free again; `close` follows. In Lua a waiting `receivefrom` fails with `ECLOSED`.
 
 ## Socket.setBroadcast {#Socket.setBroadcast}
 
@@ -99,7 +135,8 @@ How a new socket works.
 
 ## RemoteInfo {#RemoteInfo}
 
-Where a received datagram came from.
+Where a received datagram came from. In Lua `receivefrom` gives the address and the port as values of their own and
+the rest in this table, without the family.
 
 - `address` (string): the sender's computer id, as a string.
 - `family` (string): always `computer`.

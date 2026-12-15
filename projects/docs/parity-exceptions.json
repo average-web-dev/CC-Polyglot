@@ -21,8 +21,6 @@
         "util#promisify": "Lua has no promises (Q22 of 20.L): async.await(argc, fn, ...) waits for an error-first callback function.",
         "util#types": "Checks of JS's built-in types (Date, Promise, typed arrays, Map, ...), which Lua does not have; type() tells a Lua value's type.",
         "util#toUSVString": "Lua's strings are bytes: JS's lone UTF-16 surrogates have no counterpart.",
-        "dgram#Socket.getMaxListeners": "Node's leak warning for many listeners; Lua's emitter has no listener limit (L7).",
-        "dgram#Socket.setMaxListeners": "Node's leak warning for many listeners; Lua's emitter has no listener limit (L7).",
         "events#EventEmitter.getMaxListeners": "Node's leak warning for many listeners; Lua's emitter has no listener limit (L7).",
         "events#EventEmitter.setMaxListeners": "Node's leak warning for many listeners; Lua's emitter has no listener limit (L7).",
         "events#defaultMaxListeners": "Node's leak warning for many listeners; Lua's emitter has no listener limit (L7).",
@@ -55,7 +53,8 @@
         "readline#readline": "Lua only (L7 M2): readline.readline after lua-linenoise / lua-readline reads one line blocking, with a history and Tab completion; JS reads lines with an Interface (readline/promises' question).",
         "readline#addHistory": "Lua only (L7 M2): readline.readline's own history, after lua-linenoise's addhistory; a JS Interface keeps its history in rl.history.",
         "readline#history": "Lua only (L7 M2): a copy of readline.readline's own history; a JS Interface keeps its history in rl.history.",
-        "types#ReadlineOptions": "Lua only (L7 M2): the options of readline.readline (history, complete, default)."
+        "types#ReadlineOptions": "Lua only (L7 M2): the options of readline.readline (history, complete, default).",
+        "types#RemoteInfo.family": "Every address is a computer id (Node's \"computer\" family), so Lua's receivefrom gives no family (L7 M3)."
     },
     "renamed": {
         "types#PipeHandle.end": {
@@ -147,42 +146,6 @@
         "types#PipeWritable.removeListener": {
             "lua": [
                 "types#PipeWritable.off"
-            ],
-            "reason": "The emitter trimmed to Lua's form (L7, as luvit's Emitter): off is the one way to remove a listener."
-        },
-        "dgram#Socket.addListener": {
-            "lua": [
-                "dgram#Socket.on"
-            ],
-            "reason": "The emitter trimmed to Lua's form (L7, as luvit's Emitter): on is the one way to add a listener."
-        },
-        "dgram#Socket.eventNames": {
-            "lua": [
-                "dgram#Socket.listenerCount"
-            ],
-            "reason": "The emitter trimmed to Lua's form (L7): listenerCount tells whether an event has listeners."
-        },
-        "dgram#Socket.listeners": {
-            "lua": [
-                "dgram#Socket.listenerCount"
-            ],
-            "reason": "The emitter trimmed to Lua's form (L7): listenerCount tells whether there are listeners; a program keeps its own functions."
-        },
-        "dgram#Socket.prependListener": {
-            "lua": [
-                "dgram#Socket.on"
-            ],
-            "reason": "The emitter trimmed to Lua's form (L7): listeners run in the order they were added; a program that needs one first adds it first."
-        },
-        "dgram#Socket.prependOnceListener": {
-            "lua": [
-                "dgram#Socket.once"
-            ],
-            "reason": "The emitter trimmed to Lua's form (L7): listeners run in the order they were added; a program that needs one first adds it first."
-        },
-        "dgram#Socket.removeListener": {
-            "lua": [
-                "dgram#Socket.off"
             ],
             "reason": "The emitter trimmed to Lua's form (L7, as luvit's Emitter): off is the one way to remove a listener."
         },
@@ -696,12 +659,6 @@
             ],
             "reason": "A wait of timer.async runs in a task: closing the task (task:close()) ends it, async.timeout(ms, task) bounds it."
         },
-        "types#SocketOptions.signal": {
-            "lua": [
-                "dgram#Socket.close"
-            ],
-            "reason": "A socket is closed with socket:close(), Lua has no AbortSignal."
-        },
         "util#aborted": {
             "lua": [
                 "types#Task.onComplete"
@@ -968,6 +925,37 @@
                 "timer#immediate"
             ],
             "reason": "scheduler.wait(ms) is timer.async.after(ms), scheduler.yield() is timer.async.immediate()."
+        },
+        "dgram#createSocket": {
+            "lua": [
+                "dgram#udp"
+            ],
+            "reason": "Lua's form after LuaSocket's UDP (L7 M3): dgram.udp() gives a socket without events; setsockname binds, sendto sends, receivefrom waits in the task for the next datagram (queued meanwhile), setoption sets broadcast / ttl / reuseaddr, and failures give nil, err."
+        },
+        "dgram#Socket": {
+            "lua": [
+                "dgram#udp",
+                "types#Socket"
+            ],
+            "reason": "Lua's form after LuaSocket's UDP (L7 M3): dgram.udp() gives a socket without events; setsockname binds, sendto sends, receivefrom waits in the task for the next datagram (queued meanwhile), setoption sets broadcast / ttl / reuseaddr, and failures give nil, err."
+        },
+        "types#SocketOptions": {
+            "lua": [
+                "types#Socket.setoption"
+            ],
+            "reason": "LuaSocket's setoption(\"reuseaddr\", true) before setsockname, instead of createSocket's options (L7 M3)."
+        },
+        "types#RemoteInfo.address": {
+            "lua": [
+                "types#Socket.receivefrom"
+            ],
+            "reason": "receivefrom gives the sender's address and port as values of their own, as LuaSocket's does; the info table holds the rest (L7 M3)."
+        },
+        "types#RemoteInfo.port": {
+            "lua": [
+                "types#Socket.receivefrom"
+            ],
+            "reason": "receivefrom gives the sender's address and port as values of their own, as LuaSocket's does; the info table holds the rest (L7 M3)."
         }
     }
 }

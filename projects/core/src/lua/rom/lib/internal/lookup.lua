@@ -6,7 +6,7 @@
 --- own hostname, /etc/hosts, else a broadcast query on port 53 that the computer with the name answers (JS's OS
 --- answers for every computer). Waits in the calling task.
 
-local dgram = require("dgram")
+local dgram = require("internal/dgram_socket")
 local net = require("internal/net")
 local hostname = require("internal/hostname")
 local async = require("internal/async")
