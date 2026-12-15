@@ -100,12 +100,6 @@ all functions with that code.
 A function that prints debug messages for a section (`SECTION pid: message`, to the error output) while the
 environment variable `NODE_DEBUG` names that section (with `*` as a wildcard), and does nothing otherwise.
 
-## DebugLogger {#DebugLogger}
-
-The function `debuglog` gives: called with a format and values, it prints a debug message.
-
-- `enabled` (boolean): whether `NODE_DEBUG` names the logger's section, so that it prints.
-
 ## debug {#debug}
 
 The same as `debuglog`.
@@ -277,6 +271,10 @@ How `inspect` shows a value.
 - `sorted` (boolean or function, optional): sort the keys of objects, sets and maps, by a given comparison or by
   default order.
 - `getters` (boolean, optional): show the values of getters instead of `[Getter]`.
+- `newline` (string, optional, Lua): the text between lines; a newline if not given (inspect.lua's option).
+- `indent` (string, optional, Lua): the text of one level of indentation; two spaces if not given.
+- `process` (function, optional, Lua): called with each item and its path, gives what to show instead, or nothing to
+  leave it out.
 
 ## ParsedResults {#ParsedResults}
 

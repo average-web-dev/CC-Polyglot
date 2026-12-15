@@ -26,6 +26,16 @@ child.stdout:on('data', function(data) io.write(data) end)
 child:on('exit', function(code) print('ls exited with ' .. tostring(code)) end)
 ```
 
+## exec {#exec}
+
+```lua
+local child_process = require('child_process')
+
+-- execSync: the command line's output, or nil and the error (err.code the exit status).
+local listing, err = child_process.execSync('ls /rom | head -n 3')
+if listing == nil then print('ls failed with ' .. tostring(err.code)) else io.write(listing) end
+```
+
 ## run {#run}
 
 ```lua

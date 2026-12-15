@@ -21,8 +21,6 @@
         "util#promisify": "Lua has no promises (Q22 of 20.L): async.await(argc, fn, ...) waits for an error-first callback function.",
         "util#types": "Checks of JS's built-in types (Date, Promise, typed arrays, Map, ...), which Lua does not have; type() tells a Lua value's type.",
         "util#toUSVString": "Lua's strings are bytes: JS's lone UTF-16 surrogates have no counterpart.",
-        "canvas#Canvas.getMaxListeners": "Node's leak warning for many listeners; Lua's emitter has no listener limit (L7).",
-        "canvas#Canvas.setMaxListeners": "Node's leak warning for many listeners; Lua's emitter has no listener limit (L7).",
         "dgram#Socket.getMaxListeners": "Node's leak warning for many listeners; Lua's emitter has no listener limit (L7).",
         "dgram#Socket.setMaxListeners": "Node's leak warning for many listeners; Lua's emitter has no listener limit (L7).",
         "events#EventEmitter.getMaxListeners": "Node's leak warning for many listeners; Lua's emitter has no listener limit (L7).",
@@ -37,7 +35,6 @@
         "util#debuglog": "JS's NODE_DEBUG convention; a Lua program writes its debug output with io.stderr:write itself (L7).",
         "util#debug": "Alias of util.debuglog, JS's NODE_DEBUG convention (L7).",
         "util#callbackify": "Lua has no callback forms (Q6 of 20.L): a task function runs on its own with async.run (L7).",
-        "types#DebugLogger": "TS declares it as a callable interface, which its type model lists as no type; Lua's stub names the callable table.",
         "types#ParseArgsToken": "TS declares it as a union alias, which its type model lists as no type; Lua's stub names the token table.",
         "types#InspectOptions.compact": "Lua's tables break over lines by breakLength alone.",
         "types#InspectOptions.sorted": "Lua's keys are always sorted (a table has no order of its own).",
@@ -47,9 +44,14 @@
         "types#InspectOptions.customInspect": "JS's util.inspect.custom; in Lua a table's __tostring is what inspect shows.",
         "tty#ReadStream.removeListenersOf": "Job control's: a JS process holds the shell's jobs, whose listeners it removes per owner; a Lua process runs one program, whose listeners removeAllListeners removes.",
         "types#TtyReadStreamOptions.owner": "Job control's (see tty#ReadStream.removeListenersOf): a Lua process runs one program, the owner of every listener.",
-        "types#CommandError.cause": "Lua's error objects have no cause (Q26 of 20.L): an error raised while handling another one is raised as it is.",
         "storage#StorageError": "Lua's errors are tables with a name (Q26 of 20.L), not instances of a class: a StorageError has name \"StorageError\" and its code",
-        "config#ConfigError": "Lua's errors are tables with a name (Q26 of 20.L), not instances of a class: a ConfigError has name \"ConfigError\" and its code"
+        "config#ConfigError": "Lua's errors are tables with a name (Q26 of 20.L), not instances of a class: a ConfigError has name \"ConfigError\" and its code",
+        "types#StorageError": "The fields of the error table storage gives with nil (Q1 of 20.L), documented as a shape; JS's StorageError is a class (see storage#StorageError).",
+        "types#CommandError": "The fields of the error table commands.exec raises: Lua's errors are tables with a name (Q26 of 20.L), and no Lua signature names it.",
+        "types#InspectOptions.indent": "inspect.lua's option: the text of one level of indentation.",
+        "types#InspectOptions.newline": "inspect.lua's option: the text between lines.",
+        "types#InspectOptions.process": "inspect.lua's option: a function that changes or drops each item before it is shown.",
+        "dns#gethostname": "LuaSocket's dns.gethostname: the computer's own name, which JS has as os.hostname()."
     },
     "renamed": {
         "types#PipeHandle.end": {
@@ -79,33 +81,22 @@
         "types#PipeWritable.end": {
             "lua": "close",
             "reason": "end is a Lua keyword: stream:end() would not parse (as tty#WriteStream.end)."
-        },
-        "types#CommandError.stack": {
-            "lua": "traceback",
-            "reason": "Lua's error objects carry Lua's stack traceback as traceback (Q26 of 20.L); stack is JS's name for it."
         }
     },
     "mapped": {
-        "child_process#exec": {
-            "lua": [
-                "child_process#execSync",
-                "child_process#spawn"
-            ],
-            "reason": "Lua has no callback forms (Q6, L7): execSync waits for a command line and gives its output, spawn runs one without waiting."
-        },
         "commands#spawn": {
             "lua": [
                 "commands#exec"
             ],
             "reason": "Lua has no event form of a command (L7): commands.exec blocks, commands/async's exec waits in a task while the process's other tasks go on."
         },
-        "commands#CommandProcess": {
+        "types#CommandProcess": {
             "lua": [
                 "commands#exec"
             ],
             "reason": "What commands.spawn gives; Lua's exec gives the output (L7)."
         },
-        "commands#CommandOutputStream": {
+        "types#CommandOutputStream": {
             "lua": [
                 "commands#exec"
             ],
@@ -147,15 +138,15 @@
             ],
             "reason": "The emitter trimmed to Lua's form (L7, as luvit's Emitter): off is the one way to remove a listener."
         },
-        "child_process#PipeReadable.removeListener": {
+        "types#PipeReadable.removeListener": {
             "lua": [
-                "child_process#PipeReadable.off"
+                "types#PipeReadable.off"
             ],
             "reason": "The emitter trimmed to Lua's form (L7, as luvit's Emitter): off is the one way to remove a listener."
         },
-        "child_process#PipeWritable.removeListener": {
+        "types#PipeWritable.removeListener": {
             "lua": [
-                "child_process#PipeWritable.off"
+                "types#PipeWritable.off"
             ],
             "reason": "The emitter trimmed to Lua's form (L7, as luvit's Emitter): off is the one way to remove a listener."
         },
@@ -437,7 +428,7 @@
         },
         "types#SpawnSyncResult.error": {
             "lua": [
-                "child_process#spawnSync"
+                "child_process#spawn"
             ],
             "reason": "Lua's error style (Q1 of 20.L L6): spawnSync gives nil and the error (ENOENT, a refused start, maxBuffer) instead of a result with an error field."
         },

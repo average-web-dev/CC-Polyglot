@@ -11,8 +11,7 @@
       "globals#exports": "CommonJS only, for code written for Node; programs and modules export with ES syntax (export function …)"
     },
     "lua": {
-      "events#EmitterLike.off": "Describes what once and on accept; the example of EmitterLike.on shows an object with on and off.",
-      "events#EmitterLike.removeListener": "Describes what once and on accept; the example of EmitterLike.on shows an object with on and off."
+      "events#EmitterLike.off": "Describes what once and on accept; the example of EmitterLike.on shows an object with on and off."
     }
   },
   "missing": {
