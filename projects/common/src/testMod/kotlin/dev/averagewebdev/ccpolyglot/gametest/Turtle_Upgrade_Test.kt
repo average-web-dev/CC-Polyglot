@@ -5,6 +5,7 @@
 package dev.averagewebdev.ccpolyglot.gametest
 
 import dev.averagewebdev.ccpolyglot.gametest.api.ClientGameTest
+import dev.averagewebdev.ccpolyglot.gametest.api.craftItem
 import dev.averagewebdev.ccpolyglot.gametest.api.positionAt
 import dev.averagewebdev.ccpolyglot.gametest.api.Structures
 import dev.averagewebdev.ccpolyglot.gametest.api.getBlockEntity
@@ -12,7 +13,6 @@ import dev.averagewebdev.ccpolyglot.gametest.api.sequence
 import dev.averagewebdev.ccpolyglot.gametest.api.thenOnClient
 import dev.averagewebdev.ccpolyglot.gametest.api.thenScreenshot
 import dev.averagewebdev.ccpolyglot.gametest.core.TestUpgradeHook
-import dev.averagewebdev.ccpolyglot.client.gui.TurtleScreen
 import dev.averagewebdev.ccpolyglot.api.filesystem.Mount
 import dev.averagewebdev.ccpolyglot.api.filesystem.WritableMount
 import dev.averagewebdev.ccpolyglot.api.peripheral.IComputerAccess
@@ -38,7 +38,6 @@ import dev.averagewebdev.ccpolyglot.shared.turtle.items.TurtleItem
 import net.minecraft.core.BlockPos
 import net.minecraft.client.gui.components.AbstractButton
 import net.minecraft.gametest.framework.GameTest
-import net.minecraft.gametest.framework.GameTestAssertException
 import net.minecraft.gametest.framework.GameTestHelper
 import net.minecraft.world.inventory.ClickType
 import net.minecraft.world.level.GameType
@@ -137,6 +136,35 @@ class Turtle_Upgrade_Test {
             placed.applyComponentsFromItemStack(item)
             assertEquals(Items.EMERALD, placed.internal.upgradeSlots.get(2).item)
             assertEquals(4, placed.internal.attributes.getInt(ModRegistry.CarrierAttributes.MOVE_TICKS.get()))
+        }
+    }
+
+    /**
+     * A turtle crafted with a wireless modem has it as a module, whose device is there once the turtle is placed; broken
+     * again, the turtle keeps the module in its item.
+     */
+    @GameTest(template = Structures.DEFAULT)
+    fun Modules_stay_with_the_item(helper: GameTestHelper) = helper.sequence {
+        lateinit var turtle: TurtleBlockEntity
+        thenExecute {
+            val crafted = helper.craftItem(
+                ItemStack(ModRegistry.Items.WIRELESS_MODEM_NORMAL.get()), ItemStack(ModRegistry.Items.TURTLE_NORMAL.get()), ItemStack.EMPTY,
+                ItemStack.EMPTY, ItemStack.EMPTY, ItemStack.EMPTY,
+                ItemStack.EMPTY, ItemStack.EMPTY, ItemStack.EMPTY,
+            )
+            turtle = helper.placeTurtle()
+            turtle.applyComponentsFromItemStack(crafted)
+            assertEquals(ModRegistry.Items.WIRELESS_MODEM_NORMAL.get(), turtle.internal.modules.get(0)!!.item().item)
+        }
+        thenWaitUntil { helper.assertTrue(turtle.internal.modules.get(0)!!.device() != null, "The modem's device is attached") }
+        thenExecute {
+            val item = ItemStack(ModRegistry.Items.TURTLE_NORMAL.get())
+            item.applyComponents(turtle.collectComponents())
+
+            helper.setBlock(pos, Blocks.AIR)
+            val placed = helper.placeTurtle()
+            placed.applyComponentsFromItemStack(item)
+            assertEquals(ModRegistry.Items.WIRELESS_MODEM_NORMAL.get(), placed.internal.modules.get(0)!!.item().item, "The module came back")
         }
     }
 
@@ -339,8 +367,6 @@ class Turtle_Upgrade_Test {
      */
     @ClientGameTest(template = Structures.DEFAULT)
     fun Modules_page_renders(helper: GameTestHelper) = helper.sequence {
-        fun tab(screen: TurtleScreen, name: String) = screen.children().filterIsInstance<AbstractButton>()
-            .firstOrNull { it.message.string == name } ?: throw GameTestAssertException("No tab $name")
         fun serverPage() = (helper.level.randomPlayer!!.containerMenu as TurtleMenu).page
 
         thenExecute {
@@ -354,7 +380,8 @@ class Turtle_Upgrade_Test {
         thenOnClient {
             val menu = getOpenMenu(ModRegistry.Menus.TURTLE.get())
             assertEquals(TurtleMenu.PAGE_TERMINAL, menu.page, "The screen opens on the terminal")
-            tab(minecraft.screen as TurtleScreen, "Modules & Upgrades").onPress()
+            // Client classes only inside the client tasks: this class is loaded on the dedicated server too.
+            minecraft.screen!!.children().filterIsInstance<AbstractButton>().single { it.message.string == "Modules & Upgrades" }.onPress()
             assertEquals(TurtleMenu.PAGE_MODULES, menu.page)
         }
         thenIdle(5)
@@ -362,7 +389,7 @@ class Turtle_Upgrade_Test {
         thenScreenshot(showGui = true)
         thenOnClient {
             assertEquals(3, getOpenMenu(ModRegistry.Menus.TURTLE.get()).moduleSlots, "Two module slots and the shard's")
-            tab(minecraft.screen as TurtleScreen, "Terminal").onPress()
+            minecraft.screen!!.children().filterIsInstance<AbstractButton>().single { it.message.string == "Terminal" }.onPress()
         }
         thenIdle(5)
         thenExecute { assertEquals(TurtleMenu.PAGE_TERMINAL, serverPage()) }

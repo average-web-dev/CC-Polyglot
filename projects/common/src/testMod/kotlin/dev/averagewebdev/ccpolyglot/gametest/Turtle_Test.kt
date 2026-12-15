@@ -2365,6 +2365,13 @@ class Turtle_Test {
     fun Mining_tool_slot_lua(helper: GameTestHelper) = helper.sequence { thenComputerOk() }
 
     /**
+     * The module API from Lua (`lua/computer/tests/turtle_test.modules_lua.lua`): a modem plugged in as a module is a
+     * device of its own name while `left` stays the chest beside the turtle; module slots count from 1.
+     */
+    @GameTest(timeoutTicks = Timeouts.COMPUTER_TIMEOUT)
+    fun Modules_lua(helper: GameTestHelper) = helper.sequence { thenComputerOk() }
+
+    /**
      * A turtle charges its energy tool from its own energy before digging: the drill gets all of the turtle's 1000 FE
      * (it takes up to 10 000) and uses 100 of them for the stone. `isMiningTool` asks sides and slots.
      */
