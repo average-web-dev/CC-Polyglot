@@ -6,6 +6,7 @@ package dev.averagewebdev.ccpolyglot.core.apis.http.websocket;
 
 import dev.averagewebdev.ccpolyglot.api.scripting.ScriptException;
 import dev.averagewebdev.ccpolyglot.core.apis.http.HTTPRequestException;
+import org.jspecify.annotations.Nullable;
 
 import java.io.Closeable;
 import java.net.URI;
@@ -34,6 +35,21 @@ public interface WebsocketClient extends Closeable {
      * @return Whether this websocket is closed.
      */
     boolean isClosed();
+
+    /** Whether received messages are kept for {@link #poll()} (the {@code queue} option). */
+    default boolean queuesMessages() {
+        return false;
+    }
+
+    /** The oldest kept message, or null if there is none or messages are not kept. */
+    default @Nullable WebsocketReceiveResult poll() {
+        return null;
+    }
+
+    /** How the connection ended (set before {@code websocket_closed} is queued), or null while it is open. */
+    default WebsocketHandle.@Nullable WebsocketCloseStatus closeStatus() {
+        return null;
+    }
 
     /**
      * Close this websocket.

@@ -24,7 +24,7 @@ local function open(options)
     rl:on("line", function(line) lines[#lines + 1] = line end)
     return {
         rl = rl, input = input, output = output, lines = lines,
-        feed = function(data) input:emit("data", data) end,
+        feed = function(data) input:feed(data) end,
     }
 end
 
@@ -113,15 +113,60 @@ t = open({ completer = function() error("broken") end })
 t.feed("x\t")
 ok(string.find(t.output.out, "Tab completion error", 1, true), "a failing completer is reported")
 
--- question with a callback: answered by the next line, which is not emitted as "line"
+-- question blocks: the keys come straight from the input and the same editor edits them; the answer is not
+-- emitted as "line", but goes into the history.
 t = open()
-local answers = {}
-t.rl:question("Name? ", function(answer) answers[#answers + 1] = answer end)
-eq(t.rl:getPrompt(), "Name? ")
-t.feed("Bob\r")
-eq(answers, { "Bob" })
+t.input:queue("Bobb\127\r")
+eq(t.rl:question("Name? "), "Bob")
 eq(#t.lines, 0)
 eq(t.rl:getPrompt(), "> ")
+eq(t.rl.history[1], "Bob")
+eq(t.input.isRaw, true, "the interface's raw mode stays")
+ok(string.find(t.output.out, "Name? ", 1, true), "the question is shown")
+-- Text typed after a line ending waits for the next question.
+t.input:queue("one\rtwo\r")
+eq(t.rl:question("? "), "one")
+eq(t.rl:question("? "), "two")
+-- Up recalls the history in a blocking read too.
+t.input:queue("\27[A\r")
+eq(t.rl:question("? "), "two")
+-- Ctrl+D on an empty line, and the end of input: nil and EOF.
+t.input:queue("\4")
+local answer, err = t.rl:question("? ")
+eq(answer, nil)
+eq(err.code, "EOF")
+answer, err = t.rl:question("? ")
+eq(err.code, "EOF")
+-- Ctrl+C in a program that handles SIGINT: nil and ABORT.
+local function onSigint() end
+process.on("SIGINT", onSigint)
+t.input:queue("half\3")
+answer, err = t.rl:question("? ")
+process.off("SIGINT", onSigint)
+eq(answer, nil)
+eq(err.code, "ABORT")
+eq(t.rl.line, "", "the interrupted line is dropped")
+-- A non-terminal interface reads a line as it is.
+local piped = source()
+local plainRl = readline.createInterface({ input = piped, output = sink(), terminal = false })
+piped:queue("plain line\nnext")
+eq(plainRl:question("> "), "plain line")
+eq(plainRl:question("> "), "next")
+eq(select(2, plainRl:question("> ")).code, "EOF")
+throws(function() t.rl:question("?", function() end) end, "ERR_INVALID_ARG_TYPE")
+
+-- readline.readline's arguments and its own history.
+throws(function() readline.readline(1) end, "ERR_INVALID_ARG_TYPE")
+throws(function() readline.readline("> ", { history = 1 }) end, "ERR_INVALID_ARG_TYPE")
+throws(function() readline.readline("> ", { complete = "x" }) end, "ERR_INVALID_ARG_TYPE")
+readline.addHistory("first")
+readline.addHistory("second")
+readline.addHistory("second")
+readline.addHistory("")
+eq(readline.history(), { "second", "first" })
+local copy = readline.history()
+copy[1] = "changed"
+eq(readline.history()[1], "second", "history() gives a copy")
 
 -- Ctrl+C: SIGINT if anyone listens, otherwise close
 local sigints = 0
@@ -146,14 +191,14 @@ eq(t.lines[1], "b")
 t.feed("\4")
 eq(t.rl.closed, true)
 
--- A paused interface ignores input; prompt() resumes it.
+-- A paused interface leaves the input (its key listeners go); prompt() resumes it.
 t = open()
 t.rl:pause()
-eq(t.input.paused, true)
+eq(t.input:listenerCount("keydown"), 0)
 t.feed("skipped\r")
 eq(#t.lines, 0)
 t.rl:prompt()
-eq(t.input.paused, false)
+eq(t.input:listenerCount("keydown"), 1)
 t.feed("seen\r")
 eq(t.lines, { "seen" })
 
@@ -169,25 +214,30 @@ t.output.out = ""
 t.feed("\r")
 eq(t.output.out, "\r\n")
 
--- Non-terminal mode splits "data" into lines (\n, \r\n, \r); "end" flushes the rest and closes.
-local input = source()
-local rl = readline.createInterface({ input = input, terminal = false })
+-- Non-terminal mode reads the input's lines in a task of its own and splits them (\n, \r\n, \r); the end of input
+-- flushes the rest and closes.
+local async = require("async")
+local pipe = require("internal/pty").createPipe()
+local rl = readline.createInterface({ input = require("internal/stream").ReadStream.new(pipe), terminal = false })
 local plain = {}
 rl:on("line", function(line) plain[#plain + 1] = line end)
-input:emit("data", "a\nb\r\nc\rd")
-input:emit("data", "e\n")
-input:emit("data", "tail")
-input:emit("end")
+pipe:write("a\nb\r\nc\rd")
+pipe:write("e\n")
+pipe:write("tail")
+pipe:close()
+async.await(1, function(done) rl:on("close", done) end)
 eq(plain, { "a", "b", "c", "de", "tail" })
 eq(rl.closed, true)
+local input
 
 -- readline/async: question waits in the task; closing raises in a waiting one.
 local readlineAsync = require("readline/async")
+local timer = require("timer")
 input = source()
 local rla = readlineAsync.createInterface({ input = input, output = sink(80), terminal = true })
-setImmediate(function() input:emit("data", "yes\r") end)
+timer.immediate(function() input:feed("yes\r") end)
 eq(rla:question("Sure? "), "yes")
-setImmediate(function() rla:close() end)
+timer.immediate(function() rla:close() end)
 local aborted = throws(function() rla:question("Again? ") end, "ABORT_ERR")
 eq(aborted.name, "AbortError")
 ok(getmetatable(readlineAsync.Interface).__index == readline.Interface, "async interfaces are readline interfaces")

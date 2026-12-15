@@ -2,8 +2,10 @@
 --
 -- SPDX-License-Identifier: MPL-2.0
 
---- `util` in Lua: the subset of Node's util that means something for Lua (Q21 of 20.L). format / inspect print values
---- in Lua's syntax (internal/inspect); JS-only parts (promisify, inherits, types, the web classes) are left out.
+--- `util` in Lua: the subset of Node's util that means something for Lua (Q21 of 20.L). `inspect` writes values in
+--- Lua's syntax with inspect.lua's options (internal/inspect); Lua formats with `string.format`. JS-only parts
+--- (format, promisify, callbackify, deprecate, debuglog, inherits, types, the web classes) are left out (L7).
+--- `deepcopy` is Lua's form of JS's structuredClone (after vim.deepcopy).
 
 local inspect = require("internal/inspect")
 local errors = require("internal/errors")
@@ -12,12 +14,11 @@ local parseArgs = require("internal/parse_args")
 
 local util = {}
 
-util.format = inspect.format
-util.formatWithOptions = inspect.formatWithOptions
 util.inspect = inspect.inspect
 util.stripVTControlCharacters = inspect.stripVTControlCharacters
 util.parseArgs = parseArgs.parseArgs
 util.defineCommand = require("internal/define_command").defineCommand
+util.deepcopy = require("internal/clone").deepcopy
 
 --- ANSI codes per styleText format: { open, close }.
 local STYLES = {
@@ -80,89 +81,6 @@ end
 function util.isDeepStrictEqual(a, b)
     return deepEqual(a, b, {})
 end
-
---- The callback form of a function that may wait (a task function): the returned function takes a Node-style
---- `function(err, ...)` last, runs `fn` with the other arguments as a task of its own, and calls back with its
---- results or its error. A failure with `false` or nil becomes `ERR_FALSY_VALUE_REJECTION` with that `reason`.
-function util.callbackify(fn)
-    validators.validateFunction(fn, "original")
-    local async = require("internal/async")
-    return function(...)
-        local args = table.pack(...)
-        local callback = args[args.n]
-        if type(callback) ~= "function" then
-            errors.raise(errors.invalidArgType("last argument", "function", callback))
-        end
-        async.run(function()
-            local results = table.pack(pcall(fn, table.unpack(args, 1, args.n - 1)))
-            if results[1] then return table.unpack(results, 2, results.n) end
-            local reason = results[2]
-            if not reason then
-                errors.raise(errors.new("Error", "ERR_FALSY_VALUE_REJECTION",
-                    "Promise was rejected with a falsy value", 1, { reason = reason }))
-            end
-            error(reason, 0)
-        end):detach():onComplete(function(err, ...)
-            if err ~= nil then callback(err) else callback(nil, ...) end
-        end)
-    end
-end
-
-local warnedCodes = {}
-
---- Wrap `fn` so that its first call prints a DeprecationWarning (`msg`) through process.emitWarning; with `code`, the
---- warning is printed once for all functions sharing it.
-function util.deprecate(fn, msg, code)
-    validators.validateFunction(fn, "fn")
-    local warned = false
-    return function(...)
-        if not warned and not (code ~= nil and warnedCodes[code]) then
-            warned = true
-            if code ~= nil then warnedCodes[code] = true end
-            process.emitWarning(msg, "DeprecationWarning", code)
-        end
-        return fn(...)
-    end
-end
-
---- Whether NODE_DEBUG (comma or space separated, `*` wildcards, any case) names `section`.
-local function debugEnabled(section)
-    local setting = process.env.NODE_DEBUG
-    if setting == nil then return false end
-    local name = string.lower(section)
-    for word in string.gmatch(setting, "[^%s,]+") do
-        local pattern = "^" .. string.gsub(string.lower(word), "[%^%$%(%)%%%.%[%]%+%-%?%*]", function(c)
-            return c == "*" and ".*" or "%" .. c
-        end) .. "$"
-        if string.find(name, pattern) then return true end
-    end
-    return false
-end
-
---- A logger for `section` that writes `SECTION <pid>: message` to stderr when the environment variable NODE_DEBUG
---- names the section (`NODE_DEBUG=services,net*`), and does nothing otherwise. Call it like a function; `enabled`
---- tells whether it writes.
-function util.debuglog(section, callback)
-    validators.validateString(section, "section")
-    local enabled
-    local function isEnabled()
-        if enabled == nil then enabled = debugEnabled(section) end
-        return enabled
-    end
-    local logger = setmetatable({}, {
-        __call = function(_, ...)
-            if not isEnabled() then return end
-            process.stderr:write(string.upper(section) .. " " .. process.pid .. ": " .. inspect.format(...) .. "\n")
-        end,
-        __index = function(_, key)
-            if key == "enabled" then return isEnabled() end
-        end,
-    })
-    if callback ~= nil then callback(logger) end
-    return logger
-end
-
-util.debug = util.debuglog
 
 --- Where a `.env` line's quoted value ends: the index of the closing quote, or nil.
 local function closingQuote(text, start, quote)

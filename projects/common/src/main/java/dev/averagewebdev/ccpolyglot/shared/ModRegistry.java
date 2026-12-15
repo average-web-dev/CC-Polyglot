@@ -84,6 +84,7 @@ import dev.averagewebdev.ccpolyglot.shared.pocket.peripherals.PocketCompass;
 import dev.averagewebdev.ccpolyglot.shared.pocket.peripherals.PocketEquipment;
 import dev.averagewebdev.ccpolyglot.shared.pocket.peripherals.PocketModem;
 import dev.averagewebdev.ccpolyglot.shared.pocket.peripherals.PocketSpeaker;
+import dev.averagewebdev.ccpolyglot.shared.pocket.player.PlayerEvents;
 import dev.averagewebdev.ccpolyglot.shared.pocket.player.PocketPlayerUpgrade;
 import dev.averagewebdev.ccpolyglot.shared.pocket.recipes.PocketComputerUpgradeRecipe;
 import dev.averagewebdev.ccpolyglot.shared.recipe.*;
@@ -779,6 +780,7 @@ public final class ModRegistry {
         // Peripheral and block events are native: scripts cannot emit them with events.emit.
         Events.register(PeripheralEvents.class);
         Events.register(PocketEvents.class);
+        Events.register(PlayerEvents.class);
 
         // Register bundled power providers
         CCPolyglotAPI.registerBundledRedstoneProvider(new DefaultBundledRedstoneProvider());

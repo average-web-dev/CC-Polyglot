@@ -8,10 +8,15 @@
 ---@class DnsAsyncModule
 local dns = {}
 
----The computer with the hostname; with `{ all = true }` a list of them. An unknown name raises ENOTFOUND.
----@param hostname string
----@param options? LookupOptions|integer
----@return LookupAddress|LookupAddress[]
-function dns.lookup(hostname, options) end
+---The id of the computer named `name`, as `dns.toip`, waiting in the task.
+---@param name string
+---@param options? LookupOptions
+---@return integer|nil id
+---@return DnsInfo|table info The info, or the error.
+function dns.toip(name, options) end
+
+---This computer's hostname, as `dns.gethostname`.
+---@return string
+function dns.gethostname() end
 
 return dns

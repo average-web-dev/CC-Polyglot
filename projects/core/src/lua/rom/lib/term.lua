@@ -11,6 +11,7 @@
 local keys = require("internal/keys")
 local CSI = require("internal/csi")
 local errors = require("internal/errors")
+local color = require("color")
 local validators = require("internal/validators")
 local system = require("internal/system")
 
@@ -109,16 +110,20 @@ end
 
 -- ── Palette ──────────────────────────────────────────────────────────────────────
 
---- Let colour `index` show `color` (`{ r, g, b, a? }`, channels 0–255, alpha 0–1) on the whole TTY.
-function Term:setPaletteColor(index, color)
-    self:_out(CSI.setPaletteColor(index, color))
+--- Let colour `index` show `value` (anything `color.from` takes: a colour, `"#rrggbb"`, `0xRRGGBB`, `{ r, g, b, a? }`)
+--- on the whole TTY.
+function Term:setPaletteColor(index, value)
+    local c, err = color.from(value)
+    if c == nil then errors.raise(err) end
+    self:_out(CSI.setPaletteColor(index, c))
 end
 
---- What colour `index` shows on the device (`{ r, g, b, a }`), or nil on a virtual TTY.
+--- What colour `index` shows on the device (a `color`), or nil on a virtual TTY.
 function Term:getPaletteColor(index)
     validators.validateInteger(index, "index", 0, 15)
     if self._output.getPaletteColor == nil then return nil end -- a pipe or a file
-    return self._output:getPaletteColor(index)
+    local c = self._output:getPaletteColor(index)
+    return c and color.from(c)
 end
 
 --- Let colour `index` (or every colour) show its default again.
@@ -245,7 +250,7 @@ function Term:tabulate(...)
     local column = math.max(width / 8, longest + 1)
     local columns = math.max(1, math.floor(width / column))
     local saved = self._fg
-    self._output:cork()
+    if self._output._cork ~= nil then self._output:_cork() end
     local ok, err = pcall(function()
         for i = 1, groups.n do
             local group = groups[i]
@@ -267,7 +272,7 @@ function Term:tabulate(...)
         end
     end)
     self._fg = saved
-    self._output:uncork()
+    if self._output._uncork ~= nil then self._output:_uncork() end
     if not ok then error(err, 0) end
 end
 
@@ -311,7 +316,7 @@ end
 -- ── Input ────────────────────────────────────────────────────────────────────────
 
 function Term:_fill()
-    local data = self._input:readRawSync()
+    local data = self._input:_readRaw()
     if data == nil then return false end
     self._text = self._text .. data
     return true
@@ -326,7 +331,7 @@ function Term:_completeSequence()
     local kind = keys.incomplete(self._text)
     while kind ~= nil do
         local more
-        if kind == "paste" then more = input:readRawSync() else more = input:tryReadRawSync() end
+        if kind == "paste" then more = input:_readRaw() else more = input:_tryReadRaw() end
         if more == nil then return end
         if more ~= "" then
             self._text = self._text .. more

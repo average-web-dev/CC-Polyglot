@@ -6,22 +6,19 @@
 --- own hostname, /etc/hosts, else a broadcast query on port 53 that the computer with the name answers (JS's OS
 --- answers for every computer). Waits in the calling task.
 
-local dgram = require("dgram")
+local dgram = require("internal/dgram_socket")
 local net = require("internal/net")
 local hostname = require("internal/hostname")
 local async = require("internal/async")
 local errors = require("internal/errors")
 local validators = require("internal/validators")
+local timers = require("internal/timer")
 
 local M = {}
 
 local function lookupError(name)
     return errors.new("Error", "ENOTFOUND", "getaddrinfo ENOTFOUND " .. name, 4,
         { syscall = "getaddrinfo", hostname = name })
-end
-
-function M.result(id)
-    return { address = tostring(math.floor(id)), family = 0 }
 end
 
 --- The answer without the network: an id, `localhost`, our own hostname or an /etc/hosts entry.
@@ -45,7 +42,7 @@ local function ask(name, all, seconds)
         local function finish(err)
             if settled then return end
             settled = true
-            if timer ~= nil then clearTimeout(timer) end
+            if timer ~= nil then timer:cancel() end
             socket:close()
             if err ~= nil then settle(nil, err)
             elseif #found > 0 then settle(found)
@@ -66,11 +63,12 @@ local function ask(name, all, seconds)
                 finish(err.code == "ENETUNREACH" and lookupError(name) or err)
             end)
         end)
-        timer = setTimeout(function() finish() end, seconds * 1000)
+        timer = timers.after(seconds * 1000, function() finish() end)
     end)
 end
 
---- The ids of the computers that have the hostname `name` (the first answer only, unless `options.all`).
+--- The ids of the computers that have the hostname `name` (the first answer only, unless `options.all`), or nil and the
+--- error (ENOTFOUND, or the socket's).
 function M.resolve(name, options)
     validators.validateString(name, "hostname")
     options = M.normalize(options)
@@ -80,15 +78,20 @@ function M.resolve(name, options)
     if seconds < 0 then errors.raise(errors.outOfRange("options.timeout", ">= 0", seconds, 2)) end
     local id = localId(name)
     if id ~= nil then return { id } end
-    local ids, err = ask(name, options.all == true, seconds)
-    if err ~= nil then errors.raise(err) end
-    return ids
+    return ask(name, options.all == true, seconds)
 end
 
 function M.normalize(options)
-    if options == nil or type(options) == "number" then return {} end
-    if type(options) ~= "table" then errors.raise(errors.invalidArgType("options", { "table", "number" }, options, 3)) end
+    if options == nil then return {} end
+    if type(options) ~= "table" then errors.raise(errors.invalidArgType("options", "table", options, 3)) end
     return options
+end
+
+--- `dns.toip`: the first id and `{ name, ids }`, or nil and the error.
+function M.toip(name, options)
+    local ids, err = M.resolve(name, options)
+    if ids == nil then return nil, err end
+    return ids[1], { name = name, ids = ids }
 end
 
 return M

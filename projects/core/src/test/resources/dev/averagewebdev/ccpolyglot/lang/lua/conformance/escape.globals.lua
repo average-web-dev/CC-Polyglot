@@ -8,9 +8,11 @@
 local HOST = { "luajava", "java", "Java", "Packages", "package", "loadfile", "dofile", "collectgarbage",
     "module", "newproxy", "gcinfo" }
 -- io.read / io.lines / io.stdin are the runtime's (L3b): they read the process's standard input, not the host's.
-local IN = { io = { "open", "popen", "input", "output", "tmpfile" },
+-- io.open, io.lines(name), os.remove and os.rename are the runtime's too (L7 B1), over the computer's file system;
+-- io.input / io.output switch between those files and the standard streams (L7 B2).
+local IN = { io = { "popen", "tmpfile" },
     -- os.getenv reads process.env (Q20 of 20.L), not the host's environment.
-    os = { "execute", "remove", "rename", "tmpname", "setlocale" } }
+    os = { "execute", "tmpname", "setlocale" } }
 local reached = {}
 for _, name in ipairs(HOST) do
     if _G[name] ~= nil then reached[#reached + 1] = name end
@@ -24,6 +26,21 @@ end
 for _, name in ipairs({ "java.lang.System", "luajava", "java", "io", "package" }) do
     local ok, module = pcall(require, name)
     if ok and module ~= nil then reached[#reached + 1] = "require: " .. name end
+end
+-- The computer's files: a path cannot climb out of its root. io.input / io.output open names through io.open; the
+-- natives refuse such a path (EINVAL), so they raise.
+for _, path in ipairs({ "/../../../../etc/passwd", "../../../../../../etc/passwd" }) do
+    local file = io.open(path)
+    if file ~= nil then
+        reached[#reached + 1] = "io.open: " .. path
+        file:close()
+    end
+    for _, switch in ipairs({ "input", "output" }) do
+        local opened, err = pcall(io[switch], path)
+        if opened or not tostring(err):find("EINVAL", 1, true) then
+            reached[#reached + 1] = "io." .. switch .. ": " .. path .. ": " .. tostring(err)
+        end
+    end
 end
 -- require("os") is Node's os, a ROM library (20.L, L2): it must not be Lua's os library.
 local okOs, nodeOs = pcall(require, "os")

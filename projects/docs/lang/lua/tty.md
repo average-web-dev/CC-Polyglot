@@ -32,7 +32,7 @@ local tty = require('tty')
 
 local t = tty.TTY.new(51, 19)   -- a virtual TTY, shown nowhere
 t:input('ls\r')
-print(t.stdin:readSync())   -- ls and the newline
+print(t.stdin:read())   -- ls
 ```
 
 ## TTY.stdout {#TTY.stdout}
@@ -181,17 +181,44 @@ if t:hasFramebuffer() then t:openFramebuffer():clear(4) end
 ```lua
 local tty = require('tty')
 
-local stdin = tty.ReadStream.new(tty.TTY.new(51, 19).handle)
-stdin:on('data', function(text) print('read ' .. text) end)
+local t = tty.TTY.new(51, 19)   -- a virtual TTY, shown nowhere
+local stdin = tty.ReadStream.new(t.handle)
+t:input('typed\r')
+print(stdin:read())   -- typed
 ```
 
-## ReadStream.setFlowing {#ReadStream.setFlowing}
+## ReadStream.read {#ReadStream.read}
 
 ```lua
-local tty = require('tty')
+io.write('Your name? ')
+local name = process.stdin:read()   -- a line; nil at the end of input
+if name ~= nil then print('Hello, ' .. name) end
+local count, unit = process.stdin:read('n', 'l')   -- a number, then the rest of its line
+```
 
-local t = tty.TTY.new(51, 19)   -- a virtual TTY, shown nowhere
-t.stdin:setFlowing(nil)   -- as fresh: nobody reads yet
+## ReadStream.lines {#ReadStream.lines}
+
+```lua
+local total = 0
+for line in process.stdin:lines() do total = total + #line end   -- until the end of input (Ctrl+D)
+print(total .. ' characters')
+```
+
+## ReadStream.seek {#ReadStream.seek}
+
+```lua
+local position, err = process.stdin:seek()
+if position == nil then print('a stream: ' .. err.code) end   -- ESPIPE
+```
+
+## ReadStream.close {#ReadStream.close}
+
+```lua
+local child_process = require('child_process')
+
+local child = assert(child_process.spawn('ls'))
+print(child.stdout:read('l'))   -- the first line is enough
+child.stdout:close()            -- the rest goes nowhere
 ```
 
 ## ReadStream.discard {#ReadStream.discard}
@@ -202,25 +229,6 @@ local tty = require('tty')
 local t = tty.TTY.new(51, 19)   -- a virtual TTY, shown nowhere
 t:input('typed too early\r')
 t.stdin:discard()   -- drop it
-```
-
-## ReadStream.readSync {#ReadStream.readSync}
-
-```lua
-io.write('Your name? ')
-local name = process.stdin:readSync()   -- a line, with its newline; nil at the end of input
-if name ~= nil then print('Hello, ' .. name:gsub('\n$', '')) end
-```
-
-## ReadStream.readRawSync {#ReadStream.readRawSync}
-
-```lua
-local tty = require('tty')
-
-local t = tty.TTY.new(51, 19)   -- a virtual TTY, shown nowhere
-t:setRawMode(true)
-t:input('\27[A')   -- the up arrow
-print(string.format('%q', t.stdin:readRawSync()))
 ```
 
 ## ReadStream.setKeyboardProtocol {#ReadStream.setKeyboardProtocol}
@@ -248,12 +256,6 @@ print(process.stdin.fd)   -- 0
 if not process.stdin.isTTY then print('reading a pipe') end
 ```
 
-## ReadStream.readable {#ReadStream.readable}
-
-```lua
-print(process.stdin.readable)
-```
-
 ## ReadStream.isRaw {#ReadStream.isRaw}
 
 ```lua
@@ -269,12 +271,6 @@ process.stdout:write(tty.CSI.mouse(true, { pixels = true }))
 print(process.stdin:isMousePixels())
 ```
 
-## ReadStream.readableFlowing {#ReadStream.readableFlowing}
-
-```lua
-print(process.stdin.readableFlowing)   -- nil until someone reads
-```
-
 ## ReadStream.setRawMode {#ReadStream.setRawMode}
 
 ```lua
@@ -285,80 +281,43 @@ process.stdin:on('keydown', function(key)
 end)
 ```
 
-## ReadStream.pause {#ReadStream.pause}
-
-```lua
-process.stdin:on('data', function(line)
-    process.stdin:pause()   -- no more input until the work is done
-    setTimeout(function() process.stdin:resume() end, 1000)
-end)
-```
-
-## ReadStream.resume {#ReadStream.resume}
-
-```lua
-process.stdin:resume()   -- flow, with or without listeners
-```
-
-## ReadStream.isPaused {#ReadStream.isPaused}
-
-```lua
-process.stdin:pause()
-print(process.stdin:isPaused())   -- true
-```
-
-## ReadStream.setEncoding {#ReadStream.setEncoding}
-
-```lua
-process.stdin:setEncoding('utf8')   -- input is text already
-```
-
 ## ReadStream.ref {#ReadStream.ref}
 
 ```lua
-process.stdin:ref()   -- keep the process alive while it flows (the default)
+process.stdin:ref()   -- keep the process alive while it waits or listens (the default)
 ```
 
 ## ReadStream.unref {#ReadStream.unref}
 
 ```lua
-process.stdin:on('data', function(line) io.write(line) end)
+process.stdin:setRawMode(true)
+process.stdin:on('keydown', function(key) print(key.code) end)
 process.stdin:unref()   -- end when nothing else is left to do
 ```
 
 ## ReadStream.on {#ReadStream.on}
 
 ```lua
-process.stdin:on('data', function(line) io.write('> ' .. line) end)
-process.stdin:on('end', function() print('bye') end)
-```
-
-## ReadStream.addListener {#ReadStream.addListener}
-
-```lua
-process.stdin:addListener('data', function(line) io.write(line) end)
+process.stdin:setRawMode(true)
+process.stdin:on('keydown', function(key)   -- event mode: no read while a key listener is added
+    if key.code == 'Escape' then process.exit() end
+end)
+process.stdin:on('paste', function(paste) print('pasted ' .. #paste.text .. ' characters') end)
 ```
 
 ## ReadStream.once {#ReadStream.once}
 
 ```lua
-process.stdin:once('data', function(line) print('first line: ' .. line) end)
+process.stdin:setRawMode(true)
+process.stdin:once('keydown', function(key) print('first key: ' .. key.code) end)
 ```
 
 ## ReadStream.off {#ReadStream.off}
 
 ```lua
-local function echo(line) io.write(line) end
-process.stdin:on('data', echo)
-process.stdin:off('data', echo)
-```
-
-## ReadStream.removeListener {#ReadStream.removeListener}
-
-```lua
-local function echo(line) io.write(line) end
-process.stdin:on('data', echo)
-process.stdin:removeListener('data', echo)
+local function onKey(key) print(key.code) end
+process.stdin:on('keydown', onKey)
+process.stdin:off('keydown', onKey)   -- read works again
 ```
 
 ## ReadStream.removeAllListeners {#ReadStream.removeAllListeners}
@@ -370,14 +329,14 @@ process.stdin:removeAllListeners('keydown')
 ## ReadStream.emit {#ReadStream.emit}
 
 ```lua
-process.stdin:on('data', function(line) io.write(line) end)
-process.stdin:emit('data', 'as if typed\n')
+process.stdin:on('paste', function(paste) print(paste.text) end)
+process.stdin:emit('paste', { type = 'paste', text = 'as if pasted', sequence = '' })
 ```
 
 ## ReadStream.listenerCount {#ReadStream.listenerCount}
 
 ```lua
-print(process.stdin:listenerCount('data'))
+print(process.stdin:listenerCount('keydown'))
 ```
 
 ## WriteStream {#WriteStream}
@@ -402,41 +361,39 @@ print(process.stderr.fd)   -- 2
 if process.stdout.isTTY then process.stdout:write('\27[33mcolours\27[0m\n') end
 ```
 
-## WriteStream.writable {#WriteStream.writable}
+## WriteStream.flush {#WriteStream.flush}
 
 ```lua
-print(process.stdout.writable)
+process.stdout:setvbuf('full')
+for i = 1, 10 do process.stdout:write(i, ' ') end
+process.stdout:flush()   -- one write
+process.stdout:setvbuf('no')
 ```
 
-## WriteStream.cork {#WriteStream.cork}
+## WriteStream.setvbuf {#WriteStream.setvbuf}
 
 ```lua
-process.stdout:cork()
-for i = 1, 10 do process.stdout:write(i .. ' ') end
-process.stdout:uncork()   -- one write
+process.stdout:setvbuf('line')   -- send each line once it is complete
+process.stdout:write('a', 'b')
+process.stdout:write('c\n')     -- abc goes out now
 ```
 
-## WriteStream.uncork {#WriteStream.uncork}
+## WriteStream.seek {#WriteStream.seek}
 
 ```lua
-process.stdout:cork()
-process.stdout:write('a')
-process.stdout:write('b')
-process.stdout:uncork()
-```
-
-## WriteStream.writableCorked {#WriteStream.writableCorked}
-
-```lua
-process.stdout:cork()
-print(process.stdout.writableCorked)   -- 1
-process.stdout:uncork()
+local position, err = process.stdout:seek('end')
+if position == nil then print(err.code) end   -- ESPIPE: a stream has no position
 ```
 
 ## WriteStream.end {#WriteStream.end}
 
 ```lua
-process.stdout:close('last words\n', function() print('flushed') end)
+local child_process = require('child_process')
+
+local child = assert(child_process.spawn('wc', {}, { stdio = 'pipe' }))
+child.stdin:write('one\ntwo\n')
+child.stdin:close()   -- the end of its input (end is a keyword in Lua)
+io.write(child.stdout:read('a'))
 ```
 
 ## WriteStream.columns {#WriteStream.columns}
@@ -470,9 +427,7 @@ process.stdout:write('X')   -- abX
 
 ```lua
 process.stdout:write('working…')
-process.stdout:clearLine(0)
-process.stdout:cursorTo(1)
-process.stdout:write('done\n')
+process.stdout:clearLine(0):cursorTo(1):write('done\n')
 ```
 
 ## WriteStream.clearScreenDown {#WriteStream.clearScreenDown}
@@ -527,16 +482,10 @@ fb:clear(4)
 process.stdout:on('resize', function() print(process.stdout.columns .. ' columns now') end)
 ```
 
-## WriteStream.addListener {#WriteStream.addListener}
-
-```lua
-process.stdout:addListener('resize', function() print('resized') end)
-```
-
 ## WriteStream.once {#WriteStream.once}
 
 ```lua
-process.stdout:once('drain', function() print('room again') end)
+process.stdout:once('resize', function() print('resized once') end)
 ```
 
 ## WriteStream.off {#WriteStream.off}
@@ -545,14 +494,6 @@ process.stdout:once('drain', function() print('room again') end)
 local function onResize() print('resized') end
 process.stdout:on('resize', onResize)
 process.stdout:off('resize', onResize)
-```
-
-## WriteStream.removeListener {#WriteStream.removeListener}
-
-```lua
-local function onResize() print('resized') end
-process.stdout:on('resize', onResize)
-process.stdout:removeListener('resize', onResize)
 ```
 
 ## WriteStream.removeAllListeners {#WriteStream.removeAllListeners}
@@ -577,11 +518,9 @@ print(process.stdout:listenerCount('resize'))
 ## WriteStream.write {#WriteStream.write}
 
 ```lua
-for i = 1, 1000 do
-    if not process.stdout:write(i .. '\n') then
-        -- the pipe is full: a program on the loop waits for 'drain'
-    end
-end
+process.stdout:write('Loaded ', 3, ' files\n')   -- strings and numbers
+local ok, err = process.stdout:write('more\n')
+if ok == nil then print(err.code) end   -- EPIPE once a pipe's reader is gone
 ```
 
 ## CSI {#CSI}
@@ -1050,7 +989,9 @@ fb:resetPalette()
 ## FramebufferHandle.close {#FramebufferHandle.close}
 
 ```lua
+local timer = require('timer')
+
 local fb = process.stdout:openFramebuffer()   -- the display, until close() or the program's end
 fb:clear(4)
-setTimeout(function() fb:close() end, 3000)   -- the TTY shows again
+timer.after(3000, function() fb:close() end)   -- the TTY shows again
 ```

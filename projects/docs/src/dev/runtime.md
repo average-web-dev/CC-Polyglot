@@ -371,7 +371,11 @@ computer id, `(src, id)` dedupes copies, `ttl` bounds repeaters. Every OS answer
 queries (port 53) through `internal/netd`; without the OS a test calls `require('/rom/lib/internal/netd').start()`.
 Datagrams to the own computer use the event `net_loopback`. Gametests with several computers use ids 2–14.
 Lua's `dgram`, `dns`, `rednet` and `gps` (L5d) are the same layer written in Lua (`internal/net.lua` & co.) on the same
-wire, so JS and Lua programs talk to each other; the answers of a computer stay the OS's (`internal/netd`, JS).
+wire, so JS and Lua programs talk to each other; the answers of a computer stay the OS's (`internal/netd`, JS). Their
+surface is Lua's (L7): `dns.toip` after LuaSocket, `rednet` in CC's form (several results), `dgram` after LuaSocket's
+UDP (M3: `dgram.udp()`, `setsockname` / `sendto` / `receivefrom` / `setoption`, no events, datagrams queued until
+read); the waiting functions wait in the calling task. Node's event socket stays as `internal/dgram_socket`, which
+`dgram`, `rednet`, `gps` and the hostname queries build on.
 
 ## Turtle command queue
 
@@ -414,8 +418,10 @@ Lua is the second built-in language (other languages come from addon mods). It r
   starts a native call without waiting (`LuaBridge.callAsync`, `HostProcess.parkPromise`) and calls
   `callback(nil, results…)` or `callback(err)` as a task once it settles; `async.await(1, loop.call, fn, …)` waits
   for it. Results follow CC: an `Outcome.Nothing` is `value, reason`.
-- Errors are always raised, never returned as `nil, msg` (Q26 of 20.L; that stays in CraftOS). A failed native call
-  raises an error object: a table with `name` (JS's class for it: `TypeError`, `RangeError`, `DataCloneError`, else
+- Natives raise their errors (Q26 of 20.L). The Lua libraries over them follow Lua's style since L6 (Q1): a
+  failure a program must expect comes back as `nil, err` (`http.request`, `storage`, `child_process`; more modules
+  follow with L7), a misuse is raised; `internal/errors.isSystemError` tells a system error (`ENOENT`, …) from a
+  misuse. A failed native call raises an error object: a table with `name` (JS's class for it: `TypeError`, `RangeError`, `DataCloneError`, else
   `Error`), `code` (an argument error without one gets JS's `ERR_INVALID_ARG_TYPE`, `ERR_INVALID_ARG_VALUE`,
   `ERR_OUT_OF_RANGE`), `message` in Lua's words (an argument error as CC words it:
   `bad argument #1 to 'readFile' (string expected, got nil)`), `kind` (`ScriptError.Kind` by name), the error's
@@ -448,12 +454,26 @@ Lua is the second built-in language (other languages come from addon mods). It r
   - its arguments as `...` and `arg` (`arg[0]` is the program); a chunk that returns a table with `main` has
     `main(args, cwd)` called, as in JS;
   - `process` (`pid`, `ppid`, `argv`, `env`, `exitCode`, `cwd()`, `exit`, `kill`, `nextTick`, `on` / `off` for
-    `'exit'` and signals; `stdin` / `stdout` / `stderr`, the streams of `tty`, made on first use), `print`,
-    `io.write` / `io.stdout` / `io.stderr` (through `process.stdout` / `stderr`), `io.read` / `io.lines` /
-    `io.stdin:read` (standard input in Lua's formats, `"l"` by default; blocking; `io.lines` takes no file name) (no
-    `console`: it is JS's), and the timers
-    (`setTimeout` & co. in milliseconds, `Timeout` objects with `:ref()`, `:unref()`, `:refresh()`, `:close()`);
-  - `os`: `exit`, `getenv` (from `process.env`), `time` / `date` / `clock`. Dates are in UTC (`LuaDates`): a
+    `'exit'` and signals; `stdin` / `stdout` / `stderr`, the streams of `tty`, made on first use), `print` and Lua's
+    `io` (no `console`: it is JS's; timers are the module `timer`, there are no timer globals):
+    - the standard streams are Lua files (L7 B2, `internal/stream.lua`): `io.stdin` / `io.stdout` / `io.stderr` are
+      `process.stdin` / `stdout` / `stderr`; a reader has `read` (Lua's formats, `"l"` by default) and `lines`, a
+      writer `write` (the stream, or `nil, err`: `EPIPE` once a pipe's reader is gone), `flush` and `setvbuf` (`"no"`
+      by default); both have `close` and `seek` (`nil, ESPIPE`). A read, or a write to a full pipe, waits in the
+      calling task (`tryRead`, then `notifyReadable` / `notifyDrain` and the bus events `pipe_readable` /
+      `pipe_drain`), so the process's other tasks go on; outside a task it blocks the process. A TTY's input also
+      gives `keydown` / `keyup` / `mouse` / `paste` events; while one has a listener the stream is in event mode (the
+      pipe flows, `pipe_data`) and `read` raises `ERR_INVALID_STATE`. There are no `data` / `end` / `drain` events, no
+      `pause` / `resume`, no write callbacks. The end of a pipe is sticky, a TTY's (Ctrl+D) is not. `term` and
+      `readline` read raw keys through the stream's internal `_readRaw`;
+    - `io.read` / `io.write` / `io.lines()` use the default files, switched with `io.input` / `io.output` (a file or
+      a name); `io.close()` closes the default output; `io.type` knows both kinds of file;
+    - `io.open` / `io.lines(name)` and `os.remove` / `os.rename` (L7 B1: files of the ROM library `internal/file` over
+      `internal/fs`; a file holds its contents while it is open and writes them back on `flush`, `close` and through
+      `internal/loop.atExit` when the process ends, after its 'exit' listeners, appending what was only added at the
+      end; a writing mode checks at the open that the file can be written; failures give `nil, err` with `fs`'s error
+      object);
+  - `os`: `exit`, `getenv` (from `process.env`), `time` / `date` / `clock`, `remove` / `rename`. Dates are in UTC (`LuaDates`): a
     computer has no time zone;
   - `internal/events` (`on`, `once`, `off`, `emit`; `listenAll` for CraftOS's event loop), `internal/loop`,
     `internal/process`, `internal/async`;
@@ -471,35 +491,40 @@ Lua is the second built-in language (other languages come from addon mods). It r
     (`/rom/lib`), as `name.lua` or `name/init.lua`. The chunk gets `name, path` and returns the module. The
     libraries' sources are `projects/core/src/lua/rom/lib/`, copied to `/rom/lib` beside the JS ones;
   - the ROM libraries (20.L, L2) are the JS modules in Lua, same names and members (checked by `:docs:checkParity`):
-    `path`, `env`, `os`, `system`, `fs` + `fs/async`, `events`, `timers` + `timers/async`, `process` and `util`
-    (L2), `tty` (L3b: the streams of `internal/stream.lua`; positions from 1, a stream's `end` is `close`; one
-    program per process, so no job control of listeners; CraftOS makes the streams before it removes the
-    globals), `term` (L3c: `Term.new([tty])`, positions from 1, palette colours as `{ r, g, b, a? }` tables),
-    `readline` (L3d: over the same `LineEditor`; positions from 1, `readline/async`'s `question` waits in the task),
-    `child_process` (L3e: over `internal/kernel`; children in any language, no job control: one program per process),
+    `path`, `env`, `os`, `system`, `fs` + `fs/async`, `events`, `timer` + `timer/async` (L7; `timers` in L2), `process` and `util`
+    (L2), `tty` (L3b: the streams of `internal/stream.lua`, Lua files since L7 B2; positions from 1; one program
+    per process, so no job control of listeners; CraftOS makes the streams before it removes the globals), `term` (L3c: `Term.new([tty])`, positions from 1, palette colours as `{ r, g, b, a? }` tables),
+    `readline` (L3d: over the same `LineEditor`; positions from 1, `readline/async`'s `question` waits in the task;
+    L7 M2: `readline.readline(prompt, options)` after lua-linenoise, a blocking read whose keys come straight from
+    the input through a `Term` while the loop waits, `nil, err` with `EOF` / `ABORT`; the Interface's blocking
+    `question` reads the same way; no callback forms; a non-terminal Interface reads its input's lines in a task of
+    its own, a terminal one listens to its keys, and a paused one leaves the input),
+    `child_process` (L3e: over `internal/kernel`; children in any language, no job control: one program per process;
+    the pipes are Lua files, `"close"` follows `"exit"` and the output stays readable),
     `peripheral` (L4a: a wrapped device's methods take a colon, its positions count from 1, also through `call`;
     `peripheral/async`), `redstone` / `rs` and `screen` (L4b: bundled channels keyed by dye id, consoles from 1),
-    `pocket`, `commands` (+ `commands/async`; L4c: `spawn` gives a `CommandProcess`, an `EventEmitter`), `turtle`
+    `pocket`, `commands` (+ `commands/async`; L4c), `turtle`
     (L4d: slots from 1, `turtle/async`), `storage` (+ `storage/async`; L5a: the files are Java's `internal/storage`,
     shared with JS), `config` (L5b: the checks are Java's `internal/config`, a key's `validate` stays in the language;
     the files and `config_change` are shared with JS), `service` (+ `service/async`; L5c: a client of the JS manager in
     the root process, over the same kernel messages), and `json` (Lua only, lua-cjson's API over Java's `core/json`; JS has
     its built-in `JSON`). `console` is JS-specific (the user's decision): Lua prints with `print` / `io.write`. A JS
     module's
-    `/promises` flavour is `/async` in Lua, whose functions wait in a task (`async.await`) and return the value or
-    raise the error; the callback forms keep
-    Node's error-first callbacks (`internal/loop.call`, which passes even an argument error to the callback, later).
+    `/promises` flavour is `/async` in Lua, whose functions wait in a task (`async.await`); Lua has no callback forms
+    (Q6, L7): a module's function blocks, its `/async` twin waits in the calling task.
     `require("os")` is Node's `os`, the global `os` stays Lua's standard library. Their errors are the error objects
     above, with JS's codes and messages (`internal/errors`, `internal/validators`). File offsets count from 0 as in
     JS, character positions in strings from 1. Where JS returns an async iterator (`events.on`,
-    `timers/promises.setInterval`) Lua has an iterator for a `for` loop that waits in its task, with `close()`
+    `timer.async.every`) Lua has an iterator for a `for` loop that waits in its task, with `close()`
     (Lua 5.2 has no to-be-closed variables, so `break` does not close it). `events` is a table holding the class
     `EventEmitter` (`.new()`, methods with `:`) and the helpers, as the class's methods and the helpers would share
-    a table. The globals `process` and the timers live in `runtime.lua`; `require("process")` / `require("timers")`
-    return them. `util.inspect` / `util.format` write values in Lua's syntax (`{ 1, 2 }`, `{ a = 1 }`,
-    `<function>`, `<cycle>`; `internal/inspect.lua`) and read Node's placeholders (`%s %d %i %f %j %o %O %c %%`). `util` is the part of
+    a table. The global `process` and the timers live in `runtime.lua`; `require("process")` returns it. Lua has no timer
+    globals (L7): `timer` (`internal/timer`, after luv's timers and hump.timer) gives a `Timer` handle from `after` /
+    `every` / `immediate` (`cancel`, `reset`, `ref` / `unref`), `timer/async` waits. `util.inspect` writes values in
+    Lua's syntax (`{ 1, 2 }`, `{ a = 1 }`, `<function>`, `<cycle>`; `internal/inspect.lua`, with inspect.lua's
+    `newline`, `indent` and `process`); Lua formats text with `string.format`. `util` is the part of
     Node's that means something in Lua (Q21): no `promisify` (`async.await` waits for a callback function),
-    `inherits` or `types`; `callbackify` runs a task function; `parseArgs`' token indices count from 1;
+    `inherits`, `types`, `format`, `callbackify`, `deprecate` or `debuglog`; `parseArgs`' token indices count from 1;
     `defineCommand`'s logic (parser, help, completion, the checks of a definition) is Java's `internal/command`
     (`core/command`), which each language wraps: the wrapper sends the definition as data, keeps its functions
     (`validate`, `complete`; Java asks for a verdict or candidates by slot) and prints, exits and raises in its own

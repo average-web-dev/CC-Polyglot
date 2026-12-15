@@ -25,9 +25,10 @@ log:read()                                       -- the newest 500, oldest first
 local storageAsync = require('storage/async')
 storageAsync.open('myprog/job'):update(function(old) return old end)
 
--- A failure is an error table named StorageError, with code (ERR_STORAGE_INVALID, ERR_STORAGE_LOCKED) and path.
-local ok, err = pcall(storage.lock, 'farm', function() print('harvesting') end, { timeout = 0 })
-if not ok and err.name == 'StorageError' then io.stderr:write(err.code, ': ', err.path, '\n') end
+-- A failure gives nil and an error table: a StorageError with code (ERR_STORAGE_INVALID, ERR_STORAGE_LOCKED) and
+-- path, or a file system error (ENOSPC, …). A misuse raises.
+local _, err = storage.lock('farm', function() print('harvesting') end, { timeout = 0 })
+if err ~= nil then io.stderr:write(err.code, ': ', err.message, '\n') end
 ```
 
 ## DIR {#DIR}
@@ -61,10 +62,11 @@ moves:append({ x = 1, y = 64, z = -3 })
 ```lua
 local storage = require('storage')
 
-storage.lock('farm', function()
+local _, err = storage.lock('farm', function()
     -- only one process harvests at a time
     print('harvesting')
 end)
+if err ~= nil then print('another process harvests: ' .. err.message) end
 ```
 
 ## StoredValue.path {#StoredValue.path}
@@ -81,7 +83,9 @@ print(storage.open('myprog/job').path)   -- /var/lib/myprog/job.json
 local storage = require('storage')
 
 local job = storage.open('myprog/job')
-local state = job:get() or { step = 0 }
+local state, err = job:get()
+if err ~= nil then print('damaged: ' .. err.message) end   -- ERR_STORAGE_INVALID
+state = state or { step = 0 }
 ```
 
 ## StoredValue.set {#StoredValue.set}
@@ -89,7 +93,7 @@ local state = job:get() or { step = 0 }
 ```lua
 local storage = require('storage')
 
-storage.open('myprog/job'):set({ step = 1, done = false })
+assert(storage.open('myprog/job'):set({ step = 1, done = false }))   -- true, or nil and the error
 ```
 
 ## StoredValue.update {#StoredValue.update}
@@ -98,7 +102,7 @@ storage.open('myprog/job'):set({ step = 1, done = false })
 local storage = require('storage')
 
 local runs = storage.open('myprog/runs')
-local count = runs:update(function(n) return (n or 0) + 1 end)
+local count = assert(runs:update(function(n) return (n or 0) + 1 end))
 print('run ' .. count)
 ```
 
@@ -139,7 +143,7 @@ storage.journal('myprog/log'):append('started', 'running')
 ```lua
 local storage = require('storage')
 
-for _, line in ipairs(storage.journal('myprog/log'):read()) do print(line) end
+for _, line in ipairs(assert(storage.journal('myprog/log'):read())) do print(line) end
 ```
 
 ## StoredJournal.rewrite {#StoredJournal.rewrite}

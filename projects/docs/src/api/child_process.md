@@ -20,6 +20,11 @@ options say the program's working directory, its environment, text to write to i
 pipe, to the caller's own stream, to a terminal or to nothing. When a program ends, the programs it started in its
 own session that still run get `SIGTERM`, and `SIGKILL` two seconds later.
 
+Lua follows Lua's error style: `spawn`, `spawnSync`, `execSync` and `run` give nil and the error when the program
+cannot be started (`ENOENT`) or writes more than allowed; `execSync` and `run` also when it exits with a status other
+than 0, with that status as the error's `code` and `status` (and `signal`). `run` gives true otherwise, as Lua's
+`os.execute`. Lua has no callback form (`exec`): `execSync` waits for a command line, `spawn` runs one without waiting.
+
 ## spawn {#spawn}
 
 Starts a program with arguments. One form returns at once with the started process (`ChildProcess`). The other waits

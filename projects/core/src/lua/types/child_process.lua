@@ -6,7 +6,7 @@
 
 ---Run other programs, in any language, as processes of their own.
 ---@class ChildProcessModule
----@field ChildProcess child_process.ChildProcess The class of running children (made by spawn and exec).
+---@field ChildProcess child_process.ChildProcess The class of running children (made by spawn).
 local child_process = {}
 
 ---Where a child's streams go: "pipe" (a fresh native pipe; the parent gets the other end), "inherit" (the parent's),
@@ -17,7 +17,7 @@ local child_process = {}
 ---How a child runs.
 ---@class SpawnOptions
 ---@field cwd? string The child's working directory (default: the parent's).
----@field stdio? StdioOption The child's streams (default "pipe" for spawn / exec / execSync, "inherit" for spawnSync).
+---@field stdio? StdioOption The child's streams (default "pipe" for spawn / execSync, "inherit" for spawnSync).
 ---@field detached? boolean A session of its own, without a controlling TTY (no signals from the parent's TTY).
 ---@field env? table<string, string> Environment variables for the child, over the parent's.
 
@@ -33,37 +33,57 @@ local child_process = {}
 ---What spawnSync returns.
 ---@class SpawnSyncResult
 ---@field pid integer
----@field status integer|nil The exit code; nil if the program could not be started or a signal ended it.
+---@field status integer|nil The exit code; nil if a signal ended it.
 ---@field signal string|nil The signal that ended it.
 ---@field stdout string What the child wrote (stdio "pipe"; "" otherwise).
 ---@field stderr string
----@field error table|nil Why the program could not be started (ENOENT), or the output was too long.
 
 ---How run() runs a program.
 ---@class RunOptions
 ---@field tty? tty.TTY|TtyHandle The TTY to run on (default: the caller's streams).
 ---@field cwd? string The working directory (default: the caller's).
 
----The reading end of a pipe (a piped child's stdout / stderr). Listeners of "data" start the flow; "end" follows once
----the writer closed the pipe and everything was read.
+---The reading end of a pipe (a piped child's stdout / stderr): a Lua file. `read` and `lines` wait in the calling task
+---(outside a task they block the process) and give nil at the end, once the child closed the pipe or ended and
+---everything was read. Listeners of "keydown", "keyup", "mouse" and "paste" get the input decoded as keys (event mode,
+---where `read` raises).
 ---@class child_process.PipeReadable
 ---@field fd integer
 ---@field isTTY boolean false.
 ---@field isRaw boolean false: a pipe has no modes.
----@field readable boolean
----@field readableFlowing boolean|nil nil until someone reads, true while flowing, false once paused.
----@field readableEnded boolean The writer closed the pipe and everything was read.
 local PipeReadable = {}
 
----Add a listener.
----@param event string
----@param listener fun(...: any)
+---Read in the formats ("l" a line, "L" with its newline, "n" a number, "a" the rest, a count of bytes; "l" by default):
+---nil for the first one that finds nothing (the end), and none after it.
+---@param ... "l"|"L"|"n"|"a"|integer
+---@return string|number|nil ...
+function PipeReadable:read(...) end
+
+---An iterator reading in the formats ("l" by default) until the end.
+---@param ... "l"|"L"|"n"|"a"|integer
+---@return fun(): string|number|nil
+function PipeReadable:lines(...) end
+
+---A pipe has no position: nil and an `ESPIPE` error.
+---@param whence? "set"|"cur"|"end"
+---@param offset? integer
+---@return nil
+---@return FsError
+function PipeReadable:seek(whence, offset) end
+
+---Stop reading: the pipe ends (its writer gets `EPIPE`). True.
+---@return true
+function PipeReadable:close() end
+
+---Add a listener of "keydown", "keyup", "mouse" or "paste".
+---@param event "keydown"|"keyup"|"mouse"|"paste"
+---@param listener fun(input: TtyKeyInput|TtyMouseInput|TtyPasteInput)
 ---@return child_process.PipeReadable self
 function PipeReadable:on(event, listener) end
 
 ---Add a listener for the next event only.
----@param event string
----@param listener fun(...: any)
+---@param event "keydown"|"keyup"|"mouse"|"paste"
+---@param listener fun(input: TtyKeyInput|TtyMouseInput|TtyPasteInput)
 ---@return child_process.PipeReadable self
 function PipeReadable:once(event, listener) end
 
@@ -79,12 +99,6 @@ function PipeReadable:off(event, listener) end
 ---@return boolean
 function PipeReadable:emit(event, ...) end
 
----Remove a listener (`off`).
----@param event string
----@param listener fun(...: any)
----@return child_process.PipeReadable self
-function PipeReadable:removeListener(event, listener) end
-
 ---Remove the listeners of an event, or of every event.
 ---@param event? string
 ---@return child_process.PipeReadable self
@@ -95,118 +109,65 @@ function PipeReadable:removeAllListeners(event) end
 ---@return integer
 function PipeReadable:listenerCount(event) end
 
----Stop the flow.
----@return child_process.PipeReadable self
-function PipeReadable:pause() end
-
----Start the flow again.
----@return child_process.PipeReadable self
-function PipeReadable:resume() end
-
----Whether the flow was stopped.
----@return boolean
-function PipeReadable:isPaused() end
-
----Data are strings already: nothing to set.
----@param encoding? string
----@return child_process.PipeReadable self
-function PipeReadable:setEncoding(encoding) end
-
 ---A pipe has no modes: nothing to switch.
 ---@param mode boolean
 ---@return child_process.PipeReadable self
 function PipeReadable:setRawMode(mode) end
 
----Keep the process running while the stream flows (the default).
+---Keep the process running while the stream waits or is in event mode (the default).
 ---@return child_process.PipeReadable self
 function PipeReadable:ref() end
 
----Let the process end while the stream flows.
+---Let the process end while the stream waits or is in event mode.
 ---@return child_process.PipeReadable self
 function PipeReadable:unref() end
 
----Wait until data is available and return it, or nil at the end. Blocks the process.
----@return string|nil
-function PipeReadable:readSync() end
-
----Stop reading: the listeners go, the stream ends.
----@return child_process.PipeReadable self
-function PipeReadable:destroy() end
-
----The writing end of a pipe (a piped child's stdin). Above the pipe's capacity write() returns false and "drain"
----follows once the reader caught up.
+---The writing end of a pipe (a piped child's stdin): a Lua file. A write to a full pipe waits in the calling task
+---until the reader caught up (outside a task it blocks the process).
 ---@class child_process.PipeWritable
 ---@field fd integer
 ---@field isTTY boolean false.
----@field writable boolean
----@field writableEnded boolean
 ---@field columns integer|nil nil: a pipe has no width.
 ---@field rows integer|nil nil: a pipe has no height.
 local PipeWritable = {}
 
----Add a listener.
----@param event string
----@param listener fun(...: any)
----@return child_process.PipeWritable self
-function PipeWritable:on(event, listener) end
+---Write strings and numbers: the stream, for more calls, or nil and the error (`EPIPE` once the reader is gone).
+---@param ... string|number
+---@return child_process.PipeWritable|nil
+---@return FsError|nil
+function PipeWritable:write(...) end
 
----Add a listener for the next event only.
----@param event string
----@param listener fun(...: any)
----@return child_process.PipeWritable self
-function PipeWritable:once(event, listener) end
+---Send what is buffered: true, or nil and the error.
+---@return true|nil
+---@return FsError|nil
+function PipeWritable:flush() end
 
----Remove a listener.
----@param event string
----@param listener fun(...: any)
----@return child_process.PipeWritable self
-function PipeWritable:off(event, listener) end
+---How much is buffered before it is sent: "no" (each write, the default), "full" (until `flush` or `close`) or "line"
+---(each line). True.
+---@param mode "no"|"full"|"line"
+---@return true
+function PipeWritable:setvbuf(mode) end
 
----Call the listeners of `event` directly.
----@param event string
----@param ... any
----@return boolean
-function PipeWritable:emit(event, ...) end
+---A pipe has no position: nil and an `ESPIPE` error.
+---@param whence? "set"|"cur"|"end"
+---@param offset? integer
+---@return nil
+---@return FsError
+function PipeWritable:seek(whence, offset) end
 
----Remove a listener (`off`).
----@param event string
----@param listener fun(...: any)
----@return child_process.PipeWritable self
-function PipeWritable:removeListener(event, listener) end
-
----Remove the listeners of an event, or of every event.
----@param event? string
----@return child_process.PipeWritable self
-function PipeWritable:removeAllListeners(event) end
-
----How many listeners `event` has.
----@param event string
----@return integer
-function PipeWritable:listenerCount(event) end
-
----Write a string. False: the reader is behind, wait for "drain" before writing more.
----@param chunk string
----@param callback? fun(err: table|nil)
----@return boolean
-function PipeWritable:write(chunk, callback) end
-
----Close the pipe (JS's `end`, a keyword in Lua): the reader sees the end of input once it read what was written.
----@param chunk? string|fun()
----@param callback? fun()
----@return child_process.PipeWritable self
-function PipeWritable:close(chunk, callback) end
-
----Close the pipe at once.
----@return child_process.PipeWritable self
-function PipeWritable:destroy() end
+---Send what is buffered and close the pipe (JS's `end`, a keyword in Lua): the reader gets the end of input once it
+---read what was written. True, or nil and the error.
+---@return true|nil
+---@return FsError|nil
+function PipeWritable:close() end
 
 ---A pipe shows no colours.
 ---@param count? integer
 ---@return boolean
 function PipeWritable:hasColors(count) end
 
----A running (or finished) child program: "exit" says how it ended (code, signal), "close" follows once its piped
----output has been delivered.
+---A running (or finished) child program: "exit" says how it ended (code, signal), "close" follows (its piped output
+---stays readable until it is read).
 ---@class child_process.ChildProcess
 ---@field pid integer
 ---@field tty tty.TTY|nil The child's controlling TTY.
@@ -247,38 +208,40 @@ function ChildProcess:emit(event, ...) end
 ---@return boolean
 function ChildProcess:kill(signal) end
 
----Start a program (a path, or a name on PATH) and return at once.
+---Start a program (a path, or a name on PATH) and return at once; nil and the error if it cannot be started
+---(ENOENT: no such program).
 ---@param program string
 ---@param args? string[]
 ---@param options? SpawnOptions
----@return child_process.ChildProcess
+---@return child_process.ChildProcess|nil
+---@return table|nil err
 function child_process.spawn(program, args, options) end
 
----Run a program and wait for it, with the caller's streams unless `options.stdio` says otherwise.
+---Run a program and wait for it, with the caller's streams unless `options.stdio` says otherwise. A status other than
+---0 is a result too; nil and the error if it cannot be started (ENOENT) or wrote more than `maxBuffer`
+---(`ERR_CHILD_PROCESS_STDIO_MAXBUFFER`, with the result's fields).
 ---@param program string
 ---@param args? string[]
 ---@param options? SpawnSyncOptions
----@return SpawnSyncResult
+---@return SpawnSyncResult|nil
+---@return table|nil err
 function child_process.spawnSync(program, args, options) end
 
----Run a command line through `bash -c` and collect its output: `callback(err, stdout, stderr)`.
----@param command string
----@param options? SpawnSyncOptions|fun(err: table|nil, stdout: string, stderr: string)
----@param callback? fun(err: table|nil, stdout: string, stderr: string)
----@return child_process.ChildProcess
-function child_process.exec(command, options, callback) end
-
----Run a command line through `bash -c`, wait for it and return what it wrote; raises if it fails.
+---Run a command line through `bash -c`, wait for it and return what it wrote; nil and the error if it fails (a status
+---other than 0: `err.code` and `err.status` the exit status, `err.signal`, `err.stdout`, `err.stderr`, `err.cmd`).
 ---@param command string
 ---@param options? SpawnSyncOptions
----@return string
+---@return string|nil
+---@return table|nil err
 function child_process.execSync(command, options) end
 
----Run a program and wait for it, as the shell does; returns its exit code (raises ENOENT if there is none).
+---Run a program and wait for it, as the shell does. As Lua's `os.execute`: true when it exited with 0, else nil and
+---the error (ENOENT; or `err.code` and `err.status` the exit status, `err.signal` the signal that ended it).
 ---@param program string
 ---@param args? string[]
 ---@param options? RunOptions
----@return integer
+---@return true|nil
+---@return table|nil err
 function child_process.run(program, args, options) end
 
 return child_process

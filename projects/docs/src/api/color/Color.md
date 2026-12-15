@@ -74,3 +74,7 @@ The green channel, 0 to 255.
 ## b {#Color.b}
 
 The blue channel, 0 to 255.
+
+## toHex {#Color.toHex}
+
+The colour as text in Lua: `#rrggbb`, or `#rrggbbaa` when it is not opaque. `tostring(c)` gives the same.

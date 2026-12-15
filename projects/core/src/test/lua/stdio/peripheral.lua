@@ -10,7 +10,7 @@ local prelude = require("/prelude")
 local eq, ok, throws = prelude.eq, prelude.ok, prelude.throws
 local peripheral = require("peripheral")
 local fs = require("fs")
-local timers = require("timers/async")
+local timer = require("timer/async")
 local child_process = require("child_process")
 
 local function ids(devices)
@@ -51,7 +51,7 @@ eq(peripheral.get("left"), info("thing_left", { "thing" }, "/dev/thing1"), "a si
 eq(peripheral.get("thing_8"), nil)
 eq(peripheral.get("/dev/thing0").id, "thing_7", "a /dev path")
 eq(peripheral.get("/dev/by-uuid/" .. uuid7).id, "thing_7", "a /dev/by-uuid path")
-eq(fs.readFileSync("/dev/thing0", "utf8"),
+eq(fs.readFile("/dev/thing0"),
     '{"id":"thing_7","uuid":"' .. uuid7 .. '","types":["thing"]}', "the device file")
 
 -- wrap: the device's methods, called with a colon.
@@ -72,7 +72,7 @@ local slots = peripheral.wrap("bottom")
 eq(slots:item(1), "item in 0")
 eq(slots:lastSlot(), 9)
 eq(peripheral.call("slots_bottom", "item", 3), "item in 2")
-fs.writeFileSync("/slots.js", [[
+fs.writeFile("/slots.js", [[
 const peripheral = require('peripheral');
 process.stdout.write(peripheral.call('slots_bottom', 'item', 0) + ',' + peripheral.wrap('bottom').lastSlot());
 ]])
@@ -100,9 +100,9 @@ peripheral.on("attach", function(d) seen[#seen + 1] = "+" .. d.id .. "=" .. d.pa
 peripheral.on("detach", function(d) seen[#seen + 1] = "-" .. d.id .. "=" .. d.path end)
 throws(function() peripheral.on("change", function() end) end, "ERR_INVALID_ARG_VALUE")
 peripheral.call("top", "detach7")
-timers.setTimeout(50)
+timer.after(50)
 eq(peripheral.get("/dev/thing0"), nil, "gone from /dev")
 peripheral.call("top", "attach9")
-timers.setTimeout(50)
+timer.after(50)
 eq(seen, { "-thing_7=/dev/thing0", "+thing_9=/dev/thing0" }, "the freed number is reused")
 eq(peripheral.get("/dev/thing0").id, "thing_9")

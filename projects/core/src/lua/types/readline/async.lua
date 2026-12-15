@@ -4,7 +4,7 @@
 
 ---@meta readline/async
 
----readline's interfaces with a question() that waits in the task (JS's `readline/promises`).
+---readline's forms that wait in the task (JS's `readline/promises`): `readline` and interfaces whose question() waits.
 ---@class ReadlineAsyncModule
 ---@field Interface readline/async.Interface The class of these interfaces.
 local readlineAsync = {}
@@ -34,5 +34,13 @@ function Interface:question(query, options) end
 ---@param terminal? boolean
 ---@return readline/async.Interface
 function readlineAsync.createInterface(input, output, completer, terminal) end
+
+---readline.readline, waiting in the task: the process's other tasks go on while the line is typed. The line, or nil
+---and an error (`code` "EOF" or "ABORT").
+---@param prompt? string
+---@param options? ReadlineOptions
+---@return string|nil line
+---@return table|nil err
+function readlineAsync.readline(prompt, options) end
 
 return readlineAsync

@@ -17,6 +17,9 @@ export const SEED_MARKER = '<!-- seed -->';
 /** The fragment section of a language that belongs to the page's introduction, not to a member. */
 export const INTRO_ID = '_intro';
 
+/** The id a page's title is given when VitePress would give it a member section's id (a member named as its module). */
+export const TITLE_ID = '_title';
+
 /**
  * The data shapes described on a page of the general reference instead of a module page: shape → page under
  * /reference. They have no section of their own.
@@ -96,6 +99,33 @@ export function moduleFile(module) {
 export function moduleOfFile(file) {
     const name = file.replace(/\.md$/, '');
     return name === 'events-native' ? 'events:native' : name;
+}
+
+/** The id VitePress gives a heading without one of its own (its `slugify`), so that a clash can be found first. */
+export function headingSlug(text) {
+    return text.normalize('NFKD').replace(/[\u0300-\u036F]/g, '').replace(/[\u0000-\u001f]/g, '')
+        .replace(/[\s~`!@#$%^&*()\-_+=[\]{}|\\;:"'“”‘’<>,.?/]+/g, '-').replace(/-{2,}/g, '-').replace(/^-+|-+$/g, '')
+        .replace(/^(\d)/, '_$1').toLowerCase();
+}
+
+/** A page's title (its first `# ` heading outside code): `{ text, id, own, line }`, or undefined. */
+export function pageTitle(text) {
+    const lines = text.split('\n');
+    let fence = null;
+    for (let i = 0; i < lines.length; i++) {
+        const open = /^\s*(`{3,}|~{3,})/.exec(lines[i]);
+        if (open !== null) {
+            if (fence === null) fence = open[1];
+            else if (lines[i].trim().startsWith(fence)) fence = null;
+            continue;
+        }
+        if (fence !== null) continue;
+        const heading = /^# (.*?)(?:\s*\{#([^}\s]+)\})?\s*$/.exec(lines[i]);
+        if (heading === null) continue;
+        const own = heading[2] !== undefined;
+        return { text: heading[1], id: own ? heading[2] : headingSlug(heading[1]), own, line: i + 1 };
+    }
+    return undefined;
 }
 
 /** The member sections of a page's Markdown: `{ id, name, line, seeded }` (line is 1-based). */

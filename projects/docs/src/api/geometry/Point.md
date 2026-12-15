@@ -91,3 +91,7 @@ The y coordinate: up (+) or down (-).
 ## z {#Point.z}
 
 The z coordinate: south (+) or north (-).
+
+## tostring {#Point.tostring}
+
+The point as text `x,y,z`, in Lua; `tostring(p)` gives the same.

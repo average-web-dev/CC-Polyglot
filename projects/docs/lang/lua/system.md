@@ -39,7 +39,7 @@ end
 local system = require('system')
 local fs = require('fs')
 
-local pid = tonumber(fs.readFileSync('/var/run/miner.pid', 'utf8'))
+local pid = tonumber(fs.readFile('/var/run/miner.pid') or '')
 if system.process(pid) == nil then print('The miner is not running.') end
 ```
 
@@ -64,10 +64,11 @@ system.once('disk', function(side) print('A disk was inserted on the ' .. side .
 
 ```lua
 local system = require('system')
+local timer = require('timer')
 
 local function onRedstone(side) print('Redstone changed on ' .. side) end
 system.on('redstone', onRedstone)
-setTimeout(function() system.off('redstone', onRedstone) end, 60000)   -- listen for a minute
+timer.after(60000, function() system.off('redstone', onRedstone) end)   -- listen for a minute
 ```
 
 ## listenerCount {#listenerCount}
@@ -142,7 +143,7 @@ system.shutdown()
 local system = require('system')
 local fs = require('fs')
 
-fs.writeFileSync('/boot.lua', 'print("new boot file")\n')
+assert(fs.writeFile('/boot.lua', 'print("new boot file")\n'))
 system.reboot()
 ```
 
@@ -236,10 +237,10 @@ print(system.epoch('utc') - start .. ' ms of real time')
 
 ```lua
 local system = require('system')
-local timersAsync = require('timers/async')
+local timerAsync = require('timer/async')
 
 system.sleep(20)              -- one second (20 ticks); blocks the program
-timersAsync.setTimeout(500)   -- half a second; other tasks of the program go on
+timerAsync.after(500)         -- half a second; other tasks of the program go on
 ```
 
 ## yield {#yield}

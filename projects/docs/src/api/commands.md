@@ -21,6 +21,9 @@ error with the code `ERR_COMMAND_FAILED`, carrying the command, its stdout and s
 code of a failed program) and the number of objects it affected. When the server disabled command blocks, no command
 runs and the error is `ERR_COMMANDS_DISABLED`.
 
+Lua has no event form of a command (`spawn`): `exec` blocks the program, and `commands/async`'s `exec` waits in the
+calling task while the program's other tasks go on.
+
 ## exec {#exec}
 
 Runs a command and waits for it. The result is its stdout, its stderr and the number of objects it affected (what
@@ -150,5 +153,4 @@ The error of a command that failed: `ERR_COMMAND_FAILED` when it ran and failed,
 - `name` (string): the name of the error's kind.
 - `message` (string): a message for people.
 - `stack` (string, optional): where the error was made (JavaScript's name).
-- `traceback` (string): where the error was raised, as a stack traceback (Lua's name).
 - `cause` (any, optional): the error that caused this one, if any.

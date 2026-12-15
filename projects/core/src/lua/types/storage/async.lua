@@ -28,6 +28,7 @@ function storage.journal(name, options) end
 ---@param fn fun(): R
 ---@param options? LockOptions
 ---@return R
+---@return StorageError|nil err
 function storage.lock(name, fn, options) end
 
 return storage

@@ -9,4 +9,8 @@ interface WebsocketHandlePromises {
     close(code?: number, reason?: string): Promise<void>;
     /** Get an object containing the headers from the handshake response, in a format similar to that required by HTTPAPI.request. */
     getResponseHeaders(): Promise<[string, string][]>;
+    /** The oldest received message kept for this connection, without waiting: for connections opened with the queue option (Lua's websocket/async waits for the events and then takes the message here). */
+    tryReceive(): Promise<WebsocketReceiveResult | null>;
+    /** How the connection ended: what its websocket_closed event says. */
+    getCloseStatus(): Promise<WebsocketCloseStatus | null>;
 }

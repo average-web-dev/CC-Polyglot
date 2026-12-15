@@ -2,11 +2,13 @@
 --
 -- SPDX-License-Identifier: MPL-2.0
 
---- `readline/async`: readline's Interface with a question() that waits in the task (readline/promises.ts in Lua).
+--- `readline/async`: readline's forms that wait in the task (readline/promises.ts in Lua's form): `readline` and an
+--- Interface whose question() waits.
 ---
 --- ```lua
+--- local name, err = require("readline/async").readline("Name? ")
 --- local rl = require("readline/async").createInterface({ input = process.stdin, output = process.stdout })
---- local name = rl:question("Name? ")
+--- local answer = rl:question("Sure? ")
 --- ```
 
 local async = require("internal/async")
@@ -43,6 +45,34 @@ end
 --- An interface (`Interface.new`).
 function M.createInterface(input, output, completer, terminal)
     return readline.Interface._new(Interface, input, output, completer, terminal)
+end
+
+--- readline.readline, waiting in the task: the process's other tasks go on while the line is typed.
+function M.readline(prompt, options)
+    local list, journal = readline._readOptions(prompt or "", options)
+    local rl = readline.Interface._new(readline.Interface, {
+        input = process.stdin, output = process.stdout, prompt = prompt or "", history = list,
+        completer = options and options.complete,
+    })
+    local newest = list[1]
+    local settled = false
+    local line, err = async.await(1, function(callback)
+        local function settle(...)
+            if settled then return end
+            settled = true
+            callback(...)
+        end
+        rl:on("line", function(text) settle(text) end)
+        rl:on("SIGINT", function() settle(nil, readline._interrupted()) end)
+        rl:on("close", function() settle(nil, errors.new("Error", "EOF", "The input ended")) end)
+        rl:prompt()
+        if options ~= nil and options.default ~= nil and options.default ~= "" then rl:write(options.default) end
+        return { close = function() rl:close() end }
+    end)
+    settled = true
+    rl:close()
+    readline._remember(list, journal, newest, line)
+    return line, err
 end
 
 return M

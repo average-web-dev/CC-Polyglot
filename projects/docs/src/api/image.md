@@ -64,3 +64,21 @@ A row of a text image: three strings of the same length, one character per cell.
 - `text` (string): the characters.
 - `textColor` (string): the colour of each character, as a colour digit.
 - `backgroundColor` (string): the background of each character, as a colour digit.
+
+## parseImage {#parseImage}
+
+A pixel image from `.nfp` text, in Lua (Lua's form of `parseNfp`, named after `paintutils`): a row per line, a colour
+index per pixel. A pixel that is no colour digit is transparent, `false`, as a Lua table cannot hold `nil`.
+
+## loadImage {#loadImage}
+
+A pixel image read from an `.nfp` file, in Lua (Lua's form of `loadNfp`); `nil` and the error when the file cannot be
+read.
+
+## NftRow {#NftRow}
+
+A row of a text image in Lua, named as CC's `nft` names it.
+
+- `text` (string): the characters.
+- `foreground` (string): the colour of each character, as a colour digit.
+- `background` (string): the background of each character, as a colour digit.

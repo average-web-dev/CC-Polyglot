@@ -7,6 +7,9 @@ package dev.averagewebdev.ccpolyglot.core.computer;
 import dev.averagewebdev.ccpolyglot.core.filesystem.MemoryMount;
 import org.junit.jupiter.api.Test;
 
+import static dev.averagewebdev.ccpolyglot.core.tty.GlfwKeys.KEY_ENTER;
+import static dev.averagewebdev.ccpolyglot.core.tty.GlfwKeys.KEY_UP;
+
 /**
  * Lua programs (Phase 20.1, the runtime before the CraftOS environment) started from the real bash: the registry picks
  * Lua by the extension or a shebang, the kernel starts it on the shared host, and it shares pipes, exit codes and
@@ -48,7 +51,7 @@ class StdioLuaTest {
                 local mod = require("./lib/mod")
                 print("require " .. mod.name .. " " .. tostring(require("./lib/mod") == mod) .. " " .. require.resolve("async"))
                 process.on("exit", function(code) print("exit listener " .. code) end)
-                setTimeout(function() print("timeout fired") end, 50)
+                require("timer").after(50, function() print("timeout fired") end)
                 events.on("tick", function(n)
                     print("listener " .. n)
                     async.sleep(50)
@@ -97,6 +100,19 @@ class StdioLuaTest {
                     print("key " .. key.code .. " columns " .. process.stdout.columns)
                     process.exit(0)
                 end)
+                """)
+            .addFile("readline.lua", """
+                local readline = require("readline")
+                local name = readline.readline("name? ", { default = "Al", history = "rl-test" })
+                print("hello " .. name)
+                print("again " .. readline.readline("again? ", { history = "rl-test" }))
+                local line, err = readline.readline("eof? ")
+                print("eof " .. tostring(line) .. " " .. err.code)
+                local ticked = false
+                require("timer").after(0, function() ticked = true end)
+                print("async " .. require("readline/async").readline("async? ") .. " " .. tostring(ticked))
+                process.on("SIGINT", function() end)
+                print("abort " .. select(2, readline.readline("abort? ")).code)
                 """)
             .addFile("spin.lua", """
                 print("spinning")
@@ -189,6 +205,32 @@ class StdioLuaTest {
             h.waitForText("hello Ada");
             h.type("x");
             h.waitForText("key KeyX columns 51");
+            waitForPrompt(h);
+        }
+    }
+
+    @Test
+    void lua_readline_edits_a_line() {
+        try (var h = TerminalHarness.boot(files(), 51, 30)) {
+            waitForPrompt(h);
+            h.enter("/readline.lua");
+            h.waitForText("name? Al");
+            h.enter("ex");
+            h.waitForText("hello Alex");
+            h.waitForText("again?");
+            h.key(KEY_UP);
+            h.waitForText("again? Alex");
+            h.key(KEY_ENTER);
+            h.waitForText("again Alex");
+            h.waitForText("eof?");
+            h.ctrl('D');
+            h.waitForText("eof nil EOF");
+            h.waitForText("async?");
+            h.enter("hi");
+            h.waitForText("async hi true");
+            h.waitForText("abort?");
+            h.ctrl('C');
+            h.waitForText("abort ABORT");
             waitForPrompt(h);
         }
     }

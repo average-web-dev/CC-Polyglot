@@ -8,14 +8,14 @@
 // Usage: node check-api.mjs <language model directory (build/api)> <api page directory> <fragment directory (lang)>
 //     [<programs.json from extract-programs.mjs>]
 //
-// Errors: a public module without a page, a member of any language without a section, a section or fragment for a
-// member no language has, a man page without a program or builtin, a shape's section that misses one of its fields or
-// lists a field the shape does not have. A section still marked `<!-- seed -->` is counted as a warning.
+// Errors: a public module without a page, a title whose id is a member section's, a member of any language without a
+// section, a section or fragment for a member no language has, a man page without a program or builtin, a shape's
+// section that misses one of its fields or lists a field the shape does not have. A section still marked `<!-- seed -->` is counted as a warning.
 
 import fs from 'node:fs';
 import path from 'node:path';
 import process from 'node:process';
-import { INTRO_ID, REFERENCE_SHAPES, listedFields, memberSections, moduleFile, moduleOfFile } from './api-pages.mjs';
+import { INTRO_ID, REFERENCE_SHAPES, TITLE_ID, listedFields, memberSections, moduleFile, moduleOfFile, pageTitle } from './api-pages.mjs';
 
 const [modelDir, apiDir, langDir, programsFile] = process.argv.slice(2).map((p) => path.resolve(p));
 
@@ -76,6 +76,11 @@ for (const page of markdown(apiDir)) {
         continue;
     }
     if (!described.has(module)) described.set(module, new Set());
+    const title = pageTitle(text);
+    if (title !== undefined && memberSections(text).some((section) => section.id === title.id)) {
+        errors.push(`${where(file, title.line)}: the title's id \`${title.id}\` is also a member section's (VitePress `
+            + `refuses it): give the title \`{#${TITLE_ID}}\`.`);
+    }
     for (const section of memberSections(text)) {
         if (section.seeded) seeded++;
         if (described.get(module).has(section.id)) {

@@ -11,8 +11,8 @@ SPDX-License-Identifier: MPL-2.0
 ```lua
 local rednet = require('rednet')
 
-rednet.on('message', function(m)
-    print(('%d (%s): %s'):format(m.sender, m.protocol or 'no protocol', tostring(m.message)))
+rednet.on('message', function(sender, message, protocol, distance)
+    print(('%d (%s): %s'):format(sender, protocol or 'no protocol', tostring(message)))
 end)
 ```
 
@@ -20,10 +20,11 @@ end)
 
 ```lua
 local rednet = require('rednet')
+local timer = require('timer')
 
-local function log(m) print(m.sender, m.message) end
+local function log(sender, message) print(sender, message) end
 rednet.on('message', log)
-setTimeout(function() rednet.off('message', log) end, 60000)   -- listen for a minute
+timer.after(60000, function() rednet.off('message', log) end)   -- listen for a minute
 ```
 
 ## host {#host}
@@ -46,7 +47,7 @@ process.on('exit', function() rednet.unhost('chat') end)
 ## send {#send}
 
 ```lua
-local rednet = require('rednet/async')
+local rednet = require('rednet')
 
 local server = rednet.lookup('chat', 'lobby')
 if server ~= nil then rednet.send(server, { text = 'hello' }, 'chat') end
@@ -55,7 +56,7 @@ if server ~= nil then rednet.send(server, { text = 'hello' }, 'chat') end
 ## broadcast {#broadcast}
 
 ```lua
-local rednet = require('rednet/async')
+local rednet = require('rednet')
 
 rednet.broadcast({ alarm = 'creeper in the base' }, 'alarm')
 ```
@@ -63,18 +64,18 @@ rednet.broadcast({ alarm = 'creeper in the base' }, 'alarm')
 ## receive {#receive}
 
 ```lua
-local rednet = require('rednet/async')
+local rednet = require('rednet')
 
-local reply = rednet.receive({ protocol = 'chat', timeout = 5 })
-if reply == nil then print('no answer within 5 seconds') else print(reply.sender .. ': ' .. tostring(reply.message)) end
+local sender, message = rednet.receive('chat', 5)   -- as CC's: sender, message, protocol, distance
+if sender == nil then print('no answer within 5 seconds') else print(sender .. ': ' .. tostring(message)) end
 ```
 
 ## lookup {#lookup}
 
 ```lua
-local rednet = require('rednet/async')
+local rednet = require('rednet')
 
 local lobby = rednet.lookup('chat', 'lobby')   -- the first host called lobby
-local everyone = rednet.lookup('chat')         -- every chat host
+local everyone = { rednet.lookup('chat') }     -- every chat host: several results, as CC's
 print(lobby, table.concat(everyone, ', '))
 ```

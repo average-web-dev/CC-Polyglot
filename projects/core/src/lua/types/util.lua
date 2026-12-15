@@ -4,14 +4,17 @@
 
 ---@meta util
 
----Node's util, the part that means something in Lua: format and inspect (values in Lua's syntax), styleText, deep
----equality, callbackify, deprecate, debuglog, parseEnv, the system errors and parseArgs.
+---Node's util, the part that means something in Lua: inspect (values in Lua's syntax, inspect.lua's options),
+---styleText, deep equality, deepcopy, parseEnv, the system errors and parseArgs. Lua formats with `string.format`.
 ---@class UtilModule
 local util = {}
 
----Options of `inspect` (and `formatWithOptions`).
+---Options of `inspect`: inspect.lua's (`depth`, `newline`, `indent`, `process`) and Node's extras.
 ---@class InspectOptions
 ---@field depth? number How many levels of nested tables are shown (default 2; `math.huge`: all).
+---@field newline? string What a table written over several lines puts before each entry (default "\n").
+---@field indent? string The indentation of one level (default two spaces).
+---@field process? fun(item: any, path: any[]): any Called for every value (the root's path is `{}`); its result is shown instead, nil leaves a table entry out. Works on a copy.
 ---@field breakLength? number A table longer than this is written over several lines (default 80).
 ---@field colors? boolean Colour the output with ANSI codes (default false).
 ---@field maxArrayLength? number List entries shown (default 100).
@@ -31,19 +34,6 @@ local util = {}
 ---@field rawName? string
 ---@field value? string
 ---@field inlineValue? boolean
-
----printf-like formatting: `%s %d %i %f %j %o %O %c %%`; extra arguments are appended (inspected unless strings).
----@param format? any
----@param ... any
----@return string
-function util.format(format, ...) end
-
----`format` with the options of `inspect`.
----@param inspectOptions InspectOptions
----@param format? any
----@param ... any
----@return string
-function util.formatWithOptions(inspectOptions, format, ...) end
 
 ---A value as Lua writes it, for debugging: `{ 1, 2 }`, `{ a = 1 }`, `<function>`, `<cycle>`; a table with
 ---`__tostring` as that gives it.
@@ -69,36 +59,13 @@ function util.styleText(format, text) end
 ---@return boolean
 function util.isDeepStrictEqual(a, b) end
 
----The callback form of a function that may wait: the returned function takes `function(err, ...)` last and runs
----`fn` with the other arguments as a task of its own.
----@param fn fun(...: any): ...
----@return fun(...: any)
-function util.callbackify(fn) end
-
----Wrap `fn` so that its first call prints a DeprecationWarning; with `code`, once for every function sharing it.
----@generic F: function
----@param fn F
----@param msg string
----@param code? string
----@return F
-function util.deprecate(fn, msg, code) end
-
----A logger (call it like a function) writing `SECTION pid: message` to stderr while NODE_DEBUG names the section
----(`*` wildcards); `enabled` tells whether it writes.
----@param section string
----@param callback? fun(logger: DebugLogger)
----@return DebugLogger
-function util.debuglog(section, callback) end
-
----Alias of debuglog.
----@param section string
----@param callback? fun(logger: DebugLogger)
----@return DebugLogger
-function util.debug(section, callback) end
-
----@class DebugLogger
----@overload fun(...: any)
----@field enabled boolean Whether NODE_DEBUG names this logger's section.
+---A deep copy of `value` (Lua's form of JS's structuredClone, after vim.deepcopy and Penlight's tablex.deepcopy):
+---tables are copied with their keys, values and metatables, a table reached twice (also through a cycle) is copied
+---once, and functions, coroutines and userdata are kept as they are. json.null and json.empty_array stay themselves.
+---@generic T
+---@param value T
+---@return T
+function util.deepcopy(value) end
 
 ---Parse the content of a `.env` file (`KEY=value`, `export`, comments, quotes).
 ---@param content string

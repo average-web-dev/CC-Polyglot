@@ -2,8 +2,8 @@
 --
 -- SPDX-License-Identifier: MPL-2.0
 
--- The tty module (streams over native TTYs) on virtual TTYs: the twin of the first part of stdio/tty.ts. Positions
--- count from 1 (Q25).
+-- The tty module (streams over native TTYs) on virtual TTYs: the twin of the first part of stdio/tty.ts, in Lua's
+-- form (L7 B2: the streams are Lua files). Positions count from 1 (Q25).
 
 local prelude = require("/prelude")
 local eq, ok, throws = prelude.eq, prelude.ok, prelude.throws
@@ -20,6 +20,9 @@ eq(process.stdin.fd, 0)
 eq(process.stdout.fd, 1)
 eq(process.stderr.fd, 2)
 eq(tty.isatty(1), process.stdout.isTTY)
+eq({ io.type(process.stdin), io.type(process.stdout) }, { "file", "file" }, "the standard streams are files")
+eq({ io.stdin, io.stdout, io.stderr }, { process.stdin, process.stdout, process.stderr })
+eq({ io.input(), io.output() }, { process.stdin, process.stdout }, "the default files")
 
 -- ── A virtual TTY: what a program writes is read by whoever holds it ──────────────────────────────────────────────
 
@@ -33,27 +36,32 @@ eq(t:readOutput(), "hello")
 eq(t:readErrorOutput(), "oops")
 t.stdout:write(42)
 eq(t:readOutput(), "42", "a number is written as text")
-throws(function() t.stdout:write({}) end, "ERR_INVALID_ARG_TYPE")
+local wrongArg = throws(function() t.stdout:write("a", {}) end)
+ok(string.find(wrongArg, "bad argument #2 to 'write' (string expected, got table)", 1, true), "as file:write says")
+eq(t.stdout:write("a", 1.5, "\n"), t.stdout, "write gives the stream, for more calls")
+eq(t:readOutput(), "a1.5\n")
 eq(t.stdout:getWindowSize(), { 10, 3 })
 eq(t.stdout:hasColors(), true)
 eq(t.stdout:getPaletteColor(0), nil, "a virtual TTY has no palette")
 
--- cork / uncork: kept writes go out as one native write; their callbacks run later.
+-- setvbuf: "full" keeps writes until flush, "line" until a newline, "no" (the default) sends each at once.
 do
-    local called = {}
-    t.stdout:cork()
-    t.stdout:cork()
-    eq(t.stdout.writableCorked, 2)
-    t.stdout:write("a", function() called[#called + 1] = "a" end)
-    t.stdout:write("b")
-    t.stdout:uncork()
-    eq(t.handle:getStdout():tryRead(), "", "still corked once")
-    t.stdout:uncork()
-    eq(t.stdout.writableCorked, 0)
+    eq(t.stdout:setvbuf("full"), true)
+    t.stdout:write("a"):write("b")
+    eq(t.handle:getStdout():tryRead(), "", "kept")
+    eq(t.stdout:flush(), true)
     eq(t:readOutput(), "ab")
-    eq(#called, 0, "the callback runs later")
-    tick()
-    eq(called, { "a" })
+    t.stdout:setvbuf("line")
+    t.stdout:write("c")
+    eq(t.handle:getStdout():tryRead(), "", "kept until the line ends")
+    t.stdout:write("d\n")
+    eq(t:readOutput(), "cd\n")
+    t.stdout:setvbuf("no")
+    throws(function() t.stdout:setvbuf("some") end, "ERR_INVALID_ARG_VALUE")
+    local _, seekErr = t.stdout:seek("set")
+    eq(seekErr.code, "ESPIPE", "a stream has no position")
+    eq(t.stdout:close(), true)
+    eq(io.type(t.stdout), "file", "a TTY is not ended by its programs")
 end
 
 -- Positions from 1: the escape sequences say the same as JS's for the same place.
@@ -81,40 +89,47 @@ do
     eq(t.stdout:listenerCount("resize"), 0, "once removes itself")
     eq(otherResized, 0, "other TTYs do not see it")
     other.stdout:removeAllListeners("resize")
+    throws(function() t.stdout:on("drain", function() end) end, "ERR_INVALID_ARG_VALUE", "a writer only has resize")
 end
 
--- Typing into it passes the line discipline: cooked mode echoes and delivers whole lines.
-local lines, ended = {}, {}
-local function onData(d) lines[#lines + 1] = d end
-t.stdin:on("data", onData)
-t.stdin:on("end", function() ended[#ended + 1] = true end)
-eq(t.stdin.readableFlowing, true, "a data listener starts the flow")
+-- Typing into it passes the line discipline: cooked mode echoes and delivers whole lines, read takes them.
 t:input("ab\127c\r")
-tick()
-eq(lines, { "ac\n" })
+eq(t.stdin:read(), "ac", "a line, without its newline")
 eq(t:readOutput(), "ab\8 \8c\n", "echo")
+t:input("12 x\r")
+eq({ t.stdin:read("n", "L") }, { 12, " x\n" })
+t:input("xyz\r\4")
+eq({ t.stdin:read(2, "a") }, { "xy", "z\n" }, "a count, then the rest up to Ctrl+D")
+t:input("one\rtwo\r\4")
+local got = {}
+for line in t.stdin:lines() do got[#got + 1] = line end
+eq(got, { "one", "two" })
+t:input("again\r")
+eq(t.stdin:read(), "again", "a TTY stays usable after the end of input")
 
--- Paused, input stays in the TTY until the stream flows again.
-t.stdin:pause()
-t:input("later\r")
-tick()
-eq(#lines, 1, "nothing delivered while paused")
-t.stdin:resume()
-tick()
-eq(lines, { "ac\n", "later\n" })
+-- A read waits in the calling task: the process's other tasks go on meanwhile.
+do
+    local order = {}
+    local reader = async.run(function()
+        local line = t.stdin:read("L")
+        order[#order + 1] = "read " .. line
+    end)
+    tick()
+    order[#order + 1] = "other task"
+    t:input("later\r")
+    async.await(reader)
+    eq(order, { "other task", "read later\n" })
+end
 
-t:input("\4")
-tick()
-eq(ended, { true }, "Ctrl+D on an empty line ends the input")
-t.stdin:removeAllListeners("end")
-
--- Raw mode passes keys through; "keydown" decodes them, mouse reports from 1.
+-- Raw mode passes keys through; "keydown" decodes them, mouse reports from 1. A key listener puts the stream in
+-- event mode, where read is a misuse.
 local keys = {}
 t:setRawMode(true)
 eq(t.isRaw, true)
 eq(t.stdin.isRaw, true)
-t.stdin:off("data", onData)
 t.stdin:on("keydown", function(key) keys[#keys + 1] = (key.ctrlKey and "C-" or "") .. key.code end)
+throws(function() t.stdin:read() end, "ERR_INVALID_STATE")
+throws(function() t.stdin:on("data", function() end) end, "ERR_INVALID_ARG_VALUE", "no data events: read")
 t:input("\27[A\3x\27[<0;3;4M")
 tick()
 eq(keys, { "ArrowUp", "C-KeyC", "KeyX" }, "mouse reports are not keys")
@@ -130,10 +145,9 @@ eq(inputs, { "key KeyA", "mouse press 3,4", "paste hi", "key KeyB" }, "column 3,
 t.stdin:removeAllListeners()
 eq(t.stdin:listenerCount("keydown"), 0)
 
--- readSync takes what was typed (paused, so the input stays in the TTY).
-t.stdin:pause()
+-- Out of event mode read works again: keys as a terminal traditionally sends them.
 t:input("\27[98u\27[98;1:3u")
-eq(t.stdin:readSync(), "b", "keys as a terminal traditionally sends them")
+eq(t.stdin:read(1), "b", "the release is not text")
 throws(function() t.stdin:setKeyboardProtocol("vt") end, "ERR_INVALID_ARG_VALUE")
 t.stdin:setKeyboardProtocol("legacy")
 eq(t.stdin:getKeyboardProtocol(), "legacy")
@@ -179,27 +193,56 @@ eq(CSI.scroll(-2), "\27[2T")
 
 do
     local stream = require("internal/stream")
-    local pipe = require("internal/pty").createPipe()
+    local createPipe = require("internal/pty").createPipe
+    local pipe = createPipe()
     local readable, writable = stream.ReadStream.new(pipe), stream.PipeWriteStream.new(pipe)
-    local chunks, closed = {}, false
-    readable:on("data", function(chunk) chunks[#chunks + 1] = chunk end)
-    readable:on("close", function() closed = true end)
-    writable:cork()
-    writable:write("x")
-    writable:write("y")
-    local finished = false
-    writable:close(function() finished = true end)
-    eq(writable.writable, false)
+    writable:setvbuf("full")
+    writable:write("x"):write("y\nz")
+    eq(pipe:getBuffered(), 0, "kept until flushed")
+    eq(writable:close(), true)
+    eq(io.type(writable), "closed file")
+    ok(string.find(throws(function() writable:write("w") end), "attempt to use a closed file", 1, true))
+    eq({ readable:read("L", "a") }, { "xy\n", "z" }, "the writes, then the end")
+    eq(readable:read(), nil, "the end of input")
+    eq(readable:read("a"), "", "as Lua's: all of nothing")
+
+    -- A reader that closed: the writer gets EPIPE.
+    pipe = createPipe()
+    local closedReader, orphan = stream.ReadStream.new(pipe), stream.PipeWriteStream.new(pipe)
+    eq(closedReader:close(), true)
+    local written, err = orphan:write("lost")
+    eq({ written, err.code }, { nil, "EPIPE" })
+
+    -- A full pipe holds a write back in its task until the reader caught up.
+    pipe = createPipe()
+    local slow, fast = stream.ReadStream.new(pipe), stream.PipeWriteStream.new(pipe)
+    local capacity = pipe:getCapacity()
+    fast:write(string.rep("a", capacity))
+    eq(pipe:isFull(), true)
+    local order = {}
+    local writer = async.run(function()
+        fast:write("b")
+        order[#order + 1] = "written"
+    end)
     tick()
-    tick()
-    eq(table.concat(chunks, "|"), "xy", "one write when the pipe ends")
-    ok(closed, "the reader closes at the end of input")
-    ok(finished, "close calls back")
-    local failed
-    writable:on("error", function(err) failed = err.code end)
-    eq(writable:write("z"), false, "write after the end")
-    tick()
-    eq(failed, "ERR_STREAM_WRITE_AFTER_END")
+    order[#order + 1] = "reading"
+    eq(#slow:read(capacity), capacity)
+    async.await(writer)
+    eq(order, { "reading", "written" })
+    eq(slow:read(1), "b")
+
+    -- Two tasks over one pipe: a write of more than the pipe holds (beyond its overflow too) waits in its task while
+    -- the other task reads, instead of parking the process or failing.
+    pipe = createPipe()
+    local source, sink = stream.ReadStream.new(pipe), stream.PipeWriteStream.new(pipe)
+    local big = string.rep("0123456789", pipe:getCapacity())
+    local producer = async.run(function()
+        eq(sink:write(big), sink)
+        eq(sink:close(), true)
+    end)
+    local consumer = async.run(function() return source:read("a") end)
+    async.await(producer)
+    eq(async.await(consumer) == big, true, "everything, in order")
 end
 
 print("tty ok")

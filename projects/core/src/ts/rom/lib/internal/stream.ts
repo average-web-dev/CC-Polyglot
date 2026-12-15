@@ -11,8 +11,9 @@
 //   new FileWriteStream('/var/log/x.log', { flags: 'a', maxSize: 16384 })   // appends, rotates to x.log.1
 //
 // Writes to a pipe have back-pressure, as in Node: above the pipe's capacity write() returns false and 'drain' follows
-// once the reader caught up; synchronous code that writes to a full pipe waits (like a Linux pipe), async code cannot
-// block and buffers on up to four times the capacity (beyond that the pipe drops the data: an 'error' ENOBUFS).
+// once the reader caught up; synchronous code that writes to a full pipe waits (like a Linux pipe; a write larger
+// than the pipe goes in pieces), async code cannot block and buffers on up to four times the capacity (beyond that
+// the pipe drops the data: an 'error' ENOBUFS).
 //
 // isTTY is false on all of them. A PipeReadStream works like process.stdin on a TTY: listeners are registered
 // natively in the calling thread on the `pipe_data` event the pipe pushes while the stream flows, so they may block
@@ -532,6 +533,12 @@ function isBlockingRefused(error: unknown): boolean {
     return /cannot be used inside async code/.test(String((error as Error | undefined)?.message ?? ''));
 }
 
+/** Characters (or bytes) `from` up to `to` of a chunk. */
+function slice(data: string | ArrayBufferView, from: number, to: number): string | ArrayBufferView {
+    if (typeof data === 'string') return data.slice(from, to);
+    return new Uint8Array(data.buffer, data.byteOffset + from, to - from);
+}
+
 /** An error with a system-style code (ENOBUFS, …). */
 function codeError(code: string, message: string): Error {
     let error = new Error(`${code}: ${message}`);
@@ -651,23 +658,45 @@ export class PipeWriteStream extends WritableBase {
 
     #drainArmed = false;
     #endedHere = false;
+    #capacity = 0;
 
     protected writeChunk(data: string | ArrayBufferView): void {
-        if (this.#pipe.isFull()) {
-            try {
-                this.#pipe.waitDrain();
-            } catch (error: unknown) {
-                // In async code nothing may block: buffer on (the pipe drops data beyond its limit). A reader that
-                // went away while we waited is a broken pipe (below), not an error of the write.
-                if (!isBlockingRefused(error) && !this.#pipe.isEnded()) throw error;
+        // Code that may block writes more than the pipe holds in pieces of its capacity, waiting before each, so the
+        // pipe never has to take more than its limit at once. Async code cannot wait: the rest goes at once.
+        let capacity = this.#capacity || (this.#capacity = this.#pipe.getCapacity());
+        let length = typeof data === 'string' ? data.length : data.byteLength;
+        for (let from = 0; from < length; from += capacity) {
+            if (this.#pipe.isFull() && !this.#waitDrain()) {
+                this.#writeOrFail(slice(data, from, length));
+                return;
             }
+            if (!this.#writeOrFail(slice(data, from, Math.min(from + capacity, length)))) return;
         }
-        if (this.#pipe.write(data)) return;
+        if (length === 0) this.#writeOrFail(data);
+    }
+
+    /** Wait until the pipe has room; false in async code, where nothing may block. */
+    #waitDrain(): boolean {
+        try {
+            this.#pipe.waitDrain();
+            return true;
+        } catch (error: unknown) {
+            // A reader that went away while we waited is a broken pipe (the write reports it), not an error here.
+            if (!isBlockingRefused(error) && !this.#pipe.isEnded()) throw error;
+            return !isBlockingRefused(error);
+        }
+    }
+
+    #writeOrFail(data: string | ArrayBufferView): boolean {
+        if (this.#pipe.write(data)) return true;
         if (!this.#pipe.isEnded()) {
-            this.failed(codeError('ENOBUFS', 'the pipe is full and its reader does not read'));
+            this.failed(codeError('ENOBUFS',
+                'the pipe holds four times its capacity and its reader does not read: write in pieces and wait for '
+                + "'drain' once write() returns false"));
         } else if (!this.#endedHere && this.onBrokenPipe !== undefined) {
             this.onBrokenPipe();
         }
+        return false;
     }
 
     protected override needsDrain(): boolean {
