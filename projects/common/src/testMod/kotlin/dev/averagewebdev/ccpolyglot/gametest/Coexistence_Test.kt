@@ -50,7 +50,8 @@ class Coexistence_Test {
     }
 
     /**
-     * Both mods' computers, with the same id, run in one world and keep their files apart.
+     * Both mods' computers, with the same id, run in one world and keep their files apart. Ours runs Lua first, then
+     * CC: Tweaked's is turned on: neither Cobalt may link to the other's classes (#129).
      */
     @GameTest(batch = BATCH, timeoutTicks = Timeouts.COMPUTER_TIMEOUT)
     fun Both_computers_run(helper: GameTestHelper) = helper.sequence {
@@ -59,6 +60,12 @@ class Coexistence_Test {
             assertBlockEntityOf(helper, BlockPos(3, 2, 2), CC_TWEAKED)
         }
         thenComputerOk()
+        thenExecute {
+            val server = helper.level.server
+            val source = server.createCommandSourceStack().withSuppressedOutput()
+            val turnedOn = server.commands.dispatcher.execute("computercraft turn-on @c[label=\"$CC_TWEAKED_LABEL\"]", source)
+            if (turnedOn != 1) throw GameTestAssertException("Turned on $turnedOn of CC: Tweaked's computers")
+        }
         thenWaitUntil {
             val ran = computerDir(helper.level, CC_TWEAKED, 0).resolve("ran.txt")
             // fs.open creates the file before the write reaches it.
@@ -143,6 +150,7 @@ class Coexistence_Test {
         private const val BATCH = "coexistence"
         private const val MS_PER_TICK = 50L
         private const val CC_TWEAKED = "computercraft"
+        private const val CC_TWEAKED_LABEL = "coexistence_cc_tweaked"
 
         /** The items whose base recipe CC: Tweaked has too: they have conversion recipes. */
         val CONVERTIBLE = listOf(
