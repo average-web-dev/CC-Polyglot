@@ -444,7 +444,7 @@ Lua is the second built-in language (other languages come from addon mods). It r
   - Where a native method takes bytes (`ByteBuffer`, `NamedMethod.bytes`), a Lua string is always passed as its
     bytes, even when it is valid UTF-8 (`hexEncode("é")` is `c3a9`). As text, native code would read it as Latin-1.
   - CC differs: there a Lua string is Latin-1 text, one character per byte, and the glyphs 128–255 are the
-    terminal's own. The CraftOS layer restores that view where CC programs see it: `term` and the glyphs in 20.5,
+    terminal's own. The CraftOS layer restores that view where CC programs see it: `term`'s glyphs (20.5),
     the APIs and `string.len`-based code in 20.3. `runtime.lua` does not.
 - A `.lua` always runs in our Lua, with or without a shebang; CraftOS is a program of its own (`craftos`,
   `craftos -s <script>`, later a boot target), run like an emulator. A script sees `lang/lua/runtime.lua`, the
@@ -547,9 +547,12 @@ Lua is the second built-in language (other languages come from addon mods). It r
   layer, what CC's Java side was:
   - `fs` over `internal/fs`: CC's paths (`rom/…` is `/rom/craftos/rom`, the rest the computer's), CC's error
     strings, handles over whole-file reads and writes;
-  - a minimal `term` that writes CSI sequences and the blit sequence to stdout (the full one with windows,
-    palette and glyphs is 20.5). With `-s` the script's row is unknown, so it moves relatively from the bottom row;
-    into a pipe or a file only the text and its line breaks are written;
+  - CC's native `term` over the TTY (20.5): it keeps cursor, colours and palette itself (CC's native terminal
+    cannot be read back, so there is no grid of our own), places the real cursor before each draw and clips as CC
+    does (nothing outside the screen, the cursor still moves). Text goes out as the blit sequence, each byte as its
+    glyph (128–255 as U+0080–U+00FF; ESC, which would end the sequence, as `?`). With `-s` the script's row is
+    unknown, so it moves relatively from the bottom row; into a pipe or a file only the text and its line breaks are
+    written. `term.redirect` and `window` are CC's own, over it;
   - `os` (id, label, alarms, clock, time) over `internal/system`; `shutdown` / `reboot` end the process until
     CraftOS is a boot target (20.8); `redstone` and a thin `peripheral` (20.3);
   - input: stdin flowing. Once raw, CraftOS asks the terminal for the kitty keyboard protocol and bracketed paste,

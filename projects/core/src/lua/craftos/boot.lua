@@ -342,20 +342,17 @@ function fs.open(path, mode)
     error("Unsupported mode", 2)
 end
 
--- ── term (the minimal native terminal: CSI sequences on stdout; the grid and its palette come with 20.5) ─────
--- The shell owns the screen (craftos switches to the alternate screen). A script (-s) writes below what is already
--- there: its row on the screen is not known, so it starts on the bottom row and moves relatively; a new line is a
--- line feed, which scrolls only once the real cursor reaches the bottom. Into a pipe or a file (plain), only the text
--- and its line breaks are written.
+-- ── term (CC's native terminal over a TTY: drawn with CSI sequences and the cc-blit sequence) ─────────────────
+-- A terminal keeps its cursor, colours and palette itself and clips as CC's does: text outside the screen is not
+-- drawn, the cursor still moves. Each draw places the real cursor first, so other output on the same TTY does not
+-- shift it. The shell owns the screen (craftos switches to the alternate screen). A script (-s) writes below what is
+-- already there: its row on the screen is not known, so it starts on the bottom row and moves relatively; a new line
+-- is a line feed, which scrolls only once the real cursor reaches the bottom. Into a pipe or a file (plain), only the
+-- text and its line breaks are written.
 
 local ESC = "\27"
-local tty = streams.tty
-local plain = streams.stdout.tty == nil
-local relative = script ~= nil or plain
-local cursorX, cursorY, blink = 1, 1, false
-local textColour, backgroundColour = 0, 15
 local HEX = "0123456789abcdef"
-local palette = {
+local DEFAULT_PALETTE = {
     0xF0F0F0, 0xF2B233, 0xE57FD8, 0x99B2F2, 0xDEDE6C, 0x7FCC19, 0xF2B2CC, 0x4C4C4C,
     0x999999, 0x4C99B2, 0xB266E5, 0x3366CC, 0x7F664C, 0x57A64E, 0xCC4C4C, 0x111111,
 }
@@ -367,116 +364,193 @@ local function index(colour, n)
     return i
 end
 
-local term = {}
-
-function term.getSize()
-    if tty then
-        local size = tty.getSize()
-        return size.columns, size.rows
-    end
-    return 51, 19
-end
-
-function term.write(text)
-    text = tostring(text)
-    cursorX = cursorX + #text
-    if plain then return write(text) end
-    local digit = HEX:sub(textColour + 1, textColour + 1)
-    local back = HEX:sub(backgroundColour + 1, backgroundColour + 1)
-    write(ESC .. "Pcc-blit;" .. digit:rep(#text) .. ";" .. back:rep(#text) .. ";" .. text .. ESC .. "\\")
-end
-
-function term.blit(text, fg, bg)
-    if #fg ~= #text or #bg ~= #text then error("Arguments must be the same length", 2) end
-    if plain then
-        cursorX = cursorX + #text
-        return write(text)
-    end
-    write(ESC .. "Pcc-blit;" .. fg:lower() .. ";" .. bg:lower() .. ";" .. text .. ESC .. "\\")
-    cursorX = cursorX + #text
-end
-
-function term.setCursorPos(x, y)
-    x, y = math.floor(x), math.floor(y)
-    if plain then
-        if y > cursorY then write(("\n"):rep(y - cursorY)) end
-    elseif relative then
-        local dy = y - cursorY
-        if dy < 0 then write(ESC .. "[" .. -dy .. "A") elseif dy > 0 then write(ESC .. "[" .. dy .. "B") end
-        write(ESC .. "[" .. math.max(x, 1) .. "G")
-    else
-        write(ESC .. "[" .. y .. ";" .. x .. "H")
-    end
-    cursorX, cursorY = x, y
-end
-
-function term.getCursorPos() return cursorX, cursorY end
-
-function term.setCursorBlink(on)
-    blink = on and true or false
-    if not plain then write(ESC .. (blink and "[?25h" or "[?25l")) end
-end
-
-function term.getCursorBlink() return blink end
-
-local function sgr() return ESC .. "[38;6;" .. textColour .. ";48;6;" .. backgroundColour .. "m" end
-
-function term.clear() if not plain then write(sgr() .. ESC .. "[2J") end end
-function term.clearLine() if not plain then write(sgr() .. ESC .. "[2K") end end
-
-function term.scroll(n)
-    n = math.floor(n)
-    if plain then
-        if n > 0 then write(("\n"):rep(n)) end
-    elseif relative and n > 0 then
-        write(sgr() .. ("\n"):rep(n) .. ESC .. "[" .. math.max(cursorX, 1) .. "G")
-    elseif n > 0 then
-        write(sgr() .. ESC .. "[" .. n .. "S")
-    elseif n < 0 then
-        write(sgr() .. ESC .. "[" .. -n .. "T")
-    end
-end
-
-function term.isColour() return not plain and tty ~= nil and tty.isColor() end
-
-function term.setTextColour(colour)
-    textColour = index(colour, 1)
-    if not plain then write(sgr()) end
-end
-
-function term.setBackgroundColour(colour)
-    backgroundColour = index(colour, 1)
-    if not plain then write(sgr()) end
-end
-
-function term.getTextColour() return 2 ^ textColour end
-function term.getBackgroundColour() return 2 ^ backgroundColour end
-
-function term.getPaletteColour(colour)
-    local rgb = palette[index(colour, 1) + 1]
+local function rgbOf(rgb)
     return bit32.rshift(rgb, 16) / 255, bit32.band(bit32.rshift(rgb, 8), 0xFF) / 255, bit32.band(rgb, 0xFF) / 255
 end
 
-function term.setPaletteColour(colour, r, g, b)
-    local i = index(colour, 1)
-    if g == nil then
-        palette[i + 1] = r
-    else
-        palette[i + 1] = math.floor(r * 255) * 0x10000 + math.floor(g * 255) * 0x100 + math.floor(b * 255)
+--- CC's characters as the TTY reads them: a byte is one glyph (128–255 as U+0080–U+00FF in UTF-8, which the TTY reads),
+--- except ESC, which would end the blit sequence.
+local function glyphs(text)
+    return (text:gsub("[\27\128-\255]", function(c)
+        local b = c:byte()
+        if b == 27 then return "?" end
+        return string.char(0xC0 + bit32.rshift(b, 6), 0x80 + bit32.band(b, 0x3F))
+    end))
+end
+
+--- A CC native terminal writing with `out` onto `tty` (nil: no TTY, a 51 × 19 screen). `options.plain`: only the text
+--- and line breaks (a pipe or a file); `options.relative`: the real cursor's row is not known, it starts on the
+--- bottom row and moves relatively.
+local function newTerminal(out, tty, options)
+    local plain, relative = options.plain, options.relative
+    local cursorX, cursorY, blink = 1, 1, false
+    local textColour, backgroundColour = 0, 15
+    local palette = {}
+    for i, rgb in ipairs(DEFAULT_PALETTE) do palette[i] = rgb end
+    -- The real cursor's row in relative mode, and whether the real cursor is shown.
+    local realY, shown = 1, false
+
+    local term = {}
+
+    function term.getSize()
+        if tty then
+            local size = tty.getSize()
+            return size.columns, size.rows
+        end
+        return 51, 19
     end
+
+    local function onScreen(y)
+        local _, rows = term.getSize()
+        return y >= 1 and y <= rows
+    end
+
+    local function moveTo(x, y)
+        if relative then
+            local dy = y - realY
+            local move = dy < 0 and ESC .. "[" .. -dy .. "A" or dy > 0 and ESC .. "[" .. dy .. "B" or ""
+            realY = y
+            return move .. ESC .. "[" .. x .. "G"
+        end
+        return ESC .. "[" .. y .. ";" .. x .. "H"
+    end
+
+    -- The real cursor at the terminal's, shown only when it blinks and is on the screen.
+    local function placeCursor()
+        local columns = term.getSize()
+        local show = blink and onScreen(cursorY) and cursorX >= 1 and cursorX <= columns
+        local sequence = ""
+        if show or relative then
+            if onScreen(cursorY) then sequence = moveTo(math.min(math.max(cursorX, 1), columns), cursorY) end
+        end
+        if show ~= shown then sequence = sequence .. ESC .. (show and "[?25h" or "[?25l") end
+        shown = show
+        if sequence ~= "" then out(sequence) end
+    end
+
+    local function sgr() return ESC .. "[38;6;" .. textColour .. ";48;6;" .. backgroundColour .. "m" end
+
+    --- Draw at the cursor what lies on the screen, and move the cursor behind the whole text.
+    local function draw(text, fg, bg)
+        local x, length = cursorX, #text
+        cursorX = cursorX + length
+        if plain then return out(text) end
+        local columns = term.getSize()
+        local first, last = math.max(1, 2 - x), math.min(length, columns - x + 1)
+        if not onScreen(cursorY) or first > last then return placeCursor() end
+        out(moveTo(x + first - 1, cursorY) .. ESC .. "Pcc-blit;" .. fg:sub(first, last) .. ";" .. bg:sub(first, last)
+            .. ";" .. glyphs(text:sub(first, last)) .. ESC .. "\\")
+        placeCursor()
+    end
+
+    function term.write(text)
+        text = tostring(text)
+        local digit = HEX:sub(textColour + 1, textColour + 1)
+        local back = HEX:sub(backgroundColour + 1, backgroundColour + 1)
+        draw(text, digit:rep(#text), back:rep(#text))
+    end
+
+    function term.blit(text, fg, bg)
+        if type(text) ~= "string" then error("bad argument #1 (string expected, got " .. type(text) .. ")", 2) end
+        if type(fg) ~= "string" then error("bad argument #2 (string expected, got " .. type(fg) .. ")", 2) end
+        if type(bg) ~= "string" then error("bad argument #3 (string expected, got " .. type(bg) .. ")", 2) end
+        if #fg ~= #text or #bg ~= #text then error("Arguments must be the same length", 2) end
+        draw(text, fg:lower(), bg:lower())
+    end
+
+    function term.setCursorPos(x, y)
+        if type(x) ~= "number" then error("bad argument #1 (number expected, got " .. type(x) .. ")", 2) end
+        if type(y) ~= "number" then error("bad argument #2 (number expected, got " .. type(y) .. ")", 2) end
+        x, y = math.floor(x), math.floor(y)
+        if plain then
+            if y > cursorY then out(("\n"):rep(y - cursorY)) end
+            cursorX, cursorY = x, y
+            return
+        end
+        cursorX, cursorY = x, y
+        placeCursor()
+    end
+
+    function term.getCursorPos() return cursorX, cursorY end
+
+    function term.setCursorBlink(on)
+        blink = on and true or false
+        if not plain then placeCursor() end
+    end
+
+    function term.getCursorBlink() return blink end
+
+    function term.clear() if not plain then out(sgr() .. ESC .. "[2J") placeCursor() end end
+
+    function term.clearLine()
+        if plain or not onScreen(cursorY) then return end
+        out(moveTo(1, cursorY) .. sgr() .. ESC .. "[2K")
+        placeCursor()
+    end
+
+    function term.scroll(n)
+        if type(n) ~= "number" then error("bad argument #1 (number expected, got " .. type(n) .. ")", 2) end
+        n = math.floor(n)
+        if plain then
+            if n > 0 then out(("\n"):rep(n)) end
+        elseif relative and n > 0 then
+            -- Line feeds on the bottom row scroll the screen.
+            local _, rows = term.getSize()
+            out(moveTo(1, rows) .. sgr() .. ("\n"):rep(n))
+        elseif n > 0 then
+            out(sgr() .. ESC .. "[" .. n .. "S")
+        elseif n < 0 then
+            out(sgr() .. ESC .. "[" .. -n .. "T")
+        end
+        if not plain then placeCursor() end
+    end
+
+    function term.isColour() return not plain and tty ~= nil and tty.isColor() end
+
+    function term.setTextColour(colour)
+        textColour = index(colour, 1)
+    end
+
+    function term.setBackgroundColour(colour)
+        backgroundColour = index(colour, 1)
+    end
+
+    function term.getTextColour() return 2 ^ textColour end
+    function term.getBackgroundColour() return 2 ^ backgroundColour end
+
+    function term.getPaletteColour(colour)
+        return rgbOf(palette[index(colour, 1) + 1])
+    end
+
+    function term.setPaletteColour(colour, r, g, b)
+        local i = index(colour, 1)
+        if g == nil then
+            palette[i + 1] = r
+        else
+            palette[i + 1] = math.floor(r * 255) * 0x10000 + math.floor(g * 255) * 0x100 + math.floor(b * 255)
+        end
+    end
+
+    function term.nativePaletteColour(colour)
+        return rgbOf(DEFAULT_PALETTE[index(colour, 1) + 1])
+    end
+
+    if relative then
+        local column = not plain and tty and tty.getCursorColumn()
+        local _, rows = term.getSize()
+        cursorX, cursorY, realY = (column or 0) + 1, rows, rows
+    end
+
+    term.isColor, term.setTextColor, term.setBackgroundColor = term.isColour, term.setTextColour, term.setBackgroundColour
+    term.getTextColor, term.getBackgroundColor = term.getTextColour, term.getBackgroundColour
+    term.getPaletteColor, term.setPaletteColor = term.getPaletteColour, term.setPaletteColour
+    term.nativePaletteColor = term.nativePaletteColour
+    return term
 end
 
-term.nativePaletteColour = term.getPaletteColour
-
-if relative then
-    local column = not plain and tty and tty.getCursorColumn()
-    local _, rows = term.getSize()
-    cursorX, cursorY = (column or 0) + 1, rows
-end
-term.isColor, term.setTextColor, term.setBackgroundColor = term.isColour, term.setTextColour, term.setBackgroundColour
-term.getTextColor, term.getBackgroundColor = term.getTextColour, term.getBackgroundColour
-term.getPaletteColor, term.setPaletteColor, term.nativePaletteColor = term.getPaletteColour, term.setPaletteColour,
-    term.getPaletteColour
+local tty = streams.tty
+local plain = streams.stdout.tty == nil
+local term = newTerminal(write, tty, { plain = plain, relative = script ~= nil or plain })
 
 -- ── os ──────────────────────────────────────────────────────────────────────────
 

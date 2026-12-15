@@ -1501,8 +1501,10 @@ CC: Tweaked code: an OS / program of its own, run as `craftos` or booted (20.8),
 - [x] Blocking calls yield the coroutine, as in CC (Q13, 20.1).
 
 ### 20.5 — Terminal
-- [ ] `term` as a character grid with a cursor, `blit` and a palette. It is drawn into the TTY with ANSI, and the
-  state is kept on our side.
+- [ ] `term` with a cursor, `blit` and a palette, drawn into the TTY with the blit sequence; cursor, colours and
+  palette are kept on our side and the text is clipped there, as CC's native terminal does. No grid of our own: CC's
+  native terminal cannot be read back (only `window` can, with its own buffer). Done: clipping, the cursor, the
+  glyphs 128–255 (A); open: the palette (B).
 - [ ] `term.redirect`.
 - [ ] Monitors through `monitor.getTty()` and `setTextScale`.
 

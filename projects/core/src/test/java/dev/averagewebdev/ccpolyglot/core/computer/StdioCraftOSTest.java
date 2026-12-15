@@ -8,6 +8,9 @@ import dev.averagewebdev.ccpolyglot.core.filesystem.MemoryMount;
 import dev.averagewebdev.ccpolyglot.core.tty.GlfwKeys;
 import org.junit.jupiter.api.Test;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+
 /**
  * CraftOS (Phase 20.2): the {@code craftos} program runs CC's bios and ROM over the machine layer
  * ({@code /rom/craftos/boot.lua}), with its shell or one script.
@@ -44,7 +47,25 @@ class StdioCraftOSTest {
             .addFile("bad.lua", "error(\"boom\")")
             .addFile("echo.lua", "print(\"x\" .. (...))")
             .addFile("sub/where.lua", "print(\"dir \" .. shell.dir())")
-            .addFile("wait.lua", "while true do os.pullEvent() end");
+            .addFile("wait.lua", "while true do os.pullEvent() end")
+            .addFile("draw.lua", """
+                term.setBackgroundColour(colours.blue)
+                term.clear()
+                term.setBackgroundColour(colours.black)
+                term.setCursorPos(1, 100)
+                term.write("lost")
+                local lostX, lostY = term.getCursorPos()
+                term.setCursorPos(-2, 3)
+                term.write("abcdef")
+                term.setCursorPos(49, 4)
+                term.write("xyzw")
+                term.setCursorPos(3, 5)
+                term.blit("hey", "e0b", "f0f")
+                term.setCursorPos(1, 6)
+                term.write("a\\149b\\27c")
+                term.setCursorPos(1, 7)
+                print("cursor " .. lostX .. "," .. lostY .. " " .. table.concat({ term.getCursorPos() }, ","))
+                """);
     }
 
     private static void waitForPrompt(TerminalHarness h) {
@@ -99,6 +120,30 @@ class StdioCraftOSTest {
             h.waitForText("xy");
             h.enter("exit");
             h.waitForText("status 0");
+            waitForPrompt(h);
+        }
+    }
+
+    /** CC's native terminal clips: nothing outside the screen is drawn, though the cursor moves on. */
+    @Test
+    void the_terminal_clips_as_cc_does() {
+        try (var h = TerminalHarness.boot(files(), 51, 19)) {
+            waitForPrompt(h);
+            h.enter("craftos");
+            h.waitFor("the CraftOS prompt", x -> x.line(x.cursorY()).equals(">"));
+            h.enter("draw.lua");
+            h.waitForText("cursor 5,100 1,7");
+            h.waitFor("the CraftOS prompt", x -> x.line(x.cursorY()).equals(">"));
+            assertEquals("def", h.line(2), "cut on the left");
+            assertEquals("xyz", h.line(3).strip(), "cut on the right");
+            assertEquals(51, h.line(3).length(), "the last three columns");
+            assertEquals("  hey", h.line(4));
+            assertEquals("e0b", h.colours(4).substring(2, 5));
+            assertEquals("f0f", h.backgrounds(4).substring(2, 5));
+            assertEquals("a\u0095b?c", h.line(5), "a byte is a glyph, ESC is not drawn");
+            assertEquals("b".repeat(51), h.backgrounds(12), "cleared in the background colour");
+            assertFalse(h.screen().contains("lost"), "nothing drawn below the screen");
+            h.enter("exit");
             waitForPrompt(h);
         }
     }
