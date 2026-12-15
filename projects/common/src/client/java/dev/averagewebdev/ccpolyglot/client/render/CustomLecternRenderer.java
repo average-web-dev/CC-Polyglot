@@ -9,6 +9,7 @@ import com.mojang.math.Axis;
 import dev.averagewebdev.ccpolyglot.client.model.LecternPocketModel;
 import dev.averagewebdev.ccpolyglot.client.model.LecternPrintoutModel;
 import dev.averagewebdev.ccpolyglot.client.pocket.ClientPocketComputers;
+import dev.averagewebdev.ccpolyglot.client.pocket.PocketModuleIcons;
 import dev.averagewebdev.ccpolyglot.client.render.text.FixedWidthFontRenderer;
 import dev.averagewebdev.ccpolyglot.client.render.text.TerminalPixels;
 import dev.averagewebdev.ccpolyglot.core.terminal.Terminal;
@@ -45,6 +46,11 @@ public class CustomLecternRenderer implements BoundedBlockEntityRenderer<CustomL
 
     private final BlockEntityRenderDispatcher berDispatcher;
     private final LecternPrintoutModel printoutModel;
+    /** A module icon in the pocket computer's bottom bar, which is 4/32 high. */
+    private static final float LECTERN_ICON_SIZE = 3 / 32.0f;
+    /** The end of the bottom bar the light takes. */
+    private static final float LECTERN_ICON_RESERVED = 3 / 32.0f;
+
     private final LecternPocketModel pocketModel;
 
     public CustomLecternRenderer(BlockEntityRendererProvider.Context context) {
@@ -95,6 +101,11 @@ public class CustomLecternRenderer implements BoundedBlockEntityRenderer<CustomL
             );
 
             applyPocketComputerTerminalTransform(poseStack);
+            // The modules in the bottom bar, below the terminal and left of the light (#97 P6).
+            PocketModuleIcons.render(
+                poseStack, buffer, item, 0, LecternPocketModel.TERM_WIDTH - LECTERN_ICON_RESERVED, LecternPocketModel.TERM_HEIGHT + LECTERN_ICON_SIZE / 6,
+                LECTERN_ICON_SIZE, LECTERN_ICON_SIZE / 3, -0.001f, packedLight
+            );
 
             // Either render the terminal or a black screen, depending on how close we are.
             var terminal = computer == null ? null : computer.getTerminal();
