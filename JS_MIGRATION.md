@@ -1438,8 +1438,13 @@ CC: Tweaked code: an OS / program of its own, run as `craftos` or booted (20.8),
     `every`, `immediate` give a `Timer` (`cancel`, `reset`, `isActive`, `ref` / `unref` / `hasRef`); `timer/async`
     (`timer.async`) has `after`, `immediate` and `every` (an iterator). The ROM's Lua libraries use
     `internal/timer`; CraftOS no longer needs to hide the globals.
-  - [ ] M2 (`readline`), M3 (`dgram`), B1 (`fs` with `io.open` / lfs names), B2 (stdio as files), B3 (`io.popen` /
-    `os.execute`).
+  - [x] M2: `readline.readline(prompt, { history, complete, default })` (after lua-linenoise) reads a line blocking,
+    with the shared editor; the keys come from the input through a `Term`, as the loop waits. It gives `nil, err`
+    with `EOF` (Ctrl+D, end of input) or `ABORT` (Ctrl+C in a program that handles SIGINT; any other gets the
+    signal). `history` is a list or a `storage` journal's name; `readline.addHistory` / `history()` are its own
+    history. `readline/async.readline` waits in the task. The `Interface` stays; its `question(q)` blocks the same
+    way (`nil, err`), the callback forms of `question` and the cursor helpers go.
+  - [ ] M3 (`dgram`), B1 (`fs` with `io.open` / lfs names), B2 (stdio as files), B3 (`io.popen` / `os.execute`).
 
 ### 20.3 — Translating the APIs onto our native APIs
 - [ ] `fs` with CC handles.

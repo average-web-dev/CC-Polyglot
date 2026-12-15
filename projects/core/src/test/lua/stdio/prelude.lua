@@ -60,13 +60,17 @@ function prelude.sink(columns)
     return s
 end
 
---- A readable terminal-like source: `emit("data", text)` feeds it.
+--- A readable terminal-like source: `emit("data", text)` feeds it; `queue(text)` keeps text for a blocking read
+--- (`readRawSync`, which gives nil, the end of input, once the queue is empty).
 function prelude.source()
     local e = require("events").EventEmitter.new()
     e.isTTY, e.isRaw, e.paused = true, false, false
+    local queued = {}
     function e:setRawMode(mode) self.isRaw = mode return self end
     function e:pause() self.paused = true return self end
     function e:resume() self.paused = false return self end
+    function e:queue(text) queued[#queued + 1] = text return self end
+    function e:readRawSync() return table.remove(queued, 1) end
     return e
 end
 

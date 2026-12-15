@@ -2,19 +2,18 @@
 --
 -- SPDX-License-Identifier: MPL-2.0
 
---- `readline`: line input with editing, history and Tab completion on a terminal stream (readline.ts in Lua). The line
---- editor is Java's (`internal/lineeditor`, shared with JS); this module keeps the streams, events, the history list
---- and the completer.
+--- `readline`: line input with editing, history and Tab completion on a terminal stream (readline.ts in Lua's form,
+--- L7 M2). The line editor is Java's (`internal/lineeditor`, shared with JS); this module keeps the streams, events,
+--- the history list and the completer.
 ---
 --- ```lua
+--- local name, err = readline.readline("Name? ")  -- blocks the process; nil, err at the end of input
 --- local rl = readline.createInterface({ input = process.stdin, output = process.stdout })
---- local name = rl:question("Name? ")              -- blocks the process
---- rl:question("Name? ", function(name) … end)     -- answered by the next line
 --- rl:on("line", function(line) … end) rl:prompt() -- the program keeps running until rl:close()
 --- ```
 ---
---- `readline/async` has the same Interface with a question() that waits in the task. Positions count from 1 (Q25):
---- `cursorTo(stream, 1)` is the first column, `rl.cursor` the first character is 1.
+--- `readline/async` has the forms that wait in the task. Positions count from 1 (Q25): `cursorTo(stream, 1)` is the
+--- first column, `rl.cursor` the first character is 1.
 
 local events = require("events")
 local errors = require("internal/errors")
@@ -24,6 +23,8 @@ local inspect = require("internal/inspect")
 local stream = require("internal/stream")
 local lineEditor = require("internal/lineeditor")
 local timers = require("internal/timer")
+local validators = require("internal/validators")
+local term = require("term")
 
 local EventEmitter = events.EventEmitter
 local M = {}
@@ -32,54 +33,39 @@ local HISTORY_SIZE = 30
 local DEFAULT_PROMPT = "> "
 local DEFAULT_TAB_SIZE = 8
 local MIN_CRLF_DELAY = 100
+-- How many lines readline.readline's own history and a history journal keep.
+local READLINE_HISTORY_SIZE = 100
 
 -- ── Cursor helpers ──────────────────────────────────────────────────────────────
-
-local function callbackLater(callback)
-    if type(callback) == "function" then timers.immediate(callback) end
-end
 
 local function isNaN(value)
     return type(value) == "number" and value ~= value
 end
 
 --- Move the cursor of `stream` to column `x` (from 1), and row `y` (from 1) if given.
-function M.cursorTo(output, x, y, callback)
-    if type(y) == "function" then callback, y = y, nil end
+function M.cursorTo(output, x, y)
     if isNaN(x) then errors.raise(errors.invalidArgValue("x", x, nil, 2)) end
     if isNaN(y) then errors.raise(errors.invalidArgValue("y", y, nil, 2)) end
-    if output == nil or (type(x) ~= "number" and type(y) ~= "number") then
-        callbackLater(callback)
-        return true
-    end
-    return output:write(CSI.cursorTo(x, y), callback)
+    if output == nil or (type(x) ~= "number" and type(y) ~= "number") then return true end
+    return output:write(CSI.cursorTo(x, y))
 end
 
 --- Move the cursor of `stream` by `dx` columns and `dy` rows.
-function M.moveCursor(output, dx, dy, callback)
-    if output == nil or ((dx or 0) == 0 and (dy or 0) == 0) then
-        callbackLater(callback)
-        return true
-    end
-    return output:write(CSI.moveCursor(dx or 0, dy or 0), callback)
+function M.moveCursor(output, dx, dy)
+    if output == nil or ((dx or 0) == 0 and (dy or 0) == 0) then return true end
+    return output:write(CSI.moveCursor(dx or 0, dy or 0))
 end
 
 --- Clear the line of `stream`: left of the cursor (dir < 0), right of it (dir > 0) or all of it (0).
-function M.clearLine(output, dir, callback)
-    if output == nil then
-        callbackLater(callback)
-        return true
-    end
-    return output:write(CSI.clearLine(dir), callback)
+function M.clearLine(output, dir)
+    if output == nil then return true end
+    return output:write(CSI.clearLine(dir))
 end
 
 --- Clear `stream` from the cursor down.
-function M.clearScreenDown(output, callback)
-    if output == nil then
-        callbackLater(callback)
-        return true
-    end
-    return output:write(CSI.clearScreenDown, callback)
+function M.clearScreenDown(output)
+    if output == nil then return true end
+    return output:write(CSI.clearScreenDown)
 end
 
 -- ── Input ───────────────────────────────────────────────────────────────────────
@@ -177,6 +163,10 @@ function Interface:_syncColumns()
 end
 
 function Interface:_onLine(line)
+    if self._reading ~= nil then
+        self._reading.line = line
+        return
+    end
     local callback = self._questionCallback
     if callback ~= nil then
         self._questionCallback = nil
@@ -224,13 +214,19 @@ function Interface:_handle(step)
         if action == "accept" then
             self:_accept(step.line)
             if step.rest == nil then return end
-            -- The rest of typed text after its line ending.
+            -- The rest of typed text after its line ending: a blocking read keeps it for the next one.
+            if self._reading ~= nil then
+                self._pending = step.rest
+                return
+            end
             step = self._editor:type(step.rest)
         elseif action == "interrupt" then
-            if self:listenerCount("SIGINT") > 0 then self:emit("SIGINT") else self:close() end
+            if self._reading ~= nil then self._reading.ending = "ABORT"
+            elseif self:listenerCount("SIGINT") > 0 then self:emit("SIGINT")
+            else self:close() end
             return
         elseif action == "close" then
-            self:close()
+            if self._reading ~= nil then self._reading.ending = "EOF" else self:close() end
             return
         elseif action == "previous" or action == "next" then
             self:_write(self._editor:recall(self.history, action))
@@ -266,6 +262,7 @@ end
 function Interface._new(class, input, output, completer, terminal)
     local history, historySize, removeHistoryDuplicates = nil, nil, false
     local prompt, crlfDelay, tabSize = DEFAULT_PROMPT, nil, DEFAULT_TAB_SIZE
+    local manual = false
     if type(input) == "table" and input.input ~= nil and getmetatable(input) == nil then
         local options = input
         output = options.output
@@ -277,6 +274,8 @@ function Interface._new(class, input, output, completer, terminal)
         if options.prompt ~= nil then prompt = options.prompt end
         crlfDelay = options.crlfDelay
         if options.tabSize ~= nil then tabSize = options.tabSize end
+        -- readline.readline's interface: it only reads blocking, so it never listens to its input.
+        manual = options._manual == true
         input = options.input
     end
     if type(input) ~= "table" or type(input.on) ~= "function" then
@@ -309,6 +308,10 @@ function Interface._new(class, input, output, completer, terminal)
     self._oldPrompt = ""
     self._listeners = {}
 
+    if manual then
+        self.paused = true
+        return self
+    end
     if not self.terminal then
         self:_listen(input, "data", function(data)
             if self.paused then return end
@@ -366,16 +369,13 @@ function Interface:prompt(preserveCursor)
     end
 end
 
---- Show `query` and read one line: with a callback it returns at once and the callback gets the answer; without one
---- it blocks the process and returns the answer.
-function Interface:question(query, options, callback)
-    if type(options) == "function" then callback, options = options, nil end
+--- Show `query` and read one line, blocking the process: the line, or nil and an error (`code` "EOF" at the end of
+--- input, "ABORT" on Ctrl+C in a program that handles SIGINT).
+function Interface:question(query, options)
     if self.closed then errors.raise(useAfterClose(2)) end
-    if type(callback) == "function" then
-        self:_ask(query, callback, nil)
-        return nil
-    end
-    return self:_questionSync(query)
+    validators.validateString(query, "query")
+    if options ~= nil then validators.validateTable(options, "options") end
+    return self:_readBlocking(query, nil)
 end
 
 function Interface:_ask(query, callback, cancel)
@@ -390,23 +390,80 @@ function Interface:_ask(query, callback, cancel)
     self:prompt()
 end
 
---- question() without a callback: the process cannot wait in a nested event loop for the keys that edit a line, so it
---- reads one line from its input directly, as the TTY's line discipline edits it (cooked mode).
-function Interface:_questionSync(query)
+-- ── Blocking reads ──────────────────────────────────────────────────────────────
+
+local function readError(code, message)
+    return errors.new("Error", code, message, 1)
+end
+
+--- Ctrl+C while a line is read: a program that handles SIGINT gets ABORT; any other gets the signal, as from a cooked
+--- terminal.
+local function interrupted()
+    if process.listenerCount("SIGINT") == 0 then process.kill(process.pid, "SIGINT") end
+    return readError("ABORT", "The line was interrupted")
+end
+M._interrupted = interrupted
+
+function Interface:_readTerminal(reader, query, default)
     local input = self.input
-    if type(input.readSync) ~= "function" then
-        errors.raise(errors.new("Error", "ERR_INVALID_STATE", "readline: question() needs a callback for this input", 3))
+    local raw = input.isRaw == true
+    if not raw then input:setRawMode(true) end
+    self:_bracketedPaste(true)
+    local state = {}
+    self._reading = state
+    local oldPrompt = self:getPrompt()
+    self:setPrompt(query)
+    self:_syncColumns()
+    self:_write(self._editor:prompt(false))
+    local ok, failure = pcall(function()
+        if default ~= nil and default ~= "" then self:_handle(self._editor:key(default, nil, false)) end
+        local pending = self._pending
+        self._pending = nil
+        if pending ~= nil and pending ~= "" then self:_handle(self._editor:type(pending)) end
+        while state.line == nil and state.ending == nil do
+            local item = reader:readInput()
+            if item == nil then
+                state.ending = "EOF"
+            elseif item.type == keys.InputType.KEY_DOWN then
+                if not keys.isModifierKey(item.code) then self:_handle(self._editor:press(item, self:_completes())) end
+            elseif item.type == keys.InputType.PASTE then
+                self:_handle(self._editor:key(item.text, nil, false))
+            end
+        end
+        if state.ending ~= nil then self:clearLine() end
+    end)
+    self._reading = nil
+    self:setPrompt(oldPrompt)
+    self:_bracketedPaste(false)
+    if not raw then input:setRawMode(false) end
+    if not ok then error(failure, 0) end
+    return state.line, state.ending
+end
+
+--- Read one line blocking the process: the keys come straight from the input, as the loop does not run meanwhile
+--- (the interface's listeners are paused). The line, or nil and an EOF / ABORT error.
+function Interface:_readBlocking(query, default)
+    local input = self.input
+    if type(input.readRawSync) ~= "function" then
+        errors.raise(errors.new("Error", "ERR_INVALID_STATE",
+            "readline: this input cannot be read blocking; readline/async's forms wait for it", 3))
     end
+    if self._reader == nil then self._reader = term.Term.new({ stdin = input, stdout = self.output }) end
     local paused = self.paused
     self:pause()
-    local raw = input.isRaw == true
-    if raw then input:setRawMode(false) end
-    self:_write(query)
-    local ok, line = pcall(input.readSync, input)
-    if raw then input:setRawMode(true) end
+    local ok, line, ending
+    if self.terminal then
+        ok, line, ending = pcall(self._readTerminal, self, self._reader, query, default)
+    else
+        self:_write(query)
+        ok, line = pcall(self._reader.readLine, self._reader)
+        if ok and line == nil then ending = "EOF" end
+    end
     if not paused then self:resume() end
     if not ok then error(line, 0) end
-    return (string.gsub(line or "", "\r?\n$", ""))
+    if ending == "ABORT" then return nil, interrupted() end
+    if ending == "EOF" then return nil, readError("EOF", "The input ended") end
+    return line
 end
 
 --- Pause input; a paused interface ignores input.
@@ -472,6 +529,76 @@ end
 --- An interface (`Interface.new`).
 function M.createInterface(input, output, completer, terminal)
     return Interface._new(Interface, input, output, completer, terminal)
+end
+
+-- ── readline.readline ───────────────────────────────────────────────────────────
+
+-- readline.readline's own history (newest first), used without a `history` option.
+local ownHistory = {}
+-- The interface readline.readline reads process.stdin with (made when first used; typed-ahead text stays in it).
+local shared = nil
+
+--- Check readline.readline's arguments: the history list to use, and the journal behind it (a `storage` journal's
+--- name as `history`) or nil.
+function M._readOptions(prompt, options)
+    validators.validateString(prompt, "prompt")
+    if options == nil then return ownHistory, nil end
+    validators.validateTable(options, "options")
+    if options.complete ~= nil then validators.validateFunction(options.complete, "options.complete") end
+    if options.default ~= nil then validators.validateString(options.default, "options.default") end
+    local history = options.history
+    if history == nil then return ownHistory, nil end
+    if type(history) == "table" then return history, nil end
+    if type(history) ~= "string" then
+        errors.raise(errors.invalidArgType("options.history", { "table", "string" }, history, 3))
+    end
+    local journal = require("storage").journal(history, { limit = READLINE_HISTORY_SIZE })
+    -- A history that cannot be read starts empty: it must not keep a program from reading its line.
+    local entries = journal:read() or {}
+    local list = {}
+    for i = #entries, 1, -1 do list[#list + 1] = entries[i] end
+    return list, journal
+end
+
+--- After a line was read with `history` as the list: a line it gained goes into the journal too.
+function M._remember(list, journal, newest, line)
+    if journal ~= nil and line ~= nil and list[1] == line and newest ~= line then journal:append(line) end
+end
+
+--- Read one line from process.stdin, edited on process.stdout, blocking the process. `options`: `history` (a list,
+--- newest first, or a `storage` journal's name; readline's own history otherwise), `complete(text)` (the candidates,
+--- and optionally the part of `text` they complete), `default` (the text to start with). The line, or nil and an
+--- error (`code` "EOF" at the end of input, "ABORT" on Ctrl+C in a program that handles SIGINT).
+function M.readline(prompt, options)
+    local list, journal = M._readOptions(prompt or "", options)
+    if shared == nil then
+        shared = Interface._new(Interface, { input = process.stdin, output = process.stdout, _manual = true })
+    end
+    shared.history = list
+    shared.historySize = READLINE_HISTORY_SIZE
+    shared.completer = options and options.complete
+    local newest = list[1]
+    local ok, line, err = pcall(shared._readBlocking, shared, prompt or "", options and options.default)
+    shared.history = ownHistory
+    shared.completer = nil
+    if not ok then error(line, 0) end
+    M._remember(list, journal, newest, line)
+    return line, err
+end
+
+--- Add `line` to readline.readline's own history (an empty line or the newest entry again is skipped).
+function M.addHistory(line)
+    validators.validateString(line, "line")
+    if line == "" or ownHistory[1] == line then return end
+    table.insert(ownHistory, 1, line)
+    for i = #ownHistory, READLINE_HISTORY_SIZE + 1, -1 do ownHistory[i] = nil end
+end
+
+--- A copy of readline.readline's own history, newest first.
+function M.history()
+    local copy = {}
+    for i, line in ipairs(ownHistory) do copy[i] = line end
+    return copy
 end
 
 -- readline/async needs Interface, so it is loaded when first asked for.

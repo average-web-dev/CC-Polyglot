@@ -23,10 +23,9 @@ rl:close()
 local readline = require('readline')
 
 local rl = readline.createInterface({ input = process.stdin, output = process.stdout })
-rl:question('Depth? ', function(answer)
-    print('digging ' .. tonumber(answer) .. ' blocks')
-    rl:close()
-end)
+local answer, err = rl:question('Depth? ')   -- blocks the process
+if answer then print('digging ' .. tonumber(answer) .. ' blocks') else print(err.code) end
+rl:close()
 ```
 
 ## Interface.input {#Interface.input}
@@ -351,6 +350,47 @@ rl:on('line', function(line)
     if line == 'exit' then rl:close() else rl:prompt() end
 end)
 rl:prompt()
+```
+
+## readline {#readline}
+
+```lua
+local readline = require('readline')
+
+while true do
+    local line, err = readline.readline('> ', { history = 'myshell_history' })
+    if not line then break end   -- err.code: EOF (Ctrl+D) or ABORT (Ctrl+C with a SIGINT handler)
+    print('you typed ' .. line)
+end
+
+local colours = { 'red', 'green', 'blue' }
+local colour = readline.readline('Colour? ', {
+    default = 'red',
+    complete = function(text)
+        local found = {}
+        for _, name in ipairs(colours) do
+            if name:sub(1, #text) == text then found[#found + 1] = name end
+        end
+        return found
+    end,
+})
+```
+
+## addHistory {#addHistory}
+
+```lua
+local readline = require('readline')
+
+readline.addHistory('turtle go forward 10')   -- Up recalls it in the next readline.readline
+local line = readline.readline('> ')
+```
+
+## history {#history}
+
+```lua
+local readline = require('readline')
+
+for i, line in ipairs(readline.history()) do print(i, line) end   -- newest first
 ```
 
 ## cursorTo {#cursorTo}

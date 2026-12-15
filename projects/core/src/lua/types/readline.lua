@@ -7,7 +7,7 @@
 ---Line input with editing, history and Tab completion on a terminal stream. Positions count from 1.
 ---@class ReadlineModule
 ---@field Interface readline.Interface The class of interfaces.
----@field async ReadlineAsyncModule The interfaces whose question() waits in the task (`readline/async`).
+---@field async ReadlineAsyncModule The forms that wait in the task (`readline/async`).
 local readline = {}
 
 ---Where the cursor is, from the start of the prompt (from 1).
@@ -17,6 +17,12 @@ local readline = {}
 
 ---Returns the candidates and the end of the line they complete. It may wait in the task (`async.await`).
 ---@alias Completer fun(line: string): string[], string
+
+---How readline.readline reads a line.
+---@class ReadlineOptions
+---@field history? string[]|string The history, newest first (lines read are added to it), or a `storage` journal's name for a history that lasts (the newest 100 lines). Default: readline's own history (`readline.history()`).
+---@field complete? Completer Tab completion: the candidates for the line, and the end of the line they complete (default: all of it).
+---@field default? string The text the line starts with.
 
 ---How an interface reads.
 ---@class InterfaceOptions
@@ -106,13 +112,14 @@ function Interface:getPrompt() end
 ---@param preserveCursor? boolean
 function Interface:prompt(preserveCursor) end
 
----Show `query` and read one line. With a callback it returns at once and the callback gets the answer; without one it
----blocks the process and returns the answer.
+---Show `query` and read one line, blocking the process (the interface's events wait meanwhile). The line, or nil and
+---an error: `code` "EOF" at the end of input (Ctrl+D on an empty line), "ABORT" on Ctrl+C in a program that handles
+---SIGINT (any other gets the signal). `readline/async`'s question() waits in the task instead.
 ---@param query string
----@param options? table|fun(answer: string)
----@param callback? fun(answer: string)
----@return string|nil
-function Interface:question(query, options, callback) end
+---@param options? table
+---@return string|nil line
+---@return table|nil err `{ name = "Error", code = "EOF" | "ABORT", message }`.
+function Interface:question(query, options) end
 
 ---Pause input; a paused interface ignores input.
 ---@return readline.Interface self
@@ -145,33 +152,46 @@ function Interface:close() end
 ---@return readline.Interface
 function readline.createInterface(input, output, completer, terminal) end
 
+---Read one line from process.stdin, edited on process.stdout (history, Tab completion), blocking the process. The
+---line, or nil and an error: `code` "EOF" at the end of input (Ctrl+D on an empty line), "ABORT" on Ctrl+C in a
+---program that handles SIGINT (any other gets the signal, as from a terminal).
+---@param prompt? string Shown before the line (default "").
+---@param options? ReadlineOptions
+---@return string|nil line
+---@return table|nil err `{ name = "Error", code = "EOF" | "ABORT", message }`.
+function readline.readline(prompt, options) end
+
+---Add `line` to readline.readline's own history (an empty line or the newest entry again is skipped).
+---@param line string
+function readline.addHistory(line) end
+
+---A copy of readline.readline's own history, newest first (at most 100 lines).
+---@return string[]
+function readline.history() end
+
 ---Move the cursor of `stream` to column `x`, and row `y` if given (from 1).
 ---@param stream tty.WriteStream|table|nil
 ---@param x integer
----@param y? integer|fun()
----@param callback? fun()
+---@param y? integer
 ---@return boolean
-function readline.cursorTo(stream, x, y, callback) end
+function readline.cursorTo(stream, x, y) end
 
 ---Move the cursor of `stream` by `dx` columns and `dy` rows.
 ---@param stream tty.WriteStream|table|nil
 ---@param dx integer
 ---@param dy integer
----@param callback? fun()
 ---@return boolean
-function readline.moveCursor(stream, dx, dy, callback) end
+function readline.moveCursor(stream, dx, dy) end
 
 ---Clear the line of `stream`: left of the cursor (dir < 0), right of it (dir > 0) or all of it (0).
 ---@param stream tty.WriteStream|table|nil
 ---@param dir integer
----@param callback? fun()
 ---@return boolean
-function readline.clearLine(stream, dir, callback) end
+function readline.clearLine(stream, dir) end
 
 ---Clear `stream` from the cursor down.
 ---@param stream tty.WriteStream|table|nil
----@param callback? fun()
 ---@return boolean
-function readline.clearScreenDown(stream, callback) end
+function readline.clearScreenDown(stream) end
 
 return readline
