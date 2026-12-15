@@ -18,6 +18,26 @@ A pipe holds as much as the server's pipe capacity: when it is full, a write say
 the reader caught up. Code that waits writes into a full pipe by waiting; code that does not wait keeps the data in
 the stream, up to four times the capacity, beyond which the stream fails with `ENOBUFS`.
 
+### In Lua
+
+In Lua the stream is a Lua file, as Lua's own files are: `write` takes strings and numbers and
+gives the stream back, or nothing and the error; `setvbuf` and `flush` buffer instead of `cork`. There are no write
+callbacks and no `drain`, `finish` or `error` events: a write to a full pipe waits in the calling task until the
+reader caught up, and a write whose reader is gone gives the error `EPIPE`.
+
+## flush {#PipeWritable.flush}
+
+Sends what the stream buffered.
+
+## setvbuf {#PipeWritable.setvbuf}
+
+How much the stream buffers before it sends: nothing (each write at once, the default), everything until `flush` or
+`close`, or each line once it is complete, as Lua's `file:setvbuf`.
+
+## seek {#PipeWritable.seek}
+
+A stream has no position: gives nothing and the error `ESPIPE`.
+
 ## fd {#PipeWritable.fd}
 
 A number for the stream, as Node streams have one.

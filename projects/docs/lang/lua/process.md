@@ -9,14 +9,16 @@ SPDX-License-Identifier: MPL-2.0
 ## stdin {#stdin}
 
 ```lua
-process.stdin:on('data', function(line) io.write('you typed: ' .. line) end)
-process.stdin:on('end', function() print('bye') end)
+for line in process.stdin:lines() do   -- io.stdin; io.lines() reads it too
+    print('you typed: ' .. line)
+end
+print('bye')   -- Ctrl+D ended the input
 ```
 
 ## stdout {#stdout}
 
 ```lua
-process.stdout:write('Loading')
+process.stdout:write('Loading')   -- io.stdout; io.write writes to it too
 for _ = 1, 3 do process.stdout:write('.') end
 process.stdout:write('\n')
 ```

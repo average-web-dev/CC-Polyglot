@@ -22,7 +22,7 @@ local child_process = require('child_process')
 
 local child, err = child_process.spawn('ls', { '/rom' })   -- nil and the error: ENOENT
 if child == nil then print(err.message) return end
-child.stdout:on('data', function(data) io.write(data) end)
+io.write(child.stdout:read('a'))   -- waits in the task until ls closed its output
 child:on('exit', function(code) print('ls exited with ' .. tostring(code)) end)
 ```
 
@@ -66,82 +66,47 @@ local out = child.stdout   -- a PipeReadable
 print(out.isTTY)   -- false
 ```
 
-## PipeReadable.readable {#PipeReadable.readable}
+## PipeReadable.read {#PipeReadable.read}
 
 ```lua
 local child_process = require('child_process')
 
 local child = assert(child_process.spawn('ls', { '/rom' }))
 local out = child.stdout   -- a PipeReadable
-print(out.readable)   -- true
+local first = out:read('l')   -- a line; nil at the end
+local rest = out:read('a')
+print(first, #rest)
 ```
 
-## PipeReadable.readableFlowing {#PipeReadable.readableFlowing}
+## PipeReadable.lines {#PipeReadable.lines}
 
 ```lua
 local child_process = require('child_process')
 
 local child = assert(child_process.spawn('ls', { '/rom' }))
 local out = child.stdout   -- a PipeReadable
-print(out.readableFlowing)   -- nil: nobody reads yet
-out:on('data', function() end)
-print(out.readableFlowing)   -- true
+for line in out:lines() do print(line) end
 ```
 
-## PipeReadable.readableEnded {#PipeReadable.readableEnded}
+## PipeReadable.seek {#PipeReadable.seek}
 
 ```lua
 local child_process = require('child_process')
 
 local child = assert(child_process.spawn('ls', { '/rom' }))
 local out = child.stdout   -- a PipeReadable
-out:on('end', function() print(out.readableEnded) end)   -- true
+print(select(2, out:seek()).code)   -- ESPIPE: a pipe has no position
 ```
 
-## PipeReadable.pause {#PipeReadable.pause}
-
-```lua
-local child_process = require('child_process')
-local timer = require('timer')
-
-local child = assert(child_process.spawn('ls', { '/rom' }))
-local out = child.stdout   -- a PipeReadable
-out:on('data', function(data)
-    out:pause()   -- stop for a moment
-    timer.after(100, function() out:resume() end)
-end)
-```
-
-## PipeReadable.resume {#PipeReadable.resume}
+## PipeReadable.close {#PipeReadable.close}
 
 ```lua
 local child_process = require('child_process')
 
 local child = assert(child_process.spawn('ls', { '/rom' }))
 local out = child.stdout   -- a PipeReadable
-out:pause()
-out:resume()
-```
-
-## PipeReadable.isPaused {#PipeReadable.isPaused}
-
-```lua
-local child_process = require('child_process')
-
-local child = assert(child_process.spawn('ls', { '/rom' }))
-local out = child.stdout   -- a PipeReadable
-out:pause()
-print(out:isPaused())   -- true
-```
-
-## PipeReadable.setEncoding {#PipeReadable.setEncoding}
-
-```lua
-local child_process = require('child_process')
-
-local child = assert(child_process.spawn('ls', { '/rom' }))
-local out = child.stdout   -- a PipeReadable
-out:setEncoding('utf8')   -- data are strings already
+print(out:read('l'))
+out:close()   -- the rest goes nowhere
 ```
 
 ## PipeReadable.ref {#PipeReadable.ref}
@@ -152,7 +117,7 @@ local child_process = require('child_process')
 local child = assert(child_process.spawn('ls', { '/rom' }))
 local out = child.stdout   -- a PipeReadable
 out:unref()
-out:ref()   -- keep this program running while it flows again
+out:ref()   -- keep this program running while a read waits again
 ```
 
 ## PipeReadable.unref {#PipeReadable.unref}
@@ -162,32 +127,8 @@ local child_process = require('child_process')
 
 local child = assert(child_process.spawn('ls', { '/rom' }))
 local out = child.stdout   -- a PipeReadable
-out:on('data', function(data) io.write(data) end)
-out:unref()   -- this program may end while it flows
-```
-
-## PipeReadable.readSync {#PipeReadable.readSync}
-
-```lua
-local child_process = require('child_process')
-
-local child = assert(child_process.spawn('ls', { '/rom' }))
-local out = child.stdout   -- a PipeReadable
-local chunk = out:readSync()   -- blocks until there is data
-while chunk ~= nil do
-    io.write(chunk)
-    chunk = out:readSync()
-end
-```
-
-## PipeReadable.destroy {#PipeReadable.destroy}
-
-```lua
-local child_process = require('child_process')
-
-local child = assert(child_process.spawn('ls', { '/rom' }))
-local out = child.stdout   -- a PipeReadable
-out:destroy()   -- not interested in the output
+out:unref()   -- this program may end while a read waits
+print(out:read())
 ```
 
 ## PipeReadable.on {#PipeReadable.on}
@@ -197,8 +138,7 @@ local child_process = require('child_process')
 
 local child = assert(child_process.spawn('ls', { '/rom' }))
 local out = child.stdout   -- a PipeReadable
-out:on('data', function(data) io.write(data) end)
-out:on('end', function() print('done') end)
+out:on('keydown', function(key) print(key.code) end)   -- the output decoded as keys (event mode)
 ```
 
 ## PipeReadable.once {#PipeReadable.once}
@@ -208,7 +148,7 @@ local child_process = require('child_process')
 
 local child = assert(child_process.spawn('ls', { '/rom' }))
 local out = child.stdout   -- a PipeReadable
-out:once('data', function(data) print('first: ' .. data) end)
+out:once('keydown', function(key) print('first key: ' .. key.code) end)
 ```
 
 ## PipeReadable.off {#PipeReadable.off}
@@ -218,9 +158,9 @@ local child_process = require('child_process')
 
 local child = assert(child_process.spawn('ls', { '/rom' }))
 local out = child.stdout   -- a PipeReadable
-local function onData(data) io.write(data) end
-out:on('data', onData)
-out:off('data', onData)
+local function onKey(key) print(key.code) end
+out:on('keydown', onKey)
+out:off('keydown', onKey)   -- read works again
 ```
 
 ## PipeReadable.removeAllListeners {#PipeReadable.removeAllListeners}
@@ -230,7 +170,7 @@ local child_process = require('child_process')
 
 local child = assert(child_process.spawn('ls', { '/rom' }))
 local out = child.stdout   -- a PipeReadable
-out:removeAllListeners('data')
+out:removeAllListeners('keydown')
 ```
 
 ## PipeReadable.emit {#PipeReadable.emit}
@@ -240,8 +180,8 @@ local child_process = require('child_process')
 
 local child = assert(child_process.spawn('ls', { '/rom' }))
 local out = child.stdout   -- a PipeReadable
-out:on('data', function(data) io.write(data) end)
-out:emit('data', 'as if read\n')
+out:on('paste', function(paste) print(paste.text) end)
+out:emit('paste', { type = 'paste', text = 'as if pasted', sequence = '' })
 ```
 
 ## PipeReadable.listenerCount {#PipeReadable.listenerCount}
@@ -251,7 +191,7 @@ local child_process = require('child_process')
 
 local child = assert(child_process.spawn('ls', { '/rom' }))
 local out = child.stdout   -- a PipeReadable
-print(out:listenerCount('data'))   -- 0
+print(out:listenerCount('keydown'))   -- 0
 ```
 
 ## PipeReadable.setRawMode {#PipeReadable.setRawMode}
@@ -308,7 +248,7 @@ child.stdin:close()
 local child_process = require('child_process')
 
 local child = assert(child_process.spawn('ls', { '/rom' }))
-child.stdout:on('data', function(data) io.write(data) end)
+for line in child.stdout:lines() do print('> ' .. line) end
 ```
 
 ## ChildProcess.stderr {#ChildProcess.stderr}
@@ -317,7 +257,7 @@ child.stdout:on('data', function(data) io.write(data) end)
 local child_process = require('child_process')
 
 local child = assert(child_process.spawn('ls', { '/nowhere' }))
-child.stderr:on('data', function(data) io.write('error: ' .. data) end)
+io.write('error: ' .. child.stderr:read('a'))
 ```
 
 ## ChildProcess.exitCode {#ChildProcess.exitCode}
@@ -418,27 +358,6 @@ local input = child.stdin   -- a PipeWritable
 print(input.isTTY)   -- false
 ```
 
-## PipeWritable.writable {#PipeWritable.writable}
-
-```lua
-local child_process = require('child_process')
-
-local child = assert(child_process.spawn('cat'))
-local input = child.stdin   -- a PipeWritable
-print(input.writable)   -- true until it is closed
-```
-
-## PipeWritable.writableEnded {#PipeWritable.writableEnded}
-
-```lua
-local child_process = require('child_process')
-
-local child = assert(child_process.spawn('cat'))
-local input = child.stdin   -- a PipeWritable
-input:close()
-print(input.writableEnded)   -- true
-```
-
 ## PipeWritable.end {#PipeWritable.end}
 
 ```lua
@@ -450,79 +369,6 @@ input:write('last line\n')
 input:close()   -- JS's end(): the child sees the end of input
 ```
 
-## PipeWritable.destroy {#PipeWritable.destroy}
-
-```lua
-local child_process = require('child_process')
-
-local child = assert(child_process.spawn('cat'))
-local input = child.stdin   -- a PipeWritable
-input:destroy()
-```
-
-## PipeWritable.on {#PipeWritable.on}
-
-```lua
-local child_process = require('child_process')
-
-local child = assert(child_process.spawn('cat'))
-local input = child.stdin   -- a PipeWritable
-input:on('drain', function() print('room again') end)
-```
-
-## PipeWritable.once {#PipeWritable.once}
-
-```lua
-local child_process = require('child_process')
-
-local child = assert(child_process.spawn('cat'))
-local input = child.stdin   -- a PipeWritable
-input:once('close', function() print('closed') end)
-```
-
-## PipeWritable.off {#PipeWritable.off}
-
-```lua
-local child_process = require('child_process')
-
-local child = assert(child_process.spawn('cat'))
-local input = child.stdin   -- a PipeWritable
-local function onDrain() end
-input:on('drain', onDrain)
-input:off('drain', onDrain)
-```
-
-## PipeWritable.removeAllListeners {#PipeWritable.removeAllListeners}
-
-```lua
-local child_process = require('child_process')
-
-local child = assert(child_process.spawn('cat'))
-local input = child.stdin   -- a PipeWritable
-input:removeAllListeners('drain')
-```
-
-## PipeWritable.emit {#PipeWritable.emit}
-
-```lua
-local child_process = require('child_process')
-
-local child = assert(child_process.spawn('cat'))
-local input = child.stdin   -- a PipeWritable
-input:on('note', print)
-input:emit('note', 'hello')
-```
-
-## PipeWritable.listenerCount {#PipeWritable.listenerCount}
-
-```lua
-local child_process = require('child_process')
-
-local child = assert(child_process.spawn('cat'))
-local input = child.stdin   -- a PipeWritable
-print(input:listenerCount('drain'))   -- 0
-```
-
 ## PipeWritable.write {#PipeWritable.write}
 
 ```lua
@@ -530,9 +376,41 @@ local child_process = require('child_process')
 
 local child = assert(child_process.spawn('cat'))
 local input = child.stdin   -- a PipeWritable
-if not input:write('a lot of text\n') then
-    input:once('drain', function() print('go on') end)
-end
+input:write('a lot of text\n', 42, '\n')   -- a full pipe waits until cat caught up
+input:close()
+io.write(child.stdout:read('a'))
+```
+
+## PipeWritable.flush {#PipeWritable.flush}
+
+```lua
+local child_process = require('child_process')
+
+local child = assert(child_process.spawn('cat'))
+local input = child.stdin   -- a PipeWritable
+input:setvbuf('full')
+input:write('one\n'):write('two\n')
+input:flush()   -- one write
+```
+
+## PipeWritable.setvbuf {#PipeWritable.setvbuf}
+
+```lua
+local child_process = require('child_process')
+
+local child = assert(child_process.spawn('cat'))
+local input = child.stdin   -- a PipeWritable
+input:setvbuf('line')   -- each line once it is complete
+```
+
+## PipeWritable.seek {#PipeWritable.seek}
+
+```lua
+local child_process = require('child_process')
+
+local child = assert(child_process.spawn('cat'))
+local input = child.stdin   -- a PipeWritable
+print(select(2, input:seek()).code)   -- ESPIPE
 ```
 
 ## PipeWritable.columns {#PipeWritable.columns}

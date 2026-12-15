@@ -2,7 +2,7 @@
 --
 -- SPDX-License-Identifier: MPL-2.0
 
---- Lua's files (`io.open`, `io.lines(name)`, `io.close`, `io.type`) over the native `internal/fs`, the natives of
+--- Lua's files (`io.open`, `io.lines(name)`, `io.type`) over the native `internal/fs`, the natives of
 --- `fs` (mounts, read-only drives). A file holds its contents while it is open and writes them back when it is
 --- flushed or closed, and when the process ends (as C's buffered files do). What was only added at the end is appended
 --- (the natives' append), so a growing file is not written anew; a file opened with "a" only collects what is
@@ -297,13 +297,6 @@ function M.lines(path, ...)
         if results[1] == nil then file:close() end
         return unpack(results, 1, results.n)
     end
-end
-
-function M.close(file)
-    if getmetatable(file) ~= File then
-        error("bad argument #1 to 'close' (FILE* expected, got " .. type(file) .. ")", 2)
-    end
-    return file:close()
 end
 
 --- "file", "closed file", or nil for anything that is not a file.

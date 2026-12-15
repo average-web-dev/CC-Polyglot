@@ -623,6 +623,8 @@ local asyncModule = {
     isClosing = function() return current ~= nil and current._closing ~= nil end,
     --- The running task, or nil.
     current = function() return current end,
+    --- Whether the caller runs in a task's own coroutine, where await may wait (internal/stream's reads).
+    inTask = function() return current ~= nil and running() == current._co end,
     isTask = function(value) return getmetatable(value) == Task end,
 }
 
@@ -1001,139 +1003,83 @@ function print(...)
     process.stdout:write(joined("\t", ...) .. "\n")
 end
 
-local function writer(fd)
-    return function(...)
-        for i = 1, select("#", ...) do
-            local value = select(i, ...)
-            local kind = type(value)
-            if kind ~= "string" and kind ~= "number" then
-                error("bad argument #" .. i .. " to 'write' (string expected, got " .. kind .. ")", 2)
-            end
-            process[fd == 2 and "stderr" or "stdout"]:write(tostring(value))
+-- ── io ──────────────────────────────────────────────────────────────────────────
+-- Lua's io over the ROM libraries internal/file (io.open & co.) and internal/stream (the standard streams as files),
+-- loaded with their first use. io.read / io.write / io.lines() use the default files io.input() / io.output(),
+-- standard input and output unless switched.
+
+-- Not the global require: CraftOS removes it, and its programs still print through process.stdout.
+local requireTable
+local function files() return requireTable("internal/file") end
+local function streams() return requireTable("internal/stream") end
+
+local defaultFiles = {}
+
+--- "file", "closed file" or nil. A stream first: internal/stream is loaded already where the default files are
+--- streams (CraftOS's programs, whose require is CC's), internal/file only once a file was opened.
+local function fileType(value)
+    local kind = streams().type(value)
+    if kind ~= nil or type(value) ~= "table" or getmetatable(value) == nil then return kind end
+    return files().type(value)
+end
+
+--- io.input / io.output: the default file, switched to `file` (a file, or a name opened in `mode`) if given.
+local function switchDefault(which, stream, mode, file)
+    if file ~= nil then
+        if type(file) == "string" then
+            local opened, err = files().open(file, mode)
+            if opened == nil then error(tostring(err), 3) end
+            defaultFiles[which] = opened
+        elseif fileType(file) ~= nil then
+            defaultFiles[which] = file
+        else
+            error("bad argument #1 to '" .. which .. "' (FILE* expected, got " .. type(file) .. ")", 3)
         end
     end
+    return defaultFiles[which] or process[stream]
 end
 
-local function file(fd)
-    local put = writer(fd)
-    local handle = {}
-    handle.write = function(self, ...)
-        put(...)
-        return self
+local function defaultFile(which, stream)
+    local file = defaultFiles[which] or process[stream]
+    if fileType(file) == "closed file" then
+        error("default " .. which .. " file is closed", 3)
     end
-    return handle
+    return file
 end
 
--- ── Input: io.read, io.lines ────────────────────────────────────────────────────
-
--- What standard input delivered and no read took yet: a read takes chunks (a line in cooked mode, what a pipe
--- buffered) until its format is satisfied.
-local pending, inputEnded = "", false
-
-local function fill()
-    if inputEnded then return false end
-    local chunk = process.stdin:readSync()
-    if chunk == nil then
-        inputEnded = true
-        return false
-    end
-    pending = pending .. chunk
-    return true
-end
-
-local function take(count)
-    local taken = pending:sub(1, count)
-    pending = pending:sub(count + 1)
-    return taken
-end
-
-local function readLine(keepNewline)
-    while true do
-        local newline = pending:find("\n", 1, true)
-        if newline ~= nil then
-            local line = take(newline)
-            return keepNewline and line or line:sub(1, -2)
-        end
-        if not fill() then
-            if pending == "" then return nil end
-            return take(#pending)
-        end
-    end
-end
-
-local function readNumber()
-    while true do
-        pending = pending:gsub("^%s+", "")
-        if pending ~= "" or not fill() then break end
-    end
-    local numeral = pending:match("^[%+%-]?[%w%.]+") or pending:match("^[%+%-]?") or ""
-    take(#numeral)
-    return tonumber(numeral)
-end
-
-local function readFormat(format, i)
-    if type(format) == "number" then
-        while #pending < format and fill() do end
-        if format > 0 and pending == "" then return nil end
-        return take(math.floor(format))
-    end
-    if type(format) ~= "string" then
-        error("bad argument #" .. i .. " to 'read' (invalid format)", 3)
-    end
-    local kind = format:gsub("^%*", ""):sub(1, 1)
-    if kind == "l" then return readLine(false) end
-    if kind == "L" then return readLine(true) end
-    if kind == "n" then return readNumber() end
-    if kind == "a" then
-        while fill() do end
-        return take(#pending)
-    end
-    error("bad argument #" .. i .. " to 'read' (invalid format)", 3)
-end
-
---- Read standard input in the formats ("l" a line, "L" with its newline, "n" a number, "a" all, a count of
---- characters; "l" by default); nil for the first one that finds nothing, and none after it. Blocks the process.
-local function read(...)
-    local count = select("#", ...)
-    if count == 0 then return readLine(false) end
-    local results = {}
-    for i = 1, count do
-        local value = readFormat((select(i, ...)), i)
-        results[i] = value
-        if value == nil then return unpack(results, 1, i) end
-    end
-    return unpack(results, 1, count)
-end
-
-local function lines(...)
-    local formats = pack(...)
-    return function() return read(unpack(formats, 1, formats.n)) end
-end
-
---- Lua's files, in the ROM library internal/file (loaded with the first use).
-local function files() return require("internal/file") end
-
-io = {
-    --- Write strings and numbers to standard output.
-    write = writer(1),
-    read = read,
-    --- An iterator over the file `filename`, or standard input without one: each call reads in the formats ("l" by
-    --- default).
+io = setmetatable({
+    input = function(file) return switchDefault("input", "stdin", "r", file) end,
+    output = function(file) return switchDefault("output", "stdout", "w", file) end,
+    --- Read the default input in the formats ("l" a line, "L" with its newline, "n" a number, "a" all, a count of
+    --- bytes; "l" by default).
+    read = function(...) return defaultFile("input", "stdin"):read(...) end,
+    --- Write strings and numbers to the default output: the file, or nil and the error.
+    write = function(...) return defaultFile("output", "stdout"):write(...) end,
+    --- An iterator over the file `filename` (closed at its end), or the default input without one: each call reads
+    --- in the formats ("l" by default).
     lines = function(filename, ...)
         -- Tail calls, so that an error's level names the caller.
         if filename ~= nil then return files().lines(filename, ...) end
-        return lines(...)
+        return defaultFile("input", "stdin"):lines(...)
     end,
     open = function(filename, mode) return files().open(filename, mode) end,
-    close = function(file) return files().close(file) end,
-    type = function(value) return files().type(value) end,
-    stdin = {
-        read = function(_, ...) return read(...) end,
-        lines = function(_, ...) return lines(...) end,
-    },
-    stdout = file(1),
-    stderr = file(2),
-}
+    --- Close `file`, or the default output.
+    close = function(file)
+        if file == nil then file = defaultFile("output", "stdout") end
+        if fileType(file) == nil then
+            error("bad argument #1 to 'close' (FILE* expected, got " .. type(file) .. ")", 2)
+        end
+        return file:close()
+    end,
+    --- "file", "closed file", or nil for anything that is not a file.
+    type = fileType,
+}, {
+    -- io.stdin, io.stdout, io.stderr: the process's streams (made on first use).
+    __index = function(_, key)
+        if key == "stdin" or key == "stdout" or key == "stderr" then return process[key] end
+        return nil
+    end,
+})
 
 -- ── os ─────────────────────────────────────────────────────────────────────────
 
@@ -1216,7 +1162,6 @@ local engineModules = {
 }
 local cache = {}
 local LOADING = {}
-local requireTable
 
 --- The directory of the chunk that called require (level: of the caller), or "".
 local function callerDir(level)

@@ -60,17 +60,22 @@ function prelude.sink(columns)
     return s
 end
 
---- A readable terminal-like source: `emit("data", text)` feeds it; `queue(text)` keeps text for a blocking read
---- (`readRawSync`, which gives nil, the end of input, once the queue is empty).
+--- A readable terminal-like source: `feed(text)` decodes it into "keydown" / "paste" / … events, as a TTY's input in
+--- event mode does; `queue(text)` keeps text for a blocking read (`_readRaw`, which gives nil, the end of input, once
+--- the queue is empty; `read`, a non-terminal interface's, takes from the same queue).
 function prelude.source()
+    local keys = require("internal/keys")
     local e = require("events").EventEmitter.new()
-    e.isTTY, e.isRaw, e.paused = true, false, false
+    e.isTTY, e.isRaw = true, false
     local queued = {}
     function e:setRawMode(mode) self.isRaw = mode return self end
-    function e:pause() self.paused = true return self end
-    function e:resume() self.paused = false return self end
+    function e:feed(text)
+        for _, input in ipairs(keys.decodeInput(text)) do self:emit(input.type, input) end
+        return self
+    end
     function e:queue(text) queued[#queued + 1] = text return self end
-    function e:readRawSync() return table.remove(queued, 1) end
+    function e:_readRaw() return table.remove(queued, 1) end
+    function e:read() return table.remove(queued, 1) end
     return e
 end
 

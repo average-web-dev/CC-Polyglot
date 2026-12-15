@@ -452,14 +452,25 @@ Lua is the second built-in language (other languages come from addon mods). It r
   - its arguments as `...` and `arg` (`arg[0]` is the program); a chunk that returns a table with `main` has
     `main(args, cwd)` called, as in JS;
   - `process` (`pid`, `ppid`, `argv`, `env`, `exitCode`, `cwd()`, `exit`, `kill`, `nextTick`, `on` / `off` for
-    `'exit'` and signals; `stdin` / `stdout` / `stderr`, the streams of `tty`, made on first use), `print`,
-    `io.write` / `io.stdout` / `io.stderr` (through `process.stdout` / `stderr`), `io.read` / `io.lines` /
-    `io.stdin:read` (standard input in Lua's formats, `"l"` by default; blocking), `io.open` / `io.lines(name)` /
-    `io.close` / `io.type` and `os.remove` / `os.rename` (L7 B1: files of the ROM library `internal/file` over
-    `internal/fs`; a file holds its contents while it is open and writes them back on `flush`, `close` and through
-    `internal/loop.atExit` when the process ends, after its 'exit' listeners, appending what was only added at the end;
-    a writing mode checks at the open that the file can be written; failures give `nil, err` with `fs`'s error object) (no `console`: it is JS's), and the timers
-    (`setTimeout` & co. in milliseconds, `Timeout` objects with `:ref()`, `:unref()`, `:refresh()`, `:close()`);
+    `'exit'` and signals; `stdin` / `stdout` / `stderr`, the streams of `tty`, made on first use), `print` and Lua's
+    `io` (no `console`: it is JS's; timers are the module `timer`, there are no timer globals):
+    - the standard streams are Lua files (L7 B2, `internal/stream.lua`): `io.stdin` / `io.stdout` / `io.stderr` are
+      `process.stdin` / `stdout` / `stderr`; a reader has `read` (Lua's formats, `"l"` by default) and `lines`, a
+      writer `write` (the stream, or `nil, err`: `EPIPE` once a pipe's reader is gone), `flush` and `setvbuf` (`"no"`
+      by default); both have `close` and `seek` (`nil, ESPIPE`). A read, or a write to a full pipe, waits in the
+      calling task (`tryRead`, then `notifyReadable` / `notifyDrain` and the bus events `pipe_readable` /
+      `pipe_drain`), so the process's other tasks go on; outside a task it blocks the process. A TTY's input also
+      gives `keydown` / `keyup` / `mouse` / `paste` events; while one has a listener the stream is in event mode (the
+      pipe flows, `pipe_data`) and `read` raises `ERR_INVALID_STATE`. There are no `data` / `end` / `drain` events, no
+      `pause` / `resume`, no write callbacks. The end of a pipe is sticky, a TTY's (Ctrl+D) is not. `term` and
+      `readline` read raw keys through the stream's internal `_readRaw`;
+    - `io.read` / `io.write` / `io.lines()` use the default files, switched with `io.input` / `io.output` (a file or
+      a name); `io.close()` closes the default output; `io.type` knows both kinds of file;
+    - `io.open` / `io.lines(name)` and `os.remove` / `os.rename` (L7 B1: files of the ROM library `internal/file` over
+      `internal/fs`; a file holds its contents while it is open and writes them back on `flush`, `close` and through
+      `internal/loop.atExit` when the process ends, after its 'exit' listeners, appending what was only added at the
+      end; a writing mode checks at the open that the file can be written; failures give `nil, err` with `fs`'s error
+      object);
   - `os`: `exit`, `getenv` (from `process.env`), `time` / `date` / `clock`, `remove` / `rename`. Dates are in UTC (`LuaDates`): a
     computer has no time zone;
   - `internal/events` (`on`, `once`, `off`, `emit`; `listenAll` for CraftOS's event loop), `internal/loop`,
@@ -479,14 +490,15 @@ Lua is the second built-in language (other languages come from addon mods). It r
     libraries' sources are `projects/core/src/lua/rom/lib/`, copied to `/rom/lib` beside the JS ones;
   - the ROM libraries (20.L, L2) are the JS modules in Lua, same names and members (checked by `:docs:checkParity`):
     `path`, `env`, `os`, `system`, `fs` + `fs/async`, `events`, `timer` + `timer/async` (L7; `timers` in L2), `process` and `util`
-    (L2), `tty` (L3b: the streams of `internal/stream.lua`; positions from 1, a stream's `end` is `close`; one
-    program per process, so no job control of listeners; CraftOS makes the streams before it removes the
-    globals), `term` (L3c: `Term.new([tty])`, positions from 1, palette colours as `{ r, g, b, a? }` tables),
+    (L2), `tty` (L3b: the streams of `internal/stream.lua`, Lua files since L7 B2; positions from 1; one program
+    per process, so no job control of listeners; CraftOS makes the streams before it removes the globals), `term` (L3c: `Term.new([tty])`, positions from 1, palette colours as `{ r, g, b, a? }` tables),
     `readline` (L3d: over the same `LineEditor`; positions from 1, `readline/async`'s `question` waits in the task;
     L7 M2: `readline.readline(prompt, options)` after lua-linenoise, a blocking read whose keys come straight from
     the input through a `Term` while the loop waits, `nil, err` with `EOF` / `ABORT`; the Interface's blocking
-    `question` reads the same way; no callback forms),
-    `child_process` (L3e: over `internal/kernel`; children in any language, no job control: one program per process),
+    `question` reads the same way; no callback forms; a non-terminal Interface reads its input's lines in a task of
+    its own, a terminal one listens to its keys, and a paused one leaves the input),
+    `child_process` (L3e: over `internal/kernel`; children in any language, no job control: one program per process;
+    the pipes are Lua files, `"close"` follows `"exit"` and the output stays readable),
     `peripheral` (L4a: a wrapped device's methods take a colon, its positions count from 1, also through `call`;
     `peripheral/async`), `redstone` / `rs` and `screen` (L4b: bundled channels keyed by dye id, consoles from 1),
     `pocket`, `commands` (+ `commands/async`; L4c), `turtle`

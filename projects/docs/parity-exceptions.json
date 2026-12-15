@@ -58,7 +58,22 @@
         "fs#touch": "LuaFileSystem's touch (L7 B1): JS has no touch in fs (its touch is a program); without utimes it rewrites the file, as the program does.",
         "fs#currentdir": "LuaFileSystem's currentdir (L7 B1); JS has it as process.cwd, which Lua has too.",
         "fs#chdir": "LuaFileSystem's chdir with nil, err (L7 B1); JS has it as process.chdir, which Lua has too.",
-        "types#FsMkdirOptions.mode": "A computer's files have no modes: JS takes mode for Node's sake and ignores it; Lua leaves it out (L7 B1)."
+        "types#FsMkdirOptions.mode": "A computer's files have no modes: JS takes mode for Node's sake and ignores it; Lua leaves it out (L7 B1).",
+        "tty#ReadStream.readable": "Lua's files tell whether they are open with io.type (L7 B2); a read gives nil at the end.",
+        "types#PipeReadable.readable": "Lua's files tell whether they are open with io.type (L7 B2); a read gives nil at the end.",
+        "types#PipeReadable.readableEnded": "Lua's files tell whether they are open with io.type (L7 B2); a read gives nil at the end.",
+        "tty#WriteStream.writable": "Lua's files tell whether they are open with io.type (L7 B2); a read gives nil at the end.",
+        "types#PipeWritable.writable": "Lua's files tell whether they are open with io.type (L7 B2); a read gives nil at the end.",
+        "types#PipeWritable.writableEnded": "Lua's files tell whether they are open with io.type (L7 B2); a read gives nil at the end.",
+        "tty#ReadStream.setEncoding": "Lua's strings are bytes: a stream's input needs no encoding (L7 B2).",
+        "types#PipeReadable.setEncoding": "Lua's strings are bytes: a stream's input needs no encoding (L7 B2).",
+        "tty#ReadStream.seek": "Lua only (L7 B2): Lua's file:seek; a stream has no position, so it gives nil and ESPIPE, as Lua's standard files on a pipe do.",
+        "tty#WriteStream.seek": "Lua only (L7 B2): Lua's file:seek; a stream has no position, so it gives nil and ESPIPE, as Lua's standard files on a pipe do.",
+        "types#PipeReadable.seek": "Lua only (L7 B2): Lua's file:seek; a stream has no position, so it gives nil and ESPIPE, as Lua's standard files on a pipe do.",
+        "types#PipeWritable.seek": "Lua only (L7 B2): Lua's file:seek; a stream has no position, so it gives nil and ESPIPE, as Lua's standard files on a pipe do.",
+        "tty#ReadStream.close": "Lua only (L7 B2): Lua's file:close; a TTY's input stays the TTY's, only this process's listeners go.",
+        "types#PipeWritable.flush": "Lua only (L7 B2): Lua's file:flush / setvbuf; JS sends each write at once.",
+        "types#PipeWritable.setvbuf": "Lua only (L7 B2): Lua's file:flush / setvbuf; JS sends each write at once."
     },
     "renamed": {
         "types#PipeHandle.end": {
@@ -149,9 +164,9 @@
         },
         "types#PipeWritable.removeListener": {
             "lua": [
-                "types#PipeWritable.off"
+                "types#PipeWritable.write"
             ],
-            "reason": "The emitter trimmed to Lua's form (L7, as luvit's Emitter): off is the one way to remove a listener."
+            "reason": "A pipe's writer has no events in Lua (L7 B2): write gives nil and the error (EPIPE) instead of 'error', and a full pipe waits in the task instead of 'drain'."
         },
         "events#EventEmitter.addListener": {
             "lua": [
@@ -1096,6 +1111,154 @@
                 "fs#appendFile"
             ],
             "reason": "Lua's strings are bytes (L7 B1): writeFile writes them as they are; appendFile is the append flag."
+        },
+        "tty#ReadStream.readSync": {
+            "lua": [
+                "tty#ReadStream.read",
+                "tty#ReadStream.lines"
+            ],
+            "reason": "The standard streams are Lua files (L7 B2): read and lines in Lua's formats, waiting in the calling task (blocking outside a task)."
+        },
+        "tty#ReadStream.readRawSync": {
+            "lua": [
+                "tty#ReadStream.on"
+            ],
+            "reason": "Keys as the terminal reported them are for programs that decode them; Lua gets them decoded as key events (L7 B2), and read gives them as text."
+        },
+        "tty#ReadStream.setFlowing": {
+            "lua": [
+                "tty#ReadStream.read",
+                "tty#ReadStream.on"
+            ],
+            "reason": "Lua has no flowing mode (L7 B2): a stream is read with read / lines, waiting in the calling task, or gives its keys as events while a key listener is added (event mode, where read raises)."
+        },
+        "tty#ReadStream.pause": {
+            "lua": [
+                "tty#ReadStream.read",
+                "tty#ReadStream.on"
+            ],
+            "reason": "Lua has no flowing mode (L7 B2): a stream is read with read / lines, waiting in the calling task, or gives its keys as events while a key listener is added (event mode, where read raises)."
+        },
+        "tty#ReadStream.resume": {
+            "lua": [
+                "tty#ReadStream.read",
+                "tty#ReadStream.on"
+            ],
+            "reason": "Lua has no flowing mode (L7 B2): a stream is read with read / lines, waiting in the calling task, or gives its keys as events while a key listener is added (event mode, where read raises)."
+        },
+        "tty#ReadStream.isPaused": {
+            "lua": [
+                "tty#ReadStream.read",
+                "tty#ReadStream.on"
+            ],
+            "reason": "Lua has no flowing mode (L7 B2): a stream is read with read / lines, waiting in the calling task, or gives its keys as events while a key listener is added (event mode, where read raises)."
+        },
+        "tty#ReadStream.readableFlowing": {
+            "lua": [
+                "tty#ReadStream.read",
+                "tty#ReadStream.on"
+            ],
+            "reason": "Lua has no flowing mode (L7 B2): a stream is read with read / lines, waiting in the calling task, or gives its keys as events while a key listener is added (event mode, where read raises)."
+        },
+        "tty#WriteStream.cork": {
+            "lua": [
+                "tty#WriteStream.setvbuf",
+                "tty#WriteStream.flush"
+            ],
+            "reason": "Lua's files buffer with setvbuf('full') and flush (L7 B2) instead of Node's cork / uncork."
+        },
+        "tty#WriteStream.uncork": {
+            "lua": [
+                "tty#WriteStream.setvbuf",
+                "tty#WriteStream.flush"
+            ],
+            "reason": "Lua's files buffer with setvbuf('full') and flush (L7 B2) instead of Node's cork / uncork."
+        },
+        "tty#WriteStream.writableCorked": {
+            "lua": [
+                "tty#WriteStream.setvbuf",
+                "tty#WriteStream.flush"
+            ],
+            "reason": "Lua's files buffer with setvbuf('full') and flush (L7 B2) instead of Node's cork / uncork."
+        },
+        "types#PipeReadable.readSync": {
+            "lua": [
+                "types#PipeReadable.read",
+                "types#PipeReadable.lines"
+            ],
+            "reason": "A pipe is a Lua file (L7 B2): read and lines in Lua's formats, waiting in the calling task."
+        },
+        "types#PipeReadable.pause": {
+            "lua": [
+                "types#PipeReadable.read"
+            ],
+            "reason": "Lua has no flowing mode (L7 B2): a pipe is read with read / lines when the program wants its data; what is not read yet stays in the pipe."
+        },
+        "types#PipeReadable.resume": {
+            "lua": [
+                "types#PipeReadable.read"
+            ],
+            "reason": "Lua has no flowing mode (L7 B2): a pipe is read with read / lines when the program wants its data; what is not read yet stays in the pipe."
+        },
+        "types#PipeReadable.isPaused": {
+            "lua": [
+                "types#PipeReadable.read"
+            ],
+            "reason": "Lua has no flowing mode (L7 B2): a pipe is read with read / lines when the program wants its data; what is not read yet stays in the pipe."
+        },
+        "types#PipeReadable.readableFlowing": {
+            "lua": [
+                "types#PipeReadable.read"
+            ],
+            "reason": "Lua has no flowing mode (L7 B2): a pipe is read with read / lines when the program wants its data; what is not read yet stays in the pipe."
+        },
+        "types#PipeReadable.destroy": {
+            "lua": [
+                "types#PipeReadable.close"
+            ],
+            "reason": "Lua's file:close (L7 B2)."
+        },
+        "types#PipeWritable.destroy": {
+            "lua": [
+                "types#PipeWritable.end"
+            ],
+            "reason": "Lua's file:close (L7 B2; JS's end, renamed close in Lua)."
+        },
+        "types#PipeWritable.on": {
+            "lua": [
+                "types#PipeWritable.write"
+            ],
+            "reason": "A pipe's writer has no events in Lua (L7 B2): write gives nil and the error (EPIPE) instead of 'error', and a full pipe waits in the task instead of 'drain'."
+        },
+        "types#PipeWritable.once": {
+            "lua": [
+                "types#PipeWritable.write"
+            ],
+            "reason": "A pipe's writer has no events in Lua (L7 B2): write gives nil and the error (EPIPE) instead of 'error', and a full pipe waits in the task instead of 'drain'."
+        },
+        "types#PipeWritable.off": {
+            "lua": [
+                "types#PipeWritable.write"
+            ],
+            "reason": "A pipe's writer has no events in Lua (L7 B2): write gives nil and the error (EPIPE) instead of 'error', and a full pipe waits in the task instead of 'drain'."
+        },
+        "types#PipeWritable.emit": {
+            "lua": [
+                "types#PipeWritable.write"
+            ],
+            "reason": "A pipe's writer has no events in Lua (L7 B2): write gives nil and the error (EPIPE) instead of 'error', and a full pipe waits in the task instead of 'drain'."
+        },
+        "types#PipeWritable.removeAllListeners": {
+            "lua": [
+                "types#PipeWritable.write"
+            ],
+            "reason": "A pipe's writer has no events in Lua (L7 B2): write gives nil and the error (EPIPE) instead of 'error', and a full pipe waits in the task instead of 'drain'."
+        },
+        "types#PipeWritable.listenerCount": {
+            "lua": [
+                "types#PipeWritable.write"
+            ],
+            "reason": "A pipe's writer has no events in Lua (L7 B2): write gives nil and the error (EPIPE) instead of 'error', and a full pipe waits in the task instead of 'drain'."
         }
     }
 }
