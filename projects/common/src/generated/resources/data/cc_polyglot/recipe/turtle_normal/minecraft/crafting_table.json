@@ -6,10 +6,12 @@
   "pattern": ["#T"],
   "result": {
     "components": {
-      "cc_polyglot:right_turtle_upgrade": {
-        "id": "minecraft:crafting_table",
-        "item": {"count": 1, "id": "minecraft:crafting_table"}
-      }
+      "cc_polyglot:turtle_modules": [
+        {
+          "module": {"id": "minecraft:crafting_table", "item": {"count": 1, "id": "minecraft:crafting_table"}},
+          "slot": 0
+        }
+      ]
     },
     "count": 1,
     "id": "cc_polyglot:turtle_normal"

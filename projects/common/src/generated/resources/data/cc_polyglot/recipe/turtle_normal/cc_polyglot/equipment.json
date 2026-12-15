@@ -6,10 +6,9 @@
   "pattern": ["#T"],
   "result": {
     "components": {
-      "cc_polyglot:right_turtle_upgrade": {
-        "id": "cc_polyglot:equipment",
-        "item": {"count": 1, "id": "cc_polyglot:tank"}
-      }
+      "cc_polyglot:turtle_modules": [
+        {"module": {"id": "cc_polyglot:equipment", "item": {"count": 1, "id": "cc_polyglot:tank"}}, "slot": 0}
+      ]
     },
     "count": 1,
     "id": "cc_polyglot:turtle_normal"

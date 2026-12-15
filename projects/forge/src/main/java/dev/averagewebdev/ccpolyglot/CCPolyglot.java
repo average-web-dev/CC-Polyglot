@@ -184,7 +184,7 @@ public final class CCPolyglot {
                 Capabilities.EnergyStorage.BLOCK, turtle.get(),
                 (be, side) -> new TurtleEnergyStorage((TurtleAccessInternal) be.getAccess(), side)
             );
-            // The equipped tanks, gated per tank by the rates set through their turtle_equipment devices.
+            // The tank modules, gated per tank by the rates set through their turtle_module devices.
             event.registerBlockEntity(
                 Capabilities.FluidHandler.BLOCK, turtle.get(),
                 (be, side) -> new TurtleFluidHandler((TurtleAccessInternal) be.getAccess(), side, false)

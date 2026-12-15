@@ -4,13 +4,11 @@
 
 package dev.averagewebdev.ccpolyglot.client.integration.rei;
 
-import dev.averagewebdev.ccpolyglot.api.turtle.TurtleSide;
 import dev.averagewebdev.ccpolyglot.shared.ModRegistry;
 import dev.averagewebdev.ccpolyglot.shared.integration.RecipeModHelpers;
 import dev.averagewebdev.ccpolyglot.shared.platform.RegistryEntry;
 import dev.averagewebdev.ccpolyglot.shared.pocket.items.PocketComputerItem;
 import dev.averagewebdev.ccpolyglot.shared.pocket.core.PocketSide;
-import dev.averagewebdev.ccpolyglot.shared.turtle.items.TurtleItem;
 import dev.architectury.event.EventResult;
 import me.shedaniel.rei.api.client.plugins.REIClientPlugin;
 import me.shedaniel.rei.api.client.registry.display.DisplayRegistry;
@@ -33,16 +31,10 @@ import net.minecraft.world.item.component.DyedItemColor;
 public class REICCPolyglot implements REIClientPlugin {
     @Override
     public void registerItemComparators(ItemComparatorRegistry registry) {
-        registry.register((context, stack) -> {
-            long hash = 1;
-
-            var left = TurtleItem.getUpgradeWithData(stack, TurtleSide.LEFT);
-            var right = TurtleItem.getUpgradeWithData(stack, TurtleSide.RIGHT);
-            if (left != null) hash = hash * 31 + left.holder().key().location().hashCode();
-            if (right != null) hash = hash * 31 + right.holder().key().location().hashCode();
-
-            return hash;
-        }, ModRegistry.Items.TURTLE_NORMAL.get(), ModRegistry.Items.TURTLE_ADVANCED.get());
+        registry.register(
+            (context, stack) -> RecipeModHelpers.modulesKey(stack).hashCode(),
+            ModRegistry.Items.TURTLE_NORMAL.get(), ModRegistry.Items.TURTLE_ADVANCED.get()
+        );
 
         registry.register((context, stack) -> {
             var upgrade = PocketComputerItem.getUpgradeWithData(stack);

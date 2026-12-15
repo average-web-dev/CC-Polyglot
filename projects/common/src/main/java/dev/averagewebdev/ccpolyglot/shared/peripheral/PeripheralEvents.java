@@ -79,9 +79,7 @@ public final class PeripheralEvents {
     /**
      * A flame in the turtle's burner went out: everything it gives has come in. {@code fuel} is what burnt (an item's
      * or a fluid's id), {@code energy} the energy (FE) it gave, {@code source} where it came from: {@code "burner"}
-     * (an item from the burner's slot) or the side of the equipped tank that burnt or fed it.
-     *
-     * @cc-r.param source "burner" | "left" | "right"
+     * (an item from the burner's slot) or the device name of the tank module that burnt or fed it.
      */
     @Event("turtle_burnt")
     public record TurtleBurnt(String fuel, long energy, String source) {

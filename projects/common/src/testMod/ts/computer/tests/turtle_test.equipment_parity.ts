@@ -2,8 +2,8 @@
 //
 // SPDX-License-Identifier: MPL-2.0
 
-// An equipped item is addressed and behaves like its placed counterpart (#104): the same steps against the placed block
-// and the equipped item give the same types and results. Other devices name the equipped item as they name a block.
+// A module is addressed and behaves like its placed counterpart (#104, #97): the same steps against the placed block
+// and the module give the same types and results. Other devices name the module as they name a block.
 // Around the turtle: a chest in front (slot 0 20 dirt, slot 1 a shulker box), a shulker box behind, a tank above, a
 // cctest:storage_test below (empty). Turtle slots: 0 a white shulker box, 1 a tank, 2 a lava bucket, 3 an empty
 // cctest:battery; no fuel, so the turtle moves no energy into the battery.
@@ -15,20 +15,20 @@ type Tank = Device<IPeripheral & AbstractFluidMethods & Partial<EquipmentTankExt
 type Energy = Device<IPeripheral & AbstractEnergyMethods>;
 
 function equipped<T>(type: string): T {
-    let [device] = peripheral.find('turtle_equipment', (d) => d.types.includes(type));
-    test.assert(device !== undefined, `an equipped ${type}`);
+    let [device] = peripheral.find('turtle_module', (d) => d.types.includes(type));
+    test.assert(device !== undefined, `a ${type} module`);
     return device as unknown as T;
 }
 
 function placed<T>(type: string): T {
-    let [device] = peripheral.find(type, (d) => !d.types.includes('turtle_equipment'));
+    let [device] = peripheral.find(type, (d) => !d.types.includes('turtle_module'));
     test.assert(device !== undefined, `a placed ${type}`);
     return device as unknown as T;
 }
 
 /** The device's types without the carrier's, the primary type first. */
 function types(device: Device): string {
-    let [first, ...rest] = device.types.filter((t) => t !== 'turtle_equipment');
+    let [first, ...rest] = device.types.filter((t) => t !== 'turtle_module');
     return [first, ...rest.sort()].join(' ');
 }
 
@@ -57,11 +57,11 @@ function sameMethods(block: Device, item: Device): void {
 let chest = placed<Box>('minecraft:chest');
 let storage = placed<Tank & Energy>('cctest:storage_test');
 
-// Items: the placed box and the white box equipped on the left.
+// Items: the placed box and the white box as a module.
 turtle.select(0);
-test.eq(true, turtle.equipLeft(), 'equip the white shulker box');
+let boxName = turtle.equipModule();
 turtle.select(1);
-test.eq(true, turtle.equipRight(), 'equip the tank');
+turtle.equipModule();
 
 function boxSteps(box: Box): string {
     let list = () => [...box.list()].map(([slot, item]) => `${slot}:${item.name}:${item.count}`).join(' ');
@@ -86,7 +86,7 @@ test.eq(boxSteps(placedBox), boxSteps(equippedBox), 'the box placed and equipped
 sameMethods(placedBox, equippedBox);
 test.eq(0, turtle.getItemCount(0) + turtle.getItemCount(4), "the chest's pushes went into the box, not the turtle");
 
-// Fluids: the placed tank and the tank equipped on the right, filled from the storage block.
+// Fluids: the placed tank and the tank module, filled from the storage block.
 let equippedTank = equipped<Tank>('fluid_storage');
 test.eq(1000, equippedTank.drain!(2), 'fill the equipped tank from the lava bucket');
 test.eq(1000, equippedTank.pushFluid(storage.id), 'move the lava into the storage block');
@@ -115,9 +115,9 @@ sameMethods(placedTank, equippedTank);
 
 // Energy: the storage block's energy and a battery (different types, the same methods and results).
 turtle.select(4);
-test.eq(true, turtle.equipLeft(), 'unequip the box into slot 4');
+test.eq(true, turtle.unequipModule(boxName), 'take the box out into slot 4');
 turtle.select(3);
-test.eq(true, turtle.equipLeft(), 'equip the battery');
+turtle.equipModule();
 let battery = equipped<Energy>('energy_storage');
 
 function energySteps(energy: Energy): string {

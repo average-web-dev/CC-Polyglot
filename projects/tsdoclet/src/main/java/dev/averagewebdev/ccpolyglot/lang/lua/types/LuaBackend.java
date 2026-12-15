@@ -330,8 +330,8 @@ public final class LuaBackend {
     /**
      * {@code devices.lua}: the class {@code PeripheralTypeMap}, a field per device type with the class of its methods.
      * A peripheral's type is its id; generic methods ({@code inventory}) are a type of their own, which a device has
-     * besides its own. Extras of a device for one of them ({@code turtle_equipment.inventory}, or a further set as
-     * {@code turtle_equipment.fluid_storage.exchange}) make a device class of their own ({@code TurtleEquipmentDevice})
+     * besides its own. Extras of a device for one of them ({@code turtle_module.inventory}, or a further set as
+     * {@code turtle_module.fluid_storage.exchange}) make a device class of their own ({@code TurtleModuleDevice})
      * with the generic methods and the extras.
      */
     private void renderDevices() {
@@ -383,13 +383,13 @@ public final class LuaBackend {
         files.put("devices.lua", out.toString());
     }
 
-    /** {@code turtle_equipment.fluid_storage.exchange} → {@code fluid_storage}. */
+    /** {@code turtle_module.fluid_storage.exchange} → {@code fluid_storage}. */
     private static String genericOf(String id, int dot) {
         var end = id.indexOf('.', dot + 1);
         return end < 0 ? id.substring(dot + 1) : id.substring(dot + 1, end);
     }
 
-    /** {@code turtle_equipment} → {@code TurtleEquipment}. */
+    /** {@code turtle_module} → {@code TurtleModule}. */
     private static String className(String id) {
         var out = new StringBuilder();
         for (var part : id.split("_")) {

@@ -65,7 +65,15 @@ public final class TurtleEquipmentModeller implements TurtleUpgradeModeller<Turt
         return ResourceLocation.fromNamespaceAndPath(CCPolyglotAPI.MOD_ID, name + (side == TurtleSide.LEFT ? "_left" : "_right"));
     }
 
-    private static @Nullable TransformedModel sideModel(ItemStack item, TurtleSide side) {
+    /**
+     * The model of an item at a turtle's side, if it has one of its own: a slab for a shulker box or tank, a small copy
+     * of a block's model.
+     *
+     * @param item The item.
+     * @param side The side.
+     * @return The model, or {@code null} to draw the item flat.
+     */
+    public static @Nullable TransformedModel sideModel(ItemStack item, TurtleSide side) {
         if (TurtleEquipment.SHULKER_BOXES.contains(item.getItem())) return TransformedModel.of(model(shulkerModel(item.getItem()), side));
         if (item.is(ModRegistry.Items.TANK.get())) return TransformedModel.of(model(TANK_MODEL, side));
         return blockModel(item, side);
@@ -94,8 +102,7 @@ public final class TurtleEquipmentModeller implements TurtleUpgradeModeller<Turt
 
     @Override
     public TransformedModel getModel(TurtleEquipment upgrade, @Nullable ITurtleAccess turtle, TurtleSide side, DataComponentPatch data) {
-        var handle = turtle == null ? null : turtle.getUpgradeHandle(side);
-        var model = handle == null ? null : sideModel(handle.getItem(), side);
+        var model = sideModel(upgrade.getUpgradeItem(data), side);
         return model != null ? model : TurtleUpgradeModeller.<TurtleEquipment>flatItem().getModel(upgrade, turtle, side, data);
     }
 

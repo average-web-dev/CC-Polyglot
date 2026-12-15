@@ -12,13 +12,14 @@ import dev.averagewebdev.ccpolyglot.api.upgrades.UpgradeData;
 import dev.averagewebdev.ccpolyglot.shared.ModRegistry;
 import dev.averagewebdev.ccpolyglot.shared.pocket.items.PocketComputerItem;
 import dev.averagewebdev.ccpolyglot.shared.turtle.items.TurtleItem;
+import dev.averagewebdev.ccpolyglot.shared.turtle.modules.TurtleModuleContents;
+import dev.averagewebdev.ccpolyglot.shared.turtle.modules.TurtleModuleUpgrade;
 import net.minecraft.core.Holder;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.core.Registry;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.ItemStack;
-import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -66,29 +67,31 @@ public final class RecipeModHelpers {
     }
 
     /**
-     * Get additional CC: Polyglot-related items which are not in a creative tab: a turtle for each upgrade. The creative
-     * tab only has turtles without upgrades, but every pocket computer variant.
+     * Get additional CC: Polyglot-related items which are not in a creative tab: a turtle for each module. The creative
+     * tab only has turtles without modules, but every pocket computer variant.
      *
      * @param registries The currently available registries.
      * @return The additional stacks to show.
      */
     public static List<ItemStack> getExtraStacks(HolderLookup.Provider registries) {
-        var upgrades = turtleUpgrades(registries);
-        List<ItemStack> upgradeItems = new ArrayList<>();
+        var modules = turtleModules(registries);
+        List<ItemStack> moduleItems = new ArrayList<>();
         for (var turtle : TURTLES) {
-            for (var upgrade : upgrades) upgradeItems.add(turtle(turtle.get(), null, upgrade));
+            for (var module : modules) moduleItems.add(turtle(turtle.get(), module));
         }
-        return upgradeItems;
+        return moduleItems;
     }
 
     /**
-     * Every turtle upgrade with its default item, sorted by id.
+     * Every turtle module with its default item, sorted by id.
      *
      * @param registries The currently available registries.
-     * @return The upgrades.
+     * @return The modules.
      */
-    public static List<UpgradeData<ITurtleUpgrade>> turtleUpgrades(HolderLookup.Provider registries) {
-        return defaultUpgrades(registries, ITurtleUpgrade.REGISTRY);
+    public static List<UpgradeData<ITurtleUpgrade>> turtleModules(HolderLookup.Provider registries) {
+        return defaultUpgrades(registries, ITurtleUpgrade.REGISTRY).stream()
+            .filter(x -> x.upgrade() instanceof TurtleModuleUpgrade)
+            .toList();
     }
 
     /**
@@ -127,18 +130,31 @@ public final class RecipeModHelpers {
     }
 
     /**
-     * Create a turtle with the given upgrades.
+     * Create a turtle with a module in its first module slot, as crafting puts it there.
      *
      * @param turtle The turtle item.
-     * @param left   The upgrade on its left side.
-     * @param right  The upgrade on its right side.
+     * @param module The module.
      * @return The turtle stack.
      */
-    public static ItemStack turtle(TurtleItem turtle, @Nullable UpgradeData<ITurtleUpgrade> left, @Nullable UpgradeData<ITurtleUpgrade> right) {
+    public static ItemStack turtle(TurtleItem turtle, UpgradeData<ITurtleUpgrade> module) {
         var stack = new ItemStack(turtle);
-        stack.set(ModRegistry.DataComponents.LEFT_TURTLE_UPGRADE.get(), left);
-        stack.set(ModRegistry.DataComponents.RIGHT_TURTLE_UPGRADE.get(), right);
+        stack.set(ModRegistry.DataComponents.TURTLE_MODULES.get(), new TurtleModuleContents(List.of(new TurtleModuleContents.Entry(0, module))));
         return stack;
+    }
+
+    /**
+     * What tells turtle items apart in recipe mods: their modules, by slot and upgrade (not the module's item).
+     *
+     * @param stack The turtle item.
+     * @return A key, equal for turtles with the same modules.
+     */
+    public static String modulesKey(ItemStack stack) {
+        var key = new StringBuilder();
+        for (var entry : stack.getOrDefault(ModRegistry.DataComponents.TURTLE_MODULES.get(), TurtleModuleContents.EMPTY).modules()) {
+            if (!key.isEmpty()) key.append('|');
+            key.append(entry.slot()).append('=').append(entry.module().holder().key().location());
+        }
+        return key.toString();
     }
 
     static <T> void forEachRegistry(HolderLookup.Provider registries, ResourceKey<Registry<T>> registry, Consumer<Holder.Reference<T>> consumer) {

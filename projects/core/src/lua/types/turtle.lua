@@ -36,56 +36,41 @@ function turtle.turnRight() end
 ---@return DirectionVector
 function turtle.getFacing() end
 
----Attempt to break the block in front of the turtle.
----@param side? TurtleSide
+---Break the block in front of the turtle with the item in a hand, as a player's left click does.
+---@param hand? TurtleSide
 ---@param options? DigOptions
 ---@return boolean
-function turtle.dig(side, options) end
+function turtle.dig(hand, options) end
 
 ---Attempt to break the block above the turtle.
----@param side? TurtleSide
+---@param hand? TurtleSide
 ---@param options? DigOptions
 ---@return boolean
-function turtle.digUp(side, options) end
+function turtle.digUp(hand, options) end
 
 ---Attempt to break the block below the turtle.
----@param side? TurtleSide
+---@param hand? TurtleSide
 ---@param options? DigOptions
 ---@return boolean
-function turtle.digDown(side, options) end
+function turtle.digDown(hand, options) end
 
----Right-click the block in front of the turtle, as a player does.
----@param side? TurtleSide
+---Right-click in front of the turtle with the item in a hand, as a player does.
+---@param hand? TurtleSide
 ---@param options? UseOptions
 ---@return boolean
-function turtle.use(side, options) end
+function turtle.use(hand, options) end
 
 ---Right-click the block above the turtle.
----@param side? TurtleSide
+---@param hand? TurtleSide
 ---@param options? UseOptions
 ---@return boolean
-function turtle.useUp(side, options) end
+function turtle.useUp(hand, options) end
 
 ---Right-click the block below the turtle.
----@param side? TurtleSide
+---@param hand? TurtleSide
 ---@param options? UseOptions
 ---@return boolean
-function turtle.useDown(side, options) end
-
----Place a block or item into the world in front of the turtle.
----@param options? PlaceOptions
----@return boolean
-function turtle.place(options) end
-
----Place a block or item into the world above the turtle.
----@param options? PlaceOptions
----@return boolean
-function turtle.placeUp(options) end
-
----Place a block or item into the world below the turtle.
----@param options? PlaceOptions
----@return boolean
-function turtle.placeDown(options) end
+function turtle.useDown(hand, options) end
 
 ---Drop the currently selected stack into the inventory in front of the turtle, or as an item into the world if there is no inventory.
 ---@param count? number
@@ -140,20 +125,20 @@ function turtle.compareUp() end
 ---@return boolean
 function turtle.compareDown() end
 
----Attack the entity in front of the turtle.
----@param side? TurtleSide
+---Attack the entity in front of the turtle with the item in a hand, as a player's left click does: with the item's attack damage and enchantments (Sharpness, Fire Aspect, Looting), and the item wears as the server's tool_durability says.
+---@param hand? TurtleSide
 ---@return boolean
-function turtle.attack(side) end
+function turtle.attack(hand) end
 
 ---Attack the entity above the turtle.
----@param side? TurtleSide
+---@param hand? TurtleSide
 ---@return boolean
-function turtle.attackUp(side) end
+function turtle.attackUp(hand) end
 
 ---Attack the entity below the turtle.
----@param side? TurtleSide
+---@param hand? TurtleSide
 ---@return boolean
-function turtle.attackDown(side) end
+function turtle.attackDown(hand) end
 
 ---Suck an item from the inventory in front of the turtle, or from an item floating in the world.
 ---@param count? number
@@ -244,11 +229,11 @@ function turtle.setDischargeRate(side, rate) end
 ---@return number
 function turtle.getDischargeRate(side) end
 
----Get this turtle's maximum charge rate (FE/t), from the server config for its kind (normal or advanced).
+---Get this turtle's maximum charge rate (FE/t), from the server config for its kind (normal or advanced) and its upgrades.
 ---@return number
 function turtle.getMaxChargeRate() end
 
----Get this turtle's maximum discharge rate (FE/t), from the server config for its kind (normal or advanced).
+---Get this turtle's maximum discharge rate (FE/t), from the server config for its kind (normal or advanced) and its upgrades.
 ---@return number
 function turtle.getMaxDischargeRate() end
 
@@ -264,38 +249,61 @@ function turtle.transferEnergy(side, amount) end
 ---@return number
 function turtle.absorbEnergy(side, amount) end
 
----Equip (or unequip) an item on the left side of this turtle.
----@return boolean
-function turtle.equipLeft() end
+---Plug the item in the selected slot in as a module: a modem, a speaker, a compass, a crafting table, or any item that holds items, fluids or energy (a shulker box, a tank, a battery; a tool that holds something is only its store there).
+---@param slot? number Counts from 1.
+---@return string
+function turtle.equipModule(slot) end
 
----Equip (or unequip) an item on the right side of this turtle.
+---Take a module out, by its device name, into the selected slot (or the next one with room; dropped if the inventory is full).
+---@param name string
 ---@return boolean
-function turtle.equipRight() end
+function turtle.unequipModule(name) end
 
----Get the upgrade currently equipped on the left of the turtle.
+---Take the module in a module slot out into the selected slot (or the next one with room; dropped if the inventory is full).
+---@param slot number Counts from 1.
+---@return boolean
+function turtle.unequipModule(slot) end
+
+---The turtle's modules, by slot; empty slots are left out.
+---@return ModuleInfo[]
+function turtle.getModules() end
+
+---Put an item from the inventory into a hand: the selected (or given) slot and the hand swap their items, whole stacks, as a player swaps with their hand.
+---@param hand TurtleSide
+---@param slot? number Counts from 1.
 ---@return ItemDetail|nil
-function turtle.getEquippedLeft() end
+function turtle.equip(hand, slot) end
 
----Get the upgrade currently equipped on the right of the turtle.
----@return ItemDetail|nil
-function turtle.getEquippedRight() end
-
----Whether the tool equipped on a side digs what a pickaxe digs: a pickaxe (minecraft:pickaxes), a mining tool (c:tools/mining_tool), or another tool that harvests stone (another mod's drill).
----@param side TurtleSide
+---Take the item out of a hand into the selected slot (or the next one with room; dropped if the inventory is full).
+---@param hand TurtleSide
 ---@return boolean
-function turtle.isMiningTool(side) end
+function turtle.unequip(hand) end
 
----Whether the item in an inventory slot is a mining tool, as isMiningTool(side) would say once it is equipped.
+---The details of the item in a hand, with its wear for a tool.
+---@param hand TurtleSide
+---@return ItemDetail|nil
+function turtle.getHand(hand) end
+
+---Whether the turtle has hands: whether one of its upgrades is the mechanical hand.
+---@return boolean
+function turtle.hasHands() end
+
+---Whether the item in a hand digs what a pickaxe digs: a pickaxe (minecraft:pickaxes), a mining tool (c:tools/mining_tool), or another tool that harvests stone (another mod's drill).
+---@param hand TurtleSide
+---@return boolean
+function turtle.isMiningTool(hand) end
+
+---Whether the item in an inventory slot is a mining tool, as isMiningTool(hand) would say once it is in a hand.
 ---@param slot number Counts from 1.
 ---@return boolean
 function turtle.isMiningTool(slot) end
 
----Whether the upgrade equipped on a side is a tool (a pickaxe, a sword, shears, another mod's drill), not equipment such as a battery or a peripheral such as a modem.
----@param side TurtleSide
+---Whether the item in a hand is a tool (a pickaxe, a sword, shears, another mod's drill).
+---@param hand TurtleSide
 ---@return boolean
-function turtle.isTool(side) end
+function turtle.isTool(hand) end
 
----Whether the item in an inventory slot is a tool, as isTool(side) would say once it is equipped.
+---Whether the item in an inventory slot is a tool, as isTool(hand) would say once it is in a hand.
 ---@param slot number Counts from 1.
 ---@return boolean
 function turtle.isTool(slot) end

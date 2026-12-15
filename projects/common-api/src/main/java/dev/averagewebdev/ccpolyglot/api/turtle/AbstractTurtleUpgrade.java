@@ -4,12 +4,12 @@
 
 package dev.averagewebdev.ccpolyglot.api.turtle;
 
+import dev.averagewebdev.ccpolyglot.api.upgrades.UpgradeHandle;
 import net.minecraft.core.component.DataComponentPatch;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.crafting.Ingredient;
 import org.jspecify.annotations.Nullable;
-
 
 /**
  * A base class for {@link ITurtleUpgrade}s.
@@ -66,10 +66,7 @@ public abstract class AbstractTurtleUpgrade implements ITurtleUpgrade {
     /**
      * A version of {@link AbstractTurtleUpgrade} which is aware of the stack the upgrade was equipped with.
      * <p>
-     * Upgrades implementing this method should only interact with the upgrade via
-     * {@link ITurtleAccess#getUpgradeHandle(TurtleSide)} (and not {@link ITurtleAccess#getUpgradeData(TurtleSide)}
-     * or {@link ITurtleAccess#setUpgradeData(TurtleSide, DataComponentPatch)}).
-     *
+     * Upgrades implementing this method should only interact with the upgrade via its {@link UpgradeHandle}.
      */
     public abstract static class StackAware extends AbstractTurtleUpgrade {
         protected StackAware(TurtleUpgradeType type, Component adjective, Ingredient ingredient) {

@@ -596,8 +596,10 @@ Java declares the kind (`TurtleCommandResult.nothing` / `failure(code, message)`
 | `burn` | – | the energy the item lit gives, over its burn time at the burn rate (`normal_burn_rate` / `advanced_burn_rate`; paused while full); burns as a furnace does (#99): the burn time asked per item (NeoForge: for smelting), the remainder stays in the burner; throws `NOT_FUEL`, `BUSY` (a flame burns or a tank feeds); events `turtle_burnt(fuel, energy, source)` when the flame is out, `turtle_burner` when something was put in |
 | `getBurner` / `setBurnerMode` | – / `'charge' \| 'discharge' \| 'off'` | `BurnerState` (item, burning, fuel, ticksLeft, energyLeft, rate, mode, source, feeding) / what happens to an energy item in the burner |
 | `getFuelLevel` / `getFuelLimit` | – | removed: `getEnergy` / `getEnergyCapacity`, always a `number` (never `"unlimited"`) |
-| `equipLeft` / `equipRight` | – | `true`; throws `UPGRADE` |
-| `getEquippedLeft` / `getEquippedRight` | – | `ItemDetail \| null` (`damage` / `maxDamage`: tools wear out when the server's `turtle.tool_durability` says so (default `when_enchanted`: only enchanted tools), #80 / #81; Mending repairs with the experience of digging / attacking; a broken tool is removed and queues `turtle_tool_broken(side, item)`) |
+| `equipLeft` / `equipRight`, `getEquippedLeft` / `getEquippedRight` | – | removed (#97 P2a): modules below; the tools go into the hands (P2b). Tools wear out when the server's `turtle.tool_durability` says so (default `when_enchanted`: only enchanted tools), #80 / #81; Mending repairs with the experience of digging / attacking; a broken tool is removed and queues `turtle_tool_broken(side, item)` |
+| `equipModule` | `slot?` | the module's device name: the selected item into a module slot (the first free one by default; one item of a stack, the old module back into the inventory); throws `NOT_MODULE`, `NO_SPACE` |
+| `unequipModule` | `name \| slot` | `true` once it came out into the inventory, `false` when there is no such module |
+| `getModules` | – | `ModuleInfo[]` (`slot`, `name`: the device name or `null`, `item`: `ItemDetail`), empty slots left out |
 | `getEnergy` / `getEnergyCapacity` / `isEnergyNeeded` / `getEnergyPerMovement` | – | `number` / `boolean` (FE / Tech Reborn Energy) |
 | `transferEnergy` / `absorbEnergy` | `side?, amount?` | amount moved, capped by the charge / discharge rates |
 | `absorbUntil` / `transferUntil` (ROM, `turtle` + `turtle/promises`) | `side, amount` | loops the one-shot transfers (one tick apart) until `amount` moved or a transfer moves 0; returns the total |
@@ -682,13 +684,13 @@ it is the `compass` peripheral:
 |---|---|---|
 | `getTarget` | – | `DirectionVector \| null`: where the needle points, length 1, never a position or distance. Compass → world spawn and recovery compass → last death point, horizontal (`y` = 0); lodestone compass → straight at the lodestone (3D). `null` where the needle spins (no spawn in this dimension, target in another dimension, lodestone destroyed — the compass then forgets it, as in an inventory) |
 
-### `turtle_equipment` peripheral (#81, #86)
+### `turtle_module` peripheral (#81, #86, #97 P2a)
 
 An item that holds items, fluids or energy (also from a stack: the turtle takes one; never when tagged
-`cc_polyglot:turtle_equipment_excluded`, as the buckets are), equipped on a turtle's side with
-`turtle.equipLeft()` / `equipRight()`, by the upgrade slots or by crafting. The upgrade keeps the whole item, so it
-comes back with what it holds. The device's primary type is `turtle_equipment`; its additional types are what the
-item holds, and it has those generic types' methods (`inventory`, `fluid_storage`, `energy_storage`: transfers with
+`cc_polyglot:turtle_equipment_excluded`: turtles, pocket computers), plugged into a turtle's module slot with
+`turtle.equipModule()`, by crafting, through the turtle's screen or the `turtle` device. The module keeps the whole
+item, so it comes back with what it holds. The device's primary type is the placed block's (`minecraft:shulker_box`),
+`turtle_module` and what the item holds are further types, and it has those generic types' methods (`inventory`, `fluid_storage`, `energy_storage`: transfers with
 other devices by name; "push" out of the item, "pull" into it), plus the turtle's own:
 
 | Function | Type | Parameters | Return |
@@ -701,12 +703,27 @@ other devices by name; "push" out of the item, "pull" into it), plus the turtle'
 | `burn` | `fluid_storage` | `mb? = 1000, fluid?` | mB drained and lit in the turtle's burner as one flame (a fluid is fuel when its bucket is: 1000 mB = one bucket's burn time); throws `ERR_TURTLE_NOT_FUEL`, `ERR_TURTLE_BUSY` |
 | `feedBurner` | `fluid_storage` | `on` | feeds the burner a mB at a time while the turtle has room; throws `ERR_TURTLE_NOT_FUEL`, `ERR_TURTLE_BUSY` |
 
-Energy moves only when a program asks (no charging on its own). Slots count from 1; a slot out of range throws, as
+Energy moves only when a program asks (no charging on its own). Slots count from 0 (from 1 in Lua); a slot out of range throws, as
 with any `inventory`. Amounts in mB (Fabric's droplets are converted, 81 per mB). The mod's fluid tank
 (`cc_polyglot:tank`: 8000 mB of one fluid, the item component `cc_polyglot:tank_contents`) is a fluid container for
 other mods through NeoForge's `IFluidHandlerItem` / Fabric's `FluidStorage.ITEM`. Placed, it is a block with the
 same contents (kept when broken and placed again) and a plain `fluid_storage` device (`IFluidHandler` /
 `FluidStorage.SIDED` on every side).
+
+### `turtle` peripheral (#97 P2a)
+
+Another turtle as a device (also a `computer` and an `inventory`), reaching what hoppers and pipes never see. Slots
+from 0; `EPERM` when the turtle calls it on itself; a target or source that is no inventory, or a slot out of range,
+throws.
+
+| Function | Parameters | Return |
+|---|---|---|
+| `getUpgrades` / `getModules` | – | `TurtleSlots` (`size`, `items`: a `Map` slot → `ItemBasicDetail`) |
+| `getBurner` | – | `BurnerState`, as `turtle.getBurner()` |
+| `pushUpgrade` / `pushModule` | `slot, toName, toSlot?` | `1` / `0` (empty slot, no room); `pushUpgrade` throws `ERR_TURTLE_SLOTS_IN_USE` while its module slots hold modules |
+| `pullUpgrade` / `pullModule` | `fromName, fromSlot, slot?` | `1` / `0` (nothing, not an upgrade / module, no free slot) |
+| `pushBurner` | `toName, limit?, toSlot?` | items moved out of the burner |
+| `pullBurner` | `fromName, fromSlot, limit?` | items moved in, `0` for no fuel or another item in the burner |
 
 ---
 

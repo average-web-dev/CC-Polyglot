@@ -1,11 +1,11 @@
 ---@meta internal/peripheral
 
 ---Meant for ROM library code (`/rom/lib`); programs use the public module around it.
----The devices (peripherals) of a computer, by id: those on its sides and those reached through a network (a wired modem's remote peripherals, attached with IComputerAccess.attachDevice) alike.
+---The devices (peripherals) of a computer, by id: those on its sides, those that are part of it on no side (a turtle's modules) and those reached through a network (a wired modem's remote peripherals, attached with IComputerAccess.attachDevice) alike.
 ---@class PeripheralAPI
 local peripheral = {}
 
----The ids of every attached device, on a side or reached through a network, sorted.
+---The ids of every attached device, on a side, on none (part of the computer) or reached through a network, sorted.
 ---@return string[]
 function peripheral.getNames() end
 

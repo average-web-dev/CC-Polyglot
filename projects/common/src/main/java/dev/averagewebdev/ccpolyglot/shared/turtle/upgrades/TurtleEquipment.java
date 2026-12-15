@@ -7,15 +7,16 @@ package dev.averagewebdev.ccpolyglot.shared.turtle.upgrades;
 import dev.averagewebdev.ccpolyglot.api.CCPolyglotTags;
 import dev.averagewebdev.ccpolyglot.api.peripheral.IPeripheral;
 import dev.averagewebdev.ccpolyglot.api.turtle.AbstractTurtleUpgrade;
-import dev.averagewebdev.ccpolyglot.api.turtle.ITurtleAccess;
-import dev.averagewebdev.ccpolyglot.api.turtle.TurtleSide;
 import dev.averagewebdev.ccpolyglot.api.turtle.TurtleUpgradeType;
 import dev.averagewebdev.ccpolyglot.api.upgrades.UpgradeType;
 import dev.averagewebdev.ccpolyglot.shared.ModRegistry;
 import dev.averagewebdev.ccpolyglot.shared.platform.PlatformHelper;
 import dev.averagewebdev.ccpolyglot.shared.turtle.equipment.TurtleEquipmentCarrier;
-import net.minecraft.world.item.Item;
+import dev.averagewebdev.ccpolyglot.shared.turtle.hands.TurtleHands;
+import dev.averagewebdev.ccpolyglot.shared.turtle.modules.TurtleModule;
+import dev.averagewebdev.ccpolyglot.shared.turtle.modules.TurtleModuleUpgrade;
 import net.minecraft.network.chat.Component;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.crafting.Ingredient;
@@ -24,13 +25,14 @@ import org.jspecify.annotations.Nullable;
 import java.util.List;
 
 /**
- * Any item that holds items, fluids or energy, equipped on a turtle: a shulker box, a tank, another mod's battery. Its
- * device is an {@link EquipmentPeripheral}. The item is kept whole (with its contents) in the turtle's upgrade.
+ * Any item that holds items, fluids or energy, as a turtle's module: a shulker box, a tank, another mod's battery. Its
+ * device is an {@link EquipmentPeripheral}. The item is kept whole (with its contents) in the module slot.
  * <p>
- * Upgrades that name an item themselves (tools, modems, the compass, …) win over this one. The crafting ingredient
- * only lists the items shown in recipe viewers and the creative tab; any item with a capability qualifies.
+ * Modules that name an item themselves (modems, the compass, …) win over this one. Tools are no modules, so a tool that
+ * holds something (an energy drill) is equipment in a module slot: only a store there, never a tool. The crafting
+ * ingredient only lists the items shown in recipe viewers and the creative tab; any item with a capability qualifies.
  */
-public final class TurtleEquipment extends AbstractTurtleUpgrade.StackAware {
+public final class TurtleEquipment extends AbstractTurtleUpgrade.StackAware implements TurtleModuleUpgrade {
     public static final String ADJECTIVE = "upgrade.cc_polyglot.equipment.adjective";
 
     /** Every shulker box, in the order of their (legacy) upgrade ids. */
@@ -101,21 +103,32 @@ public final class TurtleEquipment extends AbstractTurtleUpgrade.StackAware {
     }
 
     /**
-     * Whether a turtle may equip an item: any item with an item, fluid or energy capability, from a stack too (a
-     * turtle takes one item of it), unless it is {@linkplain CCPolyglotTags.Items#TURTLE_EQUIPMENT_EXCLUDED excluded}
-     * (turtles, pocket computers) or a {@linkplain GenericTurtleTool#isTool tool} (an energy drill is equipped as a tool).
+     * Whether an item is this upgrade: any item with an item, fluid or energy capability, from a stack too (a turtle
+     * takes one item of it), unless it is {@linkplain CCPolyglotTags.Items#TURTLE_EQUIPMENT_EXCLUDED excluded} (turtles,
+     * pocket computers) or a {@linkplain TurtleHands#isTool tool} (an energy drill is a tool). In a module slot a
+     * tool that holds something is equipment after all ({@link #isModuleItem}).
      *
      * @param stack The item.
-     * @return Whether it may be equipped.
+     * @return Whether it is equipment.
      */
     @Override
     public boolean isItemSuitable(ItemStack stack) {
-        return !stack.is(CCPolyglotTags.Items.TURTLE_EQUIPMENT_EXCLUDED) && !GenericTurtleTool.isTool(stack);
+        return isModuleItem(stack) && !TurtleHands.isTool(stack);
+    }
+
+    /**
+     * Whether an item with a capability may be a module as equipment: tools too, which are only a store there.
+     *
+     * @param stack The item.
+     * @return Whether it may be a module.
+     */
+    public boolean isModuleItem(ItemStack stack) {
+        return !stack.is(CCPolyglotTags.Items.TURTLE_EQUIPMENT_EXCLUDED);
     }
 
     @Override
-    public @Nullable IPeripheral createPeripheral(ITurtleAccess turtle, TurtleSide side) {
-        return TurtleEquipmentCarrier.device(turtle, side);
+    public @Nullable IPeripheral createDevice(TurtleModule module) {
+        return TurtleEquipmentCarrier.device(module);
     }
 
     @Override

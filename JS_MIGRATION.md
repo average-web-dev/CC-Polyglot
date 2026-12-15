@@ -1501,7 +1501,11 @@ CC: Tweaked code: an OS / program of its own, run as `craftos` or booted (20.8),
   messages, `execAsync` with CC's `task_complete`, block position and infos in CC's form, none of ours
   (gametest `Devices_Test.Craftos_commands`). CraftOS without HTTP has no `http` (`WebGlobalsHttpTest`
   "CraftOS has no http").
-- [ ] `turtle` (after #97 P2b) and `pocket` (after #97 P4: `equipBack` maps onto `equipModule`): deferred.
+- [ ] `turtle` and `pocket` (after #97 P4: `equipBack` maps onto `equipModule`): deferred.
+  - `turtle` (decided in #97 P2b, Q6): only CC's old functions over our natives, CC-style. `dig` / `attack` /
+    `place` act with the hands as ours do (`place` is a `use`). No functions for hands or modules
+    (`equipLeft` / `equipRight` & co. stay out): a CraftOS program gets a turtle whose hands and modules are
+    already set up.
 - [x] Errors CC programs get from the CraftOS APIs are strings, not the error objects of Q12: `pcall` with
   `err:match` must work (`ccFunction` in `boot.lua`; `StdioCraftOSTest.natives_fail_and_answer_as_in_cc`).
 - [x] Return values in CC style (the bridge's results, kept by `ccResults`; the same test):

@@ -30,6 +30,8 @@ import dev.averagewebdev.ccpolyglot.shared.recipe.TransformShapelessRecipe;
 import dev.averagewebdev.ccpolyglot.shared.recipe.function.CopyComponents;
 import dev.averagewebdev.ccpolyglot.shared.turtle.TurtleOverlay;
 import dev.averagewebdev.ccpolyglot.shared.turtle.items.TurtleItem;
+import dev.averagewebdev.ccpolyglot.shared.turtle.modules.TurtleModuleContents;
+import dev.averagewebdev.ccpolyglot.shared.turtle.modules.TurtleModuleUpgrade;
 import dev.averagewebdev.ccpolyglot.shared.turtle.recipes.TurtleUpgradeRecipe;
 import dev.averagewebdev.ccpolyglot.shared.util.ColourUtils;
 import dev.averagewebdev.ccpolyglot.shared.util.DataComponentUtil;
@@ -98,6 +100,7 @@ final class RecipeProvider extends net.minecraft.data.recipes.RecipeProvider {
         diskColours(add);
         pocketUpgrades(add, registries);
         turtleUpgrades(add, registries);
+        turtleHands(add, registries);
         turtleOverlays(add, registries);
 
         addSpecial(add, new DiskRecipe(CraftingBookCategory.MISC));
@@ -131,7 +134,7 @@ final class RecipeProvider extends net.minecraft.data.recipes.RecipeProvider {
     }
 
     /**
-     * Register a crafting recipe for each turtle upgrade.
+     * Register a recipe-book example for each turtle module: the module crafted into a bare turtle.
      *
      * @param add        The callback to add recipes.
      * @param registries The currently available registries.
@@ -142,8 +145,10 @@ final class RecipeProvider extends net.minecraft.data.recipes.RecipeProvider {
 
             registries.lookupOrThrow(ITurtleUpgrade.REGISTRY).listElements().forEach(upgradeHolder -> {
                 var upgrade = upgradeHolder.value();
+                if (!(upgrade instanceof TurtleModuleUpgrade)) return;
+                var modules = new TurtleModuleContents(List.of(new TurtleModuleContents.Entry(0, UpgradeData.ofDefault(upgradeHolder))));
                 ShapedSpecBuilder
-                    .shaped(RecipeCategory.REDSTONE, DataComponentUtil.createStack(turtleItem, ModRegistry.DataComponents.RIGHT_TURTLE_UPGRADE.get(), UpgradeData.ofDefault(upgradeHolder)))
+                    .shaped(RecipeCategory.REDSTONE, DataComponentUtil.createStack(turtleItem, ModRegistry.DataComponents.TURTLE_MODULES.get(), modules))
                     .group(name.toString())
                     .pattern("#T")
                     .define('T', turtleItem)
@@ -155,6 +160,45 @@ final class RecipeProvider extends net.minecraft.data.recipes.RecipeProvider {
                         name.withSuffix(String.format("/%s/%s", upgradeHolder.key().location().getNamespace(), upgradeHolder.key().location().getPath()))
                     );
             });
+        }
+    }
+
+    /**
+     * Register recipe-book examples for the hands: the mechanical hand crafted into a bare turtle ("Handy Turtle"), and
+     * with a tool beside it, which goes into the left hand ("Mining Turtle" & co.). They are not named like the module
+     * examples, so recipe mods show them as they are.
+     *
+     * @param add        The callback to add recipes.
+     * @param registries The currently available registries.
+     */
+    private void turtleHands(RecipeOutput add, HolderLookup.Provider registries) {
+        var hand = ModRegistry.Items.MECHANICAL_HAND.get();
+        for (var turtleItem : turtleItems()) {
+            var name = RegistryHelper.getKeyOrThrow(BuiltInRegistries.ITEM, turtleItem);
+            var handy = TurtleItem.withUpgrade(new ItemStack(turtleItem), registries, new ItemStack(hand));
+
+            ShapedSpecBuilder
+                .shaped(RecipeCategory.REDSTONE, handy)
+                .group(name.toString())
+                .pattern("#T")
+                .define('T', turtleItem)
+                .define('#', hand)
+                .unlockedBy("has_items", inventoryChange(turtleItem, hand))
+                .build(ImpostorShapedRecipe::new)
+                .save(add, name.withSuffix("_hands/" + RegistryHelper.getKeyOrThrow(BuiltInRegistries.ITEM, hand).getPath()));
+
+            for (var tool : List.of(Items.DIAMOND_PICKAXE, Items.DIAMOND_AXE, Items.DIAMOND_SHOVEL, Items.DIAMOND_HOE, Items.DIAMOND_SWORD, Items.SHEARS)) {
+                ShapedSpecBuilder
+                    .shaped(RecipeCategory.REDSTONE, TurtleItem.withHand(handy, new ItemStack(tool)))
+                    .group(name.toString())
+                    .pattern("#TP")
+                    .define('T', turtleItem)
+                    .define('#', hand)
+                    .define('P', tool)
+                    .unlockedBy("has_items", inventoryChange(turtleItem, hand))
+                    .build(ImpostorShapedRecipe::new)
+                    .save(add, name.withSuffix("_hands/" + RegistryHelper.getKeyOrThrow(BuiltInRegistries.ITEM, tool).getPath()));
+            }
         }
     }
 

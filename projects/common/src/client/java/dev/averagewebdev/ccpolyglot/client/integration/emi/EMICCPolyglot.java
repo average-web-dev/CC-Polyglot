@@ -5,13 +5,11 @@
 package dev.averagewebdev.ccpolyglot.client.integration.emi;
 
 import dev.averagewebdev.ccpolyglot.api.pocket.IPocketUpgrade;
-import dev.averagewebdev.ccpolyglot.api.turtle.TurtleSide;
 import dev.averagewebdev.ccpolyglot.api.upgrades.UpgradeData;
 import dev.averagewebdev.ccpolyglot.shared.ModRegistry;
 import dev.averagewebdev.ccpolyglot.shared.integration.RecipeModHelpers;
 import dev.averagewebdev.ccpolyglot.shared.pocket.core.PocketSide;
 import dev.averagewebdev.ccpolyglot.shared.pocket.items.PocketComputerItem;
-import dev.averagewebdev.ccpolyglot.shared.turtle.items.TurtleItem;
 import dev.emi.emi.api.EmiEntrypoint;
 import dev.emi.emi.api.EmiPlugin;
 import dev.emi.emi.api.EmiRegistry;
@@ -39,18 +37,16 @@ public class EMICCPolyglot implements EmiPlugin {
             registry.addEmiStack(EmiStack.of(stack));
         }
 
-        // EMI cannot generate recipes for a focused stack (as JEI and REI do), so replace the turtle upgrade recipes
-        // (one upgrade on a bare turtle) with one recipe per upgrade which also cycles through the other side.
+        // EMI cannot generate recipes for a focused stack (as JEI and REI do), so replace the turtle module recipes
+        // (one module item on a bare turtle) with one recipe per module which cycles through every item it takes.
         registry.removeRecipes(recipe -> recipe.getId() != null && RecipeModHelpers.isTurtleUpgradeRecipe(recipe.getId()));
-        var upgrades = RecipeModHelpers.turtleUpgrades(registries);
         for (var turtle : List.of(ModRegistry.Items.TURTLE_NORMAL.get(), ModRegistry.Items.TURTLE_ADVANCED.get())) {
-            for (var upgrade : upgrades) registry.addRecipe(TurtleUpgradeEmiRecipe.of(turtle, upgrade, upgrades));
+            for (var module : RecipeModHelpers.turtleModules(registries)) registry.addRecipe(TurtleModuleEmiRecipe.of(turtle, module));
         }
     }
 
     private static final Comparison turtleComparison = compareStacks((left, right)
-        -> TurtleItem.getUpgrade(left, TurtleSide.LEFT) == TurtleItem.getUpgrade(right, TurtleSide.LEFT)
-        && TurtleItem.getUpgrade(left, TurtleSide.RIGHT) == TurtleItem.getUpgrade(right, TurtleSide.RIGHT));
+        -> RecipeModHelpers.modulesKey(left).equals(RecipeModHelpers.modulesKey(right)));
 
     // TODO(#97): temporary second pocket slot.
     private static final Comparison pocketComparison = compareStacks((left, right)

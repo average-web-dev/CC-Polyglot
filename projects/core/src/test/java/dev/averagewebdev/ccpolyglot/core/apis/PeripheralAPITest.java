@@ -15,6 +15,7 @@ import dev.averagewebdev.ccpolyglot.api.scripting.ScriptFunction;
 import dev.averagewebdev.ccpolyglot.api.scripting.constraint.Range;
 import dev.averagewebdev.ccpolyglot.core.computer.ComputerBootstrap;
 import dev.averagewebdev.ccpolyglot.core.computer.ComputerSide;
+import dev.averagewebdev.ccpolyglot.core.computer.Environment;
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
 
@@ -68,6 +69,44 @@ public class PeripheralAPITest {
             x -> {
                 x.getEnvironment().setPeripheral(ComputerSide.TOP, new Hub());
                 x.getEnvironment().setPeripheral(ComputerSide.LEFT, new Thing("left"));
+            },
+            50);
+    }
+
+    /**
+     * Devices that are part of the computer but on no side (a turtle's modules, #97) are attached under the id their
+     * owner gives them, are on no side, and attach devices of their own like any other.
+     */
+    @Test
+    void devicesOnNoSide() {
+        ComputerBootstrap.run(
+            """
+                var peripheral = requireInternal('internal/peripheral');
+                var system = require('system');
+                function same(a, b, message) { assert(JSON.stringify(a) === JSON.stringify(b), message + ': ' + JSON.stringify(a)); }
+
+                same(peripheral.getNames(), ['socket_top', 'thing_3'], 'a device on no side by its id');
+                assert(peripheral.call('thing_3', 'which') === 'module', 'calls by id');
+                assert(peripheral.call('thing_3', 'name') === 'thing_3', 'the attachment name is the id');
+                for (var side of ['left', 'right', 'front', 'back', 'bottom']) {
+                    assert(peripheral.getDeviceOn(side) === null, 'on no side: ' + side);
+                }
+
+                var seen = [];
+                system.on('peripheral', function (id) { seen.push('+' + id); });
+                system.on('peripheral_detach', function (id) { seen.push('-' + id); });
+                peripheral.call('top', 'unplug', 'thing_3');
+                assert(peripheral.isPresent('thing_3') === false, 'detached');
+                peripheral.call('top', 'plugHub', 'hub_5');
+                same(peripheral.getNames(), ['hub_5', 'socket_top', 'thing_7'], 'a hub on no side attaches its own');
+                peripheral.call('top', 'unplug', 'hub_5');
+                same(peripheral.getNames(), ['socket_top'], 'and they go with it');
+                await require('system/promises').sleep(1);
+                same(seen, ['-thing_3', '+thing_7', '+hub_5', '-thing_7', '-hub_5'], 'events by id');
+                export {};""",
+            x -> {
+                x.getEnvironment().setPeripheral(ComputerSide.TOP, new Socket(x.getEnvironment()));
+                x.getEnvironment().setDevice("thing_3", new Thing("module"));
             },
             50);
     }
@@ -201,6 +240,35 @@ public class PeripheralAPITest {
         @Override
         public String getType() {
             return "thing";
+        }
+
+        @Override
+        public boolean equals(@Nullable IPeripheral other) {
+            return this == other;
+        }
+    }
+
+    /** Plugs devices into the computer on no side, as a turtle equips modules. */
+    public static class Socket implements IPeripheral {
+        private final Environment environment;
+
+        public Socket(Environment environment) {
+            this.environment = environment;
+        }
+
+        @ScriptFunction
+        public final void plugHub(String id) {
+            environment.setDevice(id, new Hub());
+        }
+
+        @ScriptFunction
+        public final void unplug(String id) {
+            environment.setDevice(id, null);
+        }
+
+        @Override
+        public String getType() {
+            return "socket";
         }
 
         @Override

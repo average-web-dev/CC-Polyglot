@@ -20,7 +20,7 @@ import java.util.Optional;
  * Moving items between an item equipped on a turtle (a shulker box) and the turtle's own inventory. "Push" moves
  * out of the equipped item, "pull" moves into it. Slots count from 0 (from 1 in Lua), as in the turtle and any {@code inventory}.
  *
- * @cc.module turtle_equipment.inventory
+ * @cc.module turtle_module.inventory
  */
 public final class EquipmentInventoryExtras {
     private final EquippedItem item;

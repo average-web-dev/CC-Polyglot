@@ -8,9 +8,9 @@
 //                           item there discharges into the turtle until it is full)
 //   refuel <count>          <count> fuel items, one after another (an energy item: that much energy)
 //   refuel --slot <n> [<count>]  the same from slot <n>
-//   refuel all              fuel items, energy items in the inventory, equipped tanks, until full
+//   refuel all              fuel items, energy items in the inventory, tank modules, until full
 //   refuel --until <level>  the same, until the turtle holds at least <level>
-//   refuel --tank [<mB>]    only fluid (lava) from the equipped tanks, until full or --until
+//   refuel --tank [<mB>]    only fluid (lava) from the tank modules, until full or --until
 //   refuel --no-wait        light one item (or --tank: one burn) and return; the flame goes on
 //   refuel --status         what the burner holds and does
 
@@ -18,7 +18,6 @@ import peripheral from 'peripheral';
 import system from 'system';
 import { defineCommand } from 'util';
 import { fail, parseCount, requireTurtle } from '/rom/lib/internal/program';
-import { SIDES } from '/rom/lib/internal/turtle_equip';
 import { SLOTS, clearBurner, isBurning, isFuel, turtleErrorCode } from '/rom/lib/internal/turtle_work';
 
 export const command = defineCommand({
@@ -26,13 +25,13 @@ export const command = defineCommand({
     description: 'Burn fuel in the turtle\'s burner and print the energy level: one fuel item from the selected slot '
         + '(or --slot), or <count> of them, one after another; the energy of each comes in over time, and refuel waits '
         + 'for it. An energy item there (a battery) discharges into the turtle in the burner (up to <count>). `all` or '
-        + '--until a level take, in this order, fuel items, energy items in the inventory and equipped tanks, until full '
-        + 'or the level is reached; energy tools are left alone. Equipped batteries are part of the turtle\'s energy. '
+        + '--until a level take, in this order, fuel items, energy items in the inventory and tank modules, until full '
+        + 'or the level is reached; energy tools are left alone. Battery modules are part of the turtle\'s energy. '
         + '--tank burns from the tanks only (<count> in millibuckets).',
     options: {
         until: { type: 'integer', min: 1, placeholder: 'level', description: 'Refuel from everything until this level' },
         slot: { short: 's', type: 'integer', min: 0, max: SLOTS - 1, placeholder: 'n', description: 'Take from this slot only (0-15)' },
-        tank: { short: 't', description: 'Burn fluid (lava) from the equipped tanks only' },
+        tank: { short: 't', description: 'Burn fluid (lava) from the tank modules only' },
         'no-wait': { short: 'n', description: 'Light one item (or one burn of a tank) and return at once' },
         status: { description: 'Print what the burner holds and does' },
     },
@@ -42,12 +41,12 @@ export const command = defineCommand({
 
 type Tank = Device & AbstractFluidMethods & EquipmentTankExtras;
 
-/** The items equipped on the turtle that hold `type` (`fluid_storage`). */
-function equipped<T>(type: string): (Device & T)[] {
+/** The turtle's modules that hold `type` (`fluid_storage`). */
+function modulesHolding<T>(turtle: TurtleModule, type: string): (Device & T)[] {
     let devices: (Device & T)[] = [];
-    for (let side of SIDES) {
-        let device = peripheral.wrap(side);
-        if (device?.types.includes('turtle_equipment') && device.types.includes(type)) devices.push(device as unknown as Device & T);
+    for (let module of turtle.getModules()) {
+        let device = module.name === null ? undefined : peripheral.wrap(module.name);
+        if (device?.types.includes('turtle_module') && device.types.includes(type)) devices.push(device as unknown as Device & T);
     }
     return devices;
 }
@@ -134,7 +133,7 @@ function dischargeSlot(turtle: TurtleModule, slot: number, limit: number | undef
 }
 
 /**
- * Burn fluid from the equipped tanks, at most `limit` mB, until the turtle holds `target` (with `noWait` one burn).
+ * Burn fluid from the tank modules, at most `limit` mB, until the turtle holds `target` (with `noWait` one burn).
  * Returns how much was burnt and the last fluid that is no fuel.
  */
 function burnTanks(turtle: TurtleModule, limit: number | undefined, target: number, noWait: boolean): { burnt: number; notFuel?: string } {
@@ -142,7 +141,7 @@ function burnTanks(turtle: TurtleModule, limit: number | undefined, target: numb
     let notFuel: string | undefined;
     waitForFlame(turtle, noWait ? 0 : target);
     if (isBurning(turtle)) return { burnt };
-    for (let tank of equipped<AbstractFluidMethods & EquipmentTankExtras>('fluid_storage') as Tank[]) {
+    for (let tank of modulesHolding<AbstractFluidMethods & EquipmentTankExtras>(turtle, 'fluid_storage') as Tank[]) {
         let fluid = tank.tanks().values().next().value;
         if (fluid === undefined) continue;
         try {
@@ -187,10 +186,10 @@ function printStatus(turtle: TurtleModule): void {
     console.log(`Energy: ${turtle.getEnergy()} / ${turtle.getEnergyCapacity()} FE`);
     console.log(`Burner: ${item}, mode ${burner.mode}`);
     if (burner.burning) {
-        let source = burner.source === 'burner' ? '' : ` from the ${burner.source} tank`;
+        let source = burner.source === 'burner' ? '' : ` from the tank ${burner.source}`;
         console.log(`Flame: ${burner.fuel}${source}, ${burner.energyLeft} FE in ${burner.ticksLeft} ticks (${burner.rate} FE/t)`);
     } else {
-        console.log(burner.feeding ? `Flame: fed by the ${burner.source} tank, waiting for room` : 'Flame: out');
+        console.log(burner.feeding ? `Flame: fed by the tank ${burner.source}, waiting for room` : 'Flame: out');
     }
 }
 
@@ -215,7 +214,7 @@ export function main(argv: string[]): void {
     let short = (what: string) => fail('refuel', `out of ${what} at ${turtle.getEnergy()}, wanted ${until}`);
 
     if (args.get('tank')) {
-        if (equipped('fluid_storage').length === 0) return fail('refuel', 'no tank equipped');
+        if (modulesHolding(turtle, 'fluid_storage').length === 0) return fail('refuel', 'no tank module');
         if (noWait && isBurning(turtle)) return fail('refuel', 'a flame burns already');
         let { burnt, notFuel } = burnTanks(turtle, count, target, noWait);
         if (burnt === 0 && turtle.getEnergy() < target) {

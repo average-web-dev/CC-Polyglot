@@ -2,22 +2,17 @@
 //
 // SPDX-License-Identifier: MPL-2.0
 
-// /rom/lib/internal/turtle_stash.ts — equipped inventories as the digging programs' storage (#86): any item that holds
-// items (`holds.items` in its item details), a shulker box or another mod's backpack, called "box" below. "The pickaxe" is any mining
-// tool (`turtle.isMiningTool`), another mod's drill too. What is dug goes straight into a box equipped on the side
-// without the pickaxe (a `turtle_equipment` device with an `inventory`); a full box is swapped for the next one the
-// turtle carries (partly filled ones first). Without a free side (a modem or a compass there) the pickaxe comes off for
-// a moment once the inventory is full: a box takes its place, is filled and the pickaxe goes back. At the start the
-// programs empty every box into their chest.
+// /rom/lib/internal/turtle_stash.ts — inventory modules as the digging programs' storage (#86, #97): any item that
+// holds items (`holds.items` in its item details), a shulker box or another mod's backpack, called "box" below. What is
+// dug goes straight into a box plugged in as a module (a `turtle_module` device with an `inventory`); a full box is
+// swapped for the next one the turtle carries (partly filled ones first). Without a box module, a carried box is
+// plugged into a free module slot once needed. At the start the programs empty every box into their chest.
 
 import peripheral from 'peripheral';
 import system from 'system';
-import { type Side, equip, otherSide } from '/rom/lib/internal/turtle_equip';
-import { SLOTS, type Wait, canAfford, dropAll, emptySlot, isFuel, refuelFor } from '/rom/lib/internal/turtle_work';
+import { SLOTS, type Wait, canAfford, dropAll, emptySlot, isFuel, refuelFor, turtleErrorCode } from '/rom/lib/internal/turtle_work';
 
-export type { Side };
-
-/** What the stash needs of an equipped box's device. */
+/** What the stash needs of a box module's device. */
 export interface StorageDevice {
     size(): number;
     list(): Map<number, ItemBasicDetail>;
@@ -30,12 +25,12 @@ export interface StashOptions {
     keep?: (name: string) => boolean;
     /** Runs before items are pushed: burn what the way home and the next stretch need, so the rest can go. */
     refuel?: () => void;
-    /** The storage device on a side (tests pass fakes). */
-    device?: (side: Side) => StorageDevice | undefined;
+    /** The storage device of a module by its device name (tests pass fakes). */
+    device?: (name: string) => StorageDevice | undefined;
     wait?: Wait;
 }
 
-/** How long to wait for the device of a box just equipped. */
+/** How long to wait for the device of a box just plugged in. */
 const DEVICE_TICKS = 10;
 
 /** Whether an item holds items, so that it is a box of the stash (a shulker box, another mod's backpack). */
@@ -43,83 +38,55 @@ export function holdsItems(item: ItemDetail | null | undefined): boolean {
     return item?.holds?.items === true;
 }
 
-function defaultDevice(side: Side): StorageDevice | undefined {
-    let device = peripheral.wrap(side);
-    if (device === undefined || !device.types.includes('turtle_equipment') || !device.types.includes('inventory')) return undefined;
+function defaultDevice(name: string): StorageDevice | undefined {
+    let device = peripheral.wrap(name);
+    if (device === undefined || !device.types.includes('turtle_module') || !device.types.includes('inventory')) return undefined;
     return device as unknown as StorageDevice;
 }
 
 export class Stash {
-    /** The equipped box's device and what it holds (by slot), while a box is equipped and opened. */
+    /** The box module's device and what it holds (by slot), while a box is plugged in and opened. */
     private box: StorageDevice | undefined;
     private contents: (ItemBasicDetail | null)[] = [];
-    /** Where the pickaxe lies while a box takes its place (swap mode), or -1. */
-    private toolSlot = -1;
+    /** The module slot the boxes go into. */
+    private slot: number | undefined;
     /** The `nbt` hashes of carried boxes found full: skipped until they were emptied. */
     private readonly full = new Set<string>();
     private readonly maxCounts = new Map<string, number>();
     private readonly fuel = new Map<string, boolean>();
     private readonly keep: (name: string) => boolean;
-    private readonly device: (side: Side) => StorageDevice | undefined;
+    private readonly device: (name: string) => StorageDevice | undefined;
     private readonly wait: Wait;
 
     private constructor(
         private readonly turtle: TurtleModule,
-        /** The side the boxes go on. */
-        readonly side: Side,
-        /** No free side: the box takes the pickaxe's place only while it is filled. */
-        readonly swap: boolean,
         private readonly options: StashOptions,
     ) {
         this.keep = options.keep ?? (() => false);
         this.device = options.device ?? defaultDevice;
         this.wait = options.wait ?? ((ticks) => system.sleep(ticks));
+        this.slot = this.boxModule()?.slot;
     }
 
-    /**
-     * The stash of a turtle that carries or wears an item that holds items, or undefined. A swap the computer stopped in the
-     * middle of (a box on a side, the pickaxe in the inventory) is undone first.
-     */
+    /** The stash of a turtle with a box module or carrying a box, or undefined. */
     static create(turtle: TurtleModule, options: StashOptions = {}): Stash | undefined {
-        let equipped = (side: Side) => side === 'left' ? turtle.getEquippedLeft() : turtle.getEquippedRight();
-        let boxSide = (['left', 'right'] as const).find((side) => holdsItems(equipped(side)) && !turtle.isMiningTool(side));
-        let tool = (['left', 'right'] as const).find((side) => turtle.isMiningTool(side));
-
-        if (tool === undefined && boxSide !== undefined) {
-            let slot = -1;
-            for (let s = 0; s < SLOTS && slot === -1; s++) {
-                if (turtle.getItemCount(s) > 0 && turtle.isMiningTool(s)) slot = s;
-            }
-            if (slot !== -1) {
-                let selected = turtle.getSelectedSlot();
-                turtle.select(slot);
-                equip(turtle, boxSide);
-                turtle.select(selected);
-                tool = boxSide;
-                boxSide = undefined;
-            }
-        }
-
         let carried = false;
         for (let slot = 0; slot < SLOTS && !carried; slot++) {
             carried = turtle.getItemCount(slot) > 0 && holdsItems(turtle.getItemDetail(slot));
         }
-        if (boxSide === undefined && !carried) return undefined;
-        if (boxSide !== undefined) return new Stash(turtle, boxSide, false, options);
+        if (!carried && !turtle.getModules().some((module) => holdsItems(module.item))) return undefined;
+        return new Stash(turtle, options);
+    }
 
-        // The side without the pickaxe, if it is free; else the pickaxe's side, for a moment.
-        let sides: Side[] = tool === undefined ? ['left', 'right'] : [otherSide(tool)];
-        let free = sides.find((side) => equipped(side) === null);
-        if (free !== undefined) return new Stash(turtle, free, false, options);
-        return new Stash(turtle, tool ?? 'left', true, options);
+    private boxModule(): ModuleInfo | undefined {
+        return this.turtle.getModules().find((module) => module.name !== null && holdsItems(module.item));
     }
 
     /**
-     * Push what the turtle carries (but what it keeps) into the boxes. In swap mode only once fewer than `minFree`
-     * slots are empty. Returns false if the boxes are full (or none could be equipped) and something is left.
+     * Push what the turtle carries (but what it keeps) into the boxes. Returns false if the boxes are full (or none
+     * could be plugged in) and something is left.
      */
-    stow(minFree = 1): boolean {
-        if (this.swap && this.freeSlots() >= minFree) return true;
+    stow(): boolean {
         if (this.pushable().length === 0) return true;
         this.options.refuel?.();
         let slots = this.pushable();
@@ -134,7 +101,7 @@ export class Stash {
         }) ?? false;
     }
 
-    /** Burn fuel from the equipped box until `moves` movements are paid for. Returns whether they are. */
+    /** Burn fuel from the box module until `moves` movements are paid for. Returns whether they are. */
     fuelFor(moves: number): boolean {
         let turtle = this.turtle;
         if (canAfford(turtle, moves)) return true;
@@ -158,7 +125,7 @@ export class Stash {
     }
 
     /**
-     * Empty every box (the equipped one and the ones carried) into what the turtle faces: each stack is taken into
+     * Empty every box (the box module and the ones carried) into what the turtle faces: each stack is taken into
      * the turtle, `beforeDrop` runs (to burn fuel) and it is dropped. Returns false if a drop fails (a full chest).
      */
     emptyAll(beforeDrop?: () => void): boolean {
@@ -184,17 +151,11 @@ export class Stash {
 
     // ── Inventory ────────────────────────────────────────────────────────────────
 
-    private freeSlots(): number {
-        let free = 0;
-        for (let slot = 0; slot < SLOTS; slot++) if (this.turtle.getItemCount(slot) === 0) free++;
-        return free;
-    }
-
     /** The turtle's slots with something to push. */
     private pushable(): number[] {
         let slots: number[] = [];
         for (let slot = 0; slot < SLOTS; slot++) {
-            if (slot === this.toolSlot || this.turtle.getItemCount(slot) === 0) continue;
+            if (this.turtle.getItemCount(slot) === 0) continue;
             let item = this.turtle.getItemDetail(slot)!;
             if (!this.keep(item.name) && !holdsItems(item)) slots.push(slot);
         }
@@ -251,7 +212,7 @@ export class Stash {
         this.contents = this.contents.map((_, i) => list.get(i) ?? null);
     }
 
-    /** Take every stack of the equipped box out and drop it. */
+    /** Take every stack of the box module out and drop it. */
     private emptyBox(beforeDrop?: () => void): boolean {
         let turtle = this.turtle;
         for (let i = 0; i < this.contents.length; i++) {
@@ -272,33 +233,34 @@ export class Stash {
 
     // ── Boxes ────────────────────────────────────────────────────────────────────
 
-    /** Run `fn` with a box equipped and opened (undefined if there is none); swap mode puts the pickaxe back after. */
+    /** Run `fn` with a box plugged in and opened (undefined if there is none). */
     private withBox<T>(fn: () => T): T | undefined {
         let selected = this.turtle.getSelectedSlot();
         try {
             if (!this.open()) return undefined;
             return fn();
         } finally {
-            if (this.swap) this.close();
             this.turtle.select(selected);
         }
     }
 
-    /** Make sure a box is equipped and its device known: the one on the side, or the best one carried. */
+    /** Make sure a box is plugged in and its device known: the box module, or the best box carried. */
     private open(): boolean {
         if (this.box !== undefined) return true;
-        if (!this.swap && this.device(this.side) !== undefined) return this.connect();
+        let module = this.boxModule();
+        if (module !== undefined) {
+            this.slot = module.slot;
+            return this.connect(module.name!);
+        }
         let slot = this.choose();
-        if (slot === -1) return false;
-        if (this.swap) this.toolSlot = slot;
-        return this.equipFrom(slot);
+        return slot !== -1 && this.equipFrom(slot);
     }
 
     /** The carried box to fill next: a partly filled one before an empty one, never one known to be full. */
     private choose(): number {
         let empty = -1;
         for (let slot = 0; slot < SLOTS; slot++) {
-            if (slot === this.toolSlot || this.turtle.getItemCount(slot) === 0) continue;
+            if (this.turtle.getItemCount(slot) === 0) continue;
             let item = this.turtle.getItemDetail(slot)!;
             if (!holdsItems(item)) continue;
             if (item.nbt === undefined) {
@@ -310,17 +272,24 @@ export class Stash {
         return empty;
     }
 
-    /** Equip the box in `slot`; what was on the side (a box, the pickaxe) goes into that slot. */
+    /** Plug in the box in `slot`; the box module there before comes out into that slot. False without a free module slot. */
     private equipFrom(slot: number): boolean {
         this.turtle.select(slot);
-        if (!equip(this.turtle, this.side)) return false;
+        let name: string;
+        try {
+            name = this.turtle.equipModule(this.slot);
+        } catch (e) {
+            if (turtleErrorCode(e) === 'ERR_TURTLE_NO_SPACE' || turtleErrorCode(e) === 'ERR_TURTLE_NOT_MODULE') return false;
+            throw e;
+        }
         this.box = undefined;
-        return this.connect();
+        this.slot = this.turtle.getModules().find((module) => module.name === name)?.slot;
+        return this.connect(name);
     }
 
-    private connect(): boolean {
+    private connect(name: string): boolean {
         for (let tick = 0; tick <= DEVICE_TICKS; tick++) {
-            let device = this.device(this.side);
+            let device = this.device(name);
             if (device !== undefined) {
                 this.box = device;
                 let list = device.list();
@@ -333,7 +302,7 @@ export class Stash {
         return false;
     }
 
-    /** The equipped box is full: swap it for the next one carried (it is remembered as full). */
+    /** The box module is full: swap it for the next one carried (it is remembered as full). */
     private next(): boolean {
         let slot = this.choose();
         if (slot === -1) return false;
@@ -341,14 +310,5 @@ export class Stash {
         let old = this.turtle.getItemDetail(slot);
         if (old?.nbt !== undefined) this.full.add(old.nbt);
         return true;
-    }
-
-    /** Swap mode: the pickaxe back on, the box into its slot. */
-    private close(): void {
-        if (this.toolSlot === -1) return;
-        this.turtle.select(this.toolSlot);
-        equip(this.turtle, this.side);
-        this.toolSlot = -1;
-        this.box = undefined;
     }
 }

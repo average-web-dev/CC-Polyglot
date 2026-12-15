@@ -29,6 +29,7 @@ import dev.averagewebdev.ccpolyglot.shared.turtle.blocks.TurtleBlockEntity;
 import dev.averagewebdev.ccpolyglot.shared.util.PauseAwareTimer;
 import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.sounds.AudioStream;
 import net.minecraft.client.sounds.SoundEngine;
@@ -143,14 +144,14 @@ public final class ClientHooks {
             addText.accept("");
             addText.accept("Targeted turtle:");
             addText.accept(String.format("Id: %d", turtle.getComputerID()));
-            addTurtleUpgrade(addText, turtle, TurtleSide.LEFT);
-            addTurtleUpgrade(addText, turtle, TurtleSide.RIGHT);
+            addTurtleHand(addText, turtle, TurtleSide.LEFT);
+            addTurtleHand(addText, turtle, TurtleSide.RIGHT);
         }
     }
 
-    private static void addTurtleUpgrade(Consumer<String> out, TurtleBlockEntity turtle, TurtleSide side) {
-        var upgrade = turtle.getAccess().getUpgradeWithData(side);
-        if (upgrade != null) out.accept(String.format("Upgrade[%s]: %s", side, upgrade.holder().key().location()));
+    private static void addTurtleHand(Consumer<String> out, TurtleBlockEntity turtle, TurtleSide hand) {
+        var item = turtle.getHandItem(hand);
+        if (!item.isEmpty()) out.accept(String.format("Hand[%s]: %s", hand, BuiltInRegistries.ITEM.getKey(item.getItem())));
     }
 
     /**

@@ -5,7 +5,7 @@ SPDX-License-Identifier: MPL-2.0
 -->
 
 # 4. Reporting by radio
-A turtle deep underground is out of sight. Equip it with a wireless modem (`equip`), and it can report after every
+A turtle deep underground is out of sight. Plug a wireless modem into it as a module (`equip`), and it can report after every
 block; a wireless pocket computer shows the reports.
 
 The turtle's program gets a `report` function, called after each block:

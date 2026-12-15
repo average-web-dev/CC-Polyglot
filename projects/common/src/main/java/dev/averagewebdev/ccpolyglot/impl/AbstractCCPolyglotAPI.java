@@ -24,14 +24,12 @@ import dev.averagewebdev.ccpolyglot.api.upgrades.UpgradeType;
 import dev.averagewebdev.ccpolyglot.core.filesystem.WritableFileMount;
 import dev.averagewebdev.ccpolyglot.impl.detail.DetailRegistryImpl;
 import dev.averagewebdev.ccpolyglot.impl.network.wired.WiredNodeImpl;
-import dev.averagewebdev.ccpolyglot.impl.upgrades.TurtleToolSpec;
 import dev.averagewebdev.ccpolyglot.shared.ModRegistry;
 import dev.averagewebdev.ccpolyglot.shared.computer.core.ResourceMount;
 import dev.averagewebdev.ccpolyglot.shared.computer.core.ServerContext;
 import dev.averagewebdev.ccpolyglot.shared.details.BlockDetails;
 import dev.averagewebdev.ccpolyglot.shared.details.EntityDetails;
 import dev.averagewebdev.ccpolyglot.shared.details.ItemDetails;
-import dev.averagewebdev.ccpolyglot.shared.turtle.upgrades.TurtleTool;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.Registry;
@@ -126,11 +124,6 @@ public abstract class AbstractCCPolyglotAPI implements CCPolyglotAPIService {
     @Override
     public Codec<ITurtleUpgrade> turtleUpgradeCodec() {
         return TurtleUpgrades.instance().upgradeCodec();
-    }
-
-    @Override
-    public ITurtleUpgrade createTurtleTool(TurtleToolSpec spec) {
-        return new TurtleTool(spec);
     }
 
     @Override

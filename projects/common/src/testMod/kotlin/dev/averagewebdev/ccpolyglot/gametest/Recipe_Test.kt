@@ -6,16 +6,15 @@ package dev.averagewebdev.ccpolyglot.gametest
 
 import com.mojang.authlib.GameProfile
 import dev.averagewebdev.ccpolyglot.api.CCPolyglotAPI
-import dev.averagewebdev.ccpolyglot.api.turtle.TurtleSide
 import dev.averagewebdev.ccpolyglot.gametest.api.Structures
 import dev.averagewebdev.ccpolyglot.gametest.api.craftItem
 import dev.averagewebdev.ccpolyglot.gametest.api.sequence
-import dev.averagewebdev.ccpolyglot.impl.TurtleUpgrades
 import dev.averagewebdev.ccpolyglot.shared.ModRegistry
 import dev.averagewebdev.ccpolyglot.shared.integration.RecipeModHelpers
 import dev.averagewebdev.ccpolyglot.shared.integration.UpgradeRecipeGenerator
 import dev.averagewebdev.ccpolyglot.shared.recipe.ConversionRecipe
 import dev.averagewebdev.ccpolyglot.shared.pocket.items.PocketComputerItem
+import dev.averagewebdev.ccpolyglot.shared.turtle.core.TurtleModules
 import dev.averagewebdev.ccpolyglot.shared.turtle.items.TurtleItem
 import net.minecraft.core.component.DataComponentPatch
 import net.minecraft.core.component.DataComponents
@@ -69,8 +68,8 @@ class Recipe_Test {
     }
 
     /**
-     * The upgrade recipes our JEI and REI plugins show ([UpgradeRecipeGenerator]) take any item the crafting recipe
-     * takes, not only an upgrade's crafting item, and lead to turtles with two upgrades.
+     * The recipes our JEI and REI plugins show ([UpgradeRecipeGenerator]) take any item the crafting recipe takes, not
+     * only an upgrade's crafting item, and put modules into a turtle's module slots.
      */
     @GameTest(template = Structures.DEFAULT)
     fun Recipe_mod_upgrade_recipes(context: GameTestHelper) = context.sequence {
@@ -78,9 +77,9 @@ class Recipe_Test {
             val registries = context.level.registryAccess()
             val generator = UpgradeRecipeGenerator({ it }, registries)
 
-            // The drill and the battery are no upgrade's crafting item: the generic tool and the equipment take them. Both
-            // hold energy, so they are equipment for a pocket computer.
-            for ((id, upgrade) in listOf("energy_drill" to "tool", "battery" to "equipment")) {
+            // The drill and the battery are no upgrade's crafting item. Both hold energy, so they are the equipment
+            // module of a turtle (the drill only as its store) and equipment for a pocket computer.
+            for (id in listOf("energy_drill", "battery")) {
                 val item = ItemStack(BuiltInRegistries.ITEM.get(ResourceLocation.fromNamespaceAndPath("cctest", id)))
                 assertTrue(generator.isUpgrade(item), "$id is an upgrade")
 
@@ -96,26 +95,27 @@ class Recipe_Test {
                         "The pocket computer equips the $id",
                     )
                 }
-                val turtle = turtles[0]
-                val right = TurtleItem.getUpgradeWithData(turtle, TurtleSide.RIGHT) ?: throw GameTestAssertException("No upgrade on $turtle")
-                assertEquals(ResourceLocation.fromNamespaceAndPath(CCPolyglotAPI.MOD_ID, upgrade), right.holder().key().location())
-                assertEquals(item.item, right.upgradeItem.item, "The turtle keeps the $id")
+                val module = TurtleItem.getModule(turtles[0], 0) ?: throw GameTestAssertException("No module in ${turtles[0]}")
+                assertEquals(ResourceLocation.fromNamespaceAndPath(CCPolyglotAPI.MOD_ID, "equipment"), module.holder().key().location())
+                assertEquals(item.item, module.upgradeItem.item, "The turtle keeps the $id")
             }
 
             assertFalse(generator.isUpgrade(ItemStack(Items.DIRT)), "Dirt is no upgrade")
+            assertFalse(generator.isUpgrade(ItemStack(Items.DIAMOND_PICKAXE)), "A tool is no module")
 
-            // A mining crafting turtle comes from a mining turtle with a crafting table, or the other way round.
-            val pickaxe = TurtleUpgrades.instance().get(registries, ItemStack(Items.DIAMOND_PICKAXE))!!
-            val table = TurtleUpgrades.instance().get(registries, ItemStack(Items.CRAFTING_TABLE))!!
-            val turtle = ModRegistry.Items.TURTLE_ADVANCED.get()
-            val ways = generator.findRecipesWithOutput(RecipeModHelpers.turtle(turtle, pickaxe, table))
-            assertEquals(2, ways.size, "Two ways to a turtle with two upgrades")
+            // A turtle with a compass and a crafting table comes from one with either, the other crafted in.
+            val compass = TurtleModules.moduleOf(registries, ItemStack(Items.COMPASS))!!
+            val table = TurtleModules.moduleOf(registries, ItemStack(Items.CRAFTING_TABLE))!!
+            val bare = ItemStack(ModRegistry.Items.TURTLE_ADVANCED.get())
+            val withCompass = TurtleItem.withModule(bare, registries, compass)
+            val ways = generator.findRecipesWithOutput(TurtleItem.withModule(withCompass, registries, table))
+            assertEquals(2, ways.size, "Two ways to a turtle with two modules")
 
-            // A turtle with one upgrade takes every upgrade on its other side.
-            val usages = generator.findRecipesWithInput(RecipeModHelpers.turtle(turtle, null, pickaxe))
-            assertEquals(RecipeModHelpers.turtleUpgrades(registries).size, usages.size)
+            // A turtle with a free module slot takes every module.
+            val usages = generator.findRecipesWithInput(withCompass)
+            assertEquals(RecipeModHelpers.turtleModules(registries).size, usages.size)
             assertTrue(
-                usages.any { TurtleItem.getUpgrade(it.getResultItem(registries), TurtleSide.LEFT) == table.upgrade() },
+                usages.any { TurtleItem.getModule(it.getResultItem(registries), 1)?.upgrade() == table.upgrade() },
                 "The crafting table is one of them",
             )
         }

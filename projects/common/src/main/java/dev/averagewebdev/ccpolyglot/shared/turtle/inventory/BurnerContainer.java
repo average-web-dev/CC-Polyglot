@@ -10,16 +10,16 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 
 /**
- * The turtle's burner slot as a {@link Container} of one slot, for the turtle's screen only: hoppers and pipes never
- * see it.
+ * The turtle's burner slot as a {@link Container} of one slot, for the turtle's screen and the {@code turtle} device:
+ * hoppers and pipes never see it.
  *
  * @see TurtleMenu
  * @see BurnerSlot
  */
-final class BurnerContainer implements Container {
+public final class BurnerContainer implements Container {
     private final TurtleBurner burner;
 
-    BurnerContainer(TurtleBurner burner) {
+    public BurnerContainer(TurtleBurner burner) {
         this.burner = burner;
     }
 

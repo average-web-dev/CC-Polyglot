@@ -7,14 +7,12 @@ package dev.averagewebdev.ccpolyglot.client.turtle;
 import com.mojang.math.Transformation;
 import dev.averagewebdev.ccpolyglot.api.client.TransformedModel;
 import dev.averagewebdev.ccpolyglot.api.client.turtle.TurtleUpgradeModeller;
-import dev.averagewebdev.ccpolyglot.api.turtle.ITurtleAccess;
 import dev.averagewebdev.ccpolyglot.api.turtle.ITurtleUpgrade;
 import dev.averagewebdev.ccpolyglot.api.turtle.TurtleSide;
 import dev.averagewebdev.ccpolyglot.api.upgrades.UpgradeData;
 import dev.averagewebdev.ccpolyglot.api.upgrades.UpgradeType;
 import dev.averagewebdev.ccpolyglot.shared.util.RegistryHelper;
 import net.minecraft.client.Minecraft;
-import net.minecraft.core.component.DataComponentPatch;
 import net.minecraft.resources.ResourceLocation;
 
 import java.util.Map;
@@ -45,10 +43,6 @@ public final class TurtleUpgradeModellers {
         if (turtleModels.putIfAbsent(type, modeller) != null) {
             throw new IllegalStateException("Modeller already registered for serialiser");
         }
-    }
-
-    public static TransformedModel getModel(ITurtleUpgrade upgrade, ITurtleAccess access, TurtleSide side) {
-        return getModeller(upgrade).getModel(upgrade, access, side, access.getUpgradeData(side));
     }
 
     public static TransformedModel getModel(UpgradeData<ITurtleUpgrade> upgrade, TurtleSide side) {

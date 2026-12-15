@@ -12,16 +12,15 @@ import dev.averagewebdev.ccpolyglot.api.turtle.ITurtleUpgrade;
 import dev.averagewebdev.ccpolyglot.core.metrics.Metric;
 import dev.averagewebdev.ccpolyglot.core.metrics.Metrics;
 import dev.averagewebdev.ccpolyglot.shared.ModRegistry;
-import dev.averagewebdev.ccpolyglot.shared.turtle.items.TurtleItem;
-import dev.averagewebdev.ccpolyglot.shared.turtle.upgrades.GenericTurtleTool;
-import dev.averagewebdev.ccpolyglot.shared.turtle.upgrades.TurtleEquipment;
-import dev.averagewebdev.ccpolyglot.shared.turtle.upgrades.TurtleHand;
 import dev.averagewebdev.ccpolyglot.shared.command.arguments.ComputerSelector;
 import dev.averagewebdev.ccpolyglot.shared.computer.metrics.basic.Aggregate;
 import dev.averagewebdev.ccpolyglot.shared.computer.metrics.basic.AggregatedMetric;
 import dev.averagewebdev.ccpolyglot.shared.config.ConfigFile;
 import dev.averagewebdev.ccpolyglot.shared.config.ConfigSpec;
 import dev.averagewebdev.ccpolyglot.shared.pocket.core.PocketActions;
+import dev.averagewebdev.ccpolyglot.shared.turtle.items.TurtleItem;
+import dev.averagewebdev.ccpolyglot.shared.turtle.hands.HandNames;
+import dev.averagewebdev.ccpolyglot.shared.turtle.upgrades.TurtleEquipment;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.data.CachedOutput;
@@ -100,11 +99,9 @@ public final class LanguageProvider implements DataProvider {
 
         add(ModRegistry.Items.TURTLE_NORMAL.get(), "Turtle");
         add(ModRegistry.Blocks.TURTLE_NORMAL.get().getDescriptionId() + ".upgraded", "%s Turtle");
-        add(ModRegistry.Blocks.TURTLE_NORMAL.get().getDescriptionId() + ".upgraded_twice", "%s %s Turtle");
 
         add(ModRegistry.Items.TURTLE_ADVANCED.get(), "Advanced Turtle");
         add(ModRegistry.Blocks.TURTLE_ADVANCED.get().getDescriptionId() + ".upgraded", "Advanced %s Turtle");
-        add(ModRegistry.Blocks.TURTLE_ADVANCED.get().getDescriptionId() + ".upgraded_twice", "Advanced %s %s Turtle");
 
         add(ModRegistry.Items.DISK.get(), "Floppy Disk");
         add(ModRegistry.Items.PRINTED_PAGE.get(), "Printed Page");
@@ -124,15 +121,15 @@ public final class LanguageProvider implements DataProvider {
         add(CCPolyglotTags.Items.DISKS, "Disks");
         add(CCPolyglotTags.Items.POCKET_COMPUTERS, "Pocket Computers");
         add(CCPolyglotTags.Items.DYEABLE, "Dyable items");
-        add(CCPolyglotTags.Items.TURTLE_CAN_PLACE, "Turtle-placeable items");
 
         // Turtle/pocket upgrades
-        add("upgrade.cc_polyglot.diamond_sword.adjective", "Melee");
-        add("upgrade.cc_polyglot.diamond_shovel.adjective", "Digging");
-        add("upgrade.cc_polyglot.diamond_pickaxe.adjective", "Mining");
-        add("upgrade.cc_polyglot.diamond_axe.adjective", "Felling");
-        add("upgrade.cc_polyglot.diamond_hoe.adjective", "Farming");
-        add("upgrade.cc_polyglot.shears.adjective", "Shearing");
+        add(HandNames.MELEE, "Melee");
+        add(HandNames.DIGGING, "Digging");
+        add(HandNames.MINING, "Mining");
+        add(HandNames.FELLING, "Felling");
+        add(HandNames.FARMING, "Farming");
+        add(HandNames.SHEARING, "Shearing");
+        add(HandNames.HANDY, "Handy");
         add("upgrade.cc_polyglot.crafting_table.adjective", "Crafty");
         add("upgrade.cc_polyglot.wireless_modem_normal.adjective", "Wireless");
         add("upgrade.cc_polyglot.wireless_modem_advanced.adjective", "Ender");
@@ -142,8 +139,6 @@ public final class LanguageProvider implements DataProvider {
         add("upgrade.cc_polyglot.compass.adjective", "Navigating");
         add("upgrade.cc_polyglot.recovery_compass.adjective", "Recovering");
         add(TurtleEquipment.ADJECTIVE, "Equipped");
-        add(TurtleHand.ADJECTIVE, "Handy");
-        add(GenericTurtleTool.ADJECTIVE, "Tooled");
 
         add("chat.cc_polyglot.wired_modem.peripheral_connected", "Peripheral \"%s\" connected to network");
         add("chat.cc_polyglot.wired_modem.peripheral_disconnected", "Peripheral \"%s\" disconnected from network");
@@ -251,10 +246,13 @@ public final class LanguageProvider implements DataProvider {
         add("gui.cc_polyglot.tooltip.terminate", "Stop the currently running code");
         add("gui.cc_polyglot.turtle.energy", "Energy: %s / %s FE");
         add("gui.cc_polyglot.turtle.flame.burning", "Burning: %s%% left");
-        add("gui.cc_polyglot.turtle.flame.fed_left", "Fed by the left tank");
-        add("gui.cc_polyglot.turtle.flame.fed_right", "Fed by the right tank");
+        add("gui.cc_polyglot.turtle.flame.fed", "Fed by a tank module");
         add("gui.cc_polyglot.turtle.flame.out", "The burner is out");
         add("gui.cc_polyglot.turtle.flame.paused", "Paused while the turtle is full");
+        add("gui.cc_polyglot.turtle.page.terminal", "Terminal");
+        add("gui.cc_polyglot.turtle.page.modules", "Modules & Upgrades");
+        add("gui.cc_polyglot.turtle.upgrades", "Upgrades %s / %s");
+        add("gui.cc_polyglot.turtle.modules", "Modules %s / %s");
         add("gui.cc_polyglot.upload.failed", "Upload Failed");
         add("gui.cc_polyglot.upload.failed.computer_off", "You must turn the computer on before uploading files.");
         add("gui.cc_polyglot.upload.failed.too_much", "Your files are too large to be uploaded.");
@@ -267,10 +265,12 @@ public final class LanguageProvider implements DataProvider {
         add("gui.cc_polyglot.pocket_computer_overlay", "Pocket computer open. Press ESC to close.");
 
         // Jade's tooltip and its switches (shared/integration/jade)
-        add("gui.cc_polyglot.jade.upgrade.left", "Left: %s");
-        add("gui.cc_polyglot.jade.upgrade.right", "Right: %s");
+        add("gui.cc_polyglot.jade.upgrade", "Upgrade: %s");
+        add("gui.cc_polyglot.jade.module", "Module: %s");
+        add("gui.cc_polyglot.jade.left_hand", "Left hand: %s");
+        add("gui.cc_polyglot.jade.right_hand", "Right hand: %s");
         add("config.jade.plugin_cc_polyglot.computer", "Computer ID");
-        add("config.jade.plugin_cc_polyglot.turtle_upgrades", "Turtle upgrades");
+        add("config.jade.plugin_cc_polyglot.turtle_upgrades", "Turtle upgrades, modules and hands");
         add("config.jade.plugin_cc_polyglot.disk_drive", "Disk ID in a disk drive");
 
         // NeoForge's config screen: its title, and a button and a screen per config file (the file name's runs of other

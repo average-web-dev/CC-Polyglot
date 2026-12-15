@@ -7,7 +7,6 @@ package dev.averagewebdev.ccpolyglot.shared.turtle.burner;
 import dev.averagewebdev.ccpolyglot.api.scripting.ScriptError;
 import dev.averagewebdev.ccpolyglot.api.scripting.ScriptException;
 import dev.averagewebdev.ccpolyglot.api.turtle.TurtleErrorCodes;
-import dev.averagewebdev.ccpolyglot.api.turtle.TurtleSide;
 import dev.averagewebdev.ccpolyglot.impl.TurtleFuelHandlers;
 import dev.averagewebdev.ccpolyglot.shared.ModRegistry;
 import dev.averagewebdev.ccpolyglot.shared.peripheral.PeripheralEvents;
@@ -16,7 +15,6 @@ import dev.averagewebdev.ccpolyglot.shared.platform.PlatformHelper;
 import dev.averagewebdev.ccpolyglot.shared.turtle.FurnaceFuelHandler;
 import dev.averagewebdev.ccpolyglot.shared.turtle.TurtleUtil;
 import dev.averagewebdev.ccpolyglot.shared.turtle.burner.BurnerContents.Flame;
-import dev.averagewebdev.ccpolyglot.shared.turtle.burner.BurnerContents.Source;
 import dev.averagewebdev.ccpolyglot.shared.turtle.core.TurtleAccessInternal;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.world.item.ItemStack;
@@ -24,6 +22,7 @@ import net.minecraft.world.level.material.Fluid;
 import net.minecraft.world.level.material.Fluids;
 import org.jspecify.annotations.Nullable;
 
+import java.util.Objects;
 import java.util.Optional;
 import java.util.function.Consumer;
 
@@ -48,7 +47,7 @@ public final class TurtleBurner {
     private ItemStack seen = ItemStack.EMPTY;
     private @Nullable Flame flame;
     private BurnerMode mode = BurnerMode.OFF;
-    private @Nullable TurtleSide feeder;
+    private @Nullable Integer feeder;
 
     /**
      * @param turtle  The turtle the burner belongs to.
@@ -143,7 +142,8 @@ public final class TurtleBurner {
         markChanged();
     }
 
-    public @Nullable TurtleSide getFeeder() {
+    /** The module slot of the tank that feeds the burner, or {@code null}. */
+    public @Nullable Integer getFeeder() {
         return feeder;
     }
 
@@ -241,9 +241,9 @@ public final class TurtleBurner {
             }
         }
 
-        if (energy > 0) flame = new Flame(BuiltInRegistries.ITEM.getKey(one.getItem()), Source.BURNER, energy, energy);
+        if (energy > 0) flame = new Flame(BuiltInRegistries.ITEM.getKey(one.getItem()), BurnerContents.BURNER, energy, energy);
         markChanged();
-        if (energy == 0) events.accept(new PeripheralEvents.TurtleBurnt(BuiltInRegistries.ITEM.getKey(one.getItem()).toString(), 0, Source.BURNER.getSerializedName()));
+        if (energy == 0) events.accept(new PeripheralEvents.TurtleBurnt(BuiltInRegistries.ITEM.getKey(one.getItem()).toString(), 0, BurnerContents.BURNER));
         return energy;
     }
 
@@ -251,13 +251,13 @@ public final class TurtleBurner {
      * Light fluid drained from a tank as one flame, as a bucket in the slot burns.
      *
      * @param fluid  The fluid.
-     * @param side   The tank's side.
+     * @param slot   The tank's module slot.
      * @param energy The energy it gives.
      * @throws BurnerException If a flame burns or a tank feeds.
      */
-    public void lightFluid(Fluid fluid, TurtleSide side, long energy) throws BurnerException {
+    public void lightFluid(Fluid fluid, int slot, long energy) throws BurnerException {
         checkIdle();
-        flame = new Flame(BuiltInRegistries.FLUID.getKey(fluid), Source.of(side), energy, energy);
+        flame = new Flame(BuiltInRegistries.FLUID.getKey(fluid), sourceOf(slot), energy, energy);
         markChanged();
     }
 
@@ -268,34 +268,34 @@ public final class TurtleBurner {
     }
 
     /**
-     * Let the tank on a side feed the flame, a millibucket at a time.
+     * Let a tank module feed the flame, a millibucket at a time.
      *
-     * @param side The tank's side.
-     * @throws BurnerException If a flame burns or the other tank feeds.
+     * @param slot The tank's module slot.
+     * @throws BurnerException If a flame burns or another tank feeds.
      */
-    public void startFeed(TurtleSide side) throws BurnerException {
-        if (feeder == side) return;
+    public void startFeed(int slot) throws BurnerException {
+        if (Objects.equals(feeder, slot)) return;
         checkIdle();
-        feeder = side;
+        feeder = slot;
         markChanged();
     }
 
     /**
      * Restore a tank's feed when a saved turtle is loaded (not when it was an item).
      *
-     * @param side The tank's side.
+     * @param slot The tank's module slot.
      */
-    public void restoreFeed(TurtleSide side) {
-        feeder = side;
+    public void restoreFeed(int slot) {
+        feeder = slot;
     }
 
     /**
      * Stop a tank's feed. The millibucket that burns goes on burning.
      *
-     * @param side The tank's side.
+     * @param slot The tank's module slot.
      */
-    public void stopFeed(TurtleSide side) {
-        if (feeder != side) return;
+    public void stopFeed(int slot) {
+        if (!Objects.equals(feeder, slot)) return;
         feeder = null;
         if (flame == null || flame.energyLeft() <= 0) flameOut();
         markChanged();
@@ -327,12 +327,12 @@ public final class TurtleBurner {
         var out = flame;
         flame = null;
         markChanged();
-        if (out != null) events.accept(new PeripheralEvents.TurtleBurnt(out.fuel().toString(), out.total(), out.source().getSerializedName()));
+        if (out != null) events.accept(new PeripheralEvents.TurtleBurnt(out.fuel().toString(), out.total(), out.source()));
     }
 
     /** Drain the next millibucket of fuel from a feeding tank; the feed ends when there is none. */
-    private void feed(TurtleSide side) {
-        var tank = tankOn(side);
+    private void feed(int slot) {
+        var tank = tankIn(slot);
         if (tank != null) {
             for (var held : tank.tanks()) {
                 if (held.isEmpty()) continue;
@@ -342,7 +342,7 @@ public final class TurtleBurner {
                 if (drained.isEmpty()) continue;
 
                 var total = flame == null ? 0 : flame.total();
-                flame = new Flame(BuiltInRegistries.FLUID.getKey(held.fluid()), Source.of(side), perMb, total + perMb);
+                flame = new Flame(BuiltInRegistries.FLUID.getKey(held.fluid()), sourceOf(slot), perMb, total + perMb);
                 markChanged();
                 return;
             }
@@ -351,10 +351,24 @@ public final class TurtleBurner {
         flameOut();
     }
 
-    /** The tank equipped on a side, as a fluid container whose changes are kept in the upgrade. */
-    public @Nullable FluidContainer tankOn(TurtleSide side) {
-        var handle = turtle.getUpgradeHandle(side);
-        if (handle == null || handle.getItem().isEmpty()) return null;
+    /**
+     * The source of a flame from a tank module: its device id, as scripts know it.
+     *
+     * @param slot The tank's module slot.
+     * @return The source.
+     */
+    public String sourceOf(int slot) {
+        var module = turtle.getModules().get(slot);
+        if (module == null) return BurnerContents.BURNER;
+        var id = module.deviceId();
+        return id != null ? id : BuiltInRegistries.ITEM.getKey(module.item().getItem()).toString();
+    }
+
+    /** The tank in a module slot, as a fluid container whose changes are kept in the module. */
+    public @Nullable FluidContainer tankIn(int slot) {
+        var module = turtle.getModules().get(slot);
+        if (module == null || module.item().isEmpty()) return null;
+        var handle = module.handle();
         return PlatformHelper.get().getFluidContainer(new PlatformHelper.ItemReference() {
             @Override
             public ItemStack get() {
@@ -368,9 +382,9 @@ public final class TurtleBurner {
         });
     }
 
-    /** The tank on a side was unequipped or changed: its feed ends. */
-    public void onUpgradeChanged(TurtleSide side) {
-        if (feeder == side) stopFeed(side);
+    /** The module in a slot was taken out or replaced: a feed from it ends. */
+    public void onModuleChanged(int slot) {
+        if (Objects.equals(feeder, slot)) stopFeed(slot);
     }
 
     /**

@@ -9,11 +9,7 @@ import net.minecraft.util.StringRepresentable;
 import net.minecraft.world.item.ItemStack;
 
 /**
- * Indicates if an equipped turtle item will consume durability.
- * <p>
- * A tool upgrade which does not set this uses the server's {@code turtle.tool_durability} config instead.
- *
- * @see TurtleToolBuilder#consumeDurability(TurtleToolDurability)
+ * Whether an item in a turtle's hand wears when used: the server's {@code turtle.tool_durability} config.
  */
 public enum TurtleToolDurability implements StringRepresentable {
     /**

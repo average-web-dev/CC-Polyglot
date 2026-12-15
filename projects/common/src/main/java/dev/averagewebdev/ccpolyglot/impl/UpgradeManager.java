@@ -30,6 +30,7 @@ import org.jspecify.annotations.Nullable;
 import java.util.Comparator;
 import java.util.Optional;
 import java.util.function.Function;
+import java.util.function.Predicate;
 
 /**
  * Manages turtle and pocket computer upgrades.
@@ -158,13 +159,26 @@ public final class UpgradeManager<T extends UpgradeBase> {
      */
     @Nullable
     public UpgradeData<T> get(HolderLookup.Provider registries, ItemStack stack) {
+        return get(registries, stack, x -> true);
+    }
+
+    /**
+     * The upgrade of one item of a stack, among the upgrades of a kind.
+     *
+     * @param registries The registries.
+     * @param stack      The stack, of any size.
+     * @param kind       Which upgrades to consider.
+     * @return The upgrade with that one item, or {@code null} if the item is no such upgrade.
+     */
+    @Nullable
+    public UpgradeData<T> get(HolderLookup.Provider registries, ItemStack stack, Predicate<? super T> kind) {
         if (stack.isEmpty()) return null;
         var item = stack.copyWithCount(1);
 
         return registries.lookupOrThrow(registry).listElements()
             .filter(holder -> {
                 var upgrade = holder.value();
-                return upgrade.isUpgradeItem(item) && upgrade.isItemSuitable(item);
+                return kind.test(upgrade) && upgrade.isUpgradeItem(item) && upgrade.isItemSuitable(item);
             })
             // An upgrade whose crafting ingredient names the item wins over one that takes any suitable item.
             .min(Comparator.comparing(holder -> !holder.value().getCraftingIngredient().test(item)))

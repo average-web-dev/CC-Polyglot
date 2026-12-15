@@ -8,13 +8,9 @@ import com.mojang.authlib.GameProfile;
 import dev.averagewebdev.ccpolyglot.api.component.ComputerComponents;
 import dev.averagewebdev.ccpolyglot.api.peripheral.IPeripheral;
 import dev.averagewebdev.ccpolyglot.api.turtle.ITurtleAccess;
-import dev.averagewebdev.ccpolyglot.api.turtle.ITurtleUpgrade;
 import dev.averagewebdev.ccpolyglot.api.turtle.TurtleSide;
-import dev.averagewebdev.ccpolyglot.api.upgrades.UpgradeData;
-import dev.averagewebdev.ccpolyglot.core.computer.ComputerSide;
 import dev.averagewebdev.ccpolyglot.shared.ModRegistry;
 import dev.averagewebdev.ccpolyglot.shared.computer.blocks.AbstractComputerBlockEntity;
-import dev.averagewebdev.ccpolyglot.shared.computer.blocks.ComputerPeripheral;
 import dev.averagewebdev.ccpolyglot.shared.computer.core.ComputerFamily;
 import dev.averagewebdev.ccpolyglot.shared.computer.core.ComputerState;
 import dev.averagewebdev.ccpolyglot.shared.computer.core.ServerComputer;
@@ -27,6 +23,7 @@ import dev.averagewebdev.ccpolyglot.shared.turtle.TurtleOverlay;
 import dev.averagewebdev.ccpolyglot.shared.turtle.burner.BurnerContents;
 import dev.averagewebdev.ccpolyglot.shared.turtle.core.TurtleBrain;
 import dev.averagewebdev.ccpolyglot.shared.turtle.inventory.TurtleMenu;
+import dev.averagewebdev.ccpolyglot.shared.turtle.modules.TurtleModuleContents;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.HolderLookup;
@@ -170,9 +167,9 @@ public class TurtleBlockEntity extends AbstractComputerBlockEntity implements Ba
         brain.setOwnEnergy(component.getOrDefault(ModRegistry.DataComponents.FUEL.get(), 0));
         brain.getBurner().load(component.getOrDefault(ModRegistry.DataComponents.TURTLE_BURNER.get(), BurnerContents.EMPTY));
         brain.getUpgradeSlots().load(component.getOrDefault(ModRegistry.DataComponents.TURTLE_UPGRADES.get(), ItemContainerContents.EMPTY));
+        brain.getModules().load(component.getOrDefault(ModRegistry.DataComponents.TURTLE_MODULES.get(), TurtleModuleContents.EMPTY));
         brain.setOverlay(component.get(ModRegistry.DataComponents.OVERLAY.get()));
-        brain.setUpgrade(TurtleSide.LEFT, component.get(ModRegistry.DataComponents.LEFT_TURTLE_UPGRADE.get()));
-        brain.setUpgrade(TurtleSide.RIGHT, component.get(ModRegistry.DataComponents.RIGHT_TURTLE_UPGRADE.get()));
+        brain.getHands().load(component.getOrDefault(ModRegistry.DataComponents.TURTLE_HANDS.get(), ItemContainerContents.EMPTY));
     }
 
     @Override
@@ -186,12 +183,10 @@ public class TurtleBlockEntity extends AbstractComputerBlockEntity implements Ba
         builder.set(ModRegistry.DataComponents.TURTLE_BURNER.get(), burner.isEmpty() ? null : burner);
         var upgrades = brain.getUpgradeSlots().contents();
         builder.set(ModRegistry.DataComponents.TURTLE_UPGRADES.get(), upgrades.equals(ItemContainerContents.EMPTY) ? null : upgrades);
-        builder.set(ModRegistry.DataComponents.LEFT_TURTLE_UPGRADE.get(), withPersistedData(brain.getUpgradeWithData(TurtleSide.LEFT)));
-        builder.set(ModRegistry.DataComponents.RIGHT_TURTLE_UPGRADE.get(), withPersistedData(brain.getUpgradeWithData(TurtleSide.RIGHT)));
-    }
-
-    private static @Nullable UpgradeData<ITurtleUpgrade> withPersistedData(@Nullable UpgradeData<ITurtleUpgrade> upgrade) {
-        return upgrade == null ? null : UpgradeData.of(upgrade.holder(), upgrade.getUpgradeItem(), upgrade.upgrade().getPersistedData(upgrade.data()));
+        var modules = brain.getModules().contents();
+        builder.set(ModRegistry.DataComponents.TURTLE_MODULES.get(), modules.isEmpty() ? null : modules);
+        var hands = brain.getHands().contents();
+        builder.set(ModRegistry.DataComponents.TURTLE_HANDS.get(), hands.equals(ItemContainerContents.EMPTY) ? null : hands);
     }
 
     @Override
@@ -202,14 +197,9 @@ public class TurtleBlockEntity extends AbstractComputerBlockEntity implements Ba
         tag.remove(TurtleBrain.NBT_FUEL);
         tag.remove(TurtleBrain.NBT_BURNER);
         tag.remove(TurtleBrain.NBT_UPGRADE_SLOTS);
+        tag.remove(TurtleBrain.NBT_MODULES);
         tag.remove(TurtleBrain.NBT_OVERLAY);
-        tag.remove(TurtleBrain.NBT_LEFT_UPGRADE);
-        tag.remove(TurtleBrain.NBT_RIGHT_UPGRADE);
-    }
-
-    @Override
-    protected boolean isPeripheralBlockedOnSide(ComputerSide localSide) {
-        return hasPeripheralUpgradeOnSide(localSide);
+        tag.remove(TurtleBrain.NBT_HANDS);
     }
 
     @Override
@@ -227,8 +217,14 @@ public class TurtleBlockEntity extends AbstractComputerBlockEntity implements Ba
         onTileEntityChange();
     }
 
-    public @Nullable ITurtleUpgrade getUpgrade(TurtleSide side) {
-        return brain.getUpgrade(side);
+    /**
+     * The item in one of the turtle's hands, as the client draws it.
+     *
+     * @param hand The hand.
+     * @return Its item.
+     */
+    public ItemStack getHandItem(TurtleSide hand) {
+        return brain.getHands().get(hand);
     }
 
     public int getColour() {
@@ -315,21 +311,6 @@ public class TurtleBlockEntity extends AbstractComputerBlockEntity implements Ba
         return brain.getAttributes().getInt(ModRegistry.CarrierAttributes.ENERGY_CAPACITY.get());
     }
 
-    private boolean hasPeripheralUpgradeOnSide(ComputerSide side) {
-        ITurtleUpgrade upgrade;
-        switch (side) {
-            case RIGHT:
-                upgrade = getUpgrade(TurtleSide.RIGHT);
-                break;
-            case LEFT:
-                upgrade = getUpgrade(TurtleSide.LEFT);
-                break;
-            default:
-                return false;
-        }
-        return upgrade != null && upgrade.getUpgradeType().isPeripheral();
-    }
-
     public void transferStateFrom(TurtleBlockEntity copy) {
         super.transferStateFrom(copy);
         Collections.copy(inventory, copy.inventory);
@@ -347,7 +328,7 @@ public class TurtleBlockEntity extends AbstractComputerBlockEntity implements Ba
     public IPeripheral peripheral() {
         if (hasMoved()) return null;
         if (peripheral != null) return peripheral;
-        return peripheral = new ComputerPeripheral("turtle", this);
+        return peripheral = new TurtlePeripheral(this);
     }
 
     @Nullable

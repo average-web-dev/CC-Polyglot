@@ -2,8 +2,8 @@
 //
 // SPDX-License-Identifier: MPL-2.0
 
-// A tank equipped on a turtle (#81): its turtle_equipment device (a fluid_storage) pumps and pours fluids from and into the world, a
-// cauldron and buckets, burns lava, and the tank keeps its fluid when it is unequipped.
+// A tank module of a turtle (#81, #97): its turtle_module device (a fluid_storage) pumps and pours fluids from and into the world, a
+// cauldron and buckets, burns lava, and the tank keeps its fluid when it is taken out.
 // In front: a water source (walled in). Above: an empty cauldron.
 // Slots at the start: 0 a tank, 1 two empty buckets, 2 and 4 a lava bucket.
 import { spawnSync } from 'child_process';
@@ -28,9 +28,9 @@ function errorCode(action: () => unknown): unknown {
 
 type Tank = Device<IPeripheral & AbstractFluidMethods & EquipmentTankExtras>;
 
-/** The equipped tank's device. */
+/** The tank module's device. */
 function findTank(): Tank | undefined {
-    let [device] = peripheral.find('turtle_equipment', (d) => d.types.includes('fluid_storage'));
+    let [device] = peripheral.find('turtle_module', (d) => d.types.includes('fluid_storage'));
     return device as Tank | undefined;
 }
 
@@ -54,14 +54,15 @@ function slotOf(name: string): number {
 }
 
 turtle.select(0);
-test.eq(true, turtle.equipLeft(), 'equip the tank');
+let name = turtle.equipModule();
 
 let tank = findTank()!;
-test.assert(tank !== undefined, 'a turtle_equipment device with a fluid_storage');
+test.assert(tank !== undefined, 'a turtle_module device with a fluid_storage');
+test.eq(name, tank.id, 'equipModule returns its name');
 // The device's type is the placed block's, else the item's id, and its id is named after it; the carrier and what the
 // item holds are further types.
 test.eq('cc_polyglot:tank', tank.types[0]);
-test.assert(tank.types.includes('turtle_equipment'), `types: ${tank.types.join(', ')}`);
+test.assert(tank.types.includes('turtle_module'), `types: ${tank.types.join(', ')}`);
 test.assert(tank.id.startsWith('cc_polyglot:tank_'), `id: ${tank.id}`);
 test.eq(8000, tank.getCapacity());
 test.eq(null, contents(tank), 'empty at first');
@@ -122,13 +123,13 @@ test.eq(1000, tank.pump(), 'pump the water source again');
 test.eq('ERR_TURTLE_NOT_FUEL', errorCode(() => tank.burn()), 'water is no fuel');
 test.eq('ERR_TURTLE_NOT_FUEL', errorCode(() => tank.feedBurner(true)), 'nor does water feed the burner');
 
-// Unequip into the empty slot 3: the tank keeps its water, and has it again once equipped.
+// Taken out into the empty slot 3: the tank keeps its water, and has it again once plugged in.
 turtle.select(3);
-test.eq(true, turtle.equipLeft(), 'unequip');
+test.eq(true, turtle.unequipModule(name), 'take it out');
 test.eq('cc_polyglot:tank', turtle.getItemDetail(3)?.name);
-test.eq(true, turtle.equipLeft(), 'equip again');
+turtle.equipModule();
 let again = findTank();
-test.assert(again !== undefined, 'a turtle_equipment device again');
+test.assert(again !== undefined, 'a turtle_module device again');
 test.eq('minecraft:water 1000', fluid(again), 'the water came back');
 
 export {};

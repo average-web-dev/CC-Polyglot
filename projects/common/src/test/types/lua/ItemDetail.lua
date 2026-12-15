@@ -1,6 +1,6 @@
 ---@meta
 
----Full information about an item (getItemDetail, turtle.getItemDetail(slot, true), turtle.getEquippedLeft(), …).
+---Full information about an item (getItemDetail, turtle.getItemDetail(slot, true), turtle.getModules(), …).
 ---@class ItemDetail
 ---@field name string The item id, e.g. "minecraft:dirt".
 ---@field count number The number of items.

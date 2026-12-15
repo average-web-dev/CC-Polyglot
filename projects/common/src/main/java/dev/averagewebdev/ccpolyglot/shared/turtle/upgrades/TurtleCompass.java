@@ -7,11 +7,12 @@ package dev.averagewebdev.ccpolyglot.shared.turtle.upgrades;
 import dev.averagewebdev.ccpolyglot.api.peripheral.IPeripheral;
 import dev.averagewebdev.ccpolyglot.api.turtle.AbstractTurtleUpgrade;
 import dev.averagewebdev.ccpolyglot.api.turtle.ITurtleAccess;
-import dev.averagewebdev.ccpolyglot.api.turtle.TurtleSide;
 import dev.averagewebdev.ccpolyglot.api.turtle.TurtleUpgradeType;
 import dev.averagewebdev.ccpolyglot.api.upgrades.UpgradeType;
 import dev.averagewebdev.ccpolyglot.shared.ModRegistry;
 import dev.averagewebdev.ccpolyglot.shared.peripheral.compass.CompassPeripheral;
+import dev.averagewebdev.ccpolyglot.shared.turtle.modules.TurtleModule;
+import dev.averagewebdev.ccpolyglot.shared.turtle.modules.TurtleModuleUpgrade;
 import net.minecraft.core.component.DataComponentPatch;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.item.ItemStack;
@@ -19,16 +20,16 @@ import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
 
 /**
- * A compass on a side of a turtle: the {@link CompassPeripheral}, and the turtle knows which way it faces.
+ * A compass as a turtle's module: the {@link CompassPeripheral}, and the turtle knows which way it faces.
  */
-public class TurtleCompass extends AbstractTurtleUpgrade {
+public class TurtleCompass extends AbstractTurtleUpgrade implements TurtleModuleUpgrade {
     public TurtleCompass(ItemStack stack) {
         super(TurtleUpgradeType.PERIPHERAL, "upgrade.cc_polyglot.compass.adjective", stack);
     }
 
     @Override
-    public IPeripheral createPeripheral(ITurtleAccess turtle, TurtleSide side) {
-        return new Peripheral(turtle, side);
+    public IPeripheral createDevice(TurtleModule module) {
+        return new Peripheral(module);
     }
 
     // Any compass may be equipped (a lodestone compass, a renamed one); its components come back when unequipped.
@@ -55,12 +56,12 @@ public class TurtleCompass extends AbstractTurtleUpgrade {
     }
 
     private final class Peripheral extends CompassPeripheral {
+        private final TurtleModule module;
         private final ITurtleAccess turtle;
-        private final TurtleSide side;
 
-        Peripheral(ITurtleAccess turtle, TurtleSide side) {
-            this.turtle = turtle;
-            this.side = side;
+        Peripheral(TurtleModule module) {
+            this.module = module;
+            turtle = module.turtle();
         }
 
         @Override
@@ -75,17 +76,17 @@ public class TurtleCompass extends AbstractTurtleUpgrade {
 
         @Override
         protected ItemStack compass() {
-            return getUpgradeItem(turtle.getUpgradeData(side));
+            return getUpgradeItem(module.data());
         }
 
         @Override
         protected void setCompassData(DataComponentPatch data) {
-            turtle.setUpgradeData(side, data);
+            module.updateData(data);
         }
 
         @Override
         public boolean equals(@Nullable IPeripheral other) {
-            return other instanceof Peripheral compass && compass.turtle == turtle && compass.side == side;
+            return other instanceof Peripheral compass && compass.turtle == turtle && compass.module.slot() == module.slot();
         }
 
         @Override

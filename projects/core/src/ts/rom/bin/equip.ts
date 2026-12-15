@@ -2,42 +2,43 @@
 //
 // SPDX-License-Identifier: MPL-2.0
 
-// equip — put an item on a turtle or a pocket computer as its upgrade:
+// equip — give a turtle's hand an item, plug an item into a turtle as a module, or put one on a pocket computer as its
+// upgrade:
 //
-//   equip [slot] [left|right]     turtle: the item in <slot> (default: the selected one); the free side, or you are asked
+//   equip left|right [slot]       turtle: the stack in <slot> (default: the selected one) into that hand; what the hand
+//                                 held goes into the slot
+//   equip [module] [slot]         turtle: the item in <slot> (default: the selected one) into the first free module slot
 //   equip [top|bottom]            pocket computer: the first other upgrade in your inventory (default: top)
-//
-// The upgrade that was there goes back into the inventory.
 
-import { askSide, currentDevice, equipped, isPocketSide, isSide, sidesWhere, type Side } from '/rom/lib/internal/equip';
+import { currentDevice } from '/rom/lib/internal/equip';
 import { defineCommand } from 'util';
 import { actionFailed, fail } from '/rom/lib/internal/program';
 import { SLOTS } from '/rom/lib/internal/turtle_work';
 
-const sides = (partial: string) => ['left', 'right', 'top', 'bottom'].filter((side) => side.startsWith(partial));
+const PLACES = ['left', 'right', 'module', 'top', 'bottom'];
 
 export const command = defineCommand({
     name: 'equip',
-    description: 'Put an item on a turtle (the item in the slot, default the selected one; on the free side, or you '
-        + 'are asked) or a pocket computer (the first other upgrade in your inventory, in its top slot or the bottom one) '
-        + 'as its upgrade. The upgrade that was there goes back into the inventory.',
-    // Slot and side may come in either order.
+    description: 'Give a turtle\'s left or right hand the stack in a slot (default the selected one), plug an item '
+        + 'into a turtle as a module (into the first free module slot) or put one on a pocket computer (the first other '
+        + 'upgrade in your inventory, in its top slot or the bottom one). What was there goes back into the inventory.',
+    // Place and slot may come in either order.
     positionals: [
-        { name: 'slot', description: 'Turtle: the slot, 0-15', complete: (partial: string) => sides(partial) },
-        { name: 'side', placeholder: 'left | right | top | bottom', complete: (partial: string) => sides(partial) },
+        { name: 'place', placeholder: 'left | right | module | top | bottom', complete: (partial: string) => PLACES.filter((p) => p.startsWith(partial)) },
+        { name: 'slot', description: 'Turtle: the inventory slot, 0-15' },
     ],
-    examples: ['equip', 'equip 3 left', 'equip right', 'equip bottom'],
+    examples: ['equip right 0', 'equip', 'equip module 3', 'equip bottom'],
 });
 
 export function main(argv: string[]): void {
-    let { slot: first, side: second } = command.parse(argv).positionals;
-    let args = [first, second].filter((arg): arg is string => arg !== undefined);
+    let { place: first, slot: second } = command.parse(argv).positionals;
     let slot: number | undefined;
-    let side: Side | undefined;
-    for (let arg of args) {
+    let place: string | undefined;
+    for (let arg of [first, second]) {
+        if (arg === undefined) continue;
         if (/^\d+$/.test(arg) && slot === undefined) slot = Number(arg);
-        else if (isSide(arg) && side === undefined) side = arg;
-        else return command.fail(`${arg}: Not a slot or side`);
+        else if (PLACES.includes(arg) && place === undefined) place = arg;
+        else return command.fail(`${arg}: Not a slot, left, right, module, top or bottom`);
     }
 
     let device = currentDevice();
@@ -45,10 +46,8 @@ export function main(argv: string[]): void {
 
     if (device.kind === 'pocket') {
         if (slot !== undefined) return fail('equip', 'a pocket computer takes no slot');
-        if (side !== undefined && !isPocketSide(side)) {
-            return fail('equip', `${side}: A pocket computer has a top and a bottom slot`);
-        }
-        let at = side ?? 'top';
+        if (place !== undefined && place !== 'top' && place !== 'bottom') return fail('equip', 'A pocket computer has a top and a bottom slot');
+        let at = (place ?? 'top') as 'top' | 'bottom';
         try {
             device.pocket.equip(at);
         } catch (e) {
@@ -59,25 +58,39 @@ export function main(argv: string[]): void {
     }
 
     let turtle = device.turtle;
-    if (side !== undefined && isPocketSide(side)) return fail('equip', `${side}: A turtle has a left and a right side`);
+    if (place === 'top' || place === 'bottom') return fail('equip', `${place}: A turtle takes modules or items in its hands`);
     let selected = turtle.getSelectedSlot();
     let target = slot ?? selected;
     if (target >= SLOTS) return fail('equip', `${target}: No such slot`);
-    if (turtle.getItemCount(target) === 0) return fail('equip', `slot ${target} is empty`);
-    if (side === undefined) {
-        let free = sidesWhere(turtle, false);
-        side = free.length === 1 ? free[0] : askSide('Which side?');
-        if (side === undefined) return command.fail('Which side? left or right');
+    let item = turtle.getItemDetail(target);
+
+    if (place === 'left' || place === 'right') {
+        let held = turtle.getHand(place);
+        if (item === null && held === null) return fail('equip', `slot ${target} and the ${place} hand are empty`);
+        try {
+            turtle.equip(place, target);
+        } catch (e) {
+            return actionFailed('equip', e);
+        }
+        if (item !== null) console.log(`The ${place} hand holds ${describe(item)}`);
+        if (held !== null) console.log(`${describe(held)} went into slot ${target}`);
+        return;
     }
-    let at = side as 'left' | 'right';
+
+    if (item === null) return fail('equip', `slot ${target} is empty`);
     turtle.select(target);
+    let name: string;
     try {
-        if (at === 'left') turtle.equipLeft();
-        else turtle.equipRight();
+        name = turtle.equipModule();
     } catch (e) {
         return actionFailed('equip', e);
     } finally {
         turtle.select(selected);
     }
-    console.log(`Equipped ${equipped(turtle, at)?.displayName ?? 'the item'} on the ${at}`);
+    let module = turtle.getModules().find((m) => m.name === name);
+    console.log(`Plugged in ${item.displayName} as ${name}${module === undefined ? '' : ` (module slot ${module.slot})`}`);
+}
+
+function describe(item: ItemDetail): string {
+    return item.count > 1 ? `${item.count} × ${item.displayName}` : item.displayName;
 }

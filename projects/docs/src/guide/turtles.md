@@ -10,32 +10,51 @@ SPDX-License-Identifier: MPL-2.0
 -->
 
 # Turtles
-A turtle is a computer that moves. It digs and places blocks, attacks, carries 16 slots of items, and does with its
-tools what a player does with them. It runs the same shell and programs as any computer, plus its own.
+A turtle is a computer that moves. It digs and places blocks, attacks, carries 16 slots of items, and does with the
+items in its hands what a player does with them. It runs the same shell and programs as any computer, plus its own.
 
-## Tools and energy
-A turtle has two sides for upgrades: a pickaxe to dig, a sword to fight, a crafting table to craft, a modem to talk to
-other computers, a shulker box, a tank (or a multi-tank for several fluids) or a battery to carry more. Put the item into the turtle's inventory and run
-`equip` (or `equip 3 left` for slot 3 on the left; slots count from 0 to 15).
+## Hands
+A turtle gets two hands from the mechanical hand, an upgrade: craft it next to a turtle, or put it into an upgrade
+slot on the turtle's screen. A hand holds a stack of anything one does not aim with: a pickaxe to dig, a sword to
+fight, shears, a hoe, a bucket, seeds, torches, blocks to place. `equip right 0` puts the stack of slot 0 into the
+right hand (whatever the hand held goes into that slot), `unequip right` takes it out again; the screen has a slot
+for each hand too, and crafting a tool next to a turtle with hands puts it into a free hand (the left one first). The right hand is the
+main hand, the left one the other hand, as a player's. The turtle is named after its tool: a "Mining Turtle" holds a
+pickaxe.
+
+`turtle.dig()` breaks the block in front with the hand that digs it best, `turtle.use()` right-clicks with the right
+hand and then the left (till dirt, place a block, fill a bucket, flip a lever), `turtle.attack()` hits; each takes a
+hand to use instead (`turtle.use('left')`). A turtle digs only what its item harvests, as a player: stone needs a
+pickaxe.
+
+## Modules, upgrades and energy
+A turtle has module slots, two on every tier: a crafting table to craft, a modem to talk to other computers, a speaker,
+a compass, a shulker box, a tank (or a multi-tank for several fluids) or a battery to carry more. Put the item into the
+turtle's inventory and run `equip` (or `equip module 3` for slot 3; slots count from 0 to 15); `unequip` takes a module
+out again, by its device name or its module slot. Crafting the item next to a turtle plugs it in as well, and so does
+the turtle's screen: its "Modules & Upgrades" page (the tab below the sidebar) has the module slots and the upgrade
+slots, whose items change what the turtle can do (see [upgrades and attributes](../reference/upgrades.md)). A
+module's device is on no side, so the blocks to the left and right of the turtle stay reachable as `left` and
+`right`.
 
 Moving costs energy (FE); `energy` shows how much the turtle holds, and a turtle item shows its energy in its
 tooltip. Fuel burns in the turtle's burner, a slot of its own outside the inventory that hoppers and pipes never
 reach. Nothing burns by itself: an item is lit, and its energy comes in over its burn time (a coal: 8,000 FE over 160
 ticks, 8 seconds; an advanced turtle burns twice as fast). `refuel` burns a fuel item from the selected slot that way
 and waits for it, or discharges a battery there into the turtle in the burner. `refuel all` fills the turtle up from
-everything it has: fuel items, batteries and other energy items in the inventory and lava from equipped tanks
+everything it has: fuel items, batteries and other energy items in the inventory and lava from tank modules
 (energy tools are left alone). `refuel --tank` takes from the tanks only,
 `refuel --status` shows the burner. In the turtle's screen the burner is the slot under the flame, below the
 upgrades: shift-clicking puts fuel and energy items there first, the flame shows what is left of the burning item and
 the bar next to the slots the turtle's energy. A program fills the burner with `turtle.fillBurner` and lights it with
-`turtle.burn`; an equipped tank burns lava with `burn` or feeds the burner with `feedBurner`. To keep the burner going
+`turtle.burn`; a tank module burns lava with `burn` or feeds the burner with `feedBurner`. To keep the burner going
 by itself, switch on `config set turtle.autoBurn true`: the `auto-burn` service then lights whatever fuel is in the
 burner whenever it is idle. A broken turtle keeps its burner and a flame in it. Energy blocks of other mods can charge a
 turtle too, and `turtle.absorbEnergy` pulls energy from the block next to it. A turtle is also an energy item: a
 charger of another mod (a Mekanism energy cube, say) charges or empties it in its slot, and it keeps that energy when
 it is placed.
 
-An equipped tank is reachable from outside: pipes and pumps fill it through the turtle's sides, and a bucket fills or
+A tank module is reachable from outside: pipes and pumps fill it through the turtle's sides, and a bucket fills or
 empties it with a right click on the turtle. Which side may fill or drain a tank, and how fast, its device decides
 (`setFillRate`, `setDrainRate`): by default every side may fill it and none may drain it.
 
@@ -50,10 +69,10 @@ stores energy and uses it for everything else, such as charging its tools.
 
 ## Batteries
 
-An equipped battery (an item that holds energy, equipped like a tank) is part of the turtle: `getEnergy()` and
+A battery module (an item that holds energy, plugged in like a tank) is part of the turtle: `getEnergy()` and
 `getEnergyCapacity()` are the sums of the turtle's own store and its batteries', and so are the charge and discharge
 rates. Energy coming in or going out is shared out by capacity, so the turtle and its batteries keep the same fill
-ratio; a battery just equipped is evened out over the next ticks (with the turtle at the turtle's own rate, with the
+ratio; a battery just plugged in is evened out over the next ticks (with the turtle at the turtle's own rate, with the
 other battery at the batteries' rates). The rate a program sets for a side (`setChargeRate`, `setDischargeRate`) caps
 that side only. Energy tools (another mod's drill) never count: they charge themselves from the turtle as they work.
 A turtle item shows the sum in its tooltip, and a charger fills its batteries along with it. A pocket computer has

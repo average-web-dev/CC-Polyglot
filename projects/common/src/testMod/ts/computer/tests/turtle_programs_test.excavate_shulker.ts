@@ -2,7 +2,7 @@
 //
 // SPDX-License-Identifier: MPL-2.0
 
-// excavate 3 with a shulker box in the inventory (#86): the turtle equips it beside the pickaxe, digs into it and empties
+// excavate 3 with a shulker box in the inventory (#86): the turtle plugs it in as a module, digs into it and empties
 // it into the chest at the end.
 import { spawnSync } from 'child_process';
 

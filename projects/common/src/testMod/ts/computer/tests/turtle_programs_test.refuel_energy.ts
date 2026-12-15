@@ -3,7 +3,7 @@
 // SPDX-License-Identifier: MPL-2.0
 
 // refuel from energy items in the inventory: each discharges into the turtle in the burner and goes back into its
-// slot (or a free one); the sides stay as they are. `energy` prints the level. turtle.isTool tells tools apart.
+// slot (or a free one); the modules stay as they are. `energy` prints the level. turtle.isTool tells tools apart.
 // The turtle starts with 5000 fuel; slot 0 holds a cctest:battery with 1000 FE, slot 1 two cctest:energy_cells with
 // 300 FE each, slot 2 a diamond pickaxe, slot 3 a wireless modem, slot 6 a battery with 1500 FE (charged by the
 // gametest before the program starts).
@@ -24,7 +24,7 @@ test.eq(10000, turtle.getItemDetail(0, true)?.energy?.capacity, 'the battery sho
 test.eq(1000, stored(0));
 test.eq(undefined, turtle.getItemDetail(2, true)?.energy, 'a pickaxe holds no energy');
 test.eq(true, turtle.isTool(2), 'a pickaxe is a tool');
-test.eq(false, turtle.isTool(0), 'a battery is equipment');
+test.eq(false, turtle.isTool(0), 'a battery is no tool');
 test.eq(false, turtle.isTool(3), 'a modem is a peripheral');
 test.eq(false, turtle.isTool(4), 'an empty slot');
 
@@ -55,7 +55,7 @@ test.eq('cctest:battery', turtle.getItemDetail(6)?.name, 'the battery is back in
 test.eq(null, turtle.getBurner().item, 'the burner is empty again');
 test.eq('off', turtle.getBurner().mode, 'and off');
 test.eq(0, stored(6), 'and empty');
-test.eq(null, turtle.getEquippedLeft(), 'the side is free again');
+test.eq(0, turtle.getModules().length, 'nothing was plugged in');
 test.eq(4, turtle.getSelectedSlot(), 'the selected slot is kept');
 
 // Slot 0 holds no fuel and an empty battery.
@@ -63,22 +63,18 @@ let empty = run('refuel', '-s', '0');
 test.eq(1, empty.status);
 test.eq('refuel: slot 0: cctest:battery is empty\n', empty.err);
 
-// A stack of two charged cells, and both sides taken: the cells discharge in the burner, one at a time.
+// A stack of two charged cells, with a modem module: the cells discharge in the burner, one at a time.
 test.eq(2, turtle.getItemCount(1));
 test.eq(300, stored(1));
-turtle.select(2);
-test.eq(true, turtle.equipLeft(), 'the pickaxe on the left');
 turtle.select(3);
-test.eq(true, turtle.equipRight(), 'the modem on the right');
-test.eq(true, turtle.isTool('left'), 'the pickaxe is a tool');
-test.eq(false, turtle.isTool('right'), 'the modem is not');
+turtle.equipModule();
 test.eq(7500, turtle.getEnergy());
 
 let auto = run('refuel', 'all');
 test.eq(0, auto.status, auto.err);
 test.eq(`Refuelled with 600 from energy items; energy is 8100 / ${capacity}\n`, auto.out);
-test.eq('minecraft:diamond_pickaxe', turtle.getEquippedLeft()?.name, 'the pickaxe stayed');
-test.eq('cc_polyglot:wireless_modem_normal', turtle.getEquippedRight()?.name, 'the modem is back');
+test.eq('minecraft:diamond_pickaxe', turtle.getItemDetail(2)?.name, 'the pickaxe stayed');
+test.eq('cc_polyglot:wireless_modem_normal', turtle.getModules()[0]?.item.name, 'the modem stayed');
 let cells = 0;
 for (let s = 0; s < 16; s++) {
     let item = turtle.getItemDetail(s, true);

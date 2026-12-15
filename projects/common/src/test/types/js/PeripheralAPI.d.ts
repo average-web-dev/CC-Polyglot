@@ -1,5 +1,5 @@
 interface PeripheralAPI {
-    /** The ids of every attached device, on a side or reached through a network, sorted. */
+    /** The ids of every attached device, on a side, on none (part of the computer) or reached through a network, sorted. */
     getNames(): string[];
     /** The id of the device on a side. */
     getDeviceOn(sideName: string): string | null;

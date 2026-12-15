@@ -7,23 +7,26 @@ package dev.averagewebdev.ccpolyglot.shared.turtle.upgrades;
 import dev.averagewebdev.ccpolyglot.api.peripheral.IPeripheral;
 import dev.averagewebdev.ccpolyglot.api.turtle.AbstractTurtleUpgrade;
 import dev.averagewebdev.ccpolyglot.api.turtle.ITurtleAccess;
-import dev.averagewebdev.ccpolyglot.api.turtle.TurtleSide;
 import dev.averagewebdev.ccpolyglot.api.turtle.TurtleUpgradeType;
 import dev.averagewebdev.ccpolyglot.api.upgrades.UpgradeType;
 import dev.averagewebdev.ccpolyglot.shared.ModRegistry;
 import dev.averagewebdev.ccpolyglot.shared.peripheral.speaker.SpeakerPosition;
 import dev.averagewebdev.ccpolyglot.shared.peripheral.speaker.UpgradeSpeakerPeripheral;
+import dev.averagewebdev.ccpolyglot.shared.turtle.modules.TurtleModule;
+import dev.averagewebdev.ccpolyglot.shared.turtle.modules.TurtleModuleUpgrade;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
 
-public class TurtleSpeaker extends AbstractTurtleUpgrade {
+public class TurtleSpeaker extends AbstractTurtleUpgrade implements TurtleModuleUpgrade {
     private static class Peripheral extends UpgradeSpeakerPeripheral {
         final ITurtleAccess turtle;
+        final int slot;
 
-        Peripheral(ITurtleAccess turtle) {
+        Peripheral(ITurtleAccess turtle, int slot) {
             this.turtle = turtle;
+            this.slot = slot;
         }
 
         @Override
@@ -38,7 +41,7 @@ public class TurtleSpeaker extends AbstractTurtleUpgrade {
 
         @Override
         public boolean equals(@Nullable IPeripheral other) {
-            return this == other || (other instanceof Peripheral speaker && turtle == speaker.turtle);
+            return this == other || (other instanceof Peripheral speaker && turtle == speaker.turtle && slot == speaker.slot);
         }
     }
 
@@ -47,14 +50,13 @@ public class TurtleSpeaker extends AbstractTurtleUpgrade {
     }
 
     @Override
-    public IPeripheral createPeripheral(ITurtleAccess turtle, TurtleSide side) {
-        return new TurtleSpeaker.Peripheral(turtle);
+    public IPeripheral createDevice(TurtleModule module) {
+        return new Peripheral(module.turtle(), module.slot());
     }
 
     @Override
-    public void update(ITurtleAccess turtle, TurtleSide turtleSide) {
-        var peripheral = turtle.getPeripheral(turtleSide);
-        if (peripheral instanceof Peripheral speaker) speaker.update();
+    public void update(TurtleModule module) {
+        if (module.device() instanceof Peripheral speaker) speaker.update();
     }
 
     @Override

@@ -4,10 +4,11 @@
 
 package dev.averagewebdev.ccpolyglot.shared.turtle;
 
-import dev.averagewebdev.ccpolyglot.api.turtle.TurtleSide;
+import dev.averagewebdev.ccpolyglot.shared.ModRegistry;
 import dev.averagewebdev.ccpolyglot.shared.energy.EnergyPool;
 import dev.averagewebdev.ccpolyglot.shared.platform.FabricEnergyStores;
 import dev.averagewebdev.ccpolyglot.shared.turtle.items.TurtleItem;
+import dev.averagewebdev.ccpolyglot.shared.turtle.modules.TurtleModuleContents;
 import net.fabricmc.fabric.api.transfer.v1.context.ContainerItemContext;
 import net.fabricmc.fabric.api.transfer.v1.item.ItemVariant;
 import net.fabricmc.fabric.api.transfer.v1.storage.StoragePreconditions;
@@ -15,8 +16,8 @@ import net.fabricmc.fabric.api.transfer.v1.transaction.TransactionContext;
 import team.reborn.energy.api.EnergyStorage;
 
 import java.util.ArrayList;
-import java.util.EnumMap;
 import java.util.List;
+import java.util.TreeMap;
 import java.util.function.ToLongFunction;
 
 /**
@@ -49,20 +50,20 @@ public record TurtleItemEnergy(ContainerItemContext context, TurtleItem item) im
             stores.add(item.ownEnergyStore(stack));
             var chargeRate = item.getMaxChargeRate(stack);
             var dischargeRate = item.getMaxDischargeRate(stack);
-            var batteries = new EnumMap<TurtleSide, FabricEnergyStores.Battery>(TurtleSide.class);
-            for (var side : TurtleSide.values()) {
-                var battery = TurtleItem.getBattery(stack, side);
+            var batteries = new TreeMap<Integer, FabricEnergyStores.Battery>();
+            for (var entry : stack.getOrDefault(ModRegistry.DataComponents.TURTLE_MODULES.get(), TurtleModuleContents.EMPTY).modules()) {
+                var battery = TurtleItem.getBattery(stack, entry.slot());
                 if (battery.isEmpty()) continue;
-                var slot = new FabricEnergyStores.Battery(battery);
-                var energy = slot.energy();
+                var store = new FabricEnergyStores.Battery(battery);
+                var energy = store.energy();
                 if (energy == null) continue;
                 stores.add(EnergyPool.capped(FabricEnergyStores.store(energy, nested), chargeRate, dischargeRate));
-                batteries.put(side, slot);
+                batteries.put(entry.slot(), store);
             }
 
             var moved = action.applyAsLong(stores);
             if (moved <= 0) return 0;
-            batteries.forEach((side, slot) -> TurtleItem.setBattery(stack, side, slot.getStack()));
+            batteries.forEach((slot, store) -> TurtleItem.setBattery(stack, slot, store.getStack()));
             if (context.exchange(ItemVariant.of(stack), 1, nested) != 1) return 0;
             nested.commit();
             return moved;
