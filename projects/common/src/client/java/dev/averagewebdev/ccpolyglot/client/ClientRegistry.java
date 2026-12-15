@@ -21,6 +21,7 @@ import dev.averagewebdev.ccpolyglot.client.render.monitor.MonitorBlockEntityRend
 import dev.averagewebdev.ccpolyglot.client.turtle.TurtleModemModeller;
 import dev.averagewebdev.ccpolyglot.client.turtle.TurtleEquipmentModeller;
 import dev.averagewebdev.ccpolyglot.client.turtle.TurtleUpgradeModellers;
+import dev.averagewebdev.ccpolyglot.client.turtle.look.TurtleLooks;
 import dev.averagewebdev.ccpolyglot.core.util.Colour;
 import dev.averagewebdev.ccpolyglot.shared.ModRegistry;
 import dev.averagewebdev.ccpolyglot.shared.command.CommandCCPolyglot;
@@ -156,10 +157,13 @@ public final class ClientRegistry {
         TurtleBlockEntityRenderer.COLOUR_TURTLE_MODEL,
     };
 
-    public static void registerExtraModels(Consumer<ResourceLocation> register, Collection<ResourceLocation> extraModels) {
+    public static void registerExtraModels(Consumer<ResourceLocation> register, Collection<ResourceLocation> extraModels, TurtleLooks looks) {
         for (var model : EXTRA_MODELS) register.accept(model);
         extraModels.forEach(register);
         TurtleUpgradeModellers.getDependencies().forEach(register);
+
+        TurtleLooks.install(looks);
+        looks.models().distinct().forEach(register);
     }
 
     public static void registerItemColours(BiConsumer<ItemColor, ItemLike> register) {

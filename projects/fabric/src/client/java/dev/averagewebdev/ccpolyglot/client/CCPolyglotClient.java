@@ -57,7 +57,7 @@ public class CCPolyglotClient {
         ClientRegistry.registerMainThread(ItemProperties::register);
 
         PreparableModelLoadingPlugin.register(CustomModelLoader::prepare, (state, context) -> {
-            ClientRegistry.registerExtraModels(context::addModels, state.getExtraModels());
+            ClientRegistry.registerExtraModels(context::addModels, state.getExtraModels(), state.getTurtleLooks());
             context.resolveModel().register(ctx -> state.loadModel(ctx.id()));
             context.modifyModelAfterBake().register((model, ctx) -> model == null ? null : state.wrapModel(ctx, model));
         });

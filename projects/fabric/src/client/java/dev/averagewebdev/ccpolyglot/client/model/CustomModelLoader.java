@@ -8,6 +8,7 @@ import com.google.gson.JsonObject;
 import com.google.gson.JsonParseException;
 import dev.averagewebdev.ccpolyglot.api.CCPolyglotAPI;
 import dev.averagewebdev.ccpolyglot.client.model.turtle.UnbakedTurtleModel;
+import dev.averagewebdev.ccpolyglot.client.turtle.look.TurtleLooks;
 import dev.averagewebdev.ccpolyglot.mixin.client.BlockModelAccessor;
 import net.fabricmc.fabric.api.client.model.loading.v1.ModelModifier;
 import net.fabricmc.fabric.api.client.model.loading.v1.PreparableModelLoadingPlugin;
@@ -48,14 +49,16 @@ public final class CustomModelLoader {
     private final Map<ResourceLocation, UnbakedModel> models = new HashMap<>();
     private final Map<ResourceLocation, String> emissiveModels = new HashMap<>();
     private final Collection<ResourceLocation> extraModels;
+    private final TurtleLooks turtleLooks;
 
-    private CustomModelLoader(Collection<ResourceLocation> extraModels) {
+    private CustomModelLoader(Collection<ResourceLocation> extraModels, TurtleLooks turtleLooks) {
         this.extraModels = extraModels;
+        this.turtleLooks = turtleLooks;
     }
 
     public static CompletableFuture<CustomModelLoader> prepare(ResourceManager resources, Executor executor) {
         return CompletableFuture.supplyAsync(() -> {
-            var loader = new CustomModelLoader(ExtraModels.loadAll(resources));
+            var loader = new CustomModelLoader(ExtraModels.loadAll(resources), TurtleLooks.load(resources));
             for (var resource : resources.listResources("models", x -> x.getNamespace().equals(CCPolyglotAPI.MOD_ID) && x.getPath().endsWith(".json")).entrySet()) {
                 loader.loadModel(resource.getKey(), resource.getValue());
             }
@@ -90,6 +93,10 @@ public final class CustomModelLoader {
 
     public Collection<ResourceLocation> getExtraModels() {
         return extraModels;
+    }
+
+    public TurtleLooks getTurtleLooks() {
+        return turtleLooks;
     }
 
     /**

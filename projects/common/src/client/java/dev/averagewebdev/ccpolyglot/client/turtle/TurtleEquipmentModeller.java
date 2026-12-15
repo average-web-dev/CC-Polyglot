@@ -11,7 +11,7 @@ import dev.averagewebdev.ccpolyglot.api.turtle.ITurtleAccess;
 import dev.averagewebdev.ccpolyglot.api.turtle.ITurtleUpgrade;
 import dev.averagewebdev.ccpolyglot.api.turtle.TurtleSide;
 import dev.averagewebdev.ccpolyglot.api.upgrades.UpgradeData;
-import dev.averagewebdev.ccpolyglot.shared.ModRegistry;
+import dev.averagewebdev.ccpolyglot.client.turtle.look.TurtleLooks;
 import dev.averagewebdev.ccpolyglot.shared.turtle.upgrades.TurtleEquipment;
 import com.mojang.math.Transformation;
 import dev.averagewebdev.ccpolyglot.impl.client.ClientPlatformHelper;
@@ -66,17 +66,28 @@ public final class TurtleEquipmentModeller implements TurtleUpgradeModeller<Turt
     }
 
     /**
-     * The model of an item at a turtle's side, if it has one of its own: a slab for a shulker box or tank, a small copy
-     * of a block's model.
+     * The model of an item at a turtle's side, if it has one of its own: its {@linkplain TurtleLooks look}'s hand model
+     * (the slab of a shulker box or tank), else a small copy of a block's model.
      *
      * @param item The item.
      * @param side The side.
      * @return The model, or {@code null} to draw the item flat.
      */
     public static @Nullable TransformedModel sideModel(ItemStack item, TurtleSide side) {
-        if (TurtleEquipment.SHULKER_BOXES.contains(item.getItem())) return TransformedModel.of(model(shulkerModel(item.getItem()), side));
-        if (item.is(ModRegistry.Items.TANK.get())) return TransformedModel.of(model(TANK_MODEL, side));
+        var hand = TurtleLooks.of(item).hand();
+        if (hand.isPresent()) return TransformedModel.of(hand.get().model(side));
         return blockModel(item, side);
+    }
+
+    /**
+     * The model of a slab at a turtle's side, as the looks of shulker boxes and the tank name them.
+     *
+     * @param name The model's name without the side suffix, such as {@link #TANK_MODEL}.
+     * @param side The side.
+     * @return The model id.
+     */
+    public static ResourceLocation slabModel(String name, TurtleSide side) {
+        return model(name, side);
     }
 
     /** A block item's model, small at the turtle's side, or {@code null} for an item drawn flat. */
