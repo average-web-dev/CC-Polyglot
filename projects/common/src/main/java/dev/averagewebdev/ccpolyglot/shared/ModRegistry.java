@@ -109,7 +109,6 @@ import dev.averagewebdev.ccpolyglot.shared.turtle.items.TurtleItem;
 import dev.averagewebdev.ccpolyglot.shared.turtle.modules.TurtleModuleContents;
 import dev.averagewebdev.ccpolyglot.shared.turtle.recipes.TurtleUpgradeRecipe;
 import dev.averagewebdev.ccpolyglot.shared.turtle.upgrades.TurtleCompass;
-import dev.averagewebdev.ccpolyglot.shared.turtle.upgrades.TurtleCraftingTable;
 import dev.averagewebdev.ccpolyglot.shared.turtle.upgrades.TurtleEquipment;
 import dev.averagewebdev.ccpolyglot.shared.turtle.hands.TurtleHands;
 import dev.averagewebdev.ccpolyglot.shared.turtle.upgrades.TurtleModem;
@@ -415,6 +414,13 @@ public final class ModRegistry {
         );
 
         /**
+         * The items in a turtle's crafting grid (#97 P3), row by row.
+         */
+        public static final RegistryEntry<DataComponentType<ItemContainerContents>> TURTLE_CRAFTING = register("turtle_crafting", b -> b
+            .persistent(ItemContainerContents.CODEC).networkSynchronized(ItemContainerContents.STREAM_CODEC)
+        );
+
+        /**
          * The overlay on a turtle.
          */
         public static final RegistryEntry<DataComponentType<Holder<TurtleOverlay>>> OVERLAY = register("overlay", b -> b
@@ -509,8 +515,6 @@ public final class ModRegistry {
 
         public static final RegistryEntry<UpgradeType<TurtleSpeaker>> SPEAKER =
             REGISTRY.register("speaker", () -> UpgradeType.simpleWithCustomItem(TurtleSpeaker::new));
-        public static final RegistryEntry<UpgradeType<TurtleCraftingTable>> WORKBENCH =
-            REGISTRY.register("workbench", () -> UpgradeType.simpleWithCustomItem(TurtleCraftingTable::new));
         public static final RegistryEntry<UpgradeType<TurtleModem>> WIRELESS_MODEM =
             REGISTRY.register("wireless_modem", () -> UpgradeType.create(TurtleModem.CODEC));
         public static final RegistryEntry<UpgradeType<TurtleCompass>> COMPASS =
@@ -671,12 +675,16 @@ public final class ModRegistry {
             (kind, family) -> 2, 0, 32);
     }
 
-    /** The code upgrades run (#97); none built in yet (the hands' hook comes with #97 P2b). */
+    /** The code upgrades run (#97). */
     public static class UpgradeHooks {
         static final RegistrationHelper<UpgradeHook> REGISTRY = PlatformHelper.get().createRegistrationHelper(UpgradeHook.REGISTRY);
 
         /** The mechanical hand's: the turtle has hands while it is fitted ({@link TurtleHands#present()}). */
         public static final RegistryEntry<UpgradeHook> HANDS = REGISTRY.register("hands", () -> new UpgradeHook() {
+        });
+
+        /** The crafting upgrade's: the carrier has a crafting grid while it is fitted. Only marks it. */
+        public static final RegistryEntry<UpgradeHook> CRAFTING = REGISTRY.register("crafting", () -> new UpgradeHook() {
         });
 
         /** The player upgrade of pocket computers: lets them act on the player carrying them. Only marks it. */

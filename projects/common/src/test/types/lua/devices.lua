@@ -23,4 +23,3 @@
 ---@field speaker SpeakerPeripheral
 ---@field turtle TurtlePeripheral
 ---@field turtle_module TurtleModuleDevice
----@field workbench CraftingTablePeripheral

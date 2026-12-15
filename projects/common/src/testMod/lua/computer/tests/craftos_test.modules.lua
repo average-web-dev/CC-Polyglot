@@ -3,9 +3,8 @@
 -- SPDX-License-Identifier: MPL-2.0
 
 -- A turtle's modules and hands in CraftOS (20.3 turtle C): the first two modules that are devices are CC's upgrades on
--- "left" and "right" (here a wireless modem and a crafting table) and hide the chest beside on the left; CC's
--- turtle.lua finds the workbench for craft (the whole inventory is its grid, as in CC: the pickaxe starts in the right
--- hand), rednet opens the modem by its side; equipLeft / equipRight swap the selected slot with that hand.
+-- "left" and "right" (here a wireless modem) and hide the chest beside on the left; rednet opens the modem by its side;
+-- equipLeft / equipRight swap the selected slot with that hand (the pickaxe starts in the right hand).
 
 local function save(path, text)
     local file = assert(io.open(path, "w"))
@@ -22,20 +21,13 @@ end
 
 eq("modem", peripheral.getType("left"), "the modem on the left")
 eq(true, peripheral.call("left", "isWireless"), "a wireless modem")
-eq("workbench", peripheral.getType("right"), "the crafting table on the right")
 local names = peripheral.getNames()
 table.sort(names)
-eq("left,right", table.concat(names, ","), "the modules hide the chest and have no other names")
+eq("left", table.concat(names, ","), "the module hides the chest and has no other name")
 eq(nil, peripheral.find("minecraft:chest"), "the chest is hidden")
 
 rednet.open("left")
 eq(true, rednet.isOpen("left"), "rednet on the modem")
-
-eq("function", type(turtle.craft), "CC's turtle.lua found the workbench")
-turtle.select(1)
-eq(true, turtle.craft(), "craft")
-eq("minecraft:oak_planks", turtle.getItemDetail(1).name, "the planks")
-eq(4, turtle.getItemCount(1), "four planks")
 
 eq(nil, turtle.getEquippedLeft(), "an empty left hand")
 eq("minecraft:diamond_pickaxe", turtle.getEquippedRight().name, "the pickaxe in the right hand")

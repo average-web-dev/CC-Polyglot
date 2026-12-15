@@ -102,7 +102,6 @@ class BlockModelProvider {
 
         registerRedstoneControl(generators);
 
-        registerTurtleUpgrade(generators, "block/turtle_crafting_table", "block/turtle_crafty_face");
         registerTurtleUpgrade(generators, "block/turtle_speaker", "block/turtle_speaker_face");
         for (var shulker : TurtleEquipment.SHULKER_BOXES) {
             var id = BuiltInRegistries.ITEM.getKey(shulker);

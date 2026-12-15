@@ -22,6 +22,7 @@ import dev.averagewebdev.ccpolyglot.shared.ModRegistry;
 import dev.averagewebdev.ccpolyglot.shared.details.BlockDetails.BlockDetail;
 import dev.averagewebdev.ccpolyglot.shared.details.EntityDetails.EntityDetail;
 import dev.averagewebdev.ccpolyglot.shared.details.ItemDetails;
+import dev.averagewebdev.ccpolyglot.shared.details.ItemDetails.ItemBasicDetail;
 import dev.averagewebdev.ccpolyglot.shared.details.ItemDetails.ItemDetail;
 import dev.averagewebdev.ccpolyglot.shared.peripheral.compass.CompassPeripheral;
 import dev.averagewebdev.ccpolyglot.shared.platform.EnergyHandle;
@@ -32,18 +33,22 @@ import dev.averagewebdev.ccpolyglot.shared.turtle.burner.TurtleBurner;
 import dev.averagewebdev.ccpolyglot.shared.turtle.core.TurtleModules;
 import dev.averagewebdev.ccpolyglot.shared.turtle.core.TurtleModuleCommand;
 import dev.averagewebdev.ccpolyglot.shared.turtle.core.*;
+import dev.averagewebdev.ccpolyglot.shared.turtle.crafting.TurtleGridCommand;
 import dev.averagewebdev.ccpolyglot.shared.turtle.hands.HandAction;
 import dev.averagewebdev.ccpolyglot.shared.turtle.hands.HandCommand;
 import dev.averagewebdev.ccpolyglot.shared.turtle.hands.HandEquipCommand;
 import dev.averagewebdev.ccpolyglot.shared.turtle.hands.TurtleHands;
 import dev.averagewebdev.ccpolyglot.shared.turtle.upgrades.TurtleCompass;
 import dev.averagewebdev.ccpolyglot.shared.turtle.upgrades.TurtleModem;
+import dev.averagewebdev.ccpolyglot.shared.upgrade.crafting.CraftingGrid;
 import dev.averagewebdev.ccpolyglot.shared.util.DirectionUtil;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
 
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.ArrayList;
 import java.util.Objects;
 import java.util.Optional;
@@ -1262,6 +1267,104 @@ public class TurtleAPI implements IComputerAPI {
     @ScriptFunction(mainThread = true)
     public final boolean hasHands() {
         return turtle.getHands().present();
+    }
+
+    /**
+     * Whether the turtle has a crafting grid: whether one of its upgrades is the crafting upgrade (a crafting table).
+     * Without it the turtle cannot {@link #craft}.
+     *
+     * @return Whether it has a crafting grid.
+     * @see #getGrid()
+     */
+    @ScriptFunction(mainThread = true)
+    public final boolean hasCrafting() {
+        return turtle.getCrafting().present();
+    }
+
+    /**
+     * What the crafting grid holds. Its nine slots count row by row: 0 to 2 are the top row, 6 to 8 the bottom one.
+     *
+     * @return The items by grid slot (empty slots are left out), or {@code null} if the turtle has no crafting grid.
+     * @see #toGrid(int, Optional)
+     */
+    @ScriptFunction(mainThread = true)
+    public final @Nullable Map<@Index Integer, Detail<ItemBasicDetail>> getGrid() {
+        var crafting = turtle.getCrafting();
+        if (!crafting.present()) return null;
+        Map<Integer, Detail<ItemBasicDetail>> items = new LinkedHashMap<>();
+        var grid = crafting.grid();
+        for (var slot = 0; slot < grid.getContainerSize(); slot++) {
+            var stack = grid.getItem(slot);
+            if (!stack.isEmpty()) items.put(slot, ItemDetails.basicDetails(stack));
+        }
+        return items;
+    }
+
+    /**
+     * Move items from the selected slot into a slot of the crafting grid, where they stack with the same item.
+     *
+     * @param gridSlot The grid slot, 0 to 8 (row by row).
+     * @param count    The most items to move, else all of them.
+     * @return The number of items moved, {@code 0} if the selected slot is empty.
+     * @throws ScriptException With code {@code ERR_TURTLE_NO_CRAFTING} if the turtle has no crafting grid,
+     *                         {@code ERR_TURTLE_NO_SPACE} if the grid slot holds another item or is full.
+     * @cc-r.return number
+     * @see #fromGrid(int, Optional)
+     * @see #craft(Optional)
+     */
+    @ScriptFunction
+    public final MethodResult toGrid(
+        @Index @IntegerValued @Range(min = 0, max = CraftingGrid.SIZE - 1) int gridSlot, @IntegerValued @Range(min = 0, max = 64) Optional<Integer> count
+    ) throws ScriptException {
+        return trackCommand(TurtleGridCommand.put(gridSlot, count.orElse(64)));
+    }
+
+    /**
+     * Move items from a slot of the crafting grid into the selected slot, or the next ones with room.
+     *
+     * @param gridSlot The grid slot, 0 to 8 (row by row).
+     * @param count    The most items to move, else all of them.
+     * @return The number of items moved, {@code 0} if the grid slot is empty.
+     * @throws ScriptException With code {@code ERR_TURTLE_NO_CRAFTING} if the turtle has no crafting grid,
+     *                         {@code ERR_TURTLE_NO_SPACE} if the inventory has no room.
+     * @cc-r.return number
+     * @see #toGrid(int, Optional)
+     */
+    @ScriptFunction
+    public final MethodResult fromGrid(
+        @Index @IntegerValued @Range(min = 0, max = CraftingGrid.SIZE - 1) int gridSlot, @IntegerValued @Range(min = 0, max = 64) Optional<Integer> count
+    ) throws ScriptException {
+        return trackCommand(TurtleGridCommand.take(gridSlot, count.orElse(64)));
+    }
+
+    /**
+     * Move everything in the crafting grid into the inventory, from the selected slot on.
+     *
+     * @return The number of items moved, {@code 0} if the grid is empty.
+     * @throws ScriptException With code {@code ERR_TURTLE_NO_CRAFTING} if the turtle has no crafting grid,
+     *                         {@code ERR_TURTLE_NO_SPACE} if items stay in the grid because the inventory is full.
+     * @cc-r.return number
+     */
+    @ScriptFunction
+    public final MethodResult clearGrid() throws ScriptException {
+        return trackCommand(TurtleGridCommand.clear());
+    }
+
+    /**
+     * Craft with the items in the crafting grid, as a crafting table does with the same pattern. Each craft uses one item
+     * of every filled grid slot; what a recipe leaves (an empty bucket) stays in the grid. The results go into the
+     * selected slot, else the next ones with room, and are dropped if the inventory is full.
+     *
+     * @param count The most crafts, else 64; {@code 0} only checks that a recipe matches.
+     * @return {@code true} once crafted.
+     * @throws ScriptException With code {@code ERR_TURTLE_NO_CRAFTING} if the turtle has no crafting grid,
+     *                         {@code ERR_TURTLE_NO_RECIPE} if no recipe matches the grid.
+     * @cc-r.return boolean
+     * @see #toGrid(int, Optional)
+     */
+    @ScriptFunction
+    public final MethodResult craft(@IntegerValued @Range(min = 0, max = 64) Optional<Integer> count) throws ScriptException {
+        return trackCommand(TurtleGridCommand.craft(count.orElse(64)));
     }
 
     /**

@@ -20,7 +20,8 @@ and whose message is the reason ("Movement obstructed"):
 | `ERR_TURTLE_NO_HANDS` | The turtle has no hands (no mechanical hand upgrade) |
 | `ERR_TURTLE_CANNOT_HOLD` | An item a hand cannot hold: one that needs aiming |
 | `ERR_TURTLE_NO_SPACE` | No room for the items |
-| `ERR_TURTLE_NO_RECIPE` | No recipe (`craft`) |
+| `ERR_TURTLE_NO_RECIPE` | No recipe matches the crafting grid (`craft`) |
+| `ERR_TURTLE_NO_CRAFTING` | The turtle has no crafting grid (no crafting upgrade) |
 | `ERR_TURTLE_NOT_FUEL` | Nothing to burn, or items that neither burn nor hold energy (the burner) |
 | `ERR_TURTLE_NOT_MODULE` | No item selected, or it is no module (`equipModule`) |
 | `ERR_TURTLE_INTERRUPTED` | A dig stopped: the turtle moved, the block or the item in the hand changed |
@@ -40,7 +41,7 @@ try {
 The native functions are listed under "Functions" below. What they leave unsaid:
 
 - Modules: a turtle has module slots (two on every tier; an upgrade may add more). `equipModule(slot?)` plugs the
-  selected item in (a modem, a speaker, a compass, a crafting table, or an item that holds items, fluids or energy)
+  selected item in (a modem, a speaker, a compass, or an item that holds items, fluids or energy)
   and returns its device name, `unequipModule(name | slot)` takes it out, `getModules()` lists them. A module's device
   is on no side: `'left'` and `'right'` are always the blocks beside the turtle. The `equip` and `unequip` programs do
   the same from the shell; crafting an item next to a turtle, the turtle's screen and another computer (the `turtle`
@@ -147,6 +148,27 @@ never charges), whichever is less; every FE is taken from the turtle, also on se
 `isMiningTool(hand)` tells whether the item in a hand digs what a pickaxe digs: a pickaxe, a tool in
 `c:tools/mining_tool`, or one that harvests stone; `isMiningTool(slot)` asks the same of the item in an inventory slot
 (0–15). `isTool(hand | slot)` whether it is a tool at all. `excavate` and `stripmine` look for a pickaxe with it.
+
+## Crafting
+
+The crafting upgrade (a crafting table in an upgrade slot) gives the turtle a 3 × 3 crafting grid of its own. Its nine
+slots count row by row from 0 (from 1 in Lua): 0 to 2 are the top row. `toGrid(gridSlot, count?)` moves items from
+the selected slot into the grid, `fromGrid(gridSlot, count?)` back into the selected slot (or the next with room),
+`clearGrid()` empties it into the inventory, and `getGrid()` lists what it holds. `craft(count?)` crafts with the grid
+as a crafting table would: every craft uses one item of each filled slot, what a recipe leaves (an empty bucket) stays
+in the grid, and the results go into the inventory. The upgrade cannot be taken out while the grid holds items.
+
+```ts
+import turtle from 'turtle';
+
+// Sticks: planks in the selected slot, one into the middle and one below it.
+turtle.toGrid(4, 1);
+turtle.toGrid(7, 1);
+turtle.craft();
+```
+
+The `craft` program keeps a pattern in the grid: it refills the filled slots from the inventory and crafts, leaving one
+item in every slot (see `man craft`).
 
 ## Digging takes time
 

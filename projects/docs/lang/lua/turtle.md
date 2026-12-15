@@ -591,6 +591,59 @@ local turtle = require('turtle')
 if not turtle.hasHands() then io.stderr:write('this turtle needs the mechanical hand upgrade\n') end
 ```
 
+## hasCrafting {#hasCrafting}
+
+```lua
+local turtle = require('turtle')
+
+if not turtle.hasCrafting() then io.stderr:write('this turtle needs the crafting upgrade\n') end
+```
+
+## getGrid {#getGrid}
+
+```lua
+local turtle = require('turtle')
+
+for slot, item in pairs(turtle.getGrid() or {}) do print(slot .. ': ' .. item.count .. ' x ' .. item.name) end
+```
+
+## toGrid {#toGrid}
+
+```lua
+local turtle = require('turtle')
+
+-- Planks from the selected slot: one into the middle and one below it.
+turtle.toGrid(5, 1)
+turtle.toGrid(8, 1)
+```
+
+## fromGrid {#fromGrid}
+
+```lua
+local turtle = require('turtle')
+
+local moved = turtle.fromGrid(5)
+print(moved .. ' items back from the middle')
+```
+
+## clearGrid {#clearGrid}
+
+```lua
+local turtle = require('turtle')
+
+print(turtle.clearGrid() .. ' items back in the inventory')
+```
+
+## craft {#craft}
+
+```lua
+local turtle = require('turtle')
+
+turtle.toGrid(5, 1)
+turtle.toGrid(8, 1)
+turtle.craft()
+```
+
 ## isMiningTool {#isMiningTool}
 
 ```lua

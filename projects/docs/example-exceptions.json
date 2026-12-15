@@ -178,9 +178,6 @@
         "drain",
         "burn",
         "feedBurner"
-      ],
-      "devices/workbench": [
-        "craft"
       ]
     },
     "ts": {}

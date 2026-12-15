@@ -17,6 +17,10 @@ function TurtlePeripheral:getModules() end
 ---@return HandItems|nil
 function TurtlePeripheral:getHands() end
 
+---Get the turtle's crafting grid and what it holds.
+---@return TurtleSlots|nil
+function TurtlePeripheral:getGrid() end
+
 ---Get what the turtle's burner holds and does, as the turtle's own turtle.getBurner() reports it.
 ---@return BurnerState
 function TurtlePeripheral:getBurner() end
@@ -64,6 +68,22 @@ function TurtlePeripheral:pushHand(hand, toName, limit, toSlot) end
 ---@param limit? number
 ---@return number
 function TurtlePeripheral:pullHand(fromName, fromSlot, hand, limit) end
+
+---Move items out of a slot of the turtle's crafting grid to another inventory.
+---@param gridSlot number Counts from 1.
+---@param toName string
+---@param limit? number
+---@param toSlot? number Counts from 1.
+---@return number
+function TurtlePeripheral:pushGrid(gridSlot, toName, limit, toSlot) end
+
+---Move items from another inventory into a slot of the turtle's crafting grid.
+---@param fromName string
+---@param fromSlot number Counts from 1.
+---@param gridSlot number Counts from 1.
+---@param limit? number
+---@return number
+function TurtlePeripheral:pullGrid(fromName, fromSlot, gridSlot, limit) end
 
 ---Move items out of the burner to another inventory.
 ---@param toName string

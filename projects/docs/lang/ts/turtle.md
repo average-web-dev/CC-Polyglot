@@ -606,6 +606,59 @@ import turtle from 'turtle';
 if (!turtle.hasHands()) console.error('this turtle needs the mechanical hand upgrade');
 ```
 
+## hasCrafting {#hasCrafting}
+
+```ts
+import turtle from 'turtle';
+
+if (!turtle.hasCrafting()) console.error('this turtle needs the crafting upgrade');
+```
+
+## getGrid {#getGrid}
+
+```ts
+import turtle from 'turtle';
+
+for (const [slot, item] of turtle.getGrid() ?? []) console.log(`${slot}: ${item.count} × ${item.name}`);
+```
+
+## toGrid {#toGrid}
+
+```ts
+import turtle from 'turtle';
+
+// Planks from the selected slot: one into the middle and one below it.
+turtle.toGrid(4, 1);
+turtle.toGrid(7, 1);
+```
+
+## fromGrid {#fromGrid}
+
+```ts
+import turtle from 'turtle';
+
+const moved = turtle.fromGrid(4);
+console.log(`${moved} items back from the middle`);
+```
+
+## clearGrid {#clearGrid}
+
+```ts
+import turtle from 'turtle';
+
+console.log(`${turtle.clearGrid()} items back in the inventory`);
+```
+
+## craft {#craft}
+
+```ts
+import turtle from 'turtle';
+
+turtle.toGrid(4, 1);
+turtle.toGrid(7, 1);
+turtle.craft();
+```
+
 ## isMiningTool {#isMiningTool}
 
 ```ts

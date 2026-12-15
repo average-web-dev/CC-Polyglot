@@ -39,6 +39,12 @@ final class UpgradeDefinitionProvider {
             Optional.of(hooks.getOrThrow(ResourceKey.create(UpgradeHook.REGISTRY, ModRegistry.UpgradeHooks.HANDS.id())))
         ));
 
+        // The crafting upgrade brings a crafting grid. TODO(#97): own crafting upgrade item.
+        context.register(id("crafting_table"), new UpgradeDefinition(
+            HolderSet.direct(items.getOrThrow(item(Items.CRAFTING_TABLE))), List.of(CarrierKind.TURTLE), List.of(),
+            Optional.of(hooks.getOrThrow(ResourceKey.create(UpgradeHook.REGISTRY, ModRegistry.UpgradeHooks.CRAFTING.id())))
+        ));
+
         // The player upgrade lets a pocket computer act on its player. TODO(#97): own player upgrade item.
         context.register(id("player"), new UpgradeDefinition(
             HolderSet.direct(items.getOrThrow(item(Items.ARMOR_STAND))), List.of(CarrierKind.POCKET), List.of(),

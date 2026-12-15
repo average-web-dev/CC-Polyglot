@@ -14,9 +14,9 @@ SPDX-License-Identifier: MPL-2.0
 Another turtle next to this computer or turtle (or behind a wired modem), seen as a device. It is a
 [computer](./computer.md) as well, and its 16 slots are an [inventory](./inventory.md). Besides that it reaches the parts
 of the turtle that hoppers and pipes never see: its upgrade slots, its module slots, its [hands](../turtle.md#equip) and
-its burner. Their functions move items to and from another inventory device, as `pushItems` and `pullItems` do; only
+its burner and its [crafting grid](../turtle.md#craft). Their functions move items to and from another inventory device, as `pushItems` and `pullItems` do; only
 what fits goes in: an upgrade for turtles or a [module](../turtle.md#equipModule), one per slot, a stack of anything a
-hand can hold into a hand, and fuel or an item that holds energy into the burner. Slots count from 0 (from 1 in Lua).
+hand can hold into a hand, any item into a grid slot that is empty or holds the same item, and fuel or an item that holds energy into the burner. Slots count from 0 (from 1 in Lua).
 
 A turtle never changes its own upgrades, modules or burner this way: those functions fail with `EPERM` when the turtle
 itself calls them. Its hands it may fill and empty, as it does with [`turtle.equip`](../turtle.md#equip) anyway. An
@@ -40,6 +40,11 @@ when the turtle has no hands.
 ## getBurner {#getBurner}
 
 What the turtle's burner holds and does, as the turtle's own [`turtle.getBurner()`](../turtle.md#getBurner) reports it.
+
+## getGrid {#getGrid}
+
+What the turtle's crafting grid holds, its nine slots row by row, as [`turtle.getGrid`](../turtle.md#getGrid) lists
+them; `null` when the turtle has no crafting grid.
 
 ## pushUpgrade {#pushUpgrade}
 
@@ -74,6 +79,18 @@ Moves items from a slot of another inventory into one of the turtle's hands, at 
 A hand holds a stack of anything but items that need aiming (a bow, a crossbow, a trident, anything thrown):
 `ERR_TURTLE_CANNOT_HOLD`. Gives the number moved, 0 when there is nothing or the hand holds another item. Fails with
 `ERR_TURTLE_NO_HANDS` when the turtle has no hands.
+
+## pushGrid {#pushGrid}
+
+Moves the items in a slot of the turtle's crafting grid into another inventory: at most a limit (by default all), into
+a slot of it or wherever they fit. Gives the number moved. Fails with `ERR_TURTLE_NO_CRAFTING` when the turtle has no
+crafting grid. The turtle may call it itself.
+
+## pullGrid {#pullGrid}
+
+Moves items from a slot of another inventory into a slot of the turtle's crafting grid, at most a limit (by default as
+many as fit). Gives the number moved, 0 when there is nothing or the grid slot holds another item. Fails with
+`ERR_TURTLE_NO_CRAFTING` when the turtle has no crafting grid. The turtle may call it itself.
 
 ## pushBurner {#pushBurner}
 
@@ -118,7 +135,7 @@ What the turtle's hands hold, as `getHands` gives it.
 
 ## TurtleSlots {#TurtleSlots}
 
-Some of the turtle's slots, as `getUpgrades` and `getModules` give them.
+Some of the turtle's slots, as `getUpgrades`, `getModules` and `getGrid` give them.
 
 - `size` (number): how many slots there are.
 - `items` (map of slot to item details): what is in them, by slot (only the slots that hold something), as the basic

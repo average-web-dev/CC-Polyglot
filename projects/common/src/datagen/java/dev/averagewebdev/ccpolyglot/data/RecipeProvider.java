@@ -102,6 +102,7 @@ final class RecipeProvider extends net.minecraft.data.recipes.RecipeProvider {
         pocketUpgrades(add, registries);
         turtleUpgrades(add, registries);
         turtleHands(add, registries);
+        turtleCrafting(add, registries);
         turtleOverlays(add, registries);
 
         addSpecial(add, new DiskRecipe(CraftingBookCategory.MISC));
@@ -200,6 +201,28 @@ final class RecipeProvider extends net.minecraft.data.recipes.RecipeProvider {
                     .build(ImpostorShapedRecipe::new)
                     .save(add, name.withSuffix("_hands/" + RegistryHelper.getKeyOrThrow(BuiltInRegistries.ITEM, tool).getPath()));
             }
+        }
+    }
+
+    /**
+     * Register a recipe-book example for the crafting upgrade: a crafting table crafted into a turtle goes into an
+     * upgrade slot.
+     *
+     * @param add        The callback to add recipes.
+     * @param registries The currently available registries.
+     */
+    private void turtleCrafting(RecipeOutput add, HolderLookup.Provider registries) {
+        for (var turtleItem : turtleItems()) {
+            var name = RegistryHelper.getKeyOrThrow(BuiltInRegistries.ITEM, turtleItem);
+            ShapedSpecBuilder
+                .shaped(RecipeCategory.REDSTONE, TurtleItem.withUpgrade(new ItemStack(turtleItem), registries, new ItemStack(Items.CRAFTING_TABLE)))
+                .group(name.toString())
+                .pattern("#T")
+                .define('T', turtleItem)
+                .define('#', Items.CRAFTING_TABLE)
+                .unlockedBy("has_items", inventoryChange(turtleItem, Items.CRAFTING_TABLE))
+                .build(ImpostorShapedRecipe::new)
+                .save(add, name.withSuffix("/minecraft/crafting_table"));
         }
     }
 

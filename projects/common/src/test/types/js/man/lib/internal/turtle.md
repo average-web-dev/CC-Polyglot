@@ -61,6 +61,12 @@ Generated from the declarations of the native module `internal/turtle`.
 - `unequip(hand: TurtleSide): boolean`: Take the item out of a hand into the selected slot (or the next one with room; dropped if the inventory is full).
 - `getHand(hand: TurtleSide): ItemDetail | null`: The details of the item in a hand, with its wear for a tool.
 - `hasHands(): boolean`: Whether the turtle has hands: whether one of its upgrades is the mechanical hand.
+- `hasCrafting(): boolean`: Whether the turtle has a crafting grid: whether one of its upgrades is the crafting upgrade (a crafting table).
+- `getGrid(): Map<number, ItemBasicDetail> | null`: What the crafting grid holds.
+- `toGrid(gridSlot: number, count?: number): number`: Move items from the selected slot into a slot of the crafting grid, where they stack with the same item.
+- `fromGrid(gridSlot: number, count?: number): number`: Move items from a slot of the crafting grid into the selected slot, or the next ones with room.
+- `clearGrid(): number`: Move everything in the crafting grid into the inventory, from the selected slot on.
+- `craft(count?: number): boolean`: Craft with the items in the crafting grid, as a crafting table does with the same pattern.
 - `isMiningTool(hand: TurtleSide): boolean`: Whether the item in a hand digs what a pickaxe digs: a pickaxe (minecraft:pickaxes), a mining tool (c:tools/mining_tool), or another tool that harvests stone (another mod's drill).
 - `isMiningTool(slot: number): boolean`: Whether the item in an inventory slot is a mining tool, as isMiningTool(hand) would say once it is in a hand.
 - `isTool(hand: TurtleSide): boolean`: Whether the item in a hand is a tool (a pickaxe, a sword, shears, another mod's drill).

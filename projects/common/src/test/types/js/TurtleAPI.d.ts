@@ -117,6 +117,18 @@ interface TurtleAPI {
     getHand(hand: TurtleSide): ItemDetail | null;
     /** Whether the turtle has hands: whether one of its upgrades is the mechanical hand. */
     hasHands(): boolean;
+    /** Whether the turtle has a crafting grid: whether one of its upgrades is the crafting upgrade (a crafting table). */
+    hasCrafting(): boolean;
+    /** What the crafting grid holds. */
+    getGrid(): Map<number, ItemBasicDetail> | null;
+    /** Move items from the selected slot into a slot of the crafting grid, where they stack with the same item. */
+    toGrid(gridSlot: number, count?: number): number;
+    /** Move items from a slot of the crafting grid into the selected slot, or the next ones with room. */
+    fromGrid(gridSlot: number, count?: number): number;
+    /** Move everything in the crafting grid into the inventory, from the selected slot on. */
+    clearGrid(): number;
+    /** Craft with the items in the crafting grid, as a crafting table does with the same pattern. */
+    craft(count?: number): boolean;
     /** Whether the item in a hand digs what a pickaxe digs: a pickaxe (minecraft:pickaxes), a mining tool (c:tools/mining_tool), or another tool that harvests stone (another mod's drill). */
     isMiningTool(hand: TurtleSide): boolean;
     /** Whether the item in an inventory slot is a mining tool, as isMiningTool(hand) would say once it is in a hand. */

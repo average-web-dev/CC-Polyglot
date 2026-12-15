@@ -131,7 +131,6 @@ public final class LanguageProvider implements DataProvider {
         add(HandNames.FARMING, "Farming");
         add(HandNames.SHEARING, "Shearing");
         add(HandNames.HANDY, "Handy");
-        add("upgrade.cc_polyglot.crafting_table.adjective", "Crafty");
         add("upgrade.cc_polyglot.wireless_modem_normal.adjective", "Wireless");
         add("upgrade.cc_polyglot.wireless_modem_advanced.adjective", "Ender");
         add("upgrade.cc_polyglot.speaker.adjective", "Noisy");

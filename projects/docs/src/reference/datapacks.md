@@ -26,10 +26,10 @@ slots. A datapack overrides one of the mod's modules by putting a file at the sa
 |---|---|
 | `cc_polyglot:equipment` | Any item that holds items, fluids or energy (shulker boxes, the tank and multi-tank, batteries); `item`: the items shown for it, which count even without such a capability |
 | `cc_polyglot:wireless_modem` | `item`, and `advanced` (`true`: an ender modem with unlimited range) |
-| `cc_polyglot:speaker`, `cc_polyglot:compass`, `cc_polyglot:workbench` | `item`: the item that is the module |
+| `cc_polyglot:speaker`, `cc_polyglot:compass` | `item`: the item that is the module |
 
 Tools are no modules: a turtle holds them in its [hands](../api/turtle.md#equip), as a player does. The items in a
-turtle's upgrade slots, which change its attributes (energy, speed) or give it hands, are defined by data as well: see
+turtle's upgrade slots, which change its attributes (energy, speed) or give it hands or a crafting grid, are defined by data as well: see
 [upgrades and attributes](upgrades.md).
 
 ## Pocket upgrades {#pocket-upgrades}

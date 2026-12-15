@@ -35,6 +35,7 @@ import dev.averagewebdev.ccpolyglot.shared.turtle.core.TurtleBrain
 import dev.averagewebdev.ccpolyglot.shared.turtle.core.TurtleModules
 import dev.averagewebdev.ccpolyglot.shared.turtle.core.TurtleMoveCommand
 import dev.averagewebdev.ccpolyglot.shared.turtle.core.TurtleTurnCommand
+import dev.averagewebdev.ccpolyglot.shared.turtle.crafting.TurtleGridCommand
 import dev.averagewebdev.ccpolyglot.shared.turtle.hands.HandAction
 import dev.averagewebdev.ccpolyglot.shared.turtle.hands.HandCommand
 import dev.averagewebdev.ccpolyglot.shared.turtle.inventory.HandsContainer
@@ -444,6 +445,87 @@ class Turtle_Upgrade_Test {
             assertEquals(Items.DIAMOND_PICKAXE, turtle.internal.hands.get(TurtleSide.LEFT).item, "The left hand's pickaxe")
             helper.setBlock(at.north(), Blocks.STONE)
             assertTrue(HandAction.digScore(turtle.internal, TurtleSide.LEFT, Direction.NORTH) > 0, "The pickaxe digs stone")
+        }
+    }
+
+    /**
+     * The crafting upgrade's grid (#97 P3): items move between the selected slot and the grid, the grid empties back,
+     * and without the upgrade there is no grid.
+     */
+    @GameTest(template = Structures.DEFAULT)
+    fun Crafting_grid(helper: GameTestHelper) = helper.sequence {
+        thenExecute {
+            val turtle = helper.placeTurtle().internal
+            turtle.inventory.setItem(0, ItemStack(Items.OAK_PLANKS, 10))
+            turtle.inventory.setItem(1, ItemStack(Items.STICK, 1))
+            val noGrid = TurtleGridCommand.put(0, 64).execute(turtle)
+            assertEquals(TurtleErrorCodes.NO_CRAFTING, noGrid.errorCode, "No grid without the upgrade")
+
+            turtle.upgradeSlots.set(0, ItemStack(Items.CRAFTING_TABLE))
+            assertTrue(turtle.crafting.present())
+            assertEquals(4, TurtleGridCommand.put(4, 4).execute(turtle).results!![0], "Four planks into the middle")
+            assertEquals(6, turtle.inventory.getItem(0).count)
+            turtle.selectedSlot = 1
+            assertEquals(TurtleErrorCodes.NO_SPACE, TurtleGridCommand.put(4, 64).execute(turtle).errorCode, "A stick on planks")
+            assertEquals(1, turtle.inventory.getItem(1).count, "The stick stays")
+
+            turtle.selectedSlot = 2
+            assertEquals(3, TurtleGridCommand.take(4, 3).execute(turtle).results!![0], "Three back into slot 2")
+            assertEquals(3, turtle.inventory.getItem(2).count)
+            assertEquals(1, TurtleGridCommand.clear().execute(turtle).results!![0], "The last one back")
+            assertTrue(turtle.crafting.grid().isEmpty)
+            assertTrue(TurtleGridCommand.clear().execute(turtle).isNothing, "Nothing to clear")
+            assertEquals(TurtleErrorCodes.NO_RECIPE, TurtleGridCommand.craft(1).execute(turtle).errorCode, "No recipe in an empty grid")
+        }
+    }
+
+    /** The crafting upgrade stays in while its grid holds items, and the grid stays with the turtle's item. */
+    @GameTest(template = Structures.DEFAULT)
+    fun Crafting_grid_stays(helper: GameTestHelper) = helper.sequence {
+        thenExecute {
+            val turtle = helper.placeTurtle()
+            turtle.internal.upgradeSlots.set(0, ItemStack(Items.CRAFTING_TABLE))
+            turtle.internal.crafting.grid().setItem(8, ItemStack(Items.DIAMOND, 3))
+            assertFalse(turtle.internal.upgradeSlots.set(0, ItemStack.EMPTY), "The upgrade stays while the grid holds items")
+
+            val item = ItemStack(ModRegistry.Items.TURTLE_NORMAL.get())
+            item.applyComponents(turtle.collectComponents())
+            assertEquals(Items.DIAMOND, item.get(ModRegistry.DataComponents.TURTLE_CRAFTING.get())!!.stream().toList().last().item)
+
+            helper.setBlock(pos, Blocks.AIR)
+            val placed = helper.placeTurtle()
+            placed.applyComponentsFromItemStack(item)
+            assertEquals(3, placed.internal.crafting.grid().getItem(8).count, "The grid came back with the item")
+
+            placed.internal.crafting.grid().clearContent()
+            assertTrue(placed.internal.upgradeSlots.set(0, ItemStack.EMPTY), "An empty grid lets the upgrade go")
+        }
+    }
+
+    /** Another computer reaches the crafting grid through the turtle's device. */
+    @GameTest(template = Structures.DEFAULT)
+    fun Crafting_outside_access(helper: GameTestHelper) = helper.sequence {
+        thenExecute {
+            val turtle = helper.placeTurtle()
+            val chestPos = BlockPos(1, 1, 2)
+            helper.setBlock(chestPos, Blocks.CHEST)
+            val chest = helper.getBlockEntity(chestPos, BlockEntityType.CHEST)
+            chest.setItem(0, ItemStack(Items.STICK, 5))
+
+            val device = TurtlePeripheral(turtle)
+            val other = NeighbourAccess(99, mapOf("chest" to BlockTargetPeripheral(chest)))
+            assertNull(device.getGrid(), "No grid without the upgrade")
+            val error = assertThrows(ScriptException::class.java) { device.pullGrid(other, "chest", 0, 4, Optional.empty()) }
+            assertEquals(TurtleErrorCodes.NO_CRAFTING, error.error.code())
+
+            turtle.internal.upgradeSlots.set(0, ItemStack(Items.CRAFTING_TABLE))
+            assertEquals(2, device.pullGrid(other, "chest", 0, 4, Optional.of(2)))
+            assertEquals(2, turtle.internal.crafting.grid().getItem(4).count)
+            assertEquals(9, device.getGrid()!!.size())
+            assertEquals(setOf(4), device.getGrid()!!.items().keys, "Only the middle holds items")
+            assertEquals(1, device.pushGrid(other, 4, "chest", Optional.of(1), Optional.of(5)))
+            assertEquals(1, chest.getItem(5).count)
+            assertEquals(1, turtle.internal.crafting.grid().getItem(4).count)
         }
     }
 

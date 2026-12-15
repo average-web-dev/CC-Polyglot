@@ -44,6 +44,17 @@ const [other] = peripheral.find('turtle');
 console.log(other.getBurner().item?.name ?? 'the burner is empty');
 ```
 
+## getGrid {#getGrid}
+
+```ts
+import peripheral from 'peripheral';
+
+const [other] = peripheral.find('turtle');
+const grid = other.getGrid();
+if (grid === null) console.log('no crafting grid');
+else for (const [slot, item] of grid.items) console.log(`grid slot ${slot}: ${item.name}`);
+```
+
 ## pushUpgrade {#pushUpgrade}
 
 ```ts
@@ -102,6 +113,26 @@ import peripheral from 'peripheral';
 const [other] = peripheral.find('turtle');
 const [chest] = peripheral.find('minecraft:chest');
 other.pullHand(chest.id, 0, 'right', 32);   // 32 torches from the chest's slot 0 into the right hand
+```
+
+## pushGrid {#pushGrid}
+
+```ts
+import peripheral from 'peripheral';
+
+const [other] = peripheral.find('turtle');
+const [chest] = peripheral.find('minecraft:chest');
+other.pushGrid(4, chest.id);   // the middle of the grid into the chest
+```
+
+## pullGrid {#pullGrid}
+
+```ts
+import peripheral from 'peripheral';
+
+const [other] = peripheral.find('turtle');
+const [chest] = peripheral.find('minecraft:chest');
+other.pullGrid(chest.id, 0, 4, 1);   // one item from the chest's slot 0 into the middle of the grid
 ```
 
 ## pushBurner {#pushBurner}

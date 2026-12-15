@@ -33,7 +33,8 @@ says why and whose message gives the reason ("Movement obstructed"):
 | `ERR_TURTLE_NO_HANDS` | The turtle has no hands (no mechanical hand upgrade) |
 | `ERR_TURTLE_CANNOT_HOLD` | An item a hand cannot hold: one that needs aiming |
 | `ERR_TURTLE_NO_SPACE` | No room for the items |
-| `ERR_TURTLE_NO_RECIPE` | No recipe (crafting) |
+| `ERR_TURTLE_NO_RECIPE` | No recipe matches the crafting grid |
+| `ERR_TURTLE_NO_CRAFTING` | The turtle has no crafting grid (no crafting upgrade) |
 | `ERR_TURTLE_NOT_FUEL` | Nothing to burn, or items that neither burn nor hold energy (the burner) |
 | `ERR_TURTLE_NOT_MODULE` | No item selected, or it is no module (`equipModule`) |
 | `ERR_TURTLE_INTERRUPTED` | A dig stopped: the turtle moved, the block or the item in the hand changed |
@@ -110,14 +111,21 @@ or replaces the block, or the item leaves the hand meanwhile; a program that end
 The server sets the pace with `dig_speed` (percent; 0 breaks every block at once).
 
 ### Modules
-A turtle has module slots, two on every tier (an upgrade may add more): a modem, a speaker, a compass, a crafting
-table, or any item that holds items, fluids or energy (a shulker box, a tank, a battery) goes in as a module with
+A turtle has module slots, two on every tier (an upgrade may add more): a modem, a speaker, a compass, or any item that holds items, fluids or energy (a shulker box, a tank, a battery) goes in as a module with
 `equipModule`, by crafting it next to the turtle, through the turtle's screen or from another computer through the
 [`turtle`](devices/turtle.md) device. A module's device is on no side: its name comes from `equipModule` and
 `getModules`, and `"left"` and `"right"` are always the blocks beside the turtle. A module that holds items, fluids or
 energy is a [`turtle_module`](devices/turtle_module.md) device, with the methods of what it holds. A compass or a
 wireless modem lets the turtle tell which way it faces. Upgrades (in their own slots) change what the turtle can do,
 and only another computer or a player changes them.
+
+### Crafting
+The crafting upgrade (a crafting table in an upgrade slot) gives the turtle a 3 × 3 crafting grid of its own
+(`hasCrafting`). Its nine slots count row by row: the top row first. Items go in with `toGrid` and come back with
+`fromGrid` and `clearGrid`; `craft` crafts with the grid as a crafting table would. Every craft uses one item of each
+filled slot, what a recipe leaves (an empty bucket) stays in the grid, and the results go into the inventory. The
+upgrade cannot be taken out while the grid holds items. The `craft` program keeps a pattern in the grid and refills it
+from the inventory.
 
 ## absorbUntil {#absorbUntil}
 
@@ -409,6 +417,40 @@ hand or a turtle without hands.
 
 Whether the turtle has hands: whether one of its upgrades is the mechanical hand. Only a player or another computer
 changes the upgrades.
+
+## hasCrafting {#hasCrafting}
+
+Whether the turtle has a crafting grid: whether one of its upgrades is the crafting upgrade (a crafting table).
+
+## getGrid {#getGrid}
+
+What the crafting grid holds: the [basic details](../reference/item-details.md) of the items by grid slot, empty slots
+left out, or `null` when the turtle has no crafting grid.
+
+## toGrid {#toGrid}
+
+Moves items from the selected slot into a grid slot, at most `count` (all by default), where they stack with the same
+item. Gives the number of items moved, 0 when the selected slot is empty. Fails with `ERR_TURTLE_NO_CRAFTING` without
+a crafting grid and with `ERR_TURTLE_NO_SPACE` when the grid slot holds another item or is full.
+
+## fromGrid {#fromGrid}
+
+Moves items from a grid slot into the selected slot (or the next ones with room), at most `count`. Gives the number of
+items moved, 0 when the grid slot is empty. Fails with `ERR_TURTLE_NO_CRAFTING` and, when the inventory is full, with
+`ERR_TURTLE_NO_SPACE`.
+
+## clearGrid {#clearGrid}
+
+Moves everything in the crafting grid into the inventory, from the selected slot on. Gives the number of items moved,
+0 when the grid is empty. Fails with `ERR_TURTLE_NO_CRAFTING` and, when items stay in the grid for lack of room, with
+`ERR_TURTLE_NO_SPACE`.
+
+## craft {#craft}
+
+Crafts with the items in the crafting grid, at most `count` times (64 by default; 0 only checks that a recipe
+matches). Every craft uses one item of each filled grid slot; what a recipe leaves stays in the grid. The results go
+into the selected slot or the next ones with room, and are dropped when the inventory is full. Gives true once
+crafted. Fails with `ERR_TURTLE_NO_CRAFTING` and, when no recipe matches the grid, with `ERR_TURTLE_NO_RECIPE`.
 
 ## isMiningTool {#isMiningTool}
 

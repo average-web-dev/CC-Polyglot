@@ -170,6 +170,7 @@ public class TurtleBlockEntity extends AbstractComputerBlockEntity implements Ba
         brain.getModules().load(component.getOrDefault(ModRegistry.DataComponents.TURTLE_MODULES.get(), TurtleModuleContents.EMPTY));
         brain.setOverlay(component.get(ModRegistry.DataComponents.OVERLAY.get()));
         brain.getHands().load(component.getOrDefault(ModRegistry.DataComponents.TURTLE_HANDS.get(), ItemContainerContents.EMPTY));
+        brain.getCrafting().grid().load(component.getOrDefault(ModRegistry.DataComponents.TURTLE_CRAFTING.get(), ItemContainerContents.EMPTY));
     }
 
     @Override
@@ -187,6 +188,8 @@ public class TurtleBlockEntity extends AbstractComputerBlockEntity implements Ba
         builder.set(ModRegistry.DataComponents.TURTLE_MODULES.get(), modules.isEmpty() ? null : modules);
         var hands = brain.getHands().contents();
         builder.set(ModRegistry.DataComponents.TURTLE_HANDS.get(), hands.equals(ItemContainerContents.EMPTY) ? null : hands);
+        var crafting = brain.getCrafting().grid().contents();
+        builder.set(ModRegistry.DataComponents.TURTLE_CRAFTING.get(), crafting.equals(ItemContainerContents.EMPTY) ? null : crafting);
     }
 
     @Override
@@ -200,6 +203,7 @@ public class TurtleBlockEntity extends AbstractComputerBlockEntity implements Ba
         tag.remove(TurtleBrain.NBT_MODULES);
         tag.remove(TurtleBrain.NBT_OVERLAY);
         tag.remove(TurtleBrain.NBT_HANDS);
+        tag.remove(TurtleBrain.NBT_CRAFTING);
     }
 
     @Override
