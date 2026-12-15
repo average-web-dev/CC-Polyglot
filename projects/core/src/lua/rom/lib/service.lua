@@ -98,13 +98,13 @@ local function etcPath(name)
 end
 
 local function writeUnit(name, value)
-    fs.mkdirSync(ETC_UNITS, { recursive = true })
-    fs.writeFileSync(etcPath(name), json.encode(value, { indent = 2 }) .. "\n")
+    assert(fs.mkdir(ETC_UNITS, { recursive = true }))
+    assert(fs.writeFile(etcPath(name), json.encode(value, { indent = 2 }) .. "\n"))
 end
 
 local function readEtc(name)
-    if not fs.existsSync(etcPath(name)) then return {} end
-    return json.decode(fs.readFileSync(etcPath(name), "utf8"))
+    if not fs.exists(etcPath(name)) then return {} end
+    return json.decode(assert(fs.readFile(etcPath(name))))
 end
 
 --- Write a unit to /etc/services/<name>.json (enabled unless it says otherwise); returns its name.
@@ -124,13 +124,13 @@ end
 --- Stop a unit and delete its /etc file (an override of a ROM unit goes, the ROM unit stays).
 function service.unregister(name)
     validators.validateString(name, "name")
-    if not fs.existsSync(etcPath(name)) then
+    if not fs.exists(etcPath(name)) then
         -- status raises "Unit <name> not found" (ENOENT) when there is none at all.
         client.invoke("status", name)
         errors.raise(errors.new("Error", nil, name .. " is a system unit and cannot be unregistered", 2))
     end
     client.invoke("stop", name)
-    fs.rmSync(etcPath(name))
+    assert(fs.remove(etcPath(name)))
 end
 
 local function setEnabled(name, enabled)
@@ -187,7 +187,7 @@ function service.logs(name, lines)
     if lines ~= nil then validators.validateInteger(lines, "lines", 0) end
     local text = ""
     for _, path in ipairs({ LOG_DIR .. "/" .. name .. ".log.1", LOG_DIR .. "/" .. name .. ".log" }) do
-        if fs.existsSync(path) then text = text .. fs.readFileSync(path, "utf8") end
+        text = text .. (fs.readFile(path) or "")
     end
     local all = {}
     if text ~= "" then

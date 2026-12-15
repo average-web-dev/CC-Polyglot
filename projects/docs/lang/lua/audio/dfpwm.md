@@ -31,7 +31,7 @@ for block = 0, 9 do
     for i = 1, 4800 do samples[i] = math.floor(math.sin((block * 4800 + i) / 10) * 90) end
     parts[#parts + 1] = encoder(samples)   -- 4800 samples: 600 bytes
 end
-fs.writeFileSync('/tone.dfpwm', table.concat(parts))
+assert(fs.writeFile('/tone.dfpwm', table.concat(parts)))
 ```
 
 ## make_decoder {#make_decoder}
@@ -41,7 +41,7 @@ local dfpwm = require('audio/dfpwm')
 local fs = require('fs')
 
 local decoder = dfpwm.make_decoder()
-local data = fs.readFileSync('/home/music/theme.dfpwm')
+local data = assert(fs.readFile('/home/music/theme.dfpwm'))
 local loudest = 0
 for start = 1, #data, 16 * 1024 do
     for _, sample in ipairs(decoder(data:sub(start, start + 16 * 1024 - 1))) do
@@ -66,6 +66,6 @@ print(#bytes)   -- 1
 local dfpwm = require('audio/dfpwm')
 local fs = require('fs')
 
-local samples = dfpwm.decode(fs.readFileSync('/home/music/theme.dfpwm'))
+local samples = dfpwm.decode(assert(fs.readFile('/home/music/theme.dfpwm')))
 print(#samples / dfpwm.SAMPLE_RATE .. ' seconds')
 ```

@@ -39,7 +39,7 @@ end
 local system = require('system')
 local fs = require('fs')
 
-local pid = tonumber(fs.readFileSync('/var/run/miner.pid', 'utf8'))
+local pid = tonumber(fs.readFile('/var/run/miner.pid') or '')
 if system.process(pid) == nil then print('The miner is not running.') end
 ```
 
@@ -143,7 +143,7 @@ system.shutdown()
 local system = require('system')
 local fs = require('fs')
 
-fs.writeFileSync('/boot.lua', 'print("new boot file")\n')
+assert(fs.writeFile('/boot.lua', 'print("new boot file")\n'))
 system.reboot()
 ```
 

@@ -25,9 +25,9 @@ eq(image.parseNft("ab\31e\30" .. "5c\nd"), {
     { text = "abc", foreground = "00e", background = "ff5" },
     { text = "d", foreground = "0", background = "f" },
 }, "colour bytes, and every line starts white on black")
-fs.writeFileSync("/pic.nfp", "e e\n")
+fs.writeFile("/pic.nfp", "e e\n")
 eq(image.loadImage("/pic.nfp"), { { C.RED, false, C.RED } })
-fs.writeFileSync("/pic.nft", "\30bhi\n")
+fs.writeFile("/pic.nft", "\30bhi\n")
 eq(image.loadNft("/pic.nft"), { { text = "hi", foreground = "00", background = "bb" } })
 local missing, err = image.loadImage("/no-such.nfp")
 eq(missing, nil, "a file that cannot be read: nil and the error")

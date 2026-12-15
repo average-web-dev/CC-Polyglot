@@ -12,23 +12,23 @@ local child_process = require("child_process")
 local spawn, spawnSync, execSync, run =
     child_process.spawn, child_process.spawnSync, child_process.execSync, child_process.run
 
-fs.mkdirSync("/progs/sub", { recursive = true })
-fs.writeFileSync("/progs/hello.js", [[
+fs.mkdir("/progs/sub", { recursive = true })
+fs.writeFile("/progs/hello.js", [[
 exports.main = function (args, cwd) {
     process.stdout.write('hello ' + args.join(',') + ' in ' + cwd + '\n');
     process.stderr.write('to stderr\n');
     process.chdir('sub');
     process.exitCode = 4;
 };]])
-fs.writeFileSync("/progs/exit.js", "exports.main = function () { process.exit(3); };")
-fs.writeFileSync("/progs/greet.js", "exports.main = function (args, cwd) { console.log('hi ' + args.join(',') + ' in ' + cwd); };")
-fs.writeFileSync("/progs/fail.js", "exports.main = function () { throw new Error('broken'); };")
-fs.writeFileSync("/progs/echo.js", [[
+fs.writeFile("/progs/exit.js", "exports.main = function () { process.exit(3); };")
+fs.writeFile("/progs/greet.js", "exports.main = function (args, cwd) { console.log('hi ' + args.join(',') + ' in ' + cwd); };")
+fs.writeFile("/progs/fail.js", "exports.main = function () { throw new Error('broken'); };")
+fs.writeFile("/progs/echo.js", [[
 exports.main = function () {
     process.stdin.on('data', function (line) { process.stdout.write('got ' + line); process.exit(0); });
 };]])
-fs.writeFileSync("/progs/forever.js", "exports.main = function () { require('system').sleep(100000); };")
-fs.writeFileSync("/progs/hello.lua", [[
+fs.writeFile("/progs/forever.js", "exports.main = function () { require('system').sleep(100000); };")
+fs.writeFile("/progs/hello.lua", [[
 local args = { ... }
 io.write("lua " .. table.concat(args, ",") .. " in " .. process.cwd() .. "\n")
 process.exitCode = 6

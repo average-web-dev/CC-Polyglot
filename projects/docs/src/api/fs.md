@@ -36,6 +36,16 @@ Reading gives the file's bytes, unless an encoding is given: then it gives text.
 (also `binary` and `ascii`: one character per byte), `base64` and `hex`. Writing takes text (encoded as UTF-8 unless
 another encoding is given), binary data or a list of byte values.
 
+### In Lua
+Lua's `fs` follows LuaFileSystem (`attributes`, `dir`, `mkdir`, `rmdir`, `touch`, `currentdir`, `chdir`) with
+Penlight's helpers (`readFile`, `writeFile`, `appendFile`, `exists`, `isFile`, `isDir`) and `remove`, `rename` and
+`copy`; the computer's drives are the same. Every function blocks, and `fs/async` has the same ones waiting in a task.
+A failure the program must expect gives nil and the error, as Lua's `io.open` does; a misuse (a path that is no
+string) raises. Strings are bytes, so there are no encodings. Files are read and written piece by piece with Lua's own
+`io.open` and `io.lines`, which hold a file's contents while it is open and write them back when it is flushed or
+closed, or when the program ends (what was only added at the end is appended, so a growing log is not written anew).
+Opening a file for writing on a read-only mount fails at once. `os.remove` and `os.rename` work too.
+
 ## access {#access}
 
 Checks that a path exists and can be used in the given way: exists (the default), read, write or execute (the access
@@ -130,6 +140,52 @@ The total size, in bytes, of the mount a path lies on. Nothing for a read-only m
 ## isReadOnly {#isReadOnly}
 
 Whether a path lies on a read-only mount.
+
+## attributes {#attributes}
+
+A path's attributes, as LuaFileSystem gives them: what it is (`file`, `directory` or `char device`), its size, its
+permissions as text, and when it was last read and written, in seconds since the epoch. With the name of one
+attribute, only that one. Nil and `ENOENT` for a missing path.
+
+## dir {#dir}
+
+Goes through a directory's entries in a loop: each name with what it is (`file`, `directory`, `char device`).
+Recursive, it also goes through the subdirectories, naming their entries by their paths from the listed directory.
+Unlike the other functions, it raises when the directory cannot be listed (`ENOENT`, `ENOTDIR`), as LuaFileSystem's
+does, since a loop cannot take nil.
+
+## remove {#remove}
+
+Deletes a file or an empty directory, as `os.remove` does. Recursive, it deletes a directory with all its contents;
+forced, a path that does not exist is no error.
+
+## copy {#copy}
+
+Copies a file, or with `recursive` a directory with its contents, creating the missing parents of the destination.
+Existing files are overwritten, unless overwriting is turned off: then they are skipped, or reported as `EEXIST` if
+asked to. Copying a directory without `recursive` fails with `EISDIR`.
+
+## touch {#touch}
+
+Creates an empty file, or moves an existing file's modification time to now (by writing its content again, as there is
+no other way). A directory is left as it is.
+
+## currentdir {#currentdir}
+
+The program's working directory, the same as `process.cwd()`.
+
+## chdir {#chdir}
+
+Changes the program's working directory, the same as `process.chdir`, but gives nil and the error (`ENOENT`, `ENOTDIR`)
+instead of raising.
+
+## isFile {#isFile}
+
+Whether a path exists and is a file (a device file under `/dev` included).
+
+## isDir {#isDir}
+
+Whether a path exists and is a directory.
 
 ## constants {#constants}
 
@@ -275,3 +331,46 @@ An entry of a directory, as `readdir` lists it when asked for entries, in the fo
 - `isCharacterDevice()` (boolean): whether it is a device file under `/dev`.
 - `isFIFO()` (boolean): always false.
 - `isSocket()` (boolean): always false.
+
+## FsAttributes {#FsAttributes}
+
+A path's attributes, as `attributes` gives them, in LuaFileSystem's form. Times are in seconds since the epoch, as
+`os.time` counts. As in `FsStats`, several fields have fixed values.
+
+- `mode` (string): `file`, `directory` or `char device` (a device file under `/dev`).
+- `size` (number): the size in bytes; 0 for a directory.
+- `permissions` (string): as `ls -l` shows them, `rw-r--r--` for a file, without the `w`s on a read-only mount.
+- `access` (number): when it was last read.
+- `modification` (number): when it was last changed.
+- `change` (number): the same as `modification`.
+- `dev` (number): always 0.
+- `ino` (number): always 0.
+- `nlink` (number): always 1.
+- `uid` (number): always 0.
+- `gid` (number): always 0.
+- `rdev` (number): always 0.
+- `blocks` (number): the size in blocks of 512 bytes, rounded up.
+- `blksize` (number): always 4096.
+
+## FsDirOptions {#FsDirOptions}
+
+What `dir` goes through.
+
+- `recursive` (boolean, optional): also the contents of the subdirectories, named by their paths from the listed
+  directory.
+
+## FsRemoveOptions {#FsRemoveOptions}
+
+How `remove` deletes.
+
+- `recursive` (boolean, optional): delete a directory with everything in it; without it, only an empty one.
+- `force` (boolean, optional): a path that does not exist is no error.
+
+## FsCopyOptions {#FsCopyOptions}
+
+How `copy` copies.
+
+- `recursive` (boolean, optional): copy a directory with everything in it; without it, copying a directory fails.
+- `force` (boolean, optional): overwrite existing files; on by default.
+- `errorOnExist` (boolean, optional): when not overwriting, fail with `EEXIST` at an existing file instead of skipping
+  it.

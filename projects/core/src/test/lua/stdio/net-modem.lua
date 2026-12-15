@@ -26,8 +26,8 @@ eq(socket:setsockname(5000), true)
 eq(isOpen(top), true)
 eq(isOpen(left), true)
 
-fs.mkdirSync("/etc", { recursive = true })
-fs.writeFileSync("/etc/hosts", "7 seven\n")
+fs.mkdir("/etc", { recursive = true })
+fs.writeFile("/etc/hosts", "7 seven\n")
 eq(socket:sendto("by name", "seven", 5000), 7)
 for _, modem in ipairs({ top, left }) do
     local list = sent(modem)

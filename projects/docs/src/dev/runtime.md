@@ -454,10 +454,13 @@ Lua is the second built-in language (other languages come from addon mods). It r
   - `process` (`pid`, `ppid`, `argv`, `env`, `exitCode`, `cwd()`, `exit`, `kill`, `nextTick`, `on` / `off` for
     `'exit'` and signals; `stdin` / `stdout` / `stderr`, the streams of `tty`, made on first use), `print`,
     `io.write` / `io.stdout` / `io.stderr` (through `process.stdout` / `stderr`), `io.read` / `io.lines` /
-    `io.stdin:read` (standard input in Lua's formats, `"l"` by default; blocking; `io.lines` takes no file name) (no
-    `console`: it is JS's), and the timers
+    `io.stdin:read` (standard input in Lua's formats, `"l"` by default; blocking), `io.open` / `io.lines(name)` /
+    `io.close` / `io.type` and `os.remove` / `os.rename` (L7 B1: files of the ROM library `internal/file` over
+    `internal/fs`; a file holds its contents while it is open and writes them back on `flush`, `close` and through
+    `internal/loop.atExit` when the process ends, after its 'exit' listeners, appending what was only added at the end;
+    a writing mode checks at the open that the file can be written; failures give `nil, err` with `fs`'s error object) (no `console`: it is JS's), and the timers
     (`setTimeout` & co. in milliseconds, `Timeout` objects with `:ref()`, `:unref()`, `:refresh()`, `:close()`);
-  - `os`: `exit`, `getenv` (from `process.env`), `time` / `date` / `clock`. Dates are in UTC (`LuaDates`): a
+  - `os`: `exit`, `getenv` (from `process.env`), `time` / `date` / `clock`, `remove` / `rename`. Dates are in UTC (`LuaDates`): a
     computer has no time zone;
   - `internal/events` (`on`, `once`, `off`, `emit`; `listenAll` for CraftOS's event loop), `internal/loop`,
     `internal/process`, `internal/async`;

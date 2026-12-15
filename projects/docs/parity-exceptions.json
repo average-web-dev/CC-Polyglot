@@ -54,7 +54,11 @@
         "readline#addHistory": "Lua only (L7 M2): readline.readline's own history, after lua-linenoise's addhistory; a JS Interface keeps its history in rl.history.",
         "readline#history": "Lua only (L7 M2): a copy of readline.readline's own history; a JS Interface keeps its history in rl.history.",
         "types#ReadlineOptions": "Lua only (L7 M2): the options of readline.readline (history, complete, default).",
-        "types#RemoteInfo.family": "Every address is a computer id (Node's \"computer\" family), so Lua's receivefrom gives no family (L7 M3)."
+        "types#RemoteInfo.family": "Every address is a computer id (Node's \"computer\" family), so Lua's receivefrom gives no family (L7 M3).",
+        "fs#touch": "LuaFileSystem's touch (L7 B1): JS has no touch in fs (its touch is a program); without utimes it rewrites the file, as the program does.",
+        "fs#currentdir": "LuaFileSystem's currentdir (L7 B1); JS has it as process.cwd, which Lua has too.",
+        "fs#chdir": "LuaFileSystem's chdir with nil, err (L7 B1); JS has it as process.chdir, which Lua has too.",
+        "types#FsMkdirOptions.mode": "A computer's files have no modes: JS takes mode for Node's sake and ignores it; Lua leaves it out (L7 B1)."
     },
     "renamed": {
         "types#PipeHandle.end": {
@@ -956,6 +960,142 @@
                 "types#Socket.receivefrom"
             ],
             "reason": "receivefrom gives the sender's address and port as values of their own, as LuaSocket's does; the info table holds the rest (L7 M3)."
+        },
+        "fs#access": {
+            "lua": [
+                "fs#attributes"
+            ],
+            "reason": "Lua's fs follows LuaFileSystem (L7 B1): a path's permissions are attributes(path, \"permissions\"); there are no access modes."
+        },
+        "fs#constants": {
+            "lua": [
+                "fs#attributes"
+            ],
+            "reason": "Lua's fs follows LuaFileSystem (L7 B1): no access modes or copy flags; attributes gives the permissions, copy's options say what COPYFILE_EXCL says."
+        },
+        "fs#F_OK": {
+            "lua": [
+                "fs#exists"
+            ],
+            "reason": "Lua's fs follows LuaFileSystem (L7 B1): whether a path exists is fs.exists."
+        },
+        "fs#R_OK": {
+            "lua": [
+                "fs#attributes"
+            ],
+            "reason": "Lua's fs follows LuaFileSystem (L7 B1): the permissions are attributes(path, \"permissions\")."
+        },
+        "fs#W_OK": {
+            "lua": [
+                "fs#attributes",
+                "fs#isReadOnly"
+            ],
+            "reason": "Lua's fs follows LuaFileSystem (L7 B1): the permissions are attributes(path, \"permissions\"), a read-only mount isReadOnly."
+        },
+        "fs#X_OK": {
+            "lua": [
+                "fs#attributes"
+            ],
+            "reason": "Lua's fs follows LuaFileSystem (L7 B1): the permissions are attributes(path, \"permissions\")."
+        },
+        "fs#stat": {
+            "lua": [
+                "fs#attributes",
+                "fs#isFile",
+                "fs#isDir"
+            ],
+            "reason": "Lua's fs follows LuaFileSystem (L7 B1): attributes gives a path's attributes (nil, err when it does not exist), isFile and isDir what it is (Penlight's)."
+        },
+        "fs#lstat": {
+            "lua": [
+                "fs#attributes"
+            ],
+            "reason": "Lua's fs follows LuaFileSystem (L7 B1): a computer has no links, so lstat is stat, which is attributes in Lua."
+        },
+        "fs#readdir": {
+            "lua": [
+                "fs#dir"
+            ],
+            "reason": "Lua's fs follows LuaFileSystem (L7 B1): dir is an iterator over the names and their modes, recursive with an option."
+        },
+        "fs#rm": {
+            "lua": [
+                "fs#remove"
+            ],
+            "reason": "Lua's fs follows LuaFileSystem (L7 B1): remove is os.remove's, with recursive and force as rm's."
+        },
+        "fs#unlink": {
+            "lua": [
+                "fs#remove"
+            ],
+            "reason": "Lua's fs follows LuaFileSystem (L7 B1): remove (os.remove's) removes a file."
+        },
+        "fs#cp": {
+            "lua": [
+                "fs#copy"
+            ],
+            "reason": "Lua's fs follows LuaFileSystem (L7 B1): copy copies a file or, recursive, a directory."
+        },
+        "fs#copyFile": {
+            "lua": [
+                "fs#copy"
+            ],
+            "reason": "Lua's fs follows LuaFileSystem (L7 B1): copy copies a file; errorOnExist without force is COPYFILE_EXCL."
+        },
+        "types#FsStats": {
+            "lua": [
+                "types#FsAttributes"
+            ],
+            "reason": "Lua's fs follows LuaFileSystem (L7 B1): attributes has LuaFileSystem's fields, times in seconds as os.time."
+        },
+        "types#FsDirent": {
+            "lua": [
+                "fs#dir"
+            ],
+            "reason": "Lua's fs follows LuaFileSystem (L7 B1): dir gives each entry's name and mode."
+        },
+        "types#FsStatOptions": {
+            "lua": [
+                "fs#attributes"
+            ],
+            "reason": "Lua's fs follows LuaFileSystem (L7 B1): attributes gives nil, err for a missing path, so throwIfNoEntry has no use."
+        },
+        "types#FsReaddirOptions": {
+            "lua": [
+                "types#FsDirOptions"
+            ],
+            "reason": "Lua's fs follows LuaFileSystem (L7 B1): dir's options; names are strings and there are no file types to ask for."
+        },
+        "types#FsRmOptions": {
+            "lua": [
+                "types#FsRemoveOptions"
+            ],
+            "reason": "Lua's fs follows LuaFileSystem (L7 B1): remove's options."
+        },
+        "types#FsRmdirOptions": {
+            "lua": [
+                "types#FsRemoveOptions"
+            ],
+            "reason": "Lua's fs follows LuaFileSystem (L7 B1): rmdir removes an empty directory; a directory with its contents is remove's recursive."
+        },
+        "types#FsCpOptions": {
+            "lua": [
+                "types#FsCopyOptions"
+            ],
+            "reason": "Lua's fs follows LuaFileSystem (L7 B1): copy's options."
+        },
+        "types#FsReadFileOptions": {
+            "lua": [
+                "fs#readFile"
+            ],
+            "reason": "Lua's strings are bytes (L7 B1): readFile gives the file's bytes, there is no encoding to choose."
+        },
+        "types#FsWriteFileOptions": {
+            "lua": [
+                "fs#writeFile",
+                "fs#appendFile"
+            ],
+            "reason": "Lua's strings are bytes (L7 B1): writeFile writes them as they are; appendFile is the append flag."
         }
     }
 }

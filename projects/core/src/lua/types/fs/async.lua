@@ -4,117 +4,111 @@
 
 ---@meta fs/async
 
----`fs` in a task (JS's `fs/promises`): each operation waits for its callback form and returns its value or raises its
----`FsError`; other tasks run meanwhile.
+---`fs` in a task (JS's `fs/promises`): the same functions with the same results (nil and an `FsError` for a failure a
+---program must expect), each waiting in the calling task while the process's other tasks go on.
 ---@class FsAsyncModule
----@field constants table<string, integer> As `fs.constants`.
 local fs = {}
 
----Check that the path exists and allows `mode` (`F_OK`, `R_OK`, `W_OK`, `X_OK`); raises if not.
 ---@param path string
----@param mode? integer
-function fs.access(path, mode) end
+---@param field? string
+---@return FsAttributes|string|integer|nil
+---@return FsError|nil err
+function fs.attributes(path, field) end
 
----Append to a file, creating it.
 ---@param path string
----@param data string
----@param options? FsWriteFileOptions|string
-function fs.appendFile(path, data, options) end
+---@param options? FsDirOptions
+---@return fun(): string|nil, "file"|"directory"|"char device"|nil
+function fs.dir(path, options) end
 
----Copy a file (`mode` `constants.COPYFILE_EXCL`: fail if `dest` exists).
----@param src string
----@param dest string
----@param mode? integer
-function fs.copyFile(src, dest, mode) end
-
----Copy a file or, with `recursive`, a directory.
----@param src string
----@param dest string
----@param options? FsCpOptions
-function fs.cp(src, dest, options) end
-
----The path's stats (there are no links: as `stat`).
----@param path string
----@param options? FsStatOptions
----@return FsStats|nil
-function fs.lstat(path, options) end
-
----Create a directory; with `recursive` its parents too (then: the first directory created, or nil).
 ---@param path string
 ---@param options? FsMkdirOptions
----@return string|nil
+---@return true|nil
+---@return FsError|nil err
 function fs.mkdir(path, options) end
 
----The names of a directory's entries, or with `withFileTypes` their `FsDirent`s.
 ---@param path string
----@param options? FsReaddirOptions|string
----@return string[]|FsDirent[]
-function fs.readdir(path, options) end
+---@return true|nil
+---@return FsError|nil err
+function fs.rmdir(path) end
 
----A file's contents: a string of its bytes, or decoded with `encoding` ("utf8", …).
 ---@param path string
----@param options? FsReadFileOptions|string
----@return string
-function fs.readFile(path, options) end
+---@param options? FsRemoveOptions
+---@return true|nil
+---@return FsError|nil err
+function fs.remove(path, options) end
 
----The absolute, normalized path; raises if it does not exist.
----@param path string
----@param options? table|string
----@return string
-function fs.realpath(path, options) end
-
----Move a file or directory.
 ---@param oldPath string
 ---@param newPath string
+---@return true|nil
+---@return FsError|nil err
 function fs.rename(oldPath, newPath) end
 
----Remove a file or, with `recursive`, a directory.
----@param path string
----@param options? FsRmOptions
-function fs.rm(path, options) end
+---@param src string
+---@param dest string
+---@param options? FsCopyOptions
+---@return true|nil
+---@return FsError|nil err
+function fs.copy(src, dest, options) end
 
----Remove an empty directory.
 ---@param path string
----@param options? FsRmdirOptions
-function fs.rmdir(path, options) end
+---@return true|nil
+---@return FsError|nil err
+function fs.touch(path) end
 
----The path's stats; nil with `throwIfNoEntry = false` if it does not exist.
+---@return string
+function fs.currentdir() end
+
 ---@param path string
----@param options? FsStatOptions
----@return FsStats|nil
-function fs.stat(path, options) end
+---@return true|nil
+---@return FsError|nil err
+function fs.chdir(path) end
 
----Remove a file.
 ---@param path string
-function fs.unlink(path) end
+---@return string|nil
+---@return FsError|nil err
+function fs.readFile(path) end
 
----Write a file, replacing it.
 ---@param path string
 ---@param data string
----@param options? FsWriteFileOptions|string
-function fs.writeFile(path, data, options) end
+---@return true|nil
+---@return FsError|nil err
+function fs.writeFile(path, data) end
 
----Whether the path exists.
+---@param path string
+---@param data string
+---@return true|nil
+---@return FsError|nil err
+function fs.appendFile(path, data) end
+
 ---@param path string
 ---@return boolean
 function fs.exists(path) end
 
----As `fs.getDrive`.
+---@param path string
+---@return boolean
+function fs.isFile(path) end
+
+---@param path string
+---@return boolean
+function fs.isDir(path) end
+
+---@param path string
+---@return string|nil
+---@return FsError|nil err
+function fs.realpath(path) end
+
 ---@param path string
 ---@return string|nil
 function fs.getDrive(path) end
 
----As `fs.getFreeSpace`.
 ---@param path string
 ---@return integer|"unlimited"
 function fs.getFreeSpace(path) end
 
----As `fs.getCapacity`.
 ---@param path string
 ---@return integer|nil
 function fs.getCapacity(path) end
 
----As `fs.isReadOnly`.
 ---@param path string
 ---@return boolean
 function fs.isReadOnly(path) end
