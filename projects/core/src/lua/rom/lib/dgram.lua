@@ -16,6 +16,7 @@
 --- wired modem or the same computer) and `broadcast`. A bound socket keeps the program alive until it is closed or
 --- `unref()`ed. Trust: the sender's address can be forged by anyone on the network.
 
+local async = require("internal/async")
 local loop = require("internal/loop")
 local net = require("internal/net")
 local json = require("json")
@@ -196,8 +197,9 @@ function Socket:_resolve(address, fail, ready)
             setImmediate(function() ready(net.BROADCAST) end)
         end
     else
-        require("dns").lookup(address, function(err, found)
-            if err ~= nil then fail(err) else ready(tonumber(found)) end
+        async.run(function()
+            local id, err = require("internal/lookup").toip(address)
+            if id == nil then fail(err) else ready(id) end
         end)
     end
 end

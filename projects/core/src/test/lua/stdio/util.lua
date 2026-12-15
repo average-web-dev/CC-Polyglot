@@ -2,13 +2,12 @@
 --
 -- SPDX-License-Identifier: MPL-2.0
 
--- util in Lua (20.L, L2c): the subset of Node's util (Q21); values in Lua's syntax (the user's decision for L2b).
+-- util in Lua (20.L, L2c, L7): the subset of Node's util (Q21); values in Lua's syntax (the user's decision for L2b).
 -- Lua has no console (JS-specific; it prints with print / io.write). Run by StdioLuaLibraryTest.
 
 local prelude = require("/prelude")
 local eq, ok, throws = prelude.eq, prelude.ok, prelude.throws
 local util = require("util")
-local async = require("internal/async")
 
 eq(console, nil, "no console in Lua")
 
@@ -33,26 +32,34 @@ local long = {}
 for i = 1, 30 do long[i] = "item" .. i end
 ok(string.find(util.inspect(long), "^{\n  \"item1\",\n"), "long tables break over lines")
 
--- format: Node's placeholders, the rest appended.
-eq(util.format("%s=%d", "a", 5), "a=5")
-eq(util.format("%s", { a = { b = 1 } }), "{ a = {...} }")
-eq(util.format("%i %f %d", 3.7, "2.5", "x"), "3 2.5 nan")
-eq(util.format("%j", { a = { 1, 2 }, b = "x" }), '{"a":[1,2],"b":"x"}')
-eq(util.format("%o and %O", { 1 }, { 2 }), "{ 1 } and { 2 }")
-eq(util.format("100%% %c", "color: red"), "100% ")
-eq(util.format("%s %s", "only"), "only %s")
-eq(util.format("a", "b", 1, { 2 }), "a b 1 { 2 }")
-eq(util.format(1, "b"), "1 b")
-eq(util.format("%%"), "%%")
+eq(util.format, nil, "Lua formats with string.format (L7)")
+eq(util.callbackify, nil, "no callbacks in Lua (L7)")
+eq(util.deprecate, nil)
+eq(util.debuglog, nil)
 eq(util.stripVTControlCharacters("\27[31mred\27[0m"), "red")
 
 -- A Console over captured streams.
 local out, err = {}, {}
 local function capture(into) return { write = function(_, text) into[#into + 1] = text end } end
 
--- formatWithOptions and the options of inspect
-eq(util.format("%s and %j", { 1 }, { a = true }), '{ 1 } and {"a":true}')
-eq(util.formatWithOptions({ depth = 0 }, "%O", { a = { b = 1 } }), "{ a = {...} }")
+-- The options of inspect: inspect.lua's and Node's extras
+eq(util.inspect({ a = { b = 1 } }, { depth = 0 }), "{ a = {...} }")
+eq(util.inspect(long, { newline = " ", indent = "" }), "{ " .. string.sub(util.inspect(long, { breakLength = math.huge }), 3),
+    "newline and indent as inspect.lua's")
+ok(string.find(util.inspect(long, { indent = "\t" }), "^{\n\t\"item1\",\n\t"), "indent")
+local seenPaths = {}
+eq(util.inspect({ keep = 1, drop = 2, inner = { secret = "x", n = 3 } }, { process = function(item, path)
+    seenPaths[#seenPaths + 1] = table.concat(path, ".")
+    if path[#path] == "drop" or path[#path] == "secret" then return nil end
+    if type(item) == "number" then return item * 10 end
+    return item
+end }), "{ inner = { n = 30 }, keep = 10 }", "process changes and removes items")
+ok(seenPaths[1] == "", "process sees the root first")
+local untouched = { 1 }
+util.inspect(untouched, { process = function(item) if type(item) == "number" then return 2 end return item end })
+eq(untouched, { 1 }, "process works on a copy")
+throws(util.inspect, "ERR_INVALID_ARG_TYPE", {}, { process = 5 })
+throws(util.inspect, "ERR_INVALID_ARG_TYPE", {}, { newline = 5 })
 eq(util.inspect({ 1, "x" }, { colors = true }), "{ \27[33m1\27[39m, \27[32m\"x\"\27[39m }")
 eq(util.stripVTControlCharacters(util.inspect({ true, print }, { colors = true })), "{ true, <function> }")
 eq(util.inspect({ 1, 2, 3 }, { maxArrayLength = 2 }), "{ 1, 2, ... 1 more item }")
@@ -101,37 +108,6 @@ do
     eq(util.deepcopy("s"), "s")
     eq(util.deepcopy(nil), nil)
 end
-
--- callbackify: awaitable again through async.await
-local doubled = util.callbackify(function(x)
-    async.sleep(1)
-    return x * 2, "more"
-end)
-local err, value, more = async.await(doubled, 4)
-eq({ err, value, more }, { nil, 8, "more" })
-err = async.await(util.callbackify(function() error({ code = "E_X" }, 0) end))
-eq(err.code, "E_X")
-err = async.await(util.callbackify(function() error(false, 0) end))
-eq({ err.code, err.reason }, { "ERR_FALSY_VALUE_REJECTION", false })
-throws(util.callbackify(function() end), "ERR_INVALID_ARG_TYPE", 1, 2)
-
--- deprecate / debuglog, written to stderr
-local written = {}
-local realWrite = process.stderr.write
-process.stderr.write = function(_, text) written[#written + 1] = text end
-local old = util.deprecate(function(n) return n * 2 end, "old() is deprecated", "DEP_X")
-eq(old(2), 4)
-eq(old(3), 6)
-util.deprecate(function() return 1 end, "other", "DEP_X")()
-process.env.NODE_DEBUG = "cmd*"
-local log = util.debuglog("cmdtest")
-eq(log.enabled, true)
-log("value %d", 5)
-eq(util.debuglog("other").enabled, false)
-eq(util.debug, util.debuglog)
-process.stderr.write = realWrite
-process.env.NODE_DEBUG = nil
-eq(written, { "[DEP_X] DeprecationWarning: old() is deprecated\n", "CMDTEST " .. process.pid .. ": value 5\n" })
 
 -- parseEnv
 eq(util.parseEnv('A=1\n# comment\nexport B = "two\\nlines" # c\nC=\'x y\'\nD=\nE=e # tail\nF="multi\nline"\n'),

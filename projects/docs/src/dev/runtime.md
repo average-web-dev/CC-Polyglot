@@ -369,7 +369,9 @@ computer id, `(src, id)` dedupes copies, `ttl` bounds repeaters. Every OS answer
 queries (port 53) through `internal/netd`; without the OS a test calls `require('/rom/lib/internal/netd').start()`.
 Datagrams to the own computer use the event `net_loopback`. Gametests with several computers use ids 2–14.
 Lua's `dgram`, `dns`, `rednet` and `gps` (L5d) are the same layer written in Lua (`internal/net.lua` & co.) on the same
-wire, so JS and Lua programs talk to each other; the answers of a computer stay the OS's (`internal/netd`, JS).
+wire, so JS and Lua programs talk to each other; the answers of a computer stay the OS's (`internal/netd`, JS). Their
+surface is Lua's (L7): `dns.toip` after LuaSocket, `rednet` in CC's form (several results); the waiting functions wait
+in the calling task.
 
 ## Turtle command queue
 
@@ -412,8 +414,10 @@ Lua is the second built-in language (other languages come from addon mods). It r
   starts a native call without waiting (`LuaBridge.callAsync`, `HostProcess.parkPromise`) and calls
   `callback(nil, results…)` or `callback(err)` as a task once it settles; `async.await(1, loop.call, fn, …)` waits
   for it. Results follow CC: an `Outcome.Nothing` is `value, reason`.
-- Errors are always raised, never returned as `nil, msg` (Q26 of 20.L; that stays in CraftOS). A failed native call
-  raises an error object: a table with `name` (JS's class for it: `TypeError`, `RangeError`, `DataCloneError`, else
+- Natives raise their errors (Q26 of 20.L). The Lua libraries over them follow Lua's style since L6 (Q1): a
+  failure a program must expect comes back as `nil, err` (`http.request`, `storage`, `child_process`; more modules
+  follow with L7), a misuse is raised; `internal/errors.isSystemError` tells a system error (`ENOENT`, …) from a
+  misuse. A failed native call raises an error object: a table with `name` (JS's class for it: `TypeError`, `RangeError`, `DataCloneError`, else
   `Error`), `code` (an argument error without one gets JS's `ERR_INVALID_ARG_TYPE`, `ERR_INVALID_ARG_VALUE`,
   `ERR_OUT_OF_RANGE`), `message` in Lua's words (an argument error as CC words it:
   `bad argument #1 to 'readFile' (string expected, got nil)`), `kind` (`ScriptError.Kind` by name), the error's

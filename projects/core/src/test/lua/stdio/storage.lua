@@ -84,16 +84,18 @@ do
     eq(state:get().v, 3, "a damaged file falls back to a complete replacement")
 
     fs.rmSync(temp)
-    local err = throws(function() state:get() end, "ERR_STORAGE_INVALID", "a damaged file with nothing to fall back to")
+    local damaged, err = state:get()
+    eq(damaged, nil, "a damaged file with nothing to fall back to: nil and the error")
+    eq(err.code, "ERR_STORAGE_INVALID")
     eq(err.path, file)
     eq(err.name, "StorageError")
 
     fs.writeFileSync(temp, "garbage")
-    state:set({ v = 4 })
+    eq(state:set({ v = 4 }), true, "set gives true")
     eq(text(file), '{"v":4}\n', "the next save replaces a left-over replacement")
     eq(fs.existsSync(temp), false)
     fs.writeFileSync(temp, '{"v":5}\n')
-    state:delete()
+    eq(state:delete(), true, "delete gives true")
     eq(fs.existsSync(temp), false, "delete() removes a left-over replacement too")
 end
 
@@ -107,6 +109,8 @@ do
     eq(fs.existsSync("/var/lib/demo/.counter.json.lock"), false, "the lock is released")
 
     throws(function() counter:update(function() error({ code = "MINE" }) end) end, "MINE")
+    throws(function() counter:update(function() error({ code = "ENOENT" }) end) end, "ENOENT",
+        "fn's own errors are raised, even one that looks expected")
     eq(counter:get(), 2, "a failing fn changes nothing")
     eq(fs.existsSync("/var/lib/demo/.counter.json.lock"), false, "and releases the lock")
     throws(function() counter:update(1) end, "ERR_INVALID_ARG_TYPE")
@@ -135,10 +139,13 @@ do
     local sleeper = child_process.spawn("/sleeper.js")
     local info = system.process(sleeper.pid)
     fs.writeFileSync(lockFile, json.encode({ pid = info.pid, startTime = info.startTime }))
-    local locked = throws(function() counter:update(increment, { timeout = 0 }) end, "ERR_STORAGE_LOCKED")
+    local none, locked = counter:update(increment, { timeout = 0 })
+    eq(none, nil, "a held lock: nil and the error")
+    eq(locked.code, "ERR_STORAGE_LOCKED")
     eq(locked.message, "/var/lib/demo/counter.json is locked by process " .. info.pid)
-    throws(function() storage.lock("demo/counter", function() return 1 end, { timeout = 100 }) end, "ERR_STORAGE_LOCKED",
-        "waits, then gives up")
+    local ran = false
+    local result2, waited = storage.lock("demo/counter", function() ran = true end, { timeout = 100 })
+    eq({ result2, waited.code, ran }, { nil, "ERR_STORAGE_LOCKED", false }, "waits, then gives up")
     fs.writeFileSync(lockFile, json.encode({ pid = info.pid, startTime = info.startTime + 1 }))
     eq(counter:update(increment), 10, "the same pid with another start time: a reused pid, abandoned")
     fs.writeFileSync(lockFile, json.encode({ pid = info.pid, startTime = info.startTime }))
@@ -211,16 +218,16 @@ do
 
     eq(storageAsync.lock("async/counter", function()
         async.sleep(1)
-        throws(function() storage.open("async/counter"):update(function(n) return n + 1 end) end, "ERR_STORAGE_LOCKED",
+        eq(select(2, storage.open("async/counter"):update(function(n) return n + 1 end)).code, "ERR_STORAGE_LOCKED",
             "a blocking update cannot wait for the process's own task work")
-        throws(function() counter:update(function(n) return n + 1 end, { timeout = 100 }) end, "ERR_STORAGE_LOCKED",
+        eq(select(2, counter:update(function(n) return n + 1 end, { timeout = 100 })).code, "ERR_STORAGE_LOCKED",
             "task work inside lock() waits for the lock itself")
         return "ok"
     end), "ok")
     eq(counter:get(), 10)
 
     local log = storageAsync.journal("async/log", { limit = 2 })
-    log:append("a", "b", "c")
+    eq(log:append("a", "b", "c"), true)
     eq(table.concat(log:read(), ","), "b,c")
 end
 

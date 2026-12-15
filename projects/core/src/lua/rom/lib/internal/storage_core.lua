@@ -189,6 +189,44 @@ function M.clear(flavour, spec)
     M.withLock(flavour, spec.file, M.DEFAULT_LOCK_TIMEOUT, function() native.delete(spec.file) end)
 end
 
+-- ── the error style (Q1 of 20.L L6) ─────────────────────────────────────────────────────────────────────────────────
+
+--- An error of the caller's own function, carried out of the lock to be raised as it is.
+local Raised = {}
+
+local function callersOwn(fn)
+    validators.validateFunction(fn, "fn")
+    return function(...)
+        local results = table.pack(pcall(fn, ...))
+        if not results[1] then error(setmetatable({ err = results[2] }, Raised), 0) end
+        return table.unpack(results, 2, results.n)
+    end
+end
+
+--- What a program must expect: a damaged value, a lock not released in time, a file system error.
+local function expected(e)
+    return errors.isSystemError(e) or (type(e) == "table" and type(e.code) == "string"
+        and e.code:sub(1, #"ERR_STORAGE_") == "ERR_STORAGE_")
+end
+
+--- `op(…)`'s results, or nil and the error for an expected failure; a misuse and the caller's own errors are raised.
+local function attempt(op, ...)
+    local results = table.pack(pcall(op, ...))
+    if results[1] then return table.unpack(results, 2, results.n) end
+    local e = results[2]
+    if getmetatable(e) == Raised then error(e.err, 0) end
+    if expected(e) then return nil, e end
+    error(e, 0)
+end
+
+local function done(op, ...)
+    local ok, err = attempt(function(...)
+        op(...)
+        return true
+    end, ...)
+    return ok, err
+end
+
 --- The module over a flavour: `storage` (blocking) or `storage/async` (in a task).
 function M.module(flavour)
     local storage = { DIR = M.DIR }
@@ -198,10 +236,13 @@ function M.module(flavour)
         local file = native.valueFile(name)
         local indent = M.indentOf(options)
         local value = { path = file }
-        function value:get() return M.get(file) end
-        function value:set(v) M.set(file, v, indent) end
-        function value:update(fn, lockOptions) return M.update(flavour, file, fn, indent, M.timeoutOf(lockOptions)) end
-        function value:delete() native.delete(file) end
+        function value:get() return attempt(M.get, file) end
+        function value:set(v) return done(M.set, file, v, indent) end
+        function value:update(fn, lockOptions)
+            local timeout = M.timeoutOf(lockOptions)
+            return attempt(M.update, flavour, file, callersOwn(fn), indent, timeout)
+        end
+        function value:delete() return done(native.delete, file) end
         return value
     end
 
@@ -209,16 +250,17 @@ function M.module(flavour)
     function storage.journal(name, options)
         local spec = M.journalSpec(name, options)
         local journal = { path = spec.file, limit = spec.limit }
-        function journal:append(...) M.append(flavour, spec, table.pack(...)) end
-        function journal:read() return M.read(spec) end
-        function journal:rewrite(entries) M.rewrite(flavour, spec, entries) end
-        function journal:clear() M.clear(flavour, spec) end
+        function journal:append(...) return done(M.append, flavour, spec, table.pack(...)) end
+        function journal:read() return attempt(M.read, spec) end
+        function journal:rewrite(entries) return done(M.rewrite, flavour, spec, entries) end
+        function journal:clear() return done(M.clear, flavour, spec) end
         return journal
     end
 
     --- Run `fn` holding the lock of `name`, and return what it returns.
     function storage.lock(name, fn, options)
-        return M.lock(flavour, name, fn, M.timeoutOf(options))
+        local timeout = M.timeoutOf(options)
+        return attempt(M.lock, flavour, name, callersOwn(fn), timeout)
     end
 
     return storage

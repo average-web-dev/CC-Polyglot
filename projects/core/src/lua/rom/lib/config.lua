@@ -143,9 +143,9 @@ end
 --- `strict` (before a write): then it is an error, so that a hand-broken file is not overwritten.
 local function readStored(name, strict)
     local store = storeOf(name)
-    local ok, value = pcall(store.get, store)
-    if not ok then
-        if type(value) ~= "table" or value.code ~= "ERR_STORAGE_INVALID" then error(value, 0) end
+    local value, err = store:get()
+    if err ~= nil then
+        if err.code ~= "ERR_STORAGE_INVALID" then errors.raise(err) end
         if strict then errors.raise(invalidFile(name)) end
         return {}
     end
@@ -158,7 +158,7 @@ end
 --- Change the stored values of `name` under the file's lock; the file goes when nothing is left in it.
 local function changeStored(name, change)
     local store = storeOf(name)
-    local ok, err = pcall(store.update, store, function(value)
+    local _, err = store:update(function(value)
         if value ~= nil and not isPlainObject(value) then errors.raise(invalidFile(name)) end
         local stored = {}
         if value ~= nil then for k, v in pairs(value) do stored[k] = v end end
@@ -166,9 +166,9 @@ local function changeStored(name, change)
         if next(stored) == nil then return nil end
         return stored
     end)
-    if not ok then
-        if type(err) == "table" and err.code == "ERR_STORAGE_INVALID" then errors.raise(invalidFile(name)) end
-        error(err, 0)
+    if err ~= nil then
+        if err.code == "ERR_STORAGE_INVALID" then errors.raise(invalidFile(name)) end
+        errors.raise(err)
     end
 end
 

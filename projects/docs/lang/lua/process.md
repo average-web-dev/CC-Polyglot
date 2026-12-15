@@ -31,8 +31,10 @@ process.exitCode = 1
 ## argv {#argv}
 
 ```lua
--- greet Steve Alex: [1] the interpreter, [2] the program's path, [3] 'Steve', [4] 'Alex'
-for i = 3, #process.argv do print('Hello, ' .. process.argv[i] .. '!') end
+-- greet Steve Alex: Lua's own arg (and the chunk's ...) hold the arguments, arg[0] the program's path.
+for _, name in ipairs(arg) do print('Hello, ' .. name .. '!') end
+-- process.argv has them too: [1] the interpreter, [2] the program's path, [3] 'Steve', [4] 'Alex'.
+print(process.argv[3] == arg[1])   -- true
 ```
 
 ## argv0 {#argv0}
@@ -133,12 +135,6 @@ end)
 saved = saved + 1
 ```
 
-## addListener {#addListener}
-
-```lua
-process.addListener('exit', function() print('Bye!') end)
-```
-
 ## once {#once}
 
 ```lua
@@ -153,14 +149,6 @@ local function confirm() print('Not now: the turtle is moving.') end
 process.on('SIGINT', confirm)
 -- … the risky part …
 process.off('SIGINT', confirm)
-```
-
-## removeListener {#removeListener}
-
-```lua
-local function onExit() print('Done.') end
-process.on('exit', onExit)
-process.removeListener('exit', onExit)
 ```
 
 ## listenerCount {#listenerCount}

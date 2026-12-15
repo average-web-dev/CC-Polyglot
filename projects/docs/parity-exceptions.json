@@ -21,6 +21,22 @@
         "util#promisify": "Lua has no promises (Q22 of 20.L): async.await(argc, fn, ...) waits for an error-first callback function.",
         "util#types": "Checks of JS's built-in types (Date, Promise, typed arrays, Map, ...), which Lua does not have; type() tells a Lua value's type.",
         "util#toUSVString": "Lua's strings are bytes: JS's lone UTF-16 surrogates have no counterpart.",
+        "canvas#Canvas.getMaxListeners": "Node's leak warning for many listeners; Lua's emitter has no listener limit (L7).",
+        "canvas#Canvas.setMaxListeners": "Node's leak warning for many listeners; Lua's emitter has no listener limit (L7).",
+        "dgram#Socket.getMaxListeners": "Node's leak warning for many listeners; Lua's emitter has no listener limit (L7).",
+        "dgram#Socket.setMaxListeners": "Node's leak warning for many listeners; Lua's emitter has no listener limit (L7).",
+        "events#EventEmitter.getMaxListeners": "Node's leak warning for many listeners; Lua's emitter has no listener limit (L7).",
+        "events#EventEmitter.setMaxListeners": "Node's leak warning for many listeners; Lua's emitter has no listener limit (L7).",
+        "events#defaultMaxListeners": "Node's leak warning for many listeners; Lua's emitter has no listener limit (L7).",
+        "events#errorMonitor": "Node's error monitor; Lua's emitter trimmed to on / once / off / emit (L7) has none: an \"error\" listener sees every error.",
+        "events#getMaxListeners": "Node's leak warning for many listeners; Lua's emitter has no listener limit (L7).",
+        "events#setMaxListeners": "Node's leak warning for many listeners; Lua's emitter has no listener limit (L7).",
+        "readline#Interface.getMaxListeners": "Node's leak warning for many listeners; Lua's emitter has no listener limit (L7).",
+        "readline#Interface.setMaxListeners": "Node's leak warning for many listeners; Lua's emitter has no listener limit (L7).",
+        "util#deprecate": "JS's deprecation convention (DEP codes, --no-deprecation); a Lua program warns with process.emitWarning itself (L7).",
+        "util#debuglog": "JS's NODE_DEBUG convention; a Lua program writes its debug output with io.stderr:write itself (L7).",
+        "util#debug": "Alias of util.debuglog, JS's NODE_DEBUG convention (L7).",
+        "util#callbackify": "Lua has no callback forms (Q6 of 20.L): a task function runs on its own with async.run (L7).",
         "types#DebugLogger": "TS declares it as a callable interface, which its type model lists as no type; Lua's stub names the callable table.",
         "types#ParseArgsToken": "TS declares it as a union alias, which its type model lists as no type; Lua's stub names the token table.",
         "types#InspectOptions.compact": "Lua's tables break over lines by breakLength alone.",
@@ -70,6 +86,361 @@
         }
     },
     "mapped": {
+        "child_process#exec": {
+            "lua": [
+                "child_process#execSync",
+                "child_process#spawn"
+            ],
+            "reason": "Lua has no callback forms (Q6, L7): execSync waits for a command line and gives its output, spawn runs one without waiting."
+        },
+        "commands#spawn": {
+            "lua": [
+                "commands#exec"
+            ],
+            "reason": "Lua has no event form of a command (L7): commands.exec blocks, commands/async's exec waits in a task while the process's other tasks go on."
+        },
+        "commands#CommandProcess": {
+            "lua": [
+                "commands#exec"
+            ],
+            "reason": "What commands.spawn gives; Lua's exec gives the output (L7)."
+        },
+        "commands#CommandOutputStream": {
+            "lua": [
+                "commands#exec"
+            ],
+            "reason": "What commands.spawn gives; Lua's exec gives the output (L7)."
+        },
+        "canvas#Canvas.addListener": {
+            "lua": [
+                "canvas#Canvas.on"
+            ],
+            "reason": "The emitter trimmed to Lua's form (L7, as luvit's Emitter): on is the one way to add a listener."
+        },
+        "canvas#Canvas.eventNames": {
+            "lua": [
+                "canvas#Canvas.listenerCount"
+            ],
+            "reason": "The emitter trimmed to Lua's form (L7): listenerCount tells whether an event has listeners."
+        },
+        "canvas#Canvas.listeners": {
+            "lua": [
+                "canvas#Canvas.listenerCount"
+            ],
+            "reason": "The emitter trimmed to Lua's form (L7): listenerCount tells whether there are listeners; a program keeps its own functions."
+        },
+        "canvas#Canvas.prependListener": {
+            "lua": [
+                "canvas#Canvas.on"
+            ],
+            "reason": "The emitter trimmed to Lua's form (L7): listeners run in the order they were added; a program that needs one first adds it first."
+        },
+        "canvas#Canvas.prependOnceListener": {
+            "lua": [
+                "canvas#Canvas.once"
+            ],
+            "reason": "The emitter trimmed to Lua's form (L7): listeners run in the order they were added; a program that needs one first adds it first."
+        },
+        "canvas#Canvas.removeListener": {
+            "lua": [
+                "canvas#Canvas.off"
+            ],
+            "reason": "The emitter trimmed to Lua's form (L7, as luvit's Emitter): off is the one way to remove a listener."
+        },
+        "child_process#PipeReadable.removeListener": {
+            "lua": [
+                "child_process#PipeReadable.off"
+            ],
+            "reason": "The emitter trimmed to Lua's form (L7, as luvit's Emitter): off is the one way to remove a listener."
+        },
+        "child_process#PipeWritable.removeListener": {
+            "lua": [
+                "child_process#PipeWritable.off"
+            ],
+            "reason": "The emitter trimmed to Lua's form (L7, as luvit's Emitter): off is the one way to remove a listener."
+        },
+        "dgram#Socket.addListener": {
+            "lua": [
+                "dgram#Socket.on"
+            ],
+            "reason": "The emitter trimmed to Lua's form (L7, as luvit's Emitter): on is the one way to add a listener."
+        },
+        "dgram#Socket.eventNames": {
+            "lua": [
+                "dgram#Socket.listenerCount"
+            ],
+            "reason": "The emitter trimmed to Lua's form (L7): listenerCount tells whether an event has listeners."
+        },
+        "dgram#Socket.listeners": {
+            "lua": [
+                "dgram#Socket.listenerCount"
+            ],
+            "reason": "The emitter trimmed to Lua's form (L7): listenerCount tells whether there are listeners; a program keeps its own functions."
+        },
+        "dgram#Socket.prependListener": {
+            "lua": [
+                "dgram#Socket.on"
+            ],
+            "reason": "The emitter trimmed to Lua's form (L7): listeners run in the order they were added; a program that needs one first adds it first."
+        },
+        "dgram#Socket.prependOnceListener": {
+            "lua": [
+                "dgram#Socket.once"
+            ],
+            "reason": "The emitter trimmed to Lua's form (L7): listeners run in the order they were added; a program that needs one first adds it first."
+        },
+        "dgram#Socket.removeListener": {
+            "lua": [
+                "dgram#Socket.off"
+            ],
+            "reason": "The emitter trimmed to Lua's form (L7, as luvit's Emitter): off is the one way to remove a listener."
+        },
+        "events#EventEmitter.addListener": {
+            "lua": [
+                "events#EventEmitter.on"
+            ],
+            "reason": "The emitter trimmed to Lua's form (L7, as luvit's Emitter): on is the one way to add a listener."
+        },
+        "events#EventEmitter.eventNames": {
+            "lua": [
+                "events#EventEmitter.listenerCount"
+            ],
+            "reason": "The emitter trimmed to Lua's form (L7): listenerCount tells whether an event has listeners."
+        },
+        "events#EventEmitter.listeners": {
+            "lua": [
+                "events#EventEmitter.listenerCount"
+            ],
+            "reason": "The emitter trimmed to Lua's form (L7): listenerCount tells whether there are listeners; a program keeps its own functions."
+        },
+        "events#EventEmitter.prependListener": {
+            "lua": [
+                "events#EventEmitter.on"
+            ],
+            "reason": "The emitter trimmed to Lua's form (L7): listeners run in the order they were added; a program that needs one first adds it first."
+        },
+        "events#EventEmitter.prependOnceListener": {
+            "lua": [
+                "events#EventEmitter.once"
+            ],
+            "reason": "The emitter trimmed to Lua's form (L7): listeners run in the order they were added; a program that needs one first adds it first."
+        },
+        "events#EventEmitter.removeListener": {
+            "lua": [
+                "events#EventEmitter.off"
+            ],
+            "reason": "The emitter trimmed to Lua's form (L7, as luvit's Emitter): off is the one way to remove a listener."
+        },
+        "events#getEventListeners": {
+            "lua": [
+                "events#EventEmitter.listenerCount"
+            ],
+            "reason": "The emitter trimmed to Lua's form (L7): listenerCount tells whether there are listeners."
+        },
+        "events#listenerCount": {
+            "lua": [
+                "events#EventEmitter.listenerCount"
+            ],
+            "reason": "Node's deprecated helper; Lua asks the emitter (L7)."
+        },
+        "process#addListener": {
+            "lua": [
+                "process#on"
+            ],
+            "reason": "The emitter trimmed to Lua's form (L7): on is the one way to add a listener."
+        },
+        "process#removeListener": {
+            "lua": [
+                "process#off"
+            ],
+            "reason": "The emitter trimmed to Lua's form (L7): off is the one way to remove a listener."
+        },
+        "readline#Interface.addListener": {
+            "lua": [
+                "readline#Interface.on"
+            ],
+            "reason": "The emitter trimmed to Lua's form (L7, as luvit's Emitter): on is the one way to add a listener."
+        },
+        "readline#Interface.eventNames": {
+            "lua": [
+                "readline#Interface.listenerCount"
+            ],
+            "reason": "The emitter trimmed to Lua's form (L7): listenerCount tells whether an event has listeners."
+        },
+        "readline#Interface.listeners": {
+            "lua": [
+                "readline#Interface.listenerCount"
+            ],
+            "reason": "The emitter trimmed to Lua's form (L7): listenerCount tells whether there are listeners; a program keeps its own functions."
+        },
+        "readline#Interface.prependListener": {
+            "lua": [
+                "readline#Interface.on"
+            ],
+            "reason": "The emitter trimmed to Lua's form (L7): listeners run in the order they were added; a program that needs one first adds it first."
+        },
+        "readline#Interface.prependOnceListener": {
+            "lua": [
+                "readline#Interface.once"
+            ],
+            "reason": "The emitter trimmed to Lua's form (L7): listeners run in the order they were added; a program that needs one first adds it first."
+        },
+        "readline#Interface.removeListener": {
+            "lua": [
+                "readline#Interface.off"
+            ],
+            "reason": "The emitter trimmed to Lua's form (L7, as luvit's Emitter): off is the one way to remove a listener."
+        },
+        "tty#ReadStream.addListener": {
+            "lua": [
+                "tty#ReadStream.on"
+            ],
+            "reason": "The emitter trimmed to Lua's form (L7, as luvit's Emitter): on is the one way to add a listener."
+        },
+        "tty#ReadStream.removeListener": {
+            "lua": [
+                "tty#ReadStream.off"
+            ],
+            "reason": "The emitter trimmed to Lua's form (L7, as luvit's Emitter): off is the one way to remove a listener."
+        },
+        "tty#WriteStream.addListener": {
+            "lua": [
+                "tty#WriteStream.on"
+            ],
+            "reason": "The emitter trimmed to Lua's form (L7, as luvit's Emitter): on is the one way to add a listener."
+        },
+        "tty#WriteStream.removeListener": {
+            "lua": [
+                "tty#WriteStream.off"
+            ],
+            "reason": "The emitter trimmed to Lua's form (L7, as luvit's Emitter): off is the one way to remove a listener."
+        },
+        "types#EmitterLike.removeListener": {
+            "lua": [
+                "types#EmitterLike.off"
+            ],
+            "reason": "The helpers need on and off of an emitter (L7)."
+        },
+        "util#format": {
+            "lua": [
+                "util#inspect"
+            ],
+            "reason": "Lua formats with string.format (L7); util.inspect writes a value for its %s."
+        },
+        "util#formatWithOptions": {
+            "lua": [
+                "util#inspect"
+            ],
+            "reason": "Lua formats with string.format (L7); util.inspect takes the options."
+        },
+        "path#delimiter": {
+            "lua": [
+                "path#dirsep"
+            ],
+            "reason": "Penlight's name (pl.path.dirsep, L7)."
+        },
+        "path#posix": {
+            "lua": [
+                "path#join"
+            ],
+            "reason": "Every path is POSIX: Lua's path has no flavours (L7)."
+        },
+        "path#normalize": {
+            "lua": [
+                "path#normpath"
+            ],
+            "reason": "Penlight's name (pl.path.normpath, L7)."
+        },
+        "path#isAbsolute": {
+            "lua": [
+                "path#isabs"
+            ],
+            "reason": "Penlight's name (pl.path.isabs, L7)."
+        },
+        "path#resolve": {
+            "lua": [
+                "path#abspath",
+                "path#join"
+            ],
+            "reason": "Penlight's abspath(p, pwd) (L7); several parts are joined first."
+        },
+        "path#relative": {
+            "lua": [
+                "path#relpath"
+            ],
+            "reason": "Penlight's relpath(p, start) (L7), the arguments the other way round."
+        },
+        "path#extname": {
+            "lua": [
+                "path#extension"
+            ],
+            "reason": "Penlight's name (pl.path.extension, L7)."
+        },
+        "path#parse": {
+            "lua": [
+                "path#splitpath",
+                "path#splitext"
+            ],
+            "reason": "Penlight's splitpath / splitext give the parts as several results (L7)."
+        },
+        "path#format": {
+            "lua": [
+                "path#join"
+            ],
+            "reason": "Lua builds a path with join and string concatenation (Penlight has no format, L7)."
+        },
+        "path#toNamespacedPath": {
+            "lua": [
+                "path#normpath"
+            ],
+            "reason": "Only Windows has namespaced paths; Penlight has no such function (L7)."
+        },
+        "types#PathParts": {
+            "lua": [
+                "path#splitpath",
+                "path#splitext"
+            ],
+            "reason": "Lua's parts are several results (L7)."
+        },
+        "types#Message": {
+            "lua": [
+                "rednet#receive",
+                "rednet#on"
+            ],
+            "reason": "CC's rednet form (L7): a message is several results (sender, message, protocol, distance), not a table."
+        },
+        "types#ReceiveOptions": {
+            "lua": [
+                "rednet#receive"
+            ],
+            "reason": "CC's rednet form (L7): receive(protocol, timeout, from) takes its filter as arguments."
+        },
+        "dns#lookup": {
+            "lua": [
+                "dns#toip"
+            ],
+            "reason": "LuaSocket's socket.dns.toip (L7): the id, or nil and the error; no callback (Q6)."
+        },
+        "dns#resolve": {
+            "lua": [
+                "dns#toip",
+                "types#DnsInfo"
+            ],
+            "reason": "LuaSocket's socket.dns.toip (L7): every id of a name is its info's ids (with all)."
+        },
+        "types#LookupAddress": {
+            "lua": [
+                "dns#toip",
+                "types#DnsInfo"
+            ],
+            "reason": "Lua's toip gives the id as a number and the info, not an address object with a family."
+        },
+        "types#SpawnSyncResult.error": {
+            "lua": [
+                "child_process#spawnSync"
+            ],
+            "reason": "Lua's error style (Q1 of 20.L L6): spawnSync gives nil and the error (ENOENT, a refused start, maxBuffer) instead of a result with an error field."
+        },
         "globals#setTimeout": {
             "lua": [
                 "timers#setTimeout"
@@ -322,10 +693,10 @@
         },
         "types#StaticEventEmitterOptions": {
             "lua": [
-                "types#Task.close",
-                "async#timeout"
+                "types#EventWaitOptions",
+                "types#Task.close"
             ],
-            "reason": "Its only option is the AbortSignal: events.once and events.on in a task end when the task is closed, or with async.timeout(ms, task)."
+            "reason": "Its only option is the AbortSignal: events.once and events.on take a timeout instead (L7), and end when their task is closed."
         },
         "types#TimerOptions.signal": {
             "lua": [

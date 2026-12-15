@@ -293,24 +293,6 @@ local rl = readline.createInterface({ input = process.stdin, output = process.st
 rl:on('line', function(line) print(line) end)
 ```
 
-## Interface.addListener {#Interface.addListener}
-
-```lua
-local readline = require('readline')
-
-local rl = readline.createInterface({ input = process.stdin, output = process.stdout })
-rl:addListener('line', function(line) print(line) end)
-```
-
-## Interface.prependListener {#Interface.prependListener}
-
-```lua
-local readline = require('readline')
-
-local rl = readline.createInterface({ input = process.stdin, output = process.stdout })
-rl:prependListener('line', function() print('first') end)
-```
-
 ## Interface.once {#Interface.once}
 
 ```lua
@@ -318,15 +300,6 @@ local readline = require('readline')
 
 local rl = readline.createInterface({ input = process.stdin, output = process.stdout })
 rl:once('line', function(line) print('the first line: ' .. line) end)
-```
-
-## Interface.prependOnceListener {#Interface.prependOnceListener}
-
-```lua
-local readline = require('readline')
-
-local rl = readline.createInterface({ input = process.stdin, output = process.stdout })
-rl:prependOnceListener('line', function() print('first, once') end)
 ```
 
 ## Interface.off {#Interface.off}
@@ -338,17 +311,6 @@ local rl = readline.createInterface({ input = process.stdin, output = process.st
 local function onLine(line) print(line) end
 rl:on('line', onLine)
 rl:off('line', onLine)
-```
-
-## Interface.removeListener {#Interface.removeListener}
-
-```lua
-local readline = require('readline')
-
-local rl = readline.createInterface({ input = process.stdin, output = process.stdout })
-local function onLine(line) print(line) end
-rl:on('line', onLine)
-rl:removeListener('line', onLine)
 ```
 
 ## Interface.removeAllListeners {#Interface.removeAllListeners}
@@ -377,44 +339,6 @@ local readline = require('readline')
 
 local rl = readline.createInterface({ input = process.stdin, output = process.stdout })
 print(rl:listenerCount('line'))   -- 0
-```
-
-## Interface.listeners {#Interface.listeners}
-
-```lua
-local readline = require('readline')
-
-local rl = readline.createInterface({ input = process.stdin, output = process.stdout })
-rl:on('line', print)
-print(#rl:listeners('line'))   -- 1
-```
-
-## Interface.eventNames {#Interface.eventNames}
-
-```lua
-local readline = require('readline')
-
-local rl = readline.createInterface({ input = process.stdin, output = process.stdout })
-rl:on('line', print)
-print(table.concat(rl:eventNames(), ', '))
-```
-
-## Interface.setMaxListeners {#Interface.setMaxListeners}
-
-```lua
-local readline = require('readline')
-
-local rl = readline.createInterface({ input = process.stdin, output = process.stdout })
-rl:setMaxListeners(20)
-```
-
-## Interface.getMaxListeners {#Interface.getMaxListeners}
-
-```lua
-local readline = require('readline')
-
-local rl = readline.createInterface({ input = process.stdin, output = process.stdout })
-print(rl:getMaxListeners())   -- 10
 ```
 
 ## createInterface {#createInterface}

@@ -2,7 +2,7 @@
 --
 -- SPDX-License-Identifier: MPL-2.0
 
--- events in Lua (20.L, L2b): EventEmitter and the helpers once / on. Run by StdioLuaLibraryTest.
+-- events in Lua (20.L, L2b, trimmed in L7): EventEmitter and the helpers once / on. Run by StdioLuaLibraryTest.
 
 local prelude = require("/prelude")
 local eq, ok, throws = prelude.eq, prelude.ok, prelude.throws
@@ -15,20 +15,23 @@ local seen = {}
 local function a(x) seen[#seen + 1] = "a" .. x end
 local function b(x) seen[#seen + 1] = "b" .. x end
 eq(e:on("x", a), e)
-e:prependListener("x", b)
+e:on("x", b)
 e:once("x", function(x) seen[#seen + 1] = "once" .. x end)
 eq(e:listenerCount("x"), 3)
 eq(e:emit("x", 1), true)
 eq(e:emit("x", 2), true)
-eq(seen, { "b1", "a1", "once1", "b2", "a2" })
+eq(seen, { "a1", "b1", "once1", "a2", "b2" })
 eq(e:emit("none"), false)
-eq(e:listeners("x"), { b, a })
-eq(e:eventNames(), { "x" })
 e:off("x", b)
-eq(e:listeners("x"), { a })
-e:removeListener("x", a)
+eq(e:listenerCount("x"), 1)
+e:off("x", a)
 eq(e:listenerCount("x"), 0)
-eq(e:eventNames(), {})
+for _, name in ipairs({ "prependListener", "addListener", "removeListener", "listeners", "eventNames",
+    "setMaxListeners", "getMaxListeners" }) do
+    eq(e[name], nil, name .. " is JS's (trimmed in L7)")
+end
+eq(events.errorMonitor, nil)
+eq(events.setMaxListeners, nil)
 
 -- newListener / removeListener events.
 local log = {}
@@ -38,32 +41,17 @@ e:on("y", a)
 e:off("y", a)
 eq(log, { "new removeListener", "new y", "removed y" })
 e:removeAllListeners()
-eq(e:eventNames(), {})
+eq(e:listenerCount("newListener"), 0)
 
--- An unhandled "error" is raised; errorMonitor sees it first.
-local monitored
-e:on(events.errorMonitor, function(err) monitored = err end)
+-- An unhandled "error" is raised.
 local err = throws(function() e:emit("error", "boom") end, "ERR_UNHANDLED_ERROR")
 eq(err.message, "Unhandled error. (type string ('boom'))")
-eq(monitored, "boom")
 local object = { name = "Error", message = "bad" }
 local ok2, raised = pcall(e.emit, e, "error", object)
 eq(ok2, false)
 eq(raised, object, "an error object is raised as it is")
 
--- Limits.
-eq(e:getMaxListeners(), 10)
-e:setMaxListeners(3)
-eq(events.getMaxListeners(e), 3)
-events.setMaxListeners(5)
-eq(EventEmitter.new():getMaxListeners(), 5)
-events.setMaxListeners(1, e)
-eq(e:getMaxListeners(), 1)
-events.setMaxListeners(10)
-throws(function() e:setMaxListeners(-1) end, "ERR_OUT_OF_RANGE")
 throws(function() e:on("x", 5) end, "ERR_INVALID_ARG_TYPE")
-eq(events.listenerCount(e, "x"), 0)
-eq(events.getEventListeners(e, "x"), {})
 
 -- A subclass without calling new.
 local Sub = setmetatable({}, { __index = EventEmitter })
@@ -84,6 +72,12 @@ eq(emitter:listenerCount("error"), 0)
 setImmediate(function() emitter:emit("error", { name = "Error", code = "EX", message = "failed" }) end)
 local failed = throws(events.once, "EX", emitter, "ready")
 eq(failed.message, "failed")
+local none, late = events.once(emitter, "ready", { timeout = 20 })
+eq({ none, late.code }, { nil, "ERR_TIMEOUT" }, "nil and the error after the timeout")
+eq(emitter:listenerCount("ready"), 0, "the timeout removes the listener")
+setImmediate(function() emitter:emit("ready", "in time") end)
+eq(events.once(emitter, "ready", { timeout = 1000 }), "in time")
+throws(events.once, "ERR_OUT_OF_RANGE", emitter, "ready", { timeout = -1 })
 
 -- events.on: every event, queued, until close.
 local stream = EventEmitter.new()
@@ -111,3 +105,11 @@ local okIterate, iterateErr = pcall(async.await, iterate)
 eq(okIterate, false)
 eq(iterateErr.code, "EBAD")
 ok(failing:listenerCount("data") == 0)
+
+-- events.on with a timeout: a wait longer than it ends the loop.
+local quiet = EventEmitter.new()
+local count = 0
+setImmediate(function() quiet:emit("tick") end)
+for _ in events.on(quiet, "tick", { timeout = 30 }) do count = count + 1 end
+eq(count, 1)
+eq(quiet:listenerCount("tick"), 0)

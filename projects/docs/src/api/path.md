@@ -15,6 +15,10 @@ Working with paths as text: joining, resolving, splitting and comparing them, wi
 computer's paths are POSIX paths (`/` between the segments, an absolute path starts with `/`); the module follows
 Node.js's POSIX `path`.
 
+Lua's `path` has Penlight's names (`pl.path`): `normpath`, `isabs`, `join`, `abspath`, `relpath`, `dirname`,
+`basename`, `extension`, `splitext` and `splitpath`, and `dirsep` for `delimiter`. As in Penlight, `join` starts again
+at an absolute part.
+
 ## sep {#sep}
 
 The separator between the segments of a path: `/`.
@@ -77,6 +81,39 @@ extension).
 ## toNamespacedPath {#toNamespacedPath}
 
 The path unchanged: namespaced paths exist only on Windows.
+
+## dirsep {#dirsep}
+
+In Lua (Penlight's name for `delimiter`): the separator between the paths of a list such as `PATH`, `:`.
+
+## normpath {#normpath}
+
+In Lua (`normalize`): the path with `.` and `..` resolved and repeated slashes merged.
+
+## isabs {#isabs}
+
+In Lua (`isAbsolute`): whether the path starts with `/`.
+
+## abspath {#abspath}
+
+In Lua (`resolve` for one path): the absolute form of a path, against a directory (the working directory if none).
+
+## relpath {#relpath}
+
+In Lua (`relative`, the arguments the other way round): a path relative to a start directory (the working directory
+if none).
+
+## extension {#extension}
+
+In Lua (`extname`): the extension of the last segment, with its dot, or nothing.
+
+## splitext {#splitext}
+
+In Lua: the path without its extension, and the extension, as two results.
+
+## splitpath {#splitpath}
+
+In Lua (`parse`'s `dir` and `base`): the directory part and the last segment, as two results.
 
 ## PathParts {#PathParts}
 

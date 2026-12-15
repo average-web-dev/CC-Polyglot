@@ -4,33 +4,58 @@
 
 ---@meta rednet
 
----Message-style networking over `dgram` (port 1024), the same messages as JS's rednet (not CC: Tweaked's). Sending,
----receiving and lookups wait for the network: they are in `rednet/async`. A message goes to the first `receive`
+---Message-style networking over `dgram` (port 1024), the same messages as JS's rednet (not CC: Tweaked's), in CC's
+---form. Sending, receiving and lookups wait for the network in the calling task. A message goes to the first `receive`
 ---waiting for it, else to the "message" listeners, else into a queue.
 ---@class RednetModule
 local rednet = {}
 
----@class Message
----@field sender integer The sender's computer id.
----@field message any
----@field protocol string|nil
----@field distance number|nil Blocks between the modems (nil: wired, another dimension or the same computer).
-
----@class ReceiveOptions
----@field protocol? string Only messages of this protocol.
----@field from? integer Only messages of this computer.
----@field timeout? number Seconds to wait (none: for ever).
+---What a "message" listener gets: the sender's id, the message, its protocol and the distance.
+---@alias RednetListener fun(sender: integer, message: any, protocol: string|nil, distance: number|nil)
 
 ---Listen to the messages nobody `receive`s.
 ---@param event "message"
----@param listener fun(message: Message)
+---@param listener RednetListener
 ---@return RednetModule
 function rednet.on(event, listener) end
 
 ---@param event "message"
----@param listener fun(message: Message)
+---@param listener RednetListener
 ---@return RednetModule
 function rednet.off(event, listener) end
+
+---Send a message to a computer (id or hostname), waiting in the task; whether it went out (not whether it arrived).
+---@param target integer|string
+---@param message any
+---@param protocol? string
+---@return boolean
+function rednet.send(target, message, protocol) end
+
+---Send a message to every computer in range.
+---@param message any
+---@param protocol? string
+---@return boolean
+function rednet.broadcast(message, protocol) end
+
+---The next message that matches `protocol` and `from`, from the queue or as it arrives, as CC's: the sender's id, the
+---message, its protocol and the distance (nil: wired, another dimension or the same computer); nil after `timeout`
+---seconds (none: it waits for ever). `receive(timeout)` works too.
+---@param protocol? string|number
+---@param timeout? number
+---@param from? integer
+---@return integer|nil sender
+---@return any message
+---@return string|nil protocol
+---@return number|nil distance
+function rednet.receive(protocol, timeout, from) end
+
+---With a `name`: the first computer that hosts `protocol` as that name (nil if none answers); without: the ids of all
+---hosts of the protocol as several results, sorted, as CC's (waits for the whole timeout, config `net.timeout`).
+---@param protocol string
+---@param name? string
+---@param options? { timeout?: number }
+---@return integer|nil ...
+function rednet.lookup(protocol, name, options) end
 
 ---Answer lookups for `protocol` as `name`.
 ---@param protocol string

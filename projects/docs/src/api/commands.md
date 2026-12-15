@@ -21,6 +21,9 @@ error with the code `ERR_COMMAND_FAILED`, carrying the command, its stdout and s
 code of a failed program) and the number of objects it affected. When the server disabled command blocks, no command
 runs and the error is `ERR_COMMANDS_DISABLED`.
 
+Lua has no event form of a command (`spawn`): `exec` blocks the program, and `commands/async`'s `exec` waits in the
+calling task while the program's other tasks go on.
+
 ## exec {#exec}
 
 Runs a command and waits for it. The result is its stdout, its stderr and the number of objects it affected (what

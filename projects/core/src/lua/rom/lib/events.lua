@@ -2,18 +2,16 @@
 --
 -- SPDX-License-Identifier: MPL-2.0
 
---- `events`: Node's EventEmitter (events.ts and internal/emitter.ts in Lua). The module is a table with the class
---- `EventEmitter` and the helpers: in Lua the class's methods (`emitter:once`) and the helpers (`events.once`) would
---- share one table. Listeners run synchronously, in the order they were added, with the emitted arguments.
+--- `events`: a small emitter (events.ts and internal/emitter.ts in Lua, trimmed to Lua's form in L7, as luvit's
+--- `Emitter`): `on`, `once`, `off`, `emit`, `listenerCount`, `removeAllListeners`. The module is a table with the class
+--- `EventEmitter` and the helpers `events.once` / `events.on` for tasks. Listeners run synchronously, in the order they
+--- were added, with the emitted arguments.
 
 local errors = require("internal/errors")
 local validators = require("internal/validators")
 local async = require("internal/async")
 
-local M = { defaultMaxListeners = 10 }
-
---- Listeners of this key see every "error" before the "error" listeners do, without handling it.
-M.errorMonitor = setmetatable({}, { __tostring = function() return "events.errorMonitor" end })
+local M = {}
 
 local EventEmitter = {}
 EventEmitter.__index = EventEmitter
@@ -34,7 +32,7 @@ local function events(self)
     return table_
 end
 
-local function add(self, event, fn, once, prepend)
+local function add(self, event, fn, once)
     validators.validateFunction(fn, "listener")
     local all = events(self)
     if all.newListener ~= nil then self:emit("newListener", event, fn) end
@@ -44,14 +42,12 @@ local function add(self, event, fn, once, prepend)
         all[event] = list
     end
     local entry = { fn = fn, once = once }
-    if prepend then table.insert(list, 1, entry) else list[#list + 1] = entry end
+    list[#list + 1] = entry
     return self
 end
 
-function EventEmitter:on(event, listener) return add(self, event, listener, false, false) end
-function EventEmitter:prependListener(event, listener) return add(self, event, listener, false, true) end
-function EventEmitter:once(event, listener) return add(self, event, listener, true, false) end
-function EventEmitter:prependOnceListener(event, listener) return add(self, event, listener, true, true) end
+function EventEmitter:on(event, listener) return add(self, event, listener, false) end
+function EventEmitter:once(event, listener) return add(self, event, listener, true) end
 
 function EventEmitter:off(event, listener)
     validators.validateFunction(listener, "listener")
@@ -69,9 +65,6 @@ function EventEmitter:off(event, listener)
     return self
 end
 
-EventEmitter.addListener = EventEmitter.on
-EventEmitter.removeListener = EventEmitter.off
-
 function EventEmitter:removeAllListeners(event)
     if event == nil then rawset(self, "_events", {}) else events(self)[event] = nil end
     return self
@@ -80,7 +73,6 @@ end
 --- Call the listeners of `event`; whether there were any. An "error" nobody listens to is raised.
 function EventEmitter:emit(event, ...)
     local all = events(self)
-    if event == "error" and all[M.errorMonitor] ~= nil then self:emit(M.errorMonitor, ...) end
     local list = all[event]
     if list == nil or #list == 0 then
         if event == "error" then
@@ -114,28 +106,6 @@ function EventEmitter:listenerCount(event)
     return list and #list or 0
 end
 
-function EventEmitter:listeners(event)
-    local out = {}
-    for i, entry in ipairs(events(self)[event] or {}) do out[i] = entry.fn end
-    return out
-end
-
-function EventEmitter:eventNames()
-    local out = {}
-    for name in pairs(events(self)) do out[#out + 1] = name end
-    return out
-end
-
-function EventEmitter:setMaxListeners(n)
-    validators.validateInteger(n, "n", 0)
-    rawset(self, "_maxListeners", n)
-    return self
-end
-
-function EventEmitter:getMaxListeners()
-    return rawget(self, "_maxListeners") or M.defaultMaxListeners
-end
-
 -- ── Helpers ──────────────────────────────────────────────────────────────────────
 
 local function checkEmitter(emitter)
@@ -144,22 +114,42 @@ local function checkEmitter(emitter)
 end
 
 local function remove(emitter, event, listener)
-    if type(emitter.off) == "function" then
-        emitter:off(event, listener)
-    elseif type(emitter.removeListener) == "function" then
-        emitter:removeListener(event, listener)
-    end
+    if type(emitter.off) == "function" then emitter:off(event, listener) end
 end
 
---- Wait in a task for the next `event` of `emitter`; its arguments. Raises the error if the emitter emits "error"
---- first (unless `event` is "error").
-function M.once(emitter, event)
+--- `options.timeout`: the most milliseconds to wait (as `async.timeout`), or nil.
+local function timeoutOf(options)
+    if options == nil then return nil end
+    validators.validateTable(options, "options")
+    if options.timeout ~= nil then
+        validators.validateNumber(options.timeout, "options.timeout")
+        if options.timeout < 0 then errors.raise(errors.outOfRange("options.timeout", ">= 0", options.timeout, 3)) end
+    end
+    return options.timeout
+end
+
+local function timedOut(event, ms)
+    return errors.new("Error", "ERR_TIMEOUT", "no '" .. tostring(event) .. "' event within " .. ms .. " ms", 1)
+end
+
+--- Wait in a task for the next `event` of `emitter`; its arguments, or nil and an `ERR_TIMEOUT` error when
+--- `options.timeout` milliseconds pass first. Raises the error if the emitter emits "error" first (unless `event` is
+--- "error").
+function M.once(emitter, event, options)
     checkEmitter(emitter)
+    local ms = timeoutOf(options)
     local result = table.pack(async.await(1, function(callback)
-        local onEvent, onError
+        local onEvent, onError, timer
         local function cleanup()
+            if timer ~= nil then clearTimeout(timer) end
             remove(emitter, event, onEvent)
             if event ~= "error" then remove(emitter, "error", onError) end
+        end
+        if ms ~= nil then
+            timer = setTimeout(function()
+                cleanup()
+                callback(nil, timedOut(event, ms))
+            end, ms)
         end
         onEvent = function(...)
             cleanup()
@@ -173,6 +163,7 @@ function M.once(emitter, event)
         if event ~= "error" then emitter:on("error", onError) end
         return { close = cleanup }
     end))
+    if result[1] == nil then return nil, result[2] end
     if not result[1] then error(result[2], 0) end
     return table.unpack(result, 2, result.n)
 end
@@ -180,9 +171,11 @@ end
 --- An iterator over every `event` of `emitter` from now on, for a task: `for args in events.on(e, "data") do`, each
 --- `args` the event's arguments (a list with `n`). It ends with `:close()`; an "error" of the emitter is raised by the
 --- next step. Events that come faster than they are taken are queued. Closing its task while it waits closes it too;
---- Lua has no to-be-closed variables, so leaving the loop with `break` does not.
-function M.on(emitter, event)
+--- Lua has no to-be-closed variables, so leaving the loop with `break` does not. With `options.timeout`, a wait of more
+--- than that many milliseconds closes it (the loop ends).
+function M.on(emitter, event, options)
     checkEmitter(emitter)
+    local ms = timeoutOf(options)
     local queued, first, last = {}, 1, 0
     local waiter, failure, done = nil, nil, false
     local onEvent, onError
@@ -234,8 +227,14 @@ function M.on(emitter, event)
                 if done then return nil end
                 -- A task closed while it waits closes the iterator: nothing else would.
                 async.await(1, function(callback)
-                    waiter = callback
+                    local timer
+                    waiter = function()
+                        if timer ~= nil then clearTimeout(timer) end
+                        callback()
+                    end
+                    if ms ~= nil then timer = setTimeout(function() iterator:close() end, ms) end
                     return { close = function()
+                        if timer ~= nil then clearTimeout(timer) end
                         waiter = nil
                         iterator:close()
                     end }
@@ -248,25 +247,5 @@ function M.on(emitter, event)
     if event ~= "error" then emitter:on("error", onError) end
     return iterator
 end
-
---- The listeners of `event` on `emitter`.
-function M.getEventListeners(emitter, event) return emitter:listeners(event) end
-
---- The listener limit of `emitter`.
-function M.getMaxListeners(emitter) return emitter:getMaxListeners() end
-
---- Set the listener limit of the emitters, or with none, the default for new emitters.
-function M.setMaxListeners(n, ...)
-    if n == nil then n = M.defaultMaxListeners end
-    validators.validateInteger(n, "n", 0)
-    if select("#", ...) == 0 then
-        M.defaultMaxListeners = n
-    else
-        for i = 1, select("#", ...) do select(i, ...):setMaxListeners(n) end
-    end
-end
-
---- Node's deprecated `events.listenerCount(emitter, event)`; use `emitter:listenerCount(event)`.
-function M.listenerCount(emitter, event) return emitter:listenerCount(event) end
 
 return M

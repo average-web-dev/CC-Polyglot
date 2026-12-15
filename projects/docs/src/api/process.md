@@ -38,6 +38,9 @@ service, its log).
 The program's command line: the shell's name, the program's absolute path, then the arguments it was given. The
 arguments alone start at the third entry.
 
+A Lua program has its arguments as Lua's own `arg` too (`arg[1]` the first, `arg[0]` the program's path) and as its
+chunk's `...`.
+
 ## argv0 {#argv0}
 
 The first entry of the command line, the name the program was started under (`bash` for a program run from the shell).

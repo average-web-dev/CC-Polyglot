@@ -886,7 +886,6 @@ process = {
         return list and #list or 0
     end,
 }
-process.addListener, process.removeListener = process.on, process.off
 _G.process = process
 
 local internalProcess = {

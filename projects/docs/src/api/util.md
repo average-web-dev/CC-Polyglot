@@ -15,6 +15,10 @@ Helpers for programs, as in Node.js's `util`: formatting and inspecting values, 
 that take a callback into functions that give a promise and back, deprecation and debug messages, MIME types, and the
 description of a program's command line.
 
+Lua's `util` has the part that means something in Lua: `inspect` (in Lua's syntax), `styleText`, `isDeepStrictEqual`,
+`deepcopy`, `parseEnv`, the system errors and the command line. Lua formats with `string.format`; it has no callback
+forms (`callbackify`), and deprecation and debug messages are JavaScript's conventions.
+
 ### Command lines
 `defineCommand` describes a program's command line once: its options, its positional arguments, its subcommands and
 examples. From that description the program parses its arguments (typed, with `--help` and a usage error with exit code
@@ -45,6 +49,10 @@ Like `format`, with inspection options for the values it inspects.
 A readable description of any value, for debugging: objects and lists with their contents, up to a depth, with
 circular references marked, broken into lines at a width, optionally coloured. A value may describe itself with a
 custom inspection function.
+
+In Lua it takes inspect.lua's options too: `newline` and `indent` (what a table broken over lines puts before each entry,
+and one level's indentation) and `process(item, path)`, which is called for every value and whose result is shown
+instead (nil leaves a table entry out).
 
 ## inherits {#inherits}
 

@@ -6,23 +6,6 @@ SPDX-License-Identifier: MPL-2.0
 
 # util
 
-## format {#format}
-
-```lua
-local util = require('util')
-
-print(util.format('%s has %d items (%o)', 'chest', 27, { full = false }))
--- "chest has 27 items ({ full = false })"
-```
-
-## formatWithOptions {#formatWithOptions}
-
-```lua
-local util = require('util')
-
-print(util.formatWithOptions({ colors = true, depth = 0 }, 'state: %O', { pos = { x = 1, y = 64 } }))
-```
-
 ## inspect {#inspect}
 
 ```lua
@@ -30,6 +13,12 @@ local util = require('util')
 
 local turtle = { fuel = 812, slots = { 1, 4, 64 }, pos = { x = -12, y = 64, z = 30 } }
 print(util.inspect(turtle, { breakLength = 40 }))
+print(util.inspect(turtle, { newline = ' ', indent = '' }))   -- one line, as inspect.lua's
+print(util.inspect(turtle, { process = function(item, path)    -- leave the slots out
+    if path[1] == 'slots' then return nil end
+    return item
+end }))
+print(string.format('%s has %d items', 'chest', 27))           -- Lua formats with string.format
 ```
 
 ## stripVTControlCharacters {#stripVTControlCharacters}
@@ -69,48 +58,6 @@ local defaults = { torches = true, depth = { min = 1, max = 64 } }
 local mine = util.deepcopy(defaults)
 mine.depth.max = 16
 print(defaults.depth.max)   -- 64: the copy has tables of its own
-```
-
-## callbackify {#callbackify}
-
-```lua
-local util = require('util')
-local timersAsync = require('timers/async')
-
-local function countItems(chest)
-    timersAsync.setTimeout(100)   -- may wait: it runs as a task
-    return #chest
-end
-local countWithCallback = util.callbackify(countItems)
-countWithCallback('left', function(err, count) print(err or count) end)
-```
-
-## deprecate {#deprecate}
-
-```lua
-local util = require('util')
-
-local oldRefuel = util.deprecate(function() print('refuelled') end, 'oldRefuel() is deprecated: use refuel()', 'DEP_MINER_1')
-oldRefuel()   -- prints the warning once, then refuels
-```
-
-## debuglog {#debuglog}
-
-```lua
-local util = require('util')
-
-local debug = util.debuglog('miner')   -- prints only when NODE_DEBUG=miner
-debug('digging at %d', 42)
-if debug.enabled then debug('fuel: %d', 812) end
-```
-
-## debug {#debug}
-
-```lua
-local util = require('util')
-
-local log = util.debug('net')
-log('sent %d bytes', 128)
 ```
 
 ## parseEnv {#parseEnv}

@@ -277,16 +277,6 @@ function ReadStream:once(event, listener)
     return listenersChanged(self, event)
 end
 
-function ReadStream:prependListener(event, listener)
-    EventEmitter.prependListener(self, event, listener)
-    return listenersChanged(self, event)
-end
-
-function ReadStream:prependOnceListener(event, listener)
-    EventEmitter.prependOnceListener(self, event, listener)
-    return listenersChanged(self, event)
-end
-
 function ReadStream:off(event, listener)
     EventEmitter.off(self, event, listener)
     self:_sync()
@@ -298,9 +288,6 @@ function ReadStream:removeAllListeners(event)
     self:_sync()
     return self
 end
-
-ReadStream.addListener = ReadStream.on
-ReadStream.removeListener = ReadStream.off
 
 --- A TTY's input: raw mode, the keyboard protocol, and keys for "data" as a terminal traditionally sends them.
 local TtyReadStream = class(ReadStream, {
@@ -623,8 +610,6 @@ function TtyWriteStream:listenerCount(event)
     return EventEmitter.listenerCount(self, event)
 end
 
-TtyWriteStream.addListener = TtyWriteStream.on
-TtyWriteStream.removeListener = TtyWriteStream.off
 
 -- ── TTYs ─────────────────────────────────────────────────────────────────────────
 

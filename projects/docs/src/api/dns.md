@@ -15,8 +15,9 @@ Names for computers, as Node.js's `dns` has them for hosts: a hostname becomes a
 id, as `localhost`, as this computer's hostname (`/etc/hostname`), in `/etc/hosts`, and then by asking the network,
 where every computer answers for its own name (port 53). The module calls back; its promise flavour is `dns/promises`.
 
-In Lua the flavour that waits is `dns/async` (`dns.async`), and `resolve` waits in the calling task; `lookup`'s
-callback runs as a task of its own.
+Lua has LuaSocket's form (`socket.dns`): `toip` gives a name's id, or nil and the error, and waits in the calling task
+(the process's other tasks run meanwhile); `gethostname` gives this computer's own name. `dns/async` (`dns.async`) has
+the same functions.
 
 ## lookup {#lookup}
 
@@ -26,6 +27,15 @@ for the network at most a timeout (`net.timeout`, 1 second by default).
 ## resolve {#resolve}
 
 The ids of a hostname, as `lookup` finds them.
+
+## toip {#toip}
+
+In Lua: the id of a name and what was found (`DnsInfo`), or nil and the error (`ENOTFOUND`) when no computer has the
+name; `lookup` and `resolve` in one. Takes the options of `lookup`.
+
+## gethostname {#gethostname}
+
+In Lua: this computer's hostname, from `/etc/hostname`, else its label or `computer-<id>`.
 
 ## promises {#promises}
 
@@ -45,3 +55,10 @@ An answer of `lookup`.
 
 - `address` (string): the computer's id, as a string.
 - `family` (number): always 0, as there are no address families.
+
+## DnsInfo {#DnsInfo}
+
+What Lua's `toip` found besides the first id.
+
+- `name` (string): the name asked for.
+- `ids` (list of integers): the ids of the computers with the name; every one that answered with `all`.
