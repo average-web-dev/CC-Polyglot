@@ -558,9 +558,11 @@ Lua is the second built-in language (other languages come from addon mods). It r
     pipe or a file only the text and its line breaks are written. `term.redirect` and `window` are CC's own, over
     it. A resize of CraftOS's TTY is CC's `term_resize` (the `tty_resize` of other TTYs is not CC's);
   - `os` (id, label, alarms, clock, time) over `internal/system`; `shutdown` / `reboot` end the process until
-    CraftOS is a boot target (20.8); `redstone` and a thin `peripheral` (20.3), in which a monitor has CC's
-    methods: a terminal of the same factory over the monitor's TTY (`getTty`), its palette given back as the
-    console's; our own methods are not there, and `monitor_touch` / `monitor_resize` name the monitor as CC does
+    CraftOS is a boot target (20.8); `redstone` / `rs` as CC's (20.3 B: sides in any case with CC's
+    `unknown option` error, analog values truncated and checked, bundled cables as bit masks over our tables keyed
+    by dye, `testBundledInput`, the `redstone` event without arguments); a thin `peripheral` (20.3), in which a
+    monitor has CC's methods: a terminal of the same factory over the monitor's TTY (`getTty`), its palette given
+    back as the console's; our own methods are not there, and `monitor_touch` / `monitor_resize` name the monitor as CC does
     (its side, or its id through a network), `monitor_touch` with the cell only;
   - the natives CraftOS hands to CC code (`ccFunction`, `ccResults`; the handles they return too) answer in CC's
     form: an error object becomes its message, raised at the caller (as Cobalt places a Java error), an argument

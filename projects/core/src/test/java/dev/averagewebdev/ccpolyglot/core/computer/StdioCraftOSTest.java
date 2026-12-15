@@ -121,8 +121,25 @@ class StdioCraftOSTest {
                 local _, side = pcall(rs.setOutput, "nowhere", true)
                 print("rs " .. type(side) .. " " .. tostring(side:match("^bad argument #1 %(") ~= nil))
                 """)
+            .addFile("redstone.lua", """
+                print("sides " .. table.concat(rs.getSides(), ","))
+                rs.setOutput("TOP", true)
+                rs.setAnalogueOutput("left", 7.9)
+                rs.setBundledOutput("back", colours.red + colours.white)
+                print("out " .. tostring(rs.getOutput("top")) .. " " .. rs.getAnalogOutput("left") .. " " .. rs.getBundledOutput("back"))
+                local errors = {}
+                for _, case in ipairs({ { "setOutput", "nowhere", true }, { "setOutput", 1, true }, { "setAnalogOutput", "left", 16 } }) do
+                    errors[#errors + 1] = select(2, pcall(rs[case[1]], table.unpack(case, 2)))
+                end
+                print("errors " .. table.concat(errors, "|"))
+                print("waiting for redstone")
+                local event = table.pack(os.pullEvent("redstone"))
+                print("event " .. event.n .. " " .. tostring(rs.getInput("bottom")) .. " " .. rs.getAnalogInput("bottom")
+                    .. " " .. rs.getBundledInput("bottom") .. " " .. tostring(rs.testBundledInput("bottom", colours.white + colours.magenta))
+                    .. " " .. tostring(rs.testBundledInput("bottom", colours.orange)))
+                """)
             .addFile("mouse.lua", """
-                print("ready")
+                print("waiting for the mouse")
                 local seen = {}
                 while #seen < 6 do
                     local event = table.pack(os.pullEvent())
@@ -325,6 +342,32 @@ class StdioCraftOSTest {
         }
     }
 
+    /**
+     * CC's redstone API: sides in any case, analog values truncated, bundled cables as bit masks, CC's errors, and
+     * the redstone event without arguments.
+     */
+    @Test
+    void redstone_is_ccs() {
+        try (var h = TerminalHarness.boot(files(), 150, 30)) {
+            waitForPrompt(h);
+            h.enter("craftos -s redstone.lua; echo status $?");
+            h.waitForText("waiting for redstone");
+            var redstone = h.computer().getRedstone();
+            assertEquals(15, redstone.getOutput(ComputerSide.TOP));
+            assertEquals(7, redstone.getOutput(ComputerSide.LEFT));
+            assertEquals(16385, redstone.getBundledOutput(ComputerSide.BACK));
+            redstone.setInput(ComputerSide.BOTTOM, 9, 0b101);
+            h.waitForText("status 0");
+            var screen = h.screen();
+            assertTrue(screen.contains("sides bottom,top,back,front,right,left"), screen);
+            assertTrue(screen.contains("out true 7 16385"), screen);
+            assertTrue(screen.contains(
+                "errors bad argument #1 (unknown option nowhere)|bad argument #1 (string expected, got number)|Expected number in range 0-15"),
+                screen);
+            assertTrue(screen.contains("event 1 true 9 5 true false"), screen);
+        }
+    }
+
     /** The mouse reaches CraftOS as CC's events: the cell from 1, CC's button numbers, the wheel's direction. */
     @Test
     void the_mouse_reaches_craftos_programs() {
@@ -333,9 +376,9 @@ class StdioCraftOSTest {
             h.enter("craftos");
             h.waitFor("the CraftOS prompt", x -> x.line(x.cursorY()).equals(">"));
             h.enter("mouse.lua");
-            h.waitForText("ready");
+            h.waitForText("waiting for the mouse");
             // CraftOS's message of the day takes one line or two.
-            var ready = IntStream.range(0, 19).filter(i -> h.line(i).strip().equals("ready")).findFirst().orElseThrow();
+            var ready = IntStream.range(0, 19).filter(i -> h.line(i).strip().equals("waiting for the mouse")).findFirst().orElseThrow();
             h.mouseDown(1, 3, 4);
             h.mouseDrag(1, 5, 4);
             h.mouseUp(1, 5, 4);

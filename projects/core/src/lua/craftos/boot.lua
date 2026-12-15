@@ -668,10 +668,73 @@ end
 function os.shutdown() finish(exitCode) end
 function os.reboot() finish(exitCode) end
 
--- ── redstone and peripheral (thin: the full APIs are 20.3) ─────────────────────────
+-- ── redstone: CC's API over internal/redstone ──────────────────────────────────────
+-- Sides as CC's enum argument (any case), analog values truncated and checked as CC does, bundled cables as bit masks
+-- (bit i is dye i: white 1 … black 32768) where ours are tables keyed by dye.
+
+local nativeRedstone = native.redstone
+local REDSTONE_SIDES = nativeRedstone.getSides()
+local isSide = {}
+for _, side in ipairs(REDSTONE_SIDES) do isSide[side] = true end
+
+--- A side argument, with CC's errors at the API's caller.
+local function sideArg(value)
+    if type(value) ~= "string" then error("bad argument #1 (string expected, got " .. type(value) .. ")", 3) end
+    local side = value:lower()
+    if not isSide[side] then error("bad argument #1 (unknown option " .. value .. ")", 3) end
+    return side
+end
+
+--- A number argument as CC's getInt reads it: truncated towards zero.
+local function intArg(n, value)
+    if type(value) ~= "number" then error("bad argument #" .. n .. " (number expected, got " .. type(value) .. ")", 3) end
+    return value >= 0 and math.floor(value) or math.ceil(value)
+end
+
+--- Our channel states (keyed by dye) as CC's bit mask.
+local function bundledMask(states)
+    local mask = 0
+    for channel, on in pairs(states) do
+        if on then mask = bit32.bor(mask, bit32.lshift(1, tonumber(channel))) end
+    end
+    return mask
+end
 
 local redstone = {}
-for name, f in pairs(native.redstone) do redstone[name] = ccFunction(f) end
+function redstone.getSides()
+    local sides = {}
+    for i, side in ipairs(REDSTONE_SIDES) do sides[i] = side end
+    return sides
+end
+function redstone.setOutput(side, on) call(2, nativeRedstone.setOutput, sideArg(side), on) end
+function redstone.getOutput(side) return call(2, nativeRedstone.getOutput, sideArg(side)) end
+function redstone.getInput(side) return call(2, nativeRedstone.getInput, sideArg(side)) end
+function redstone.setAnalogOutput(side, value)
+    side, value = sideArg(side), intArg(2, value)
+    if value < 0 or value > 15 then error("Expected number in range 0-15", 2) end
+    call(2, nativeRedstone.setAnalogOutput, side, value)
+end
+function redstone.getAnalogOutput(side) return call(2, nativeRedstone.getAnalogOutput, sideArg(side)) end
+function redstone.getAnalogInput(side) return call(2, nativeRedstone.getAnalogInput, sideArg(side)) end
+function redstone.setBundledOutput(side, output)
+    side, output = sideArg(side), intArg(2, output)
+    local states = {}
+    for channel = 0, 15 do states[string.format("%d", channel)] = bit32.band(output, bit32.lshift(1, channel)) ~= 0 end
+    call(2, nativeRedstone.setBundledOutput, side, states)
+end
+function redstone.getBundledOutput(side) return bundledMask(call(2, nativeRedstone.getBundledOutput, sideArg(side))) end
+function redstone.getBundledInput(side) return bundledMask(call(2, nativeRedstone.getBundledInput, sideArg(side))) end
+function redstone.testBundledInput(side, mask)
+    side, mask = sideArg(side), intArg(2, mask)
+    return bit32.band(bundledMask(call(2, nativeRedstone.getBundledInput, side)), mask) == mask
+end
+redstone.setAnalogueOutput, redstone.getAnalogueOutput = redstone.setAnalogOutput, redstone.getAnalogOutput
+redstone.getAnalogueInput = redstone.getAnalogInput
+
+-- CC's redstone event says only that some input changed.
+nativeEvents.redstone = function() hostQueue("redstone") end
+
+-- ── peripheral (thin until 20.3 C) ─────────────────────────────────────────────────
 
 -- A monitor has CC's methods, drawn by a terminal over its TTY; our own (getTty, …) are not CraftOS's.
 local MONITOR_METHODS = {

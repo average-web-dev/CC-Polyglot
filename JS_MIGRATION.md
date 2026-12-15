@@ -1486,7 +1486,8 @@ CC: Tweaked code: an OS / program of its own, run as `craftos` or booted (20.8),
 - [x] `fs` with CC handles (`boot.lua`; `StdioCraftOSTest.a_cc_script_runs_in_craftos`).
 - [x] `os`: id, label, timers, alarms, `epoch` / `time` / `day` (`boot.lua` over `internal/system`; tested in
   `a_cc_script_runs_in_craftos`).
-- [ ] `redstone` / `rs`.
+- [x] `redstone` / `rs`: CC's API in `boot.lua` over `internal/redstone`, bundled cables as bit masks, CC's errors,
+  the `redstone` event without arguments (`StdioCraftOSTest.redstone_is_ccs`).
 - [ ] `peripheral`, also with side names.
 - [ ] `commands`, `http`, each in CC's native shape under CC's own ROM API.
 - [ ] `turtle` (after #97 P2b) and `pocket` (after #97 P4: `equipBack` maps onto `equipModule`): deferred.
