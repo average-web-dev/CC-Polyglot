@@ -206,6 +206,40 @@ class Monitor_Test {
     }
 
     /**
+     * CraftOS draws on a monitor through CC's monitor methods and runs CC's `monitor` program there; a touch reaches it
+     * as CC's monitor_touch (20.5 C, `lua/computer/tests/monitor_test.craftos_monitor.lua`).
+     */
+    @GameTest(timeoutTicks = Timeouts.COMPUTER_TIMEOUT)
+    fun Craftos_monitor(helper: GameTestHelper) = helper.sequence {
+        val pos = BlockPos(2, 2, 2)
+        fun monitor() = helper.getBlockEntity(pos, ModRegistry.BlockEntities.MONITOR_ADVANCED.get())
+        // The monitor's terminal exists once the computer has asked for the monitor.
+        fun line(y: Int) = monitor().cachedServerMonitor?.terminal?.getLine(y)?.toString() ?: ""
+
+        thenWaitUntil {
+            // A program that failed before drawing reports its error rather than the wait.
+            ComputerState.get("monitor_test.craftos_monitor")?.takeIf { it.isDone(ComputerState.DONE) }?.check(ComputerState.DONE)
+            if (!line(3).startsWith("touch me")) helper.fail("CraftOS has not drawn yet")
+        }
+        thenExecute {
+            val absolute = helper.absolutePos(pos)
+            val hit = BlockHitResult(Vec3.atCenterOf(absolute), monitor().front, absolute, false)
+            helper.getBlockState(pos).useWithoutItem(helper.level, helper.makeMockPlayer(GameType.SURVIVAL), hit)
+        }
+        thenComputerOk()
+        thenExecute {
+            val terminal = monitor().cachedServerMonitor!!.terminal!!
+            assertEquals("hello", line(0).substring(0, 5))
+            assertEquals("ee", terminal.getTextColourLine(0).toString().substring(0, 2), "red text")
+            assertEquals("xy", line(0).substring(terminal.width - 2), "cut at the right edge")
+            assertEquals(" ab", line(1).substring(0, 3))
+            assertEquals("01", terminal.getTextColourLine(1).toString().substring(1, 3), "blit's colours")
+            assertEquals("on monitor", line(2).trimEnd(), "CC's monitor program")
+            assertEquals("touched", line(3).trimEnd())
+        }
+    }
+
+    /**
      * A monitor that grows past its origin (to the left or upwards) keeps its terminal and TTY, so a program drawing
      * on it goes on and sees the new size.
      */

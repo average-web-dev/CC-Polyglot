@@ -446,7 +446,7 @@ Lua is the second built-in language (other languages come from addon mods). It r
   - Where a native method takes bytes (`ByteBuffer`, `NamedMethod.bytes`), a Lua string is always passed as its
     bytes, even when it is valid UTF-8 (`hexEncode("é")` is `c3a9`). As text, native code would read it as Latin-1.
   - CC differs: there a Lua string is Latin-1 text, one character per byte, and the glyphs 128–255 are the
-    terminal's own. The CraftOS layer restores that view where CC programs see it: `term` and the glyphs in 20.5,
+    terminal's own. The CraftOS layer restores that view where CC programs see it: `term`'s glyphs (20.5),
     the APIs and `string.len`-based code in 20.3. `runtime.lua` does not.
 - A `.lua` always runs in our Lua, with or without a shebang; CraftOS is a program of its own (`craftos`,
   `craftos -s <script>`, later a boot target), run like an emulator. A script sees `lang/lua/runtime.lua`, the
@@ -549,14 +549,56 @@ Lua is the second built-in language (other languages come from addon mods). It r
   layer, what CC's Java side was:
   - `fs` over `internal/fs`: CC's paths (`rom/…` is `/rom/craftos/rom`, the rest the computer's), CC's error
     strings, handles over whole-file reads and writes;
-  - a minimal `term` that writes CSI sequences and the blit sequence to stdout (the full one with windows,
-    palette and glyphs is 20.5). With `-s` the script's row is unknown, so it moves relatively from the bottom row;
-    into a pipe or a file only the text and its line breaks are written;
-  - `os` (id, label, alarms, clock, time) over `internal/system`; `shutdown` / `reboot` end the process until
-    CraftOS is a boot target (20.8); `redstone` and a thin `peripheral` (20.3);
+  - CC's native `term` over the TTY (20.5): it keeps cursor, colours and palette itself (CC's native terminal
+    cannot be read back, so there is no grid of our own), places the real cursor before each draw and clips as CC
+    does (nothing outside the screen, the cursor still moves). Text goes out as the blit sequence, each byte as its
+    glyph (128–255 as U+0080–U+00FF, which the TTY draws as glyphs, C1 controls included; glyph 27, ESC, appears
+    as `?`, as it would end the sequence). `setPaletteColour` changes what the TTY shows (OSC 4, TTY index 15 - the
+    blit digit); the colours shown before come back when CraftOS ends: from `finish`, its `process.on("exit")`
+    listener (an error, a signal it does not catch) and, after SIGKILL, from the `craftos` program, which keeps the
+    console's colours. With `-s` the script's row is unknown, so it moves relatively from the bottom row; into a
+    pipe or a file only the text and its line breaks are written. `term.redirect` and `window` are CC's own, over
+    it. A resize of CraftOS's TTY is CC's `term_resize` (the `tty_resize` of other TTYs is not CC's);
+  - `os` (id, label, alarms, clock, time) over `internal/system`; `os.startTimer` is a timer of the process
+    (`loop.schedule`), so the computer's own `timer` events (other processes') never reach CC code, whose ids
+    would match CraftOS's; `shutdown` / `reboot` end the process until
+    CraftOS is a boot target (20.8); `redstone` / `rs` as CC's (20.3 B: sides in any case with CC's
+    `unknown option` error, analog values truncated and checked, bundled cables as bit masks over our tables keyed
+    by dye, `testBundledInput`, the `redstone` event without arguments);
+  - `peripheral` (20.3 C): the native layer CC's own `rom/apis/peripheral.lua` expects. A device is named as in CC:
+    by its side, or reached through a network by its network name (our id; a side device's id, a UUID or a `/dev`
+    path are not CC names). A wired modem is also a `peripheral_hub` with CC's remote methods; the registry does
+    not say which modem reached a device, so each hub lists every device not on a side. A device of a type CC
+    knows (drive, printer, speaker, computer / turtle, command, modem, monitor, redstone_relay, workbench,
+    inventory, fluid_storage, energy_storage) has exactly CC's methods for it, in CC's shapes (the printer's
+    positions as two values, a relay as CC's redstone); ours are not there (`No such method`). A device of no type
+    CC knows shows its methods as another mod's peripheral would. A monitor is drawn by a terminal of the same
+    factory over its TTY (`getTty`), its palette given back as the console's. `peripheral`, `peripheral_detach`
+    (the name it had when attached), `disk`, `disk_eject`, `speaker_audio_empty`, `modem_message`,
+    `monitor_resize` and `monitor_touch` (the cell only) name the device as CC does;
+  - `http` (20.3 D): the native layer CC's own `rom/apis/http/http.lua` expects, only when `internal/http` exists
+    (HTTP turned on). `request`, `checkURL` and `websocket` answer `true`, or `false` and the reason (too many
+    requests and disabled websockets raise, as in CC); the events are CC's, paired by URL (our request ids
+    dropped). A response is CC's handle (our read handle, `getResponseCode` as code and message, the headers as a
+    table with repeated ones joined by commas); a websocket's `receive(timeout)` waits for its URL's
+    `websocket_message` in CraftOS's own event queue, as CC's does; without HTTP there is no `http` global, and
+    CC's `wget` says so itself;
+  - `commands` (20.3 E): the native layer under CC's `rom/apis/command/commands.lua`, on a command computer only.
+    `exec` answers as CC's (success, the messages as lines, the affected count); a failed command or disabled
+    command blocks are `false` and the messages, not errors. `execAsync` runs the command through `loop.call`
+    without blocking CraftOS and queues CC's `task_complete`; `getBlockPosition` is three values, block infos keep
+    CC's fields (`tags` as a set, `nbt`); ours (`getDimension`, `getEntities`) are not there. Our own
+    `task_complete` events (our task ids) never reach CC code;
+  - the natives CraftOS hands to CC code (`ccFunction`, `ccResults`; the handles they return too) answer in CC's
+    form: an error object becomes its message, raised at the caller (as Cobalt places a Java error), an argument
+    error worded as CC's (`bad argument #1 (number expected, got string)`: no function name, a device method's own
+    arguments counted), and "nothing to do" stays `value, reason`;
   - input: stdin flowing. Once raw, CraftOS asks the terminal for the kitty keyboard protocol and bracketed paste,
     so its keys become CC's `key` (repeats with `isHeld`), `key_up`, `char` and `paste` events, a modifier key alone
-    too (edit's menu opens with Ctrl). Ctrl+C and Ctrl+T held for a second are `terminate`;
+    too (edit's menu opens with Ctrl). On an advanced (colour) terminal it also asks for the mouse (presses, drags
+    while a button is held and releases, in SGR's form, `CSI ? 1002 h` and `1006 h`): CC's `mouse_click`,
+    `mouse_drag`, `mouse_up` and `mouse_scroll`, the cell from 1, without the modifiers. Ctrl+C and Ctrl+T held for
+    a second are `terminate`;
     Ctrl+R / Ctrl+S held reboot or shut down the computer, in the client. Plain bytes (a pipe, typed text) are
     decoded as a terminal sends them. The TTY turns raw only once CraftOS waits for an event, so Ctrl+C still
     sends SIGINT to a busy script; killed, `craftos` gives the keyboard protocol back. The bios runs as a coroutine
@@ -577,6 +619,8 @@ Lua is the second built-in language (other languages come from addon mods). It r
 Tests: `lang/lua/LuaValuesTest`, `core/computer/StdioLuaTest` (Lua programs from the real bash),
 `core/computer/StdioLuaLibraryTest` (the ROM libraries, programs in `src/test/lua/stdio/`, the twins of
 `src/test/ts/stdio/`),
-`core/computer/StdioCraftOSTest` (a CC script with `craftos -s`, the CraftOS shell),
+`core/computer/StdioCraftOSTest` (a CC script with `craftos -s`, the CraftOS shell), the gametests `Craftos_Test`
+(typical CC scripts in a world: redstone with `parallel`, a wired network, the exit code), `Monitor_Test.Craftos_monitor`,
+`Inventory_Test.Craftos_details`, `Devices_Test.Craftos_commands`,
 `lang/js/GraalJSProcessTest` (the watchdog and SIGKILL on a Lua process), and the conformance suite
 (`lang/lua/LuaConformance`, see [Testing](testing.md#conformance-suite)).

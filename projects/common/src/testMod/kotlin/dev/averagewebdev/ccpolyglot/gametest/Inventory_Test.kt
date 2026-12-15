@@ -100,6 +100,15 @@ class Inventory_Test {
     }
 
     /**
+     * CraftOS shows item and fluid details in CC's form (20.3 C): slots and tanks from 1, CC's `nbt` hash, mB.
+     */
+    @GameTest(timeoutTicks = Timeouts.COMPUTER_TIMEOUT)
+    fun Craftos_details(helper: GameTestHelper) = helper.sequence {
+        thenIdle(5)
+        thenComputerOk()
+    }
+
+    /**
      * The detailed information of an item shows its components, except those in
      * `cc_polyglot:hidden_item_components` (loaded from the mod's data): custom data and a lock stay hidden.
      */
