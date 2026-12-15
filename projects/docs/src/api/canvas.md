@@ -79,3 +79,9 @@ How an image is drawn onto the canvas.
   an image given as rows.
 - `dither` (boolean, optional): spread the error of colours the palette lacks onto the neighbouring pixels
   (Floyd–Steinberg), instead of taking the nearest colour for each pixel.
+
+## new {#new}
+
+A canvas on a display, in Lua (Lua's form of the `Canvas` constructor): the program's standard output, or the one in
+the options. It gives `nil` and the error when there is no display to take: `ENODEV` without one, `EBUSY` while another
+program holds it, `EPERM` for a background job, so `assert(canvas.new())` stops a program that needs one.

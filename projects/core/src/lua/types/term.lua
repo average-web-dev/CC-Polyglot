@@ -71,15 +71,15 @@ function Term:getBackgroundColor() end
 ---@param index integer
 function Term:setBackgroundColor(index) end
 
----Let colour `index` (0–15) show `color` on the whole TTY until resetPalette (channels 0–255, alpha 0–1; a
+---Let colour `index` (0–15) show `value` on the whole TTY until resetPalette (channels 0–255, alpha 0–1; a
 ---translucent colour is taken over black).
 ---@param index integer
----@param color { r: integer, g: integer, b: integer, a?: number }
-function Term:setPaletteColor(index, color) end
+---@param value Color|string|integer|RgbaChannels Anything `color.from` takes.
+function Term:setPaletteColor(index, value) end
 
 ---What colour `index` shows on the device, or nil on a virtual TTY.
 ---@param index integer
----@return { r: integer, g: integer, b: integer, a: number }|nil
+---@return Color|nil
 function Term:getPaletteColor(index) end
 
 ---Let colour `index` (or, without one, every colour) show its default again.

@@ -127,3 +127,76 @@ Calls a function for every event of a type: `resize`, `mouse` or `mousemove`.
 ## once {#Canvas.once}
 
 Like `on`, but only for the next event.
+
+## getDimensions {#Canvas.getDimensions}
+
+The width and the height in pixels, in Lua (where JavaScript has `width` and `height`).
+
+## getWidth {#Canvas.getWidth}
+
+The width in pixels, in Lua.
+
+## getHeight {#Canvas.getHeight}
+
+The height in pixels, in Lua.
+
+## getCellDimensions {#Canvas.getCellDimensions}
+
+The size of the display in character cells, columns and rows, in Lua (where JavaScript has `columns` and `rows`).
+
+## setColor {#Canvas.setColor}
+
+The colour the drawing functions use from now on, in Lua, as in LÖVE: white until it is set. Lines, points, shapes,
+text and flood fills draw in it unless a call names another colour.
+
+## getColor {#Canvas.getColor}
+
+The drawing colour as a palette index, in Lua.
+
+## setBackgroundColor {#Canvas.setBackgroundColor}
+
+The colour of a cleared canvas from now on, in Lua (the `background` of the options); black until it is set.
+
+## getBackgroundColor {#Canvas.getBackgroundColor}
+
+The colour of a cleared canvas as a palette index, in Lua (where JavaScript has `background`).
+
+## setLineWidth {#Canvas.setLineWidth}
+
+The width of lines and outlines in pixels from now on, in Lua (the `thickness` of JavaScript's shape options); 1 until
+it is set.
+
+## getLineWidth {#Canvas.getLineWidth}
+
+The width of lines and outlines in pixels, in Lua.
+
+## mapPixel {#Canvas.mapPixel}
+
+Every pixel of a rectangle (the whole canvas if none is given) set to what a function returns for it, in Lua, as
+LÖVE's `ImageData:mapPixel`: the function gets the pixel's position and palette index and returns a colour, or `nil`
+to keep the pixel.
+
+## points {#Canvas.points}
+
+Single pixels in the drawing colour, in Lua: their coordinates one after another, or one list of them.
+
+## rectangle {#Canvas.rectangle}
+
+A rectangle from its top left corner, its width and its height, in Lua (Lua's form of `rect`): the mode `"fill"` fills
+it, `"line"` draws its outline as wide as the line width.
+
+## print {#Canvas.print}
+
+Text in the display's font from a top left pixel in the drawing colour, in Lua (Lua's form of `text`); with a
+background colour the whole cells are drawn, without one only the strokes. It returns the x after the last character.
+
+## draw {#Canvas.draw}
+
+An image from a top left pixel, in Lua (Lua's form of `drawImage`, named after `love.graphics.draw`): rows of colours,
+a pixel image of the [`image`](../image.md) module, or one flat list with a width in the options. `false` and `nil`
+are transparent.
+
+## present {#Canvas.present}
+
+Shows what was drawn since the last time, in Lua (Lua's form of `render`, named after `love.graphics.present`): the
+rectangle around every changed pixel.

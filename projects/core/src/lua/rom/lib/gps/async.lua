@@ -10,7 +10,7 @@ local errors = require("internal/errors")
 
 local M = { GPS_PORT = gps.GPS_PORT }
 
---- Where this computer is, `{ x, y, z }`, or nil (no or too few hosts answered within `options.timeout` seconds,
+--- Where this computer is, a `geometry` point, or nil (no or too few hosts answered within `options.timeout` seconds,
 --- config `gps.timeout`, 2).
 function M.locate(options)
     if options == nil then options = {} end

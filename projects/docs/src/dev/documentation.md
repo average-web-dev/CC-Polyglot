@@ -161,7 +161,8 @@ the program's definition or its man page (`projects/core/src/ts/rom/man/<program
   (`scripts/extract-lua.mjs` → `build/lua/lua.json`: the checked-in stubs of the natives and the hand-written ones in
   `projects/core/src/lua/types/`). Mapping: Lua's `x/async` is the async form of `x`, `C.new` is the class `C`, a
   property is a field. Differences need an entry with its reason in `parity-exceptions.json` (a module, a member
-  `<module>#<member>`, which for a class also covers its members, a type `types#<Type>[.<member>]`), a member Lua
+  `<module>#<member>`, which for a class also covers its members, a type `types#<Type>[.<member>]`; a module Lua has
+  no counterpart of, `globals`, needs each member mapped or excused on its own), a member Lua
   names differently (`end` → `close`) an entry in `renamed`; the list may only shrink, a stale entry fails. Since L6
   Lua gives JavaScript's capabilities in Lua's form (the user's guideline of 2026-12-14): a JS member that Lua covers
   with members of other names or modules (`globals#structuredClone` → `util#deepcopy`) has a `mapped` entry with the

@@ -7,6 +7,7 @@ package dev.averagewebdev.ccpolyglot.core.computer;
 import dev.averagewebdev.ccpolyglot.api.peripheral.IPeripheral;
 import dev.averagewebdev.ccpolyglot.api.scripting.ScriptFunction;
 import dev.averagewebdev.ccpolyglot.api.scripting.constraint.Index;
+import dev.averagewebdev.ccpolyglot.core.apis.FakeSpeaker;
 import dev.averagewebdev.ccpolyglot.core.apis.PeripheralAPITest;
 import dev.averagewebdev.ccpolyglot.core.filesystem.MemoryMount;
 import org.jspecify.annotations.Nullable;
@@ -207,6 +208,41 @@ class StdioLuaLibraryTest {
     @Test
     void url() {
         run("url.lua");
+    }
+
+    @Test
+    void color() {
+        run("color.lua");
+    }
+
+    @Test
+    void geometry() {
+        run("geometry.lua");
+    }
+
+    @Test
+    void snbt() {
+        run("snbt.lua");
+    }
+
+    @Test
+    void image() {
+        run("image.lua");
+    }
+
+    @Test
+    void canvas() {
+        run("canvas.lua");
+    }
+
+    /** The twin of StdioLibraryTest.audio: two fake speakers, a disk drive as a device that is no speaker. */
+    @Test
+    void audio() {
+        run("audio.lua", RUNNER, x -> {
+            x.getEnvironment().setPeripheral(ComputerSide.LEFT, new FakeSpeaker(20));
+            x.getEnvironment().setPeripheral(ComputerSide.RIGHT, new FakeSpeaker(60));
+            x.getEnvironment().setPeripheral(ComputerSide.TOP, new PeripheralAPITest.Hub());
+        });
     }
 
     /** The twin of the redstone part of StdioLibraryTest (bundled cables), with rs and the screen's consoles. */

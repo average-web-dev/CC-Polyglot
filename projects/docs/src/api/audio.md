@@ -13,7 +13,8 @@ SPDX-License-Identifier: MPL-2.0
 
 The computer's speakers: notes, the game's sounds, and sounds played from files or bytes ([`Audio`](audio/Audio.md),
 also a global value, as in a browser). The module comes in a blocking and a promise flavour (`audio/promises`); its
-codec is `audio/dfpwm`.
+codec is `audio/dfpwm`. In Lua the sounds are [sources](audio/AudioSource.md) made by `newSource`, after LÖVE's
+`love.audio`, the options are arguments as on CC's speaker, and the flavour that waits in a task is `audio/async`.
 
 A call goes to every speaker of the computer, or to the speakers it names (by id, path in `/dev` or side). Notes and
 sounds reach all of them in the same tick, so several speakers stay in step. Playing gives whether every speaker
@@ -99,3 +100,19 @@ The speakers an operation goes to.
 
 - `speakers` (string or list of strings, optional): the speakers that play, by id, device path or side; every speaker of
   the computer if not given.
+
+## newSource {#newSource}
+
+A [source](audio/AudioSource.md) over a sound, in Lua (Lua's form of the `Audio` constructor): from a file, an http(s)
+URL or bytes (`{ data = bytes }`), in DFPWM or as mono 48 kHz PCM WAV, read the same way as `Audio` reads it. It gives
+`nil` and the error when the sound cannot be had (a missing file, a download that failed) or is no format the speakers
+play (`ERR_AUDIO_FORMAT`, with what to convert it to).
+
+## AudioSourceOptions {#AudioSourceOptions}
+
+How a new source plays.
+
+- `speakers` (string or list of strings, optional): the speakers that play, by id, device path or side; every speaker of
+  the computer if not given.
+- `volume` (number, optional): from 0 to 1; 1 if not given.
+- `looping` (boolean, optional): start over at the end instead of ending; false if not given.

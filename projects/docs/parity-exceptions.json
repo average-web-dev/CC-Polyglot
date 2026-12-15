@@ -2,19 +2,17 @@
     "modules": {
         "async": "Language-specific (Q23 of 20.L): Lua's async is after Neovim's vim.async, JS keeps run(generatorFn) and has async / await, Promise.all and AbortSignal.",
         "console": "JS-specific: Lua prints with print / io.write (io.stderr:write for errors); util.format and util.inspect write values in Lua's syntax.",
-        "globals": "Lua's globals are its standard library plus process, require and the timers (L2, Q20). The web globals are mapped one by one to Lua's modules (L6: base64, iconv, url, http, websocket, util.deepcopy); the rest (events, AbortController, Audio) follow with L6i, when this exception goes.",
-        "canvas": "L6: not written in Lua yet.",
-        "image": "L6: not written in Lua yet.",
-        "audio": "L6: not written in Lua yet.",
-        "audio/dfpwm": "L6: not written in Lua yet.",
-        "color": "L6: not written in Lua yet.",
-        "geometry": "L6: not written in Lua yet.",
-        "snbt": "L6: not written in Lua yet.",
         "json": "Lua only: JavaScript has its built-in JSON (JSON.parse, JSON.stringify); Lua's json follows lua-cjson.",
         "hex": "Lua only: JavaScript has Uint8Array's toHex and fromHex (ES2026), built into the language, which the type model places under no module; Lua's hex follows basexx.",
         "url": "Lua only beyond URL and URLSearchParams: escape and unescape are JavaScript's encodeURIComponent and decodeURIComponent, built into the language, which the type model places under no module."
     },
     "members": {
+        "globals#require": "Lua's require is its own (package.loaded, package.path), resolving on require.paths as JS's does (L2).",
+        "globals#module": "CommonJS's module object: a Lua module returns its table.",
+        "globals#exports": "CommonJS's exports: a Lua module returns its table.",
+        "globals#console": "JS-specific (as the module console): Lua prints with print / io.write.",
+        "globals#process": "A global in Lua too; its members are compared as the module process.",
+        "globals#DOMException": "Lua's errors are tables with name, code and message (Q26 of 20.L), with no class of their own.",
         "types#FsError.cause": "Lua's error objects have no cause (Q26 of 20.L): an error raised while handling another one is raised as it is.",
         "events#prototype": "JS's module is the EventEmitter class itself (with its prototype); Lua's is a table holding the class, as the class's methods (emitter:once) and the helpers (events.once) would share one table.",
         "types#EventIterator": "Lua's form of events.on: an iterator for a for loop (with close), where JS returns an async iterator (for await).",
@@ -72,6 +70,249 @@
         }
     },
     "mapped": {
+        "globals#setTimeout": {
+            "lua": [
+                "timers#setTimeout"
+            ],
+            "reason": "Lua's globals too (L2), from the module timers."
+        },
+        "globals#clearTimeout": {
+            "lua": [
+                "timers#clearTimeout"
+            ],
+            "reason": "Lua's globals too (L2), from the module timers."
+        },
+        "globals#setInterval": {
+            "lua": [
+                "timers#setInterval"
+            ],
+            "reason": "Lua's globals too (L2), from the module timers."
+        },
+        "globals#clearInterval": {
+            "lua": [
+                "timers#clearInterval"
+            ],
+            "reason": "Lua's globals too (L2), from the module timers."
+        },
+        "globals#setImmediate": {
+            "lua": [
+                "timers#setImmediate"
+            ],
+            "reason": "Lua's globals too (L2), from the module timers."
+        },
+        "globals#clearImmediate": {
+            "lua": [
+                "timers#clearImmediate"
+            ],
+            "reason": "Lua's globals too (L2), from the module timers."
+        },
+        "globals#queueMicrotask": {
+            "lua": [
+                "timers#setImmediate"
+            ],
+            "reason": "Lua has no microtask queue: setImmediate runs a function on the loop's next turn."
+        },
+        "globals#Event": {
+            "lua": [
+                "events#EventEmitter"
+            ],
+            "reason": "Lua's events are emitters (events.EventEmitter, after Node's), with no DOM event objects: a listener gets the event's values as arguments."
+        },
+        "globals#CustomEvent": {
+            "lua": [
+                "events#EventEmitter"
+            ],
+            "reason": "Lua's events are emitters: emitter:emit(name, ...) carries the values a CustomEvent's detail would."
+        },
+        "globals#EventTarget": {
+            "lua": [
+                "events#EventEmitter"
+            ],
+            "reason": "Lua's form of an event target is an emitter (on, once, off, emit)."
+        },
+        "types#AddEventListenerOptions": {
+            "lua": [
+                "events#EventEmitter"
+            ],
+            "reason": "once is emitter:once; a signal is a task's close (as for AbortSignal)."
+        },
+        "types#EventListenerObject": {
+            "lua": [
+                "events#EventEmitter"
+            ],
+            "reason": "A Lua listener is a function (a closure for an object's state)."
+        },
+        "types#EventInit": {
+            "lua": [
+                "events#EventEmitter"
+            ],
+            "reason": "Lua's events are emitters, with no DOM event objects to initialize."
+        },
+        "types#CustomEventInit": {
+            "lua": [
+                "events#EventEmitter"
+            ],
+            "reason": "Lua's events are emitters, with no DOM event objects to initialize."
+        },
+        "globals#AbortController": {
+            "lua": [
+                "types#Task.close",
+                "async#timeout"
+            ],
+            "reason": "Lua has no AbortSignal: a wait ends when its task is closed (task:close() closes the operation it waits in) or with async.timeout(ms, task)."
+        },
+        "globals#AbortSignal": {
+            "lua": [
+                "types#Task.close",
+                "types#Task.isClosing",
+                "async#timeout"
+            ],
+            "reason": "Lua has no AbortSignal: a task's close is the abort, task:isClosing() its aborted, async.timeout(ms, task) AbortSignal.timeout."
+        },
+        "globals#Headers": {
+            "lua": [
+                "types#HttpOptions",
+                "types#HttpResponse"
+            ],
+            "reason": "Headers are a table of names and values (lower-case names in a response), as LuaSocket's."
+        },
+        "globals#Request": {
+            "lua": [
+                "http#request",
+                "types#HttpOptions"
+            ],
+            "reason": "A request is http.request's arguments: the URL and the options."
+        },
+        "types#RequestInit": {
+            "lua": [
+                "types#HttpOptions"
+            ],
+            "reason": "Lua's form of fetch's options: http.request's options."
+        },
+        "types#ResponseInit": {
+            "lua": [
+                "types#HttpResponse"
+            ],
+            "reason": "A response is http.request's results, or an HttpResponse with stream = true."
+        },
+        "globals#MessageEvent": {
+            "lua": [
+                "types#WebSocketConnection.receive"
+            ],
+            "reason": "A message is what connection:receive() returns (the message and its opcode), with no events."
+        },
+        "globals#CloseEvent": {
+            "lua": [
+                "types#WebSocketConnection.receive",
+                "types#WebSocketConnection.close"
+            ],
+            "reason": "A close is receive's error (closeCode, reason) or close's results, with no events."
+        },
+        "types#MessageEventInit": {
+            "lua": [
+                "types#WebSocketConnection.receive"
+            ],
+            "reason": "A message is what connection:receive() returns, with no event objects."
+        },
+        "types#CloseEventInit": {
+            "lua": [
+                "types#WebSocketConnection.close"
+            ],
+            "reason": "A close is close's results (clean, code, reason), with no event objects."
+        },
+        "types#WebSocketInit": {
+            "lua": [
+                "types#WebSocketOptions"
+            ],
+            "reason": "Lua's form of the connection's options: websocket.connect's options."
+        },
+        "types#TextDecoderOptions": {
+            "lua": [
+                "types#IconvOptions"
+            ],
+            "reason": "Lua's form of the decoder's options (fatal or replacing): iconv's options."
+        },
+        "types#TextDecodeOptions": {
+            "lua": [
+                "types#IconvConverter"
+            ],
+            "reason": "Streaming is the converter's: converter:convert(chunk) keeps an incomplete sequence for the next chunk."
+        },
+        "types#StructuredSerializeOptions": {
+            "lua": [
+                "util#deepcopy"
+            ],
+            "reason": "util.deepcopy copies a table whole; Lua has no transferable buffers."
+        },
+        "globals#Audio": {
+            "lua": [
+                "audio#newSource",
+                "audio/async#newSource",
+                "types#AudioSource",
+                "types#AudioSourceOptions"
+            ],
+            "reason": "Lua's form after LÖVE's love.audio: audio.newSource(src, options) gives a source (an emitter) with play, pause, stop, seek, tell, volume, looping and speakers, and the events play, pause, ended and error; the data are read as in JS (Java's internal/audio)."
+        },
+        "globals#MediaError": {
+            "lua": [
+                "audio#newSource",
+                "types#AudioSource.play"
+            ],
+            "reason": "Lua's errors are tables with code and message (Q26 of 20.L): newSource and play give nil and the error (ERR_AUDIO_FORMAT, ERR_NO_SPEAKER, a download's); a playing source's failure is its error event."
+        },
+        "audio#Audio": {
+            "lua": [
+                "audio#newSource",
+                "audio/async#newSource",
+                "types#AudioSource",
+                "types#AudioSourceOptions"
+            ],
+            "reason": "As globals#Audio: Lua's form after LÖVE's love.audio, audio.newSource."
+        },
+        "audio#MediaError": {
+            "lua": [
+                "audio#newSource",
+                "types#AudioSource.play"
+            ],
+            "reason": "As globals#MediaError: nil and the error, or a source's error event."
+        },
+        "types#AudioInit": {
+            "lua": [
+                "types#AudioSourceOptions"
+            ],
+            "reason": "Lua's form of Audio's options: newSource's options (speakers, volume, looping)."
+        },
+        "types#PlayNoteOptions": {
+            "lua": [
+                "audio#playNote"
+            ],
+            "reason": "Lua takes the options as arguments, as CC's speaker does: playNote(instrument, volume, pitch, speakers)."
+        },
+        "types#PlaySoundOptions": {
+            "lua": [
+                "audio#playSound"
+            ],
+            "reason": "Lua takes the options as arguments, as CC's speaker does: playSound(name, volume, pitch, speakers)."
+        },
+        "types#AudioTargetOptions": {
+            "lua": [
+                "audio#stop",
+                "audio#speakers"
+            ],
+            "reason": "Lua takes the speakers as an argument: stop(speakers), speakers(speakers)."
+        },
+        "audio/dfpwm#Encoder": {
+            "lua": [
+                "audio/dfpwm#make_encoder"
+            ],
+            "reason": "CC's cc.audio.dfpwm taken whole (Q2): make_encoder() gives a function that keeps the stream's state; it pads a last partial group on each call, so there is no flush."
+        },
+        "audio/dfpwm#Decoder": {
+            "lua": [
+                "audio/dfpwm#make_decoder"
+            ],
+            "reason": "CC's cc.audio.dfpwm taken whole (Q2): make_decoder() gives a function that keeps the stream's state."
+        },
         "types#AbortSignalLike": {
             "lua": [
                 "types#Task.close",
@@ -208,6 +449,102 @@
                 "types#WebSocketOptions"
             ],
             "reason": "Lua's form after lua-websockets and lua-http's websocket: websocket.connect gives a connection with send, receive and close and no events; websocket/async waits in a task."
+        },
+        "color#Color": {
+            "lua": [
+                "color#new",
+                "color#from",
+                "color#isColor",
+                "types#Color"
+            ],
+            "reason": "Lua's form after LÖVE's colours: color.new and color.from make a colour, a table of its channels with the same methods; tostring(c) and c:toHex() are toString / toJSON, ==, + and tostring work on it."
+        },
+        "color#Dye": {
+            "lua": [
+                "color#dye",
+                "types#DyeIds"
+            ],
+            "reason": "CC-style lower-case constants (color.dye.lightBlue), Minecraft's ids as in JS."
+        },
+        "geometry#Vector": {
+            "lua": [
+                "geometry#vector",
+                "geometry#between",
+                "geometry#isVector",
+                "geometry#ZERO",
+                "geometry#UP",
+                "geometry#DOWN",
+                "geometry#NORTH",
+                "geometry#SOUTH",
+                "geometry#EAST",
+                "geometry#WEST",
+                "types#Vector"
+            ],
+            "reason": "Lua's form after CC's vector with cpml's operators: geometry.vector(x, y, z) (or a table) makes a vector with the same methods (CC's unm and tostring for negate and toString) and the operators + - * / and unary -; the directions are module constants."
+        },
+        "geometry#Point": {
+            "lua": [
+                "geometry#point",
+                "geometry#isPoint",
+                "geometry#ORIGIN",
+                "types#Point"
+            ],
+            "reason": "geometry.point(x, y, z) (or a table) makes a point with the same methods; p + v, p - v and b - a (a vector) as operators."
+        },
+        "snbt#parse": {
+            "lua": [
+                "snbt#decode"
+            ],
+            "reason": "Lua's form after lua-cjson, as json: snbt.decode, with the same Java parser."
+        },
+        "snbt#stringify": {
+            "lua": [
+                "snbt#encode",
+                "snbt#byteArray",
+                "snbt#intArray",
+                "snbt#longArray",
+                "types#SnbtArray"
+            ],
+            "reason": "snbt.encode after lua-cjson; Lua has no typed arrays, so byteArray, intArray and longArray mark a list as an array."
+        },
+        "snbt#SnbtSyntaxError": {
+            "lua": [
+                "snbt#decode"
+            ],
+            "reason": "Lua has no error classes: decode raises an error object of name SyntaxError with the code ERR_SNBT_SYNTAX and the position (a byte, from 1)."
+        },
+        "canvas#Canvas": {
+            "lua": [
+                "canvas#new",
+                "types#Canvas"
+            ],
+            "reason": "Lua's form after LÖVE's love.graphics and ImageData: canvas.new gives a Canvas (nil and the error when there is no display to take); the drawing colour and line width are set beforehand (setColor, setLineWidth), shapes take a mode (rectangle, circle with \"fill\" / \"line\"), text is print, an image draw, render present; the size comes from getDimensions / getCellDimensions, the background from getBackgroundColor; mapPixel and points are LÖVE's. The events are the emitter's."
+        },
+        "image#parseNfp": {
+            "lua": [
+                "image#parseImage"
+            ],
+            "reason": "paintutils' name: image.parseImage; a transparent pixel is false, as a Lua table cannot hold nil."
+        },
+        "image#loadNfp": {
+            "lua": [
+                "image#loadImage"
+            ],
+            "reason": "paintutils' name: image.loadImage, nil and the error when the file cannot be read."
+        },
+        "types#ShapeOptions": {
+            "lua": [
+                "types#Canvas.setLineWidth",
+                "types#Canvas.rectangle",
+                "types#Canvas.circle"
+            ],
+            "reason": "LÖVE's form: the line width is the canvas's state (setLineWidth), fill or outline the mode of rectangle and circle (\"fill\" / \"line\")."
+        },
+        "types#TextImageRow": {
+            "lua": [
+                "types#NftRow"
+            ],
+            "reason": "CC's nft names the blit rows of a text image text, foreground and background."
         }
     }
 }

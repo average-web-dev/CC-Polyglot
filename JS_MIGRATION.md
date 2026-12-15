@@ -1222,7 +1222,8 @@ CC: Tweaked code: an OS / program of its own, run as `craftos` or booted (20.8),
     (`src/test/lua/stdio/tty.lua`), `StdioLuaTest.lua_programs_read_standard_input`.
   - [x] **L3c, `term`:** `term.lua`, `Term.new([tty])` over a `tty.TTY` or the process's streams; positions from 1
     (`setCursorPos({ x = 1, y = 1 })` is the top left, mouse input from 1), colours the indices 0–15 as in JS, palette
-    colours as tables `{ r, g, b, a? }` until `color` comes to Lua (L6). On a pipe or a file `getPaletteColor` is nil
+    colours as tables `{ r, g, b, a? }` until `color` comes to Lua (L6; since L6f `color`s, set from anything
+    `color.from` takes). On a pipe or a file `getPaletteColor` is nil
     and the size a screen's (51 × 19). A twin of the Term part of `stdio/tty.ts` (`src/test/lua/stdio/term.lua`).
   - [x] **L3d, `readline`:** the line editor moved to Java (Q21): `core/tty/LineEditor` behind the native
     `internal/lineeditor` (the line and cursor, the editing keys, history browsing and what enters the history, Tab
@@ -1373,6 +1374,36 @@ CC: Tweaked code: an OS / program of its own, run as `craftos` or booted (20.8),
   - [ ] **Open: `Set-Cookie`** (JS and Lua, to be solved in Java): the HTTP client joins repeated response headers
     with `, `, which breaks `Set-Cookie` (a cookie's `Expires` has a comma). Keep them apart in Java (a list per
     name, or `Set-Cookie` alone), then `Headers.getSetCookie()` and Lua's headers can give them one by one.
+  - [x] L6f: `color` (LÖVE's colours with CC's names: `color.new` / `from` / `isColor`, the colour a table of its
+    channels with JS's methods, `toHex` for `toString`, `==` / `+` / `tostring`; `color.dye.lightBlue` …, Minecraft's
+    ids) and `geometry` (CC's `vector` with cpml's operators: `geometry.vector` / `point` / `between`, the directions
+    and `ORIGIN` as module constants, CC's `unm` / `tostring` beside JS's names, `p + v`, `b - a`, `2 * v`, `-v`).
+    `term`'s palette colours are `color`s, `gps.locate` gives a `geometry` point. Tests `color.lua`, `geometry.lua`.
+  - [x] L6g: `snbt` (lua-cjson's form, as `json`: `decode`, `encode`, `byteArray` / `intArray` / `longArray` for the
+    arrays). The parser moved to Java (Q21; `core/snbt/SnbtParser`, native `internal/snbt`, the value as JSON text);
+    JS's `parse` wraps it, `stringify` stays JS (bigints, typed arrays). Nesting is limited to 512. Tests `snbt.lua`,
+    `snbt.ts` unchanged, `SnbtParserTest`.
+  - [x] L6h: `image` (`paintutils` / `nft`: `parseImage` / `loadImage`, `parseNft` / `loadNft` with CC's rows
+    `{ text, foreground, background }`, `drawPixel(term, x, y, c)` & co., positions from 1, a transparent pixel
+    `false`; the loaders give `nil, err`) and `canvas` (`love.graphics` + `ImageData`: `canvas.new()` gives `nil, err`
+    without a display, `setColor` / `setLineWidth` / `setBackgroundColor`, `rectangle` / `circle` with `"fill"` /
+    `"line"`, `line` as a polyline, `points`, `print`, `draw`, `mapPixel`, `present`; the pixels a Lua table, sent as
+    bytes). Drawing stays in Lua (no shared Java part yet): a full frame of 306 × 171 pixels set and shown takes about
+    115 ms in Lua, 135 ms in JS with `setPixel`. Tests `image.lua`, `canvas.lua`.
+  - [ ] **Open: the drawing primitives twice** (the coordinator, 2026-12-14): lines, circles, rectangles, text,
+    flood fill, dithering and the palette's median cut are in `canvas.ts` and in Lua's `canvas.lua`. Move them to
+    Java for both languages (a pixel buffer behind a native) when an occasion comes.
+  - [x] L6i: `audio` / `audio/async` (CC's speaker calls with the options as arguments: `playNote(instrument,
+    volume, pitch, speakers)`, `playSound`, `stop`, `speakers`; a sound is a source after LÖVE's `love.audio`:
+    `audio.newSource(src, options)` gives `nil, err` or a source with `play` / `pause` / `stop` / `seek` / `tell`,
+    volume, looping, speakers and the events `play`, `pause`, `ended`, `error`; it streams in a detached task with
+    the keep-alive and the owner-dead stop of JS's player) and `audio/dfpwm` (CC's `cc.audio.dfpwm` whole:
+    `make_encoder` / `make_decoder` functions, `encode` / `decode`, PCM as tables). The reading of the data moved to
+    Java (`core/audio/AudioTrack`, native `internal/audio`: format detection, PCM WAV, DFPWM chunks); JS's
+    `internal/audio_track` wraps it. The `globals` exception is gone: every web global is mapped (timers, events →
+    `events.EventEmitter`, AbortController → closing a task, `Audio` → `newSource`) or excused on its own
+    (`require`, `module`, `exports`, `console`, `process`, `DOMException`; `check-parity` now takes member
+    exceptions for a module Lua has no counterpart of). Tests `AudioTrackTest`, `audio.lua`, `audio.ts` unchanged.
 - [ ] **L7, after L6 (the coordinator's decision, 2026-12-14):** L1–L5 in Lua's form, after the review
   `p20-lua-form-review.md` of the coordinating session. First the error style of Q1 in `fs`, `storage`, `dns`,
   `child_process`; then the small items (callbacks out, `events` trimmed, `arg`, `dns`, `rednet`, `path`, `util`, the
