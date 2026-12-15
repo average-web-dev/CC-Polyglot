@@ -471,8 +471,13 @@ Lua is the second built-in language (other languages come from addon mods). It r
       `internal/loop.atExit` when the process ends, after its 'exit' listeners, appending what was only added at the
       end; a writing mode checks at the open that the file can be written; failures give `nil, err` with `fs`'s error
       object);
-  - `os`: `exit`, `getenv` (from `process.env`), `time` / `date` / `clock`, `remove` / `rename`. Dates are in UTC (`LuaDates`): a
-    computer has no time zone;
+    - `io.popen(cmd, "r" | "w")` and `os.execute(cmd)` (L7 B3, `internal/popen`): the command line runs through
+      `bash -c` as a child (`child_process.spawn` / `spawnSync`); `os.execute` waits with the caller's streams (no
+      command: true), `io.popen` gives the child's stdout or stdin as a B2 file whose `close` closes the pipe and waits
+      (in the task, else blocking through `kernel.waitChild`). Results as Lua 5.2's: `true | nil, "exit" | "signal",
+      code`; bash does not exec its command, so a signal that ended the command is bash's status 128 + its number;
+  - `os`: `exit`, `getenv` (from `process.env`), `time` / `date` / `clock`, `remove` / `rename`, `execute`. Dates
+    are in UTC (`LuaDates`): a computer has no time zone;
   - `internal/events` (`on`, `once`, `off`, `emit`; `listenAll` for CraftOS's event loop), `internal/loop`,
     `internal/process`, `internal/async`;
   - `async` (`/rom/lib/async.lua`), after Neovim's `vim.async`: `run([name,] fn, …)` makes a task (inside a task, a
