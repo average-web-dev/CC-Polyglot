@@ -4,8 +4,14 @@
 
 package dev.averagewebdev.ccpolyglot.core.computer;
 
+import dev.averagewebdev.ccpolyglot.api.peripheral.IPeripheral;
+import dev.averagewebdev.ccpolyglot.api.scripting.Outcome;
+import dev.averagewebdev.ccpolyglot.api.scripting.ScriptError;
+import dev.averagewebdev.ccpolyglot.api.scripting.ScriptException;
+import dev.averagewebdev.ccpolyglot.api.scripting.ScriptFunction;
 import dev.averagewebdev.ccpolyglot.core.filesystem.MemoryMount;
 import dev.averagewebdev.ccpolyglot.core.tty.GlfwKeys;
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
@@ -13,6 +19,7 @@ import java.util.stream.IntStream;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * CraftOS (Phase 20.2): the {@code craftos} program runs CC's bios and ROM over the machine layer
@@ -100,6 +107,19 @@ class StdioCraftOSTest {
                 local back = term.redirect(old)
                 term.setCursorPos(1, 6)
                 print("window [" .. win.getLine(1) .. "] " .. tostring(back == win) .. " " .. tostring(term.current() == native))
+                """)
+            .addFile("errors.lua", """
+                local ok, err = pcall(peripheral.call, "left", "fail")
+                print("fail " .. tostring(ok) .. " " .. type(err) .. " " .. tostring(err:match("It broke$") ~= nil))
+                local _, arg = pcall(peripheral.call, "left", "count", "x")
+                print("arg " .. arg)
+                local done, reason = peripheral.call("left", "nothing")
+                print("nothing " .. tostring(done) .. " " .. reason)
+                local box = peripheral.wrap("left").box()
+                local _, boxErr = pcall(box.open)
+                print("handle " .. type(boxErr) .. " " .. boxErr)
+                local _, side = pcall(rs.setOutput, "nowhere", true)
+                print("rs " .. type(side) .. " " .. tostring(side:match("^bad argument #1 %(") ~= nil))
                 """)
             .addFile("mouse.lua", """
                 print("ready")
@@ -243,6 +263,65 @@ class StdioCraftOSTest {
             assertEquals("    cut at the", h.line(3), "clipped at the window's edge");
             h.enter("exit");
             waitForPrompt(h);
+        }
+    }
+
+    /**
+     * Natives reach CC code in CC's form: failures as error strings (CC's argument wording, without the function's
+     * name), "nothing to do" as {@code false, reason}, and the handles they return likewise.
+     */
+    @Test
+    void natives_fail_and_answer_as_in_cc() {
+        try (var h = TerminalHarness.boot(files(), x -> x.getEnvironment().setPeripheral(ComputerSide.LEFT, new Thing()))) {
+            waitForPrompt(h);
+            h.enter("craftos -s errors.lua; echo status $?");
+            h.waitForText("status 0");
+            var screen = h.screen();
+            assertTrue(screen.contains("fail false string true"), screen);
+            assertTrue(screen.contains("arg bad argument #1 (number expected, got string)"), screen);
+            assertTrue(screen.contains("nothing false Nothing here"), screen);
+            assertTrue(screen.contains("handle string The box is stuck"), screen);
+            assertTrue(screen.contains("rs string true"), screen);
+        }
+    }
+
+    /** A device whose methods fail, find nothing to do, check their arguments and return a handle. */
+    public static final class Thing implements IPeripheral {
+        @ScriptFunction
+        public void fail() throws ScriptException {
+            throw new ScriptException(ScriptError.state("ERR_THING", "It broke"));
+        }
+
+        @ScriptFunction
+        public int count(int n) {
+            return n;
+        }
+
+        @ScriptFunction
+        public Outcome<Boolean> nothing() {
+            return Outcome.nothing(false, "Nothing here");
+        }
+
+        @ScriptFunction
+        public Box box() {
+            return new Box();
+        }
+
+        @Override
+        public String getType() {
+            return "thing";
+        }
+
+        @Override
+        public boolean equals(@Nullable IPeripheral other) {
+            return this == other;
+        }
+    }
+
+    public static final class Box {
+        @ScriptFunction
+        public void open() throws ScriptException {
+            throw new ScriptException("The box is stuck");
         }
     }
 

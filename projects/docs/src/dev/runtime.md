@@ -560,8 +560,12 @@ Lua is the second built-in language (other languages come from addon mods). It r
   - `os` (id, label, alarms, clock, time) over `internal/system`; `shutdown` / `reboot` end the process until
     CraftOS is a boot target (20.8); `redstone` and a thin `peripheral` (20.3), in which a monitor has CC's
     methods: a terminal of the same factory over the monitor's TTY (`getTty`), its palette given back as the
-    console's; our own methods are not there, and `monitor_touch` / `monitor_resize` name the monitor as CC does (its side,
-    or its id through a network), `monitor_touch` with the cell only;
+    console's; our own methods are not there, and `monitor_touch` / `monitor_resize` name the monitor as CC does
+    (its side, or its id through a network), `monitor_touch` with the cell only;
+  - the natives CraftOS hands to CC code (`ccFunction`, `ccResults`; the handles they return too) answer in CC's
+    form: an error object becomes its message, raised at the caller (as Cobalt places a Java error), an argument
+    error worded as CC's (`bad argument #1 (number expected, got string)`: no function name, a device method's own
+    arguments counted), and "nothing to do" stays `value, reason`;
   - input: stdin flowing. Once raw, CraftOS asks the terminal for the kitty keyboard protocol and bracketed paste,
     so its keys become CC's `key` (repeats with `isHeld`), `key_up`, `char` and `paste` events, a modifier key alone
     too (edit's menu opens with Ctrl). On an advanced (colour) terminal it also asks for the mouse (presses, drags

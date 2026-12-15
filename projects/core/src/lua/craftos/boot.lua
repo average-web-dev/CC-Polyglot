@@ -88,10 +88,13 @@ end
 --- Where CraftOS's own ROM is: `rom/…` in CraftOS.
 local ROM = "/rom/craftos/rom"
 
---- A native error as the plain string CC programs get (they match on it).
+--- A native error as the plain string CC programs get (they match on it). CC's argument errors do not name the
+--- function and count the method's own arguments (`peripheral.call(side, method, x)`: x is #1):
+--- `bad argument #1 (string expected, got nil)`.
 local function message(e)
-    if type(e) == "table" then return tostring(e.message or e) end
-    return tostring(e)
+    local text = type(e) == "table" and tostring(e.message or e) or tostring(e)
+    local number = type(e) == "table" and type(e.argument) == "number" and "#" .. (e.argument + 1) or "%1"
+    return (text:gsub("^bad argument (#%d+) to '[^']*' %(", "bad argument " .. number .. " ("))
 end
 
 --- Call a native, with its failure as CC's error string at `level`.
@@ -99,6 +102,33 @@ local function call(level, f, ...)
     local result = table.pack(pcall(f, ...))
     if not result[1] then error(message(result[2]), level + 1) end
     return table.unpack(result, 2, result.n)
+end
+
+local ccResults
+
+--- A native function as CC's: errors as strings at the caller, the handles it returns with such methods too.
+local function ccFunction(f)
+    return function(...) return ccResults(call(2, f, ...)) end
+end
+
+--- A handle a native returned (a table with methods) as CC's: its methods wrapped by ccFunction. Data tables (no
+--- functions) stay as they are.
+local function ccHandle(value)
+    if type(value) ~= "table" then return value end
+    local functions = false
+    for _, v in pairs(value) do
+        if type(v) == "function" then functions = true break end
+    end
+    if not functions then return value end
+    local handle = {}
+    for k, v in pairs(value) do handle[k] = type(v) == "function" and ccFunction(v) or v end
+    return handle
+end
+
+function ccResults(...)
+    local results = table.pack(...)
+    for i = 1, results.n do results[i] = ccHandle(results[i]) end
+    return table.unpack(results, 1, results.n)
 end
 
 -- ── fs ──────────────────────────────────────────────────────────────────────────
@@ -641,7 +671,7 @@ function os.reboot() finish(exitCode) end
 -- ── redstone and peripheral (thin: the full APIs are 20.3) ─────────────────────────
 
 local redstone = {}
-for name, f in pairs(native.redstone) do redstone[name] = f end
+for name, f in pairs(native.redstone) do redstone[name] = ccFunction(f) end
 
 -- A monitor has CC's methods, drawn by a terminal over its TTY; our own (getTty, …) are not CraftOS's.
 local MONITOR_METHODS = {
@@ -694,8 +724,8 @@ nativeEvents.tty_resize = function(id)
 end
 
 local peripheral = {
-    isPresent = native.peripheral.isPresent,
-    hasType = native.peripheral.hasType,
+    isPresent = ccFunction(native.peripheral.isPresent),
+    hasType = ccFunction(native.peripheral.hasType),
 }
 function peripheral.getMethods(name)
     if isMonitor(name) then
@@ -703,16 +733,16 @@ function peripheral.getMethods(name)
         for i, method in ipairs(MONITOR_METHODS) do methods[i] = method end
         return methods
     end
-    return native.peripheral.getMethods(name)
+    return call(2, native.peripheral.getMethods, name)
 end
 function peripheral.call(name, method, ...)
-    if not isMonitor(name) then return native.peripheral.call(name, method, ...) end
+    if not isMonitor(name) then return ccResults(call(2, native.peripheral.call, name, method, ...)) end
     if not monitorMethod[method] then error("No such method " .. tostring(method), 2) end
-    if NATIVE_MONITOR_METHODS[method] then return native.peripheral.call(name, method, ...) end
+    if NATIVE_MONITOR_METHODS[method] then return call(2, native.peripheral.call, name, method, ...) end
     return monitorTerminal(name)[method](...)
 end
 function peripheral.getType(name)
-    local types = native.peripheral.getType(name)
+    local types = call(2, native.peripheral.getType, name)
     if types == nil then return nil end
     return table.unpack(types)
 end

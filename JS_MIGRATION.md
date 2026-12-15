@@ -1488,12 +1488,13 @@ CC: Tweaked code: an OS / program of its own, run as `craftos` or booted (20.8),
   `a_cc_script_runs_in_craftos`).
 - [ ] `redstone` / `rs`.
 - [ ] `peripheral`, also with side names.
-- [ ] `turtle`, `pocket`, `commands`, `http`.
-- [ ] Errors CC programs get from the CraftOS APIs are strings, not the error objects of Q12: `pcall` with
-  `err:match` must work. Needs a test.
-- [ ] Return values in CC style:
+- [ ] `commands`, `http`, each in CC's native shape under CC's own ROM API.
+- [ ] `turtle` (after #97 P2b) and `pocket` (after #97 P4: `equipBack` maps onto `equipModule`): deferred.
+- [x] Errors CC programs get from the CraftOS APIs are strings, not the error objects of Q12: `pcall` with
+  `err:match` must work (`ccFunction` in `boot.lua`; `StdioCraftOSTest.natives_fail_and_answer_as_in_cc`).
+- [x] Return values in CC style (the bridge's results, kept by `ccResults`; the same test):
   - multiple return values;
-  - `nil, msg` instead of thrown errors;
+  - `nil, msg` instead of thrown errors, where CC's API does so (`fs.open`; the others with their API below);
   - `Result` becomes `true`, or `false, reason`;
   - tables start at 1.
 
