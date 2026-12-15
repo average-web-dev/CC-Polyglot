@@ -57,7 +57,7 @@ const expected: Record<string, [string, string[]]> = {
         'SEQUENCE_TIMEOUT_MS', 'SEQUENCE_TIMEOUT_TICKS', 'decodeFirst', 'decodeInput', 'hasSgrMouse', 'incompleteAt',
         'isModifierKey', 'stripMouse', 'toLegacy']],
     '/rom/lib/internal/csi': ['object', ['CSI']],
-    '/rom/lib/internal/constants': ['object', ['BASH', 'Dir', 'ExitCode', 'JAVA_INT_MAX', 'MS_PER_TICK', 'TIMEOUT_MAX',
+    '/rom/lib/internal/constants': ['object', ['BASH', 'CRAFTOS', 'Dir', 'ExitCode', 'JAVA_INT_MAX', 'MS_PER_TICK', 'TIMEOUT_MAX',
         'signalExitCode']],
     'tty': ['object', ['CSI', 'InputType', 'Key', 'KeyboardFlag', 'MouseAction', 'MouseButton', 'ReadStream', 'TTY',
         'WriteStream', 'decodeInput', 'isatty']],

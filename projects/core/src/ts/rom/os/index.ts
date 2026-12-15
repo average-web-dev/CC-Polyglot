@@ -19,7 +19,8 @@ import { DEFAULT_MANPATH, deviceKind, pathFor } from '/rom/lib/internal/path';
 import * as services from '/rom/lib/internal/services';
 import { hostname } from '/rom/lib/internal/hostname';
 import * as netd from '/rom/lib/internal/netd';
-import { BASH } from '/rom/lib/internal/constants';
+import { BASH, CRAFTOS } from '/rom/lib/internal/constants';
+import { consoleConfig } from '/rom/lib/internal/shell/settings';
 
 // ── Kernel log ─────────────────────────────────────────────────────────────────
 // Inspired by Linux dmesg / systemd service lines. The tag colours are ANSI styles, which process.stdout maps onto the
@@ -114,21 +115,40 @@ try {
 // starts there while it does. A shell that ends (`exit`, or killed: `kill <pid>`) on another console than the first
 // clears that console and shows the first one; the next shell starts there when it is shown again. The first console
 // always has a shell: when its shell ends, a new one starts at once, also while another console is shown.
+// With `console.shell` set to craftos (20.8), the first console's first session of a boot is CraftOS instead of bash;
+// once it ends (`exit`), bash takes over there until the next boot.
 
 const FIRST_CONSOLE = 0;
 
 /** The TTY ids of the consoles whose shell the OS started and that still runs. */
 const shells = new Set<number>();
 
+/** Whether the first console had its first session of this boot. */
+let firstSession = false;
+
+/** The program and arguments of the next session on console `index`. */
+function sessionFor(index: number): [string, string[]] {
+    if (index !== FIRST_CONSOLE || firstSession) return [BASH, []];
+    firstSession = true;
+    let shell = 'bash';
+    try {
+        shell = consoleConfig.get('shell');
+    } catch (error: any) {
+        klog('fail', 'Cannot read console.shell, starting bash: ' + (error?.message ?? error));
+    }
+    return shell === 'craftos' ? [CRAFTOS, ['--console']] : [BASH, []];
+}
+
 /** Start a shell on console `index` if no program uses it. */
 function ensureShell(index: number): void {
     let tty = jobs.console(index);
     if (jobs.inUse(tty)) return;
+    let [program, args] = sessionFor(index);
     try {
-        spawn(BASH, [], { stdio: tty });
+        spawn(program, args, { stdio: tty });
         shells.add(tty.handle.getId());
     } catch (error: any) {
-        tty.stderr.write(jobs.formatError(BASH + '.js', error) + '\n');
+        tty.stderr.write(jobs.formatError(program + '.js', error) + '\n');
     }
 }
 

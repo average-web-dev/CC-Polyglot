@@ -16,6 +16,8 @@ local util = {}
 ---@field indent? string The indentation of one level (default two spaces).
 ---@field process? fun(item: any, path: any[]): any Called for every value (the root's path is `{}`); its result is shown instead, nil leaves a table entry out. Works on a copy.
 ---@field breakLength? number A table longer than this is written over several lines (default 80).
+---@field compact? boolean|number `true`: a table goes on one line whenever it fits; `false`: never; a number: only when it holds fewer than that many levels of tables written out (default 3).
+---@field customInspect? boolean Show a table's `__tostring` instead of its entries (default true).
 ---@field colors? boolean Colour the output with ANSI codes (default false).
 ---@field maxArrayLength? number List entries shown (default 100).
 ---@field maxStringLength? number Characters of a string shown (default 10000).

@@ -4,6 +4,7 @@
 
 package dev.averagewebdev.ccpolyglot.core.host;
 
+import cc.tweaked.cobalt.internal.LegacyEnv;
 import dev.averagewebdev.ccpolyglot.lang.lua.LuaProvider;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
@@ -21,7 +22,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 class IsolatedLoaderTest {
     private static final String LUA = LuaProvider.class.getPackageName();
 
-    private final IsolatedLoader loader = new IsolatedLoader("cobalt-test", "Cobalt", List.of("org.squiddev.cobalt."))
+    private final IsolatedLoader loader = new IsolatedLoader("cobalt-test", "Cobalt", LuaProvider.COBALT_PACKAGES)
         .isolate(LUA, LuaProvider.class);
 
     @AfterEach
@@ -47,6 +48,20 @@ class IsolatedLoaderTest {
         // The rest of the mod, the provider and the host, come from the parent.
         assertSame(LuaProvider.class, Class.forName(LuaProvider.class.getName(), false, own));
         assertSame(HostProcess.class, Class.forName(HostProcess.class.getName(), false, own));
+    }
+
+    /** Both of Cobalt's package trees stay in its loader, so it never links to CC: Tweaked's Cobalt (#129). */
+    @Test
+    void everyClassOfTheLibraryComesFromItsLoader() throws Exception {
+        var jar = Path.of(LuaState.class.getProtectionDomain().getCodeSource().getLocation().toURI());
+        System.setProperty(loader.classpathProperty(), jar.toString());
+
+        var own = loader.load(LUA + ".LuaValues").getClassLoader();
+        for (var type : new Class<?>[]{ LuaState.class, LegacyEnv.class }) {
+            var loaded = Class.forName(type.getName(), false, own);
+            assertSame(own, loaded.getClassLoader(), type.getName());
+            assertNotSame(type, loaded, type.getName());
+        }
     }
 
     @Test

@@ -18,10 +18,16 @@ public final class LuaProvider implements LanguageProvider {
     public static final String ID = "lua";
 
     /**
+     * Cobalt's package trees. Both stay in its loader: CC: Tweaked brings its own Cobalt, and a class of either tree
+     * left to the parent would link our Cobalt to CC: Tweaked's (#129).
+     */
+    public static final List<String> COBALT_PACKAGES = List.of("org.squiddev.cobalt.", "cc.tweaked.cobalt.");
+
+    /**
      * Cobalt in a class loader of its own, with the rest of this package: the jar under
      * {@code META-INF/cc-polyglot/cobalt/} of the mod jars, or {@code -Dcc-polyglot.cobalt.classpath} in dev runs.
      */
-    static final IsolatedLoader COBALT = new IsolatedLoader("cobalt", "Cobalt", List.of("org.squiddev.cobalt."));
+    static final IsolatedLoader COBALT = new IsolatedLoader("cobalt", "Cobalt", COBALT_PACKAGES);
 
     /** The runtime, loaded with Cobalt by {@link #COBALT} (as is all of this package but this class): never linked from here. */
     private static final String RUNTIME = LuaProvider.class.getPackageName() + ".LuaRuntime";
