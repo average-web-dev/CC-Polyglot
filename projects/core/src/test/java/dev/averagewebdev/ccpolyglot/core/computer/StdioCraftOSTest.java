@@ -84,6 +84,54 @@ class StdioCraftOSTest {
                 term.write("a\\149b\\27c\\155[31m\\157x\\144y")
                 term.setCursorPos(1, 7)
                 print("cursor " .. lostX .. "," .. lostY .. " " .. table.concat({ term.getCursorPos() }, ","))
+                """)
+            .addFile("window.lua", """
+                term.clear()
+                local native = term.current()
+                local win = window.create(native, 5, 3, 10, 2)
+                local old = term.redirect(win)
+                term.setTextColour(colours.red)
+                term.write("in window")
+                term.setCursorPos(1, 2)
+                term.write("cut at the window's edge")
+                local back = term.redirect(old)
+                term.setCursorPos(1, 6)
+                print("window [" .. win.getLine(1) .. "] " .. tostring(back == win) .. " " .. tostring(term.current() == native))
+                """)
+            .addFile("resize.lua", """
+                local columns, rows = term.getSize()
+                print("ready")
+                local event = os.pullEvent("term_resize")
+                local newColumns, newRows = term.getSize()
+                local file = fs.open("/size.txt", "w")
+                file.write(columns .. "x" .. rows .. " " .. event .. " " .. newColumns .. "x" .. newRows)
+                file.close()
+                """)
+            .addFile("resize.js", """
+                var cp = require('child_process');
+                var fs = require('fs');
+                var TTY = require('tty').TTY;
+                function waitFor(tty, text) {
+                    var seen = '', chunk;
+                    while ((chunk = tty.readOutput()) !== undefined) {
+                        seen += chunk;
+                        if (seen.indexOf(text) >= 0) return true;
+                    }
+                    return false;
+                }
+                exports.main = function () {
+                    var tty = new TTY(30, 12);
+                    var child = cp.spawn('craftos', ['-s', '/resize.lua'], { stdio: tty });
+                    var ready = waitFor(tty, 'ready');
+                    tty.setSize(40, 14);
+                    return new Promise(function (resolve) {
+                        // Drain the TTY until the child ends.
+                        var drain = setInterval(function () { tty.handle.getStdout().tryRead(); }, 50);
+                        child.on('exit', function () { clearInterval(drain); resolve(); });
+                    }).then(function () {
+                        require('probe').record(ready + ' ' + fs.readFileSync('/size.txt', 'utf8') + ':' + child.exitCode);
+                    });
+                };
                 """);
     }
 
@@ -166,6 +214,34 @@ class StdioCraftOSTest {
             assertFalse(h.screen().contains("lost"), "nothing drawn below the screen");
             h.enter("exit");
             waitForPrompt(h);
+        }
+    }
+
+    /** CC's window and term.redirect run over CraftOS's terminal: a window clips at its edges and keeps its text. */
+    @Test
+    void windows_and_redirect_run_over_the_terminal() {
+        try (var h = TerminalHarness.boot(files(), 51, 19)) {
+            waitForPrompt(h);
+            h.enter("craftos");
+            h.waitFor("the CraftOS prompt", x -> x.line(x.cursorY()).equals(">"));
+            h.enter("window.lua");
+            h.waitForText("window [in window ] true true");
+            assertEquals("    in window", h.line(2));
+            assertEquals("eeeeeeeee", h.colours(2).substring(4, 13));
+            assertEquals("    cut at the", h.line(3), "clipped at the window's edge");
+            h.enter("exit");
+            waitForPrompt(h);
+        }
+    }
+
+    /** A resize of CraftOS's TTY is CC's term_resize, and getSize gives the new size. */
+    @Test
+    void a_resize_is_term_resize() {
+        try (var h = TerminalHarness.boot(files(), 51, 19)) {
+            waitForPrompt(h);
+            h.enter("/resize.js");
+            h.waitForProbe(1);
+            assertEquals("true 30x12 term_resize 40x14:0", h.probe().get(0));
         }
     }
 

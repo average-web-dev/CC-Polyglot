@@ -688,6 +688,10 @@ end
 -- CC's monitor events name the monitor as CC does, and monitor_touch has the cell only.
 nativeEvents.monitor_touch = function(id, x, y) hostQueue("monitor_touch", ccName(id), x, y) end
 nativeEvents.monitor_resize = function(id) hostQueue("monitor_resize", ccName(id)) end
+-- CC's term_resize is the resize of CraftOS's own terminal; other TTYs (a monitor's has monitor_resize) are not CC's.
+nativeEvents.tty_resize = function(id)
+    if tty and id == tty.getId() then hostQueue("term_resize") end
+end
 
 local peripheral = {
     isPresent = native.peripheral.isPresent,

@@ -554,8 +554,9 @@ Lua is the second built-in language (other languages come from addon mods). It r
     as `?`, as it would end the sequence). `setPaletteColour` changes what the TTY shows (OSC 4, TTY index 15 - the
     blit digit); the colours shown before come back when CraftOS ends: from `finish`, its `process.on("exit")`
     listener (an error, a signal it does not catch) and, after SIGKILL, from the `craftos` program, which keeps the
-    console's colours. With `-s` the script's row is unknown, so it moves relatively from the bottom row; into a pipe or a file only the text and its line breaks are
-    written. `term.redirect` and `window` are CC's own, over it;
+    console's colours. With `-s` the script's row is unknown, so it moves relatively from the bottom row; into a
+    pipe or a file only the text and its line breaks are written. `term.redirect` and `window` are CC's own, over
+    it. A resize of CraftOS's TTY is CC's `term_resize` (the `tty_resize` of other TTYs is not CC's);
   - `os` (id, label, alarms, clock, time) over `internal/system`; `shutdown` / `reboot` end the process until
     CraftOS is a boot target (20.8); `redstone` and a thin `peripheral` (20.3), in which a monitor has CC's
     methods: a terminal of the same factory over the monitor's TTY (`getTty`), its palette given back as the
