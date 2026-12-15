@@ -11,6 +11,7 @@ import dev.averagewebdev.ccpolyglot.api.CCPolyglotAPI;
 import dev.averagewebdev.ccpolyglot.api.turtle.TurtleSide;
 import dev.averagewebdev.ccpolyglot.client.platform.ClientPlatformHelper;
 import dev.averagewebdev.ccpolyglot.client.turtle.HandModels;
+import dev.averagewebdev.ccpolyglot.client.turtle.ModuleIcons;
 import dev.averagewebdev.ccpolyglot.client.turtle.look.TurtleLooks;
 import dev.averagewebdev.ccpolyglot.shared.turtle.TurtleOverlay;
 import dev.averagewebdev.ccpolyglot.shared.turtle.blocks.TurtleBlockEntity;
@@ -32,6 +33,9 @@ import org.jspecify.annotations.Nullable;
 
 public class TurtleBlockEntityRenderer implements BlockEntityRenderer<TurtleBlockEntity> {
     public static final ResourceLocation COLOUR_TURTLE_MODEL = ResourceLocation.fromNamespaceAndPath(CCPolyglotAPI.MOD_ID, "block/turtle_colour");
+
+    /** How far away, in blocks, module icons are drawn. */
+    private static final double ICON_DISTANCE = 32;
 
     private final BlockEntityRenderDispatcher renderer;
     private final Font font;
@@ -104,7 +108,37 @@ public class TurtleBlockEntityRenderer implements BlockEntityRenderer<TurtleBloc
         renderHand(transform, buffers, lightmapCoord, overlayLight, turtle, TurtleSide.LEFT, partialTicks);
         renderHand(transform, buffers, lightmapCoord, overlayLight, turtle, TurtleSide.RIGHT, partialTicks);
 
+        renderModules(transform, buffers, lightmapCoord, overlayLight, turtle);
+
         transform.popPose();
+    }
+
+    /** The module slots as buttons on the head, each module's icon on its button (#97 P6). */
+    private void renderModules(PoseStack transform, MultiBufferSource buffers, int lightmapCoord, int overlayLight, TurtleBlockEntity turtle) {
+        var cells = ModuleIcons.layout(turtle.getModuleSlots());
+        if (cells.isEmpty()) return;
+
+        var modelManager = Minecraft.getInstance().getItemRenderer().getItemModelShaper().getModelManager();
+        var button = ClientPlatformHelper.get().getModel(modelManager, ModuleIcons.BUTTON_MODEL);
+        // Icons are a few pixels wide: further away they are not worth an item render each.
+        var camera = renderer.camera;
+        var showIcons = camera != null && camera.getPosition().distanceToSqr(turtle.getBlockPos().getCenter()) <= ICON_DISTANCE * ICON_DISTANCE;
+
+        for (var cell : cells) {
+            transform.pushPose();
+            transform.mulPose(cell.buttonTransform());
+            renderModel(transform, buffers, lightmapCoord, overlayLight, button, null);
+            transform.popPose();
+
+            var item = turtle.getModuleItem(cell.slot());
+            if (!showIcons || item.isEmpty()) continue;
+            transform.pushPose();
+            transform.mulPose(cell.iconTransform());
+            Minecraft.getInstance().getItemRenderer().renderStatic(
+                item, ItemDisplayContext.GUI, lightmapCoord, overlayLight, transform, buffers, turtle.getLevel(), 0
+            );
+            transform.popPose();
+        }
     }
 
     private void renderHand(PoseStack transform, MultiBufferSource buffers, int lightmapCoord, int overlayLight, TurtleBlockEntity turtle, TurtleSide side, float f) {
@@ -125,8 +159,10 @@ public class TurtleBlockEntityRenderer implements BlockEntityRenderer<TurtleBloc
             // the glint show as they do elsewhere. The item renderer centres the model itself.
             applyTransformation(transform, HandModels.placement(item, side));
             transform.translate(0.5f, 0.5f, 0.5f);
+            var context = HandModels.displayContext(item);
+            if (context == ItemDisplayContext.FIXED) transform.mulPose(HandModels.FRAME_TURN);
             Minecraft.getInstance().getItemRenderer().renderStatic(
-                item, ItemDisplayContext.NONE, lightmapCoord, overlayLight, transform, buffers, turtle.getLevel(), 0
+                item, context, lightmapCoord, overlayLight, transform, buffers, turtle.getLevel(), 0
             );
         }
 

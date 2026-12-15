@@ -18,6 +18,7 @@ import dev.averagewebdev.ccpolyglot.client.render.RenderTypes;
 import dev.averagewebdev.ccpolyglot.client.render.TankBlockEntityRenderer;
 import dev.averagewebdev.ccpolyglot.client.render.TurtleBlockEntityRenderer;
 import dev.averagewebdev.ccpolyglot.client.render.monitor.MonitorBlockEntityRenderer;
+import dev.averagewebdev.ccpolyglot.client.turtle.ModuleIcons;
 import dev.averagewebdev.ccpolyglot.client.turtle.TurtleModemModeller;
 import dev.averagewebdev.ccpolyglot.client.turtle.TurtleEquipmentModeller;
 import dev.averagewebdev.ccpolyglot.client.turtle.TurtleUpgradeModellers;
@@ -155,6 +156,7 @@ public final class ClientRegistry {
     private static final ResourceLocation[] EXTRA_MODELS = {
         TurtleOverlay.ELF_MODEL,
         TurtleBlockEntityRenderer.COLOUR_TURTLE_MODEL,
+        ModuleIcons.BUTTON_MODEL,
     };
 
     public static void registerExtraModels(Consumer<ResourceLocation> register, Collection<ResourceLocation> extraModels, TurtleLooks looks) {

@@ -6,6 +6,7 @@ package dev.averagewebdev.ccpolyglot.gametest
 
 import dev.averagewebdev.ccpolyglot.api.turtle.TurtleSide
 import dev.averagewebdev.ccpolyglot.client.turtle.HandModels
+import dev.averagewebdev.ccpolyglot.client.turtle.ModuleIcons
 import dev.averagewebdev.ccpolyglot.client.turtle.TurtleEquipmentModeller
 import dev.averagewebdev.ccpolyglot.client.turtle.look.TurtleLooks
 import dev.averagewebdev.ccpolyglot.gametest.api.ClientGameTest
@@ -19,8 +20,12 @@ import dev.averagewebdev.ccpolyglot.gametest.api.thenScreenshot
 import dev.averagewebdev.ccpolyglot.shared.ModRegistry
 import dev.averagewebdev.ccpolyglot.shared.turtle.blocks.TurtleBlockEntity
 import dev.averagewebdev.ccpolyglot.shared.turtle.core.TurtleAccessInternal
+import dev.averagewebdev.ccpolyglot.shared.turtle.core.TurtleModules
+import dev.averagewebdev.ccpolyglot.shared.turtle.items.TurtleItem
 import net.minecraft.core.BlockPos
 import net.minecraft.gametest.framework.GameTestHelper
+import net.minecraft.world.InteractionHand
+import net.minecraft.world.item.ItemDisplayContext
 import net.minecraft.world.item.ItemStack
 import net.minecraft.world.item.Items
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -47,8 +52,20 @@ class Turtle_Render_Test {
         return turtle
     }
 
+    /** Put the camera somewhere, with empty hands: an item an earlier test left there would show in the picture. */
+    private fun GameTestHelper.camera(at: BlockPos, yRot: Float, xRot: Float) {
+        positionAt(at, yRot, xRot)
+        level.randomPlayer!!.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY)
+    }
+
     /** Look at the turtle's front (it faces north) from two blocks away, a little from the left and above. */
-    private fun GameTestHelper.lookAtTurtle() = positionAt(BlockPos(1, 2, 0), yRot = -25.0f, xRot = 35.0f)
+    private fun GameTestHelper.lookAtTurtle() = camera(BlockPos(1, 2, 0), yRot = -25.0f, xRot = 35.0f)
+
+    /** Look at the turtle's back and right side. */
+    private fun GameTestHelper.lookAtBack() = camera(BlockPos(4, 2, 3), yRot = 117.0f, xRot = 35.0f)
+
+    /** Look down onto the turtle's head from just in front of it. */
+    private fun GameTestHelper.lookAtHead() = camera(BlockPos(2, 3, 1), yRot = 0.0f, xRot = 65.0f)
 
     /** The client's copy of the turtle this test placed. */
     private fun ClientTestHelper.turtle(helper: GameTestHelper): TurtleBlockEntity =
@@ -76,8 +93,12 @@ class Turtle_Render_Test {
             assertEquals(TurtleEquipmentModeller.blockTransform(TurtleSide.LEFT), HandModels.placement(chest, TurtleSide.LEFT), "A chest is a small block")
             assertTrue(TurtleLooks.of(shield).hand().isEmpty, "A shield has no look of its own")
             assertTrue(!TurtleEquipmentModeller.isSmallBlock(shield), "A shield is drawn flat")
+            assertEquals(ItemDisplayContext.FIXED, HandModels.displayContext(shield), "A shield is drawn as an item frame shows it")
+            assertEquals(ItemDisplayContext.NONE, HandModels.displayContext(chest))
         }
         thenScreenshot()
+        thenExecute { helper.lookAtBack() }
+        thenScreenshot("back")
     }
 
     /** Items with a look of their own (the tank, shulker boxes) draw the look's slab instead of the item. */
@@ -100,5 +121,51 @@ class Turtle_Render_Test {
             )
         }
         thenScreenshot()
+        thenExecute { helper.lookAtBack() }
+        thenScreenshot("back")
+    }
+
+    /**
+     * Module slots are buttons on the head, each module's inventory icon on its button: five slots (three upgrades of
+     * one slot each on the advanced turtle's two) make a 3 × 3 grid, an empty slot an empty button. The turtle item in
+     * the player's hand bakes the same into its model.
+     */
+    @ClientGameTest(template = Structures.DEFAULT)
+    fun Module_icons(helper: GameTestHelper) = helper.sequence {
+        val modules = listOf(ItemStack(Items.COMPASS), ItemStack(Items.WATER_BUCKET), ItemStack.EMPTY, ItemStack(ModRegistry.Items.SPEAKER.get()), ItemStack(Items.MAGENTA_SHULKER_BOX))
+        thenExecute {
+            val registries = helper.level.registryAccess()
+            val turtle = helper.placeTurtle()
+            for (slot in 0 until 3) turtle.upgradeSlots.set(slot, ItemStack(Items.AMETHYST_SHARD))
+            assertEquals(5, turtle.modules.size(), "Three upgrades add a module slot each")
+
+            var item = ItemStack(ModRegistry.Items.TURTLE_ADVANCED.get())
+            for (slot in 0 until 3) item = TurtleItem.withUpgrade(item, registries, ItemStack(Items.AMETHYST_SHARD))
+            for ((slot, stack) in modules.withIndex()) {
+                if (stack.isEmpty) continue
+                val module = TurtleModules.moduleOf(registries, stack) ?: throw AssertionError("$stack is a module")
+                turtle.modules.set(slot, module)
+            }
+            // The same slots as the placed turtle, where crafting would fill the empty one.
+            item.set(ModRegistry.DataComponents.TURTLE_MODULES.get(), turtle.modules.contents())
+
+            helper.lookAtTurtle()
+            helper.level.randomPlayer!!.setItemInHand(InteractionHand.MAIN_HAND, item)
+        }
+        thenIdle(5)
+        thenOnClient {
+            val turtle = turtle(helper)
+            assertEquals(5, turtle.moduleSlots, "The client knows the module slots")
+            assertEquals(5, ModuleIcons.layout(turtle.moduleSlots).size, "One button per slot")
+            for ((slot, stack) in modules.withIndex()) {
+                assertEquals(stack.item, turtle.getModuleItem(slot).item, "The client knows module $slot")
+            }
+        }
+        // With the GUI, so the turtle item in the hand shows.
+        thenScreenshot(showGui = true)
+        thenExecute { helper.lookAtHead() }
+        thenScreenshot("head")
+        thenExecute { helper.lookAtBack() }
+        thenScreenshot("back")
     }
 }
