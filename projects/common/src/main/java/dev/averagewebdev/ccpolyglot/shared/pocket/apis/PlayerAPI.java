@@ -37,8 +37,10 @@ import java.util.Optional;
  * <ul>
  *   <li>Reading the player's items and what they look at works unless the server's {@code pocket.player_access} is
  *   {@code off} ({@code EPERM}).</li>
- *   <li>The player's state and the contents of item containers they carry need the player upgrade in one of the
- *   pocket computer's slots ({@code ERR_NO_PLAYER_UPGRADE}).</li>
+ *   <li>The player's state and the contents of item containers they carry need the player upgrade in the pocket
+ *   computer's upgrade slots ({@code ERR_NO_PLAYER_UPGRADE}).</li>
+ *   <li>Charging the player's items from the pocket computer's batteries needs the charger upgrade
+ *   ({@code ERR_NO_CHARGER}).</li>
  *   <li>Moving, dropping and using items also need the server's {@code pocket.player_access} at {@code full}
  *   ({@code EPERM} under {@code read_only}).</li>
  * </ul>
@@ -246,6 +248,82 @@ public class PlayerAPI implements IComputerAPI {
      * @cc-r.interface
      */
     public record PlayerEffect(String name, int amplifier, int duration, boolean ambient) {
+    }
+
+    /**
+     * Charge an item of the player from the pocket computer's batteries. Needs the charger upgrade.
+     *
+     * <pre>{@code
+     * // Charge the item in the offhand, at most 1000 FE.
+     * player.chargeItem(40, 1000);
+     * }</pre>
+     *
+     * @param slot  The player's slot.
+     * @param limit The most energy to move. Defaults to as much as both sides allow.
+     * @return The energy moved, {@code 0} if nothing moved (an empty slot, an item that holds no energy or is full,
+     * empty batteries, the pocket computer itself).
+     * @throws ScriptException As {@link #list}, {@code ERR_NO_CHARGER} without the charger upgrade,
+     *                         {@code ERR_NO_ENERGY} if the pocket computer carries no battery, or the limit is not
+     *                         positive.
+     */
+    @ScriptFunction(mainThread = true)
+    public final int chargeItem(
+        @Index @IntegerValued @Range(min = 0, max = PlayerAccess.LAST_SLOT) int slot, Optional<Integer> limit
+    ) throws ScriptException {
+        return access.charge(slot, limit, true);
+    }
+
+    /**
+     * Take energy from an item of the player into the pocket computer's batteries. Needs the charger upgrade.
+     *
+     * <pre>{@code
+     * player.dischargeItem(0);
+     * }</pre>
+     *
+     * @param slot  The player's slot.
+     * @param limit The most energy to move. Defaults to as much as both sides allow.
+     * @return The energy moved, {@code 0} if nothing moved (an empty slot, an item that holds no energy or is empty,
+     * full batteries, the pocket computer itself).
+     * @throws ScriptException As {@link #chargeItem}.
+     */
+    @ScriptFunction(mainThread = true)
+    public final int dischargeItem(
+        @Index @IntegerValued @Range(min = 0, max = PlayerAccess.LAST_SLOT) int slot, Optional<Integer> limit
+    ) throws ScriptException {
+        return access.charge(slot, limit, false);
+    }
+
+    /**
+     * Charge the items in the player's hands every tick, as much as they and the pocket computer's batteries allow.
+     * Needs the charger upgrade to switch on. Off until switched on; off again when the charger is removed or the
+     * computer restarts.
+     *
+     * <pre>{@code
+     * player.setAutoCharge(true);
+     * }</pre>
+     *
+     * @param enabled Whether to charge.
+     * @throws ScriptException When switching on: {@code EPERM} if the server's {@code pocket.player_access} is
+     *                         {@code off}, {@code ERR_NO_CHARGER} without the charger upgrade.
+     */
+    @ScriptFunction(mainThread = true)
+    public final void setAutoCharge(boolean enabled) throws ScriptException {
+        access.setAutoCharge(enabled);
+    }
+
+    /**
+     * Whether the items in the player's hands are charged every tick.
+     *
+     * <pre>{@code
+     * if (!player.isAutoCharge()) player.setAutoCharge(true);
+     * }</pre>
+     *
+     * @return Whether auto charging is on.
+     * @throws ScriptException If the pocket computer is not one of CC: Polyglot's.
+     */
+    @ScriptFunction(mainThread = true)
+    public final boolean isAutoCharge() throws ScriptException {
+        return access.isAutoCharge();
     }
 
     /**

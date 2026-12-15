@@ -2,32 +2,35 @@
 //
 // SPDX-License-Identifier: MPL-2.0
 
-// equip — give a turtle's hand an item, plug an item into a turtle as a module, or put one on a pocket computer as its
-// upgrade:
+// equip — give a turtle's hand an item, or plug an item into a turtle or a pocket computer as a module:
 //
 //   equip left|right [slot]       turtle: the stack in <slot> (default: the selected one) into that hand; what the hand
 //                                 held goes into the slot
 //   equip [module] [slot]         turtle: the item in <slot> (default: the selected one) into the first free module slot
-//   equip [top|bottom]            pocket computer: the first other upgrade in your inventory (default: top)
+//                                 pocket computer: the first module in your inventory into module slot <slot> (default:
+//                                 the first free one)
 
 import { currentDevice } from '/rom/lib/internal/equip';
 import { defineCommand } from 'util';
 import { actionFailed, fail } from '/rom/lib/internal/program';
 import { SLOTS } from '/rom/lib/internal/turtle_work';
 
-const PLACES = ['left', 'right', 'module', 'top', 'bottom'];
+const PLACES = ['left', 'right', 'module'];
+// The pocket computer's old slots: named, so the message says what it takes.
+const OLD_PLACES = ['top', 'bottom'];
 
 export const command = defineCommand({
     name: 'equip',
-    description: 'Give a turtle\'s left or right hand the stack in a slot (default the selected one), plug an item '
-        + 'into a turtle as a module (into the first free module slot) or put one on a pocket computer (the first other '
-        + 'upgrade in your inventory, in its top slot or the bottom one). What was there goes back into the inventory.',
+    description: 'Give a turtle\'s left or right hand the stack in a slot (default the selected one), or plug an item '
+        + 'in as a module: on a turtle the item in the slot, into the first free module slot; on a pocket computer the '
+        + 'first module in your inventory (from the selected slot on, then the offhand), into the given module slot or '
+        + 'the first free one. What was there goes back into the inventory.',
     // Place and slot may come in either order.
     positionals: [
-        { name: 'place', placeholder: 'left | right | module | top | bottom', complete: (partial: string) => PLACES.filter((p) => p.startsWith(partial)) },
-        { name: 'slot', description: 'Turtle: the inventory slot, 0-15' },
+        { name: 'place', placeholder: 'left | right | module', complete: (partial: string) => PLACES.filter((p) => p.startsWith(partial)) },
+        { name: 'slot', description: 'Turtle: the inventory slot, 0-15; pocket computer: the module slot' },
     ],
-    examples: ['equip right 0', 'equip', 'equip module 3', 'equip bottom'],
+    examples: ['equip right 0', 'equip', 'equip module 3', 'equip module 1'],
 });
 
 export function main(argv: string[]): void {
@@ -37,23 +40,25 @@ export function main(argv: string[]): void {
     for (let arg of [first, second]) {
         if (arg === undefined) continue;
         if (/^\d+$/.test(arg) && slot === undefined) slot = Number(arg);
-        else if (PLACES.includes(arg) && place === undefined) place = arg;
-        else return command.fail(`${arg}: Not a slot, left, right, module, top or bottom`);
+        else if ((PLACES.includes(arg) || OLD_PLACES.includes(arg)) && place === undefined) place = arg;
+        else return command.fail(`${arg}: Not a slot, left, right or module`);
     }
 
     let device = currentDevice();
     if (device === undefined) return fail('equip', 'requires a turtle or a pocket computer');
 
     if (device.kind === 'pocket') {
-        if (slot !== undefined) return fail('equip', 'a pocket computer takes no slot');
-        if (place !== undefined && place !== 'top' && place !== 'bottom') return fail('equip', 'A pocket computer has a top and a bottom slot');
-        let at = (place ?? 'top') as 'top' | 'bottom';
+        if (place !== undefined && place !== 'module') return fail('equip', `${place}: A pocket computer takes modules`);
+        let pocket = device.pocket;
+        let name: string | null;
         try {
-            device.pocket.equip(at);
+            name = pocket.equipModule(slot);
         } catch (e) {
             return actionFailed('equip', e);
         }
-        console.log(`Equipped the ${at}`);
+        let module = pocket.getModules().find((m) => slot === undefined ? m.name === name : m.slot === slot);
+        let what = module === undefined ? 'a module' : module.item.displayName;
+        console.log(`Plugged in ${what}${name === null ? '' : ` as ${name}`}${module === undefined ? '' : ` (module slot ${module.slot})`}`);
         return;
     }
 

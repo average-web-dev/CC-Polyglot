@@ -2,28 +2,22 @@
 //
 // SPDX-License-Identifier: MPL-2.0
 
-package dev.averagewebdev.ccpolyglot.shared.turtle.inventory;
+package dev.averagewebdev.ccpolyglot.shared.upgrade;
 
-import dev.averagewebdev.ccpolyglot.shared.turtle.core.TurtleAccessInternal;
-import dev.averagewebdev.ccpolyglot.shared.turtle.core.TurtleUpgradeSlots;
 import net.minecraft.world.Container;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 
 /**
- * A turtle's upgrade slots as a {@link Container}: only upgrades for turtles go in, one per slot. An upgrade whose
- * module slots hold modules cannot be taken out ({@link #mayTake}); callers check that first, as a container cannot
- * refuse a removal.
+ * A carrier's upgrade slots as a {@link Container}: only upgrades for that kind of carrier go in, one per slot. An
+ * upgrade whose module slots hold modules cannot be taken out ({@link #mayTake}); callers check that first, as a
+ * container cannot refuse a removal.
  */
 public final class UpgradeSlotsContainer implements Container {
-    private final TurtleAccessInternal turtle;
+    private final UpgradeSlots slots;
 
-    public UpgradeSlotsContainer(TurtleAccessInternal turtle) {
-        this.turtle = turtle;
-    }
-
-    private TurtleUpgradeSlots slots() {
-        return turtle.getUpgradeSlots();
+    public UpgradeSlotsContainer(UpgradeSlots slots) {
+        this.slots = slots;
     }
 
     /**
@@ -33,12 +27,12 @@ public final class UpgradeSlotsContainer implements Container {
      * @return Whether it may.
      */
     public boolean mayTake(int slot) {
-        return slots().keepsContents(slot, ItemStack.EMPTY);
+        return slots.keepsContents(slot, ItemStack.EMPTY);
     }
 
     @Override
     public int getContainerSize() {
-        return slots().size();
+        return UpgradeSlots.MAX_SLOTS;
     }
 
     @Override
@@ -49,7 +43,7 @@ public final class UpgradeSlotsContainer implements Container {
     @Override
     public boolean isEmpty() {
         for (var slot = 0; slot < getContainerSize(); slot++) {
-            if (!slots().get(slot).isEmpty()) return false;
+            if (!slots.get(slot).isEmpty()) return false;
         }
         return true;
     }
@@ -57,17 +51,18 @@ public final class UpgradeSlotsContainer implements Container {
     @Override
     public ItemStack getItem(int slot) {
         // A copy: what is in a slot changes only through setItem.
-        return slots().get(slot).copy();
+        return slots.get(slot).copy();
     }
 
     @Override
     public void setItem(int slot, ItemStack stack) {
-        slots().set(slot, stack);
+        slots.set(slot, stack);
     }
 
     @Override
     public boolean canPlaceItem(int slot, ItemStack stack) {
-        return slots().get(slot).isEmpty() && slots().accepts(stack.copyWithCount(1)) && slots().keepsContents(slot, stack);
+        return slot < slots.size() && slots.get(slot).isEmpty() && slots.accepts(stack.copyWithCount(1))
+            && slots.keepsContents(slot, stack);
     }
 
     @Override
@@ -78,7 +73,7 @@ public final class UpgradeSlotsContainer implements Container {
     @Override
     public ItemStack removeItemNoUpdate(int slot) {
         var current = getItem(slot);
-        if (!current.isEmpty() && slots().set(slot, ItemStack.EMPTY)) return current;
+        if (!current.isEmpty() && slots.set(slot, ItemStack.EMPTY)) return current;
         return ItemStack.EMPTY;
     }
 
@@ -93,6 +88,6 @@ public final class UpgradeSlotsContainer implements Container {
 
     @Override
     public void clearContent() {
-        for (var slot = 0; slot < getContainerSize(); slot++) slots().set(slot, ItemStack.EMPTY);
+        for (var slot = 0; slot < slots.size(); slot++) slots.set(slot, ItemStack.EMPTY);
     }
 }

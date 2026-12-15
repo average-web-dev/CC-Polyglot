@@ -32,17 +32,16 @@ type TurtleModuleDevice = IPeripheral & Partial<
 >;
 
 /**
- * An item equipped on a pocket computer (a shulker box, a tank, a battery). Its methods depend on what the
+ * An item that holds something, plugged into a pocket computer as a module (a shulker box, a tank, a battery). Its methods depend on what the
  * item holds, as its `types` say: `inventory` with {@link PocketInventoryExtras}, `fluid_storage` with
  * {@link PocketTankExtras}, `energy_storage`.
  */
-type PocketEquipmentDevice = IPeripheral & Partial<
+type PocketModuleDevice = IPeripheral & Partial<
     AbstractInventoryMethods & PocketInventoryExtras & AbstractFluidMethods & PocketTankExtras & AbstractEnergyMethods
 >;
 
 /** The device types the mod knows, for typed wrap() / find(). */
 interface PeripheralTypeMap {
-    charger: PocketChargerPeripheral;
     command: CommandBlockPeripheral;
     compass: CompassPeripheral;
     computer: ComputerPeripheral;
@@ -52,7 +51,7 @@ interface PeripheralTypeMap {
     inventory: IPeripheral & AbstractInventoryMethods;
     modem: ModemPeripheral;
     monitor: MonitorPeripheral;
-    pocket_equipment: PocketEquipmentDevice;
+    pocket_module: PocketModuleDevice;
     printer: PrinterPeripheral;
     redstone_relay: RedstoneRelayPeripheral;
     speaker: SpeakerPeripheral;

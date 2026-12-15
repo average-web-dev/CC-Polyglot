@@ -244,7 +244,6 @@ class Pocket_Player_Test {
             stack.set(ModRegistry.DataComponents.COMPUTER_ID.get(), NonNegativeId(0))
             player.inventory.setItem(0, stack)
             player.inventory.selected = 1 // an empty main hand
-            player.inventory.setItem(20, ItemStack(Items.ARMOR_STAND))
             helper.onEachTick { player.inventory.tick() }
         }
         thenWaitUntil {
@@ -256,7 +255,7 @@ class Pocket_Player_Test {
         thenExecute {
             // Before the upgrade, nothing is reported.
             PlayerEventHooks.onUseItem(player, InteractionHand.MAIN_HAND)
-            PocketAPI(computer.brain).equip(Optional.of("bottom"))
+            assertTrue(computer.brain.upgrades().set(0, ItemStack(Items.ARMOR_STAND)), "The player upgrade")
         }
         thenIdle(2)
         thenExecute {
@@ -323,13 +322,9 @@ class Pocket_Player_Test {
     companion object {
         private val GAME_PROFILE = GameProfile(UUID.fromString("b8f8a3f4-1f62-4a55-8a6a-2f4f43c0d1e7"), "[CC-Polyglot]")
 
-        /** Equip the player upgrade (an armour stand) from the player's inventory. */
+        /** Fit the player upgrade (an armour stand) into the pocket computer's upgrade slot. */
         private fun equipUpgrade(pocket: Pocket) {
-            val inventory = pocket.player.inventory
-            val free = inventory.freeSlot
-            inventory.setItem(free, ItemStack(Items.ARMOR_STAND))
-            PocketAPI(pocket.brain).equip(Optional.of("bottom"))
-            assertTrue(inventory.getItem(free).isEmpty, "The upgrade was equipped")
+            assertTrue(pocket.brain.upgrades().set(0, ItemStack(Items.ARMOR_STAND)), "The upgrade was fitted")
         }
 
         private fun code(action: () -> Any?): String? =

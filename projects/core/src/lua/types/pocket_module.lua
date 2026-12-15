@@ -9,4 +9,4 @@
 
 ---An item equipped on a pocket computer (a shulker box, a tank, a battery). Its methods depend on what the item holds,
 ---as its `types` say: `inventory` (with `openInventory`), `fluid_storage` (with `pump` and `pour`), `energy_storage`.
----@class PocketEquipmentDevice: AbstractEnergyMethods
+---@class PocketModuleDevice: AbstractEnergyMethods

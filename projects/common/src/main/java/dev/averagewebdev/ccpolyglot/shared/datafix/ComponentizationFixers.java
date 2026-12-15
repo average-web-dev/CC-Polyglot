@@ -66,7 +66,9 @@ public class ComponentizationFixers {
         if (item.is(POCKET_COMPUTERS)) {
             item.moveTagToComponent("On", "cc_polyglot:on");
 
-            moveUpgradeToComponent(item, ops, "Upgrade", "UpgradeInfo", "cc_polyglot:pocket_upgrade");
+            // No migrations before the first release: an old upgrade is dropped, the pocket computer stays.
+            item.removeTag("Upgrade");
+            item.removeTag("UpgradeInfo");
 
             // Remove instance/session, so they don't end up in minecraft:custom_data.
             item.removeTag("InstanceId");
@@ -198,14 +200,12 @@ public class ComponentizationFixers {
      * @param schema The current schema.
      * @return The new component type definition.
      * @see UpgradeManager#upgradeDataCodec()
-     * @see ModRegistry.DataComponents#POCKET_UPGRADE
      */
     public static TypeTemplate addExtraTypes(TypeTemplate type, Schema schema) {
         // Create a codec for UpgradeData
         var upgradeData = DSL.optionalFields("components", References.DATA_COMPONENTS.in(schema));
 
         return extraOptionalFields(type,
-            Pair.of("cc_polyglot:pocket_upgrade", upgradeData),
             Pair.of("cc_polyglot:left_turtle_upgrade", upgradeData),
             Pair.of("cc_polyglot:right_turtle_upgrade", upgradeData)
         );

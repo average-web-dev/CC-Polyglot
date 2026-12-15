@@ -6,22 +6,33 @@ SPDX-License-Identifier: MPL-2.0
 
 # pocket
 
-## equip {#equip}
+## equipModule {#equipModule}
 
 ```ts
 import pocket from 'pocket';
+import peripheral from 'peripheral';
 
-// The wireless modem in the selected slot goes into the pocket computer's top slot, a battery into the bottom one.
-pocket.equip();
-pocket.equip('bottom');
+// The first module in the player's inventory (a wireless modem, say) into the first free module slot.
+const name = pocket.equipModule();
+const modem = peripheral.wrap(name);
 ```
 
-## unequip {#unequip}
+## unequipModule {#unequipModule}
 
 ```ts
 import pocket from 'pocket';
 
-if (pocket.unequip('bottom')) console.log('The bottom upgrade is back in your inventory.');
+if (pocket.unequipModule(1)) console.log('The module in slot 1 is back in your inventory.');
+```
+
+## getModules {#getModules}
+
+```ts
+import pocket from 'pocket';
+
+for (const { slot, name, item } of pocket.getModules()) {
+    console.log(`${slot}: ${item.displayName} (${name})`);
+}
 ```
 
 ## getEnergy {#getEnergy}

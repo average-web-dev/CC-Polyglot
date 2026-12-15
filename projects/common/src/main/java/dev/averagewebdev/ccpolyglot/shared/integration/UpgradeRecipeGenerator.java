@@ -9,14 +9,17 @@ import dev.averagewebdev.ccpolyglot.api.turtle.ITurtleUpgrade;
 import dev.averagewebdev.ccpolyglot.api.upgrades.UpgradeData;
 import dev.averagewebdev.ccpolyglot.impl.PocketUpgrades;
 import dev.averagewebdev.ccpolyglot.shared.ModRegistry;
+import dev.averagewebdev.ccpolyglot.shared.pocket.core.PocketModuleContents;
 import dev.averagewebdev.ccpolyglot.shared.pocket.items.PocketComputerItem;
-import dev.averagewebdev.ccpolyglot.shared.pocket.core.PocketSide;
 import dev.averagewebdev.ccpolyglot.shared.turtle.core.TurtleModules;
 import dev.averagewebdev.ccpolyglot.shared.turtle.items.TurtleItem;
 import dev.averagewebdev.ccpolyglot.shared.turtle.modules.TurtleModuleContents;
+import dev.averagewebdev.ccpolyglot.shared.upgrade.CarrierKind;
+import dev.averagewebdev.ccpolyglot.shared.upgrade.UpgradeDefinition;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.core.NonNullList;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.component.ItemContainerContents;
 import net.minecraft.world.item.crafting.CraftingBookCategory;
 import net.minecraft.world.item.crafting.Ingredient;
 import net.minecraft.world.item.crafting.ShapedRecipe;
@@ -41,6 +44,7 @@ public class UpgradeRecipeGenerator<T> {
 
     private @Nullable List<UpgradeData<ITurtleUpgrade>> turtleModules;
     private @Nullable List<UpgradeData<IPocketUpgrade>> pocketUpgrades;
+    private @Nullable List<ItemStack> pocketUpgradeItems;
 
     public UpgradeRecipeGenerator(Function<ShapedRecipe, T> wrap, HolderLookup.Provider registries) {
         this.wrap = wrap;
@@ -57,6 +61,11 @@ public class UpgradeRecipeGenerator<T> {
         return upgrades != null ? upgrades : (pocketUpgrades = RecipeModHelpers.pocketUpgrades(registries));
     }
 
+    private List<ItemStack> pocketUpgradeItems() {
+        var items = pocketUpgradeItems;
+        return items != null ? items : (pocketUpgradeItems = RecipeModHelpers.pocketUpgradeItems(registries));
+    }
+
     /**
      * Check if this item is usable as a turtle module or pocket computer upgrade. This asks the same question as the
      * crafting recipes, so any item the equipment upgrade takes counts.
@@ -69,7 +78,8 @@ public class UpgradeRecipeGenerator<T> {
             return false;
         }
 
-        return TurtleModules.moduleOf(registries, stack) != null || PocketUpgrades.instance().get(registries, stack) != null;
+        return TurtleModules.moduleOf(registries, stack) != null || PocketUpgrades.instance().get(registries, stack) != null
+            || UpgradeDefinition.find(registries, stack, CarrierKind.POCKET) != null;
     }
 
     /**
@@ -90,13 +100,16 @@ public class UpgradeRecipeGenerator<T> {
 
             return Collections.unmodifiableList(recipes);
         } else if (stack.getItem() instanceof PocketComputerItem) {
-            // Suggest possible upgrades which can be applied to this pocket computer
-            if (PocketComputerItem.getUpgrade(stack) != null) return List.of();
-
+            // Suggest the modules which can be plugged into this pocket computer, and the upgrades it may take.
             List<T> recipes = new ArrayList<>();
             var ingredient = Ingredient.of(stack);
             for (var upgrade : pocketUpgrades()) {
-                recipes.add(pocket(Ingredient.of(upgrade.getUpgradeItem()), ingredient, pocketWith(stack, upgrade)));
+                var result = PocketComputerItem.withModule(stack, registries, upgrade);
+                if (!result.isEmpty()) recipes.add(pocket(Ingredient.of(upgrade.getUpgradeItem()), ingredient, result));
+            }
+            for (var upgrade : pocketUpgradeItems()) {
+                var result = PocketComputerItem.withUpgrade(stack, registries, upgrade);
+                if (!result.isEmpty()) recipes.add(pocket(Ingredient.of(upgrade), ingredient, result));
             }
 
             return Collections.unmodifiableList(recipes);
@@ -117,7 +130,12 @@ public class UpgradeRecipeGenerator<T> {
             if (pocketUpgrade != null) {
                 var item = Ingredient.of(pocketUpgrade.getUpgradeItem());
                 for (var pocket : POCKET_COMPUTERS) {
-                    recipes.add(pocket(item, Ingredient.of(pocket.get()), pocketWith(new ItemStack(pocket.get()), pocketUpgrade)));
+                    recipes.add(pocket(item, Ingredient.of(pocket.get()), PocketComputerItem.withModule(new ItemStack(pocket.get()), registries, pocketUpgrade)));
+                }
+            } else if (UpgradeDefinition.find(registries, stack, CarrierKind.POCKET) != null) {
+                var item = Ingredient.of(stack.copyWithCount(1));
+                for (var pocket : POCKET_COMPUTERS) {
+                    recipes.add(pocket(item, Ingredient.of(pocket.get()), PocketComputerItem.withUpgrade(new ItemStack(pocket.get()), registries, stack)));
                 }
             }
 
@@ -154,27 +172,31 @@ public class UpgradeRecipeGenerator<T> {
         } else if (stack.getItem() instanceof PocketComputerItem) {
             List<T> recipes = new ArrayList<>(0);
 
-            // TODO(#97): temporary second pocket slot: the bottom upgrade was crafted on last.
-            var bottom = PocketSide.BOTTOM.get(stack);
-            var back = PocketComputerItem.getUpgradeWithData(stack);
-            if (bottom != null) {
+            // The module in the last filled module slot, or the upgrade in the last filled upgrade slot, was crafted on
+            // last.
+            var modules = PocketModuleContents.of(stack).modules();
+            if (!modules.isEmpty()) {
+                var last = modules.getLast();
                 var without = stack.copyWithCount(1);
-                PocketSide.BOTTOM.set(without, null);
-                recipes.add(pocket(Ingredient.of(bottom.getUpgradeItem()), Ingredient.of(without), stack));
-            } else if (back != null) {
-                recipes.add(pocket(Ingredient.of(back.getUpgradeItem()), Ingredient.of(pocketWith(stack, null)), stack));
+                PocketModuleContents.set(without, last.slot(), null);
+                recipes.add(pocket(Ingredient.of(last.module().getUpgradeItem()), Ingredient.of(without), stack));
+            }
+
+            var upgrades = new ArrayList<>(stack.getOrDefault(ModRegistry.DataComponents.POCKET_UPGRADES.get(), ItemContainerContents.EMPTY).stream().toList());
+            for (var slot = upgrades.size() - 1; slot >= 0; slot--) {
+                var last = upgrades.get(slot);
+                if (last.isEmpty()) continue;
+                upgrades.set(slot, ItemStack.EMPTY);
+                var without = stack.copyWithCount(1);
+                without.set(ModRegistry.DataComponents.POCKET_UPGRADES.get(), ItemContainerContents.fromItems(upgrades));
+                recipes.add(pocket(Ingredient.of(last), Ingredient.of(without), stack));
+                break;
             }
 
             return Collections.unmodifiableList(recipes);
         } else {
             return List.of();
         }
-    }
-
-    private static ItemStack pocketWith(ItemStack stack, @Nullable UpgradeData<IPocketUpgrade> back) {
-        var newStack = stack.copyWithCount(1);
-        newStack.set(ModRegistry.DataComponents.POCKET_UPGRADE.get(), back);
-        return newStack;
     }
 
     private T pocket(Ingredient upgrade, Ingredient pocketComputer, ItemStack result) {

@@ -21,9 +21,14 @@ Players put upgrades in and take them out on the "Modules & Upgrades" page of th
 does it through the [`turtle`](../api/devices/turtle.md) device. A turtle never changes its own upgrades, and an
 upgrade whose module slots still hold modules, or whose hands still hold items, cannot be taken out.
 
-::: info Work in progress (#97)
-Pocket computers get upgrade slots as well; the format below already names them.
-:::
+Pocket computers have upgrade slots as well, one on a normal pocket computer and four on an advanced one. Players
+change them on the modules page of the pocket computer's screen or by crafting; nothing else reaches them. Of the
+attributes below a pocket computer has only `module_slots`. CC: Polyglot ships two pocket upgrades:
+
+| Upgrade | Item | What it does |
+|---|---|---|
+| `cc_polyglot:player` | Armour stand (for now) | Lets the [`player`](../api/player.md) module act on the player carrying the pocket computer |
+| `cc_polyglot:charger` | Pocket Charger | Charges the player's items from the batteries among the modules ([`player.chargeItem`](../api/player.md#chargeItem)) |
 
 ## Upgrade definitions {#definitions}
 An upgrade definition is a JSON file at `data/<namespace>/cc_polyglot/upgrade/<name>.json`; its id is
@@ -73,7 +78,7 @@ The result is rounded down to a whole number and kept within the attribute's ran
 | `cc_polyglot:move_ticks` | How long a move takes, in ticks | `normal_move_ticks` (8) | `advanced_move_ticks` (8) | 1 – 1200 |
 | `cc_polyglot:turn_ticks` | How long a turn takes, in ticks | `normal_turn_ticks` (8) | `advanced_turn_ticks` (8) | 1 – 1200 |
 | `cc_polyglot:action_ticks` | How long any other action takes (placing, attacking, a tool's swing, a wait), in ticks | `normal_action_ticks` (8) | `advanced_action_ticks` (8) | 1 – 1200 |
-| `cc_polyglot:module_slots` | The [module slots](../api/turtle.md#equipModule) | 2 | 2 | 0 – 32 |
+| `cc_polyglot:module_slots` | The module slots of a [turtle](../api/turtle.md#equipModule) or a [pocket computer](../api/pocket.md#equipModule) | 2 | 2 | 0 – 32 |
 
 The base values are the server options in the `turtle` section of `cc_polyglot-server.toml` (defaults in brackets).
 Digging takes its own time (`dig_speed`), whatever `action_ticks` says.
@@ -85,6 +90,7 @@ upgrades it carries. When the capacity drops (an upgrade comes out), the energy 
 ## Hooks {#hooks}
 Some upgrades do more than change numbers: a hook is code, registered by a mod under an id, that the upgrade names with
 `hook`. It is told when the upgrade is fitted (or the turtle loaded with it), when it is removed (or the turtle
-unloaded), and is called every tick in between. CC: Polyglot has one, `cc_polyglot:hands`: the turtle has
-[hands](../api/turtle.md#equip) while an upgrade with it is fitted (the mechanical hand,
-`cc_polyglot:mechanical_hand`). Mods register their own through the mod's API once it is public.
+unloaded), and is called every tick in between. CC: Polyglot's own are `cc_polyglot:hands`, whose upgrade gives the
+turtle [hands](../api/turtle.md#equip) (the mechanical hand, `cc_polyglot:mechanical_hand`), and, for pocket computers
+only, `cc_polyglot:player` and `cc_polyglot:charger`, what its pocket upgrades of those names do; a datapack may make
+another item one of them. Mods register their own through the mod's API once it is public.

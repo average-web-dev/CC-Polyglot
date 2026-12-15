@@ -8,8 +8,9 @@
 local native = require("internal/player")
 
 local player = {}
-for _, name in ipairs({ "dropItem", "getContainerItemDetail", "getHands", "getItemDetail", "getState", "inspect",
-    "list", "listContainer", "moveItem", "pullFromContainer", "pushToContainer", "size", "swapItems", "use" }) do
+for _, name in ipairs({ "chargeItem", "dischargeItem", "dropItem", "getContainerItemDetail", "getHands",
+    "getItemDetail", "getState", "inspect", "isAutoCharge", "list", "listContainer", "moveItem", "pullFromContainer",
+    "pushToContainer", "setAutoCharge", "size", "swapItems", "use" }) do
     player[name] = native[name]
 end
 

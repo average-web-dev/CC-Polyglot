@@ -6,6 +6,7 @@ package dev.averagewebdev.ccpolyglot.client.gui;
 
 import dev.averagewebdev.ccpolyglot.api.CCPolyglotAPI;
 import dev.averagewebdev.ccpolyglot.client.gui.widgets.ComputerSidebar;
+import dev.averagewebdev.ccpolyglot.client.gui.widgets.PageTab;
 import dev.averagewebdev.ccpolyglot.client.gui.widgets.TerminalWidget;
 import dev.averagewebdev.ccpolyglot.core.util.Nullability;
 import dev.averagewebdev.ccpolyglot.shared.computer.core.ComputerFamily;
@@ -13,9 +14,7 @@ import dev.averagewebdev.ccpolyglot.shared.computer.inventory.AbstractComputerMe
 import dev.averagewebdev.ccpolyglot.shared.turtle.inventory.TurtleMenu;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.client.gui.components.AbstractButton;
 import net.minecraft.client.gui.components.Tooltip;
-import net.minecraft.client.gui.narration.NarrationElementOutput;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
@@ -59,15 +58,6 @@ public class TurtleScreen extends AbstractComputerScreen<TurtleMenu> {
     private static final int FURNACE_FLAME_V = 36;
     private static final ResourceLocation ENERGY = ResourceLocation.fromNamespaceAndPath(CCPolyglotAPI.MOD_ID, "turtle_energy");
 
-    private static final ResourceLocation PAGE_TERMINAL_ICON = ResourceLocation.fromNamespaceAndPath(CCPolyglotAPI.MOD_ID, "buttons/page_terminal");
-    private static final ResourceLocation PAGE_MODULES_ICON = ResourceLocation.fromNamespaceAndPath(CCPolyglotAPI.MOD_ID, "buttons/page_modules");
-    private static final int TAB_WIDTH = 17;
-    private static final int TAB_HEIGHT = 20;
-    private static final int TAB_GAP = 2;
-    /** How far a tab whose page is not shown stays back from the frame. */
-    private static final int TAB_RECESS = 3;
-    private static final int ICON_SIZE = 12;
-
     // The panel's colour inside the terminal's frame on the modules page, as the texture's panel around it.
     private static final int PANEL_NORMAL = 0xFFC5C5C5;
     private static final int PANEL_ADVANCED = 0xFFC7C86E;
@@ -93,9 +83,15 @@ public class TurtleScreen extends AbstractComputerScreen<TurtleMenu> {
     protected void init() {
         super.init();
 
-        var y = topPos + sidebarYOffset + ComputerSidebar.HEIGHT + TAB_GAP;
-        addRenderableWidget(new PageTab(leftPos, y, PAGE_TERMINAL, PAGE_TERMINAL_ICON, Component.translatable("gui.cc_polyglot.turtle.page.terminal")));
-        addRenderableWidget(new PageTab(leftPos, y + TAB_HEIGHT + TAB_GAP, PAGE_MODULES, PAGE_MODULES_ICON, Component.translatable("gui.cc_polyglot.turtle.page.modules")));
+        var y = topPos + sidebarYOffset + ComputerSidebar.HEIGHT + PageTab.GAP;
+        addRenderableWidget(new PageTab(
+            leftPos, y, family, PageTab.TERMINAL_ICON, Component.translatable("gui.cc_polyglot.turtle.page.terminal"),
+            () -> menu.getPage() == PAGE_TERMINAL, () -> showPage(PAGE_TERMINAL)
+        ));
+        addRenderableWidget(new PageTab(
+            leftPos, y + PageTab.HEIGHT + PageTab.GAP, family, PageTab.MODULES_ICON, Component.translatable("gui.cc_polyglot.turtle.page.modules"),
+            () -> menu.getPage() == PAGE_MODULES, () -> showPage(PAGE_MODULES)
+        ));
         showPage(menu.getPage());
     }
 
@@ -241,50 +237,5 @@ public class TurtleScreen extends AbstractComputerScreen<TurtleMenu> {
 
     private Minecraft minecraft() {
         return Nullability.assertNonNull(minecraft);
-    }
-
-    /**
-     * A tab on the sidebar that switches the page in the terminal's place. The shown page's tab joins the frame, the
-     * others stay back and are darker.
-     */
-    private final class PageTab extends AbstractButton {
-        private final int page;
-        private final ResourceLocation icon;
-
-        PageTab(int x, int y, int page, ResourceLocation icon, Component name) {
-            super(x, y, TAB_WIDTH, TAB_HEIGHT, name);
-            this.page = page;
-            this.icon = icon;
-            setTooltip(Tooltip.create(name));
-        }
-
-        @Override
-        public void onPress() {
-            showPage(page);
-        }
-
-        @Override
-        protected void renderWidget(GuiGraphics graphics, int mouseX, int mouseY, float partialTicks) {
-            var shown = menu.getPage() == page;
-            var recess = shown ? 0 : TAB_RECESS;
-            var shade = shown ? 1.0f : isHovered() ? 0.85f : 0.7f;
-
-            // The sidebar's sprite has no right border, so it scales only at its own width: a recessed tab is drawn
-            // whole, moved right, and cut off where the frame starts.
-            graphics.enableScissor(getX(), getY(), getX() + TAB_WIDTH, getY() + TAB_HEIGHT);
-            graphics.setColor(shade, shade, shade, 1.0f);
-            graphics.blitSprite(
-                Nullability.assertNonNull(GuiSprites.getComputerTextures(family).sidebar()),
-                getX() + recess, getY(), TAB_WIDTH, TAB_HEIGHT
-            );
-            graphics.blitSprite(icon, getX() + recess + (TAB_WIDTH - recess - ICON_SIZE) / 2 + 1, getY() + (TAB_HEIGHT - ICON_SIZE) / 2, ICON_SIZE, ICON_SIZE);
-            graphics.setColor(1.0f, 1.0f, 1.0f, 1.0f);
-            graphics.disableScissor();
-        }
-
-        @Override
-        protected void updateWidgetNarration(NarrationElementOutput output) {
-            defaultButtonNarrationText(output);
-        }
     }
 }

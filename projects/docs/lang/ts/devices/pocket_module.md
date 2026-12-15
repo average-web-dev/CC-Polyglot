@@ -4,14 +4,14 @@ SPDX-FileCopyrightText: 2026 average-web-dev
 SPDX-License-Identifier: MPL-2.0
 -->
 
-# devices/pocket_equipment
+# devices/pocket_module
 
 ## size {#size}
 
 ```ts
 import peripheral from 'peripheral';
 
-const [box] = peripheral.find('pocket_equipment', (d) => d.types.includes('inventory'));   // an equipped shulker box
+const [box] = peripheral.find('pocket_module', (d) => d.types.includes('inventory'));   // an equipped shulker box
 console.log(`the box has ${box.size!()} slots`);
 ```
 
@@ -20,7 +20,7 @@ console.log(`the box has ${box.size!()} slots`);
 ```ts
 import peripheral from 'peripheral';
 
-const [box] = peripheral.find('pocket_equipment', (d) => d.types.includes('inventory'));   // an equipped shulker box
+const [box] = peripheral.find('pocket_module', (d) => d.types.includes('inventory'));   // an equipped shulker box
 for (const [slot, item] of box.list!()) console.log(`${slot}: ${item.count} × ${item.name}`);
 ```
 
@@ -29,7 +29,7 @@ for (const [slot, item] of box.list!()) console.log(`${slot}: ${item.count} × $
 ```ts
 import peripheral from 'peripheral';
 
-const [box] = peripheral.find('pocket_equipment', (d) => d.types.includes('inventory'));   // an equipped shulker box
+const [box] = peripheral.find('pocket_module', (d) => d.types.includes('inventory'));   // an equipped shulker box
 console.log(box.getItemDetail!(0)?.displayName);
 ```
 
@@ -38,7 +38,7 @@ console.log(box.getItemDetail!(0)?.displayName);
 ```ts
 import peripheral from 'peripheral';
 
-const [box] = peripheral.find('pocket_equipment', (d) => d.types.includes('inventory'));   // an equipped shulker box
+const [box] = peripheral.find('pocket_module', (d) => d.types.includes('inventory'));   // an equipped shulker box
 console.log(box.getItemLimit!(0));   // 64
 ```
 
@@ -47,7 +47,7 @@ console.log(box.getItemLimit!(0));   // 64
 ```ts
 import peripheral from 'peripheral';
 
-const [box] = peripheral.find('pocket_equipment', (d) => d.types.includes('inventory'));   // an equipped shulker box
+const [box] = peripheral.find('pocket_module', (d) => d.types.includes('inventory'));   // an equipped shulker box
 box.moveItems!(0, undefined, 26);   // the first slot of the box into its last slot
 ```
 
@@ -56,7 +56,7 @@ box.moveItems!(0, undefined, 26);   // the first slot of the box into its last s
 ```ts
 import peripheral from 'peripheral';
 
-const [box] = peripheral.find('pocket_equipment', (d) => d.types.includes('inventory'));   // an equipped shulker box
+const [box] = peripheral.find('pocket_module', (d) => d.types.includes('inventory'));   // an equipped shulker box
 const [chest] = peripheral.find('inventory');
 box.pushItems!(chest.id, 0);   // slot 0 of the box into the chest
 ```
@@ -66,7 +66,7 @@ box.pushItems!(chest.id, 0);   // slot 0 of the box into the chest
 ```ts
 import peripheral from 'peripheral';
 
-const [box] = peripheral.find('pocket_equipment', (d) => d.types.includes('inventory'));   // an equipped shulker box
+const [box] = peripheral.find('pocket_module', (d) => d.types.includes('inventory'));   // an equipped shulker box
 const [chest] = peripheral.find('inventory');
 box.pullItems!(chest.id, 0, 64);
 ```
@@ -76,7 +76,7 @@ box.pullItems!(chest.id, 0, 64);
 ```ts
 import peripheral from 'peripheral';
 
-const [box] = peripheral.find('pocket_equipment', (d) => d.types.includes('inventory'));   // an equipped shulker box
+const [box] = peripheral.find('pocket_module', (d) => d.types.includes('inventory'));   // an equipped shulker box
 box.openInventory!();   // the player holding the pocket computer sees the box's contents
 ```
 
@@ -85,7 +85,7 @@ box.openInventory!();   // the player holding the pocket computer sees the box's
 ```ts
 import peripheral from 'peripheral';
 
-const [tank] = peripheral.find('pocket_equipment', (d) => d.types.includes('fluid_storage'));   // an equipped tank
+const [tank] = peripheral.find('pocket_module', (d) => d.types.includes('fluid_storage'));   // an equipped tank
 const lava = tank.tanks!().get(0);
 console.log(lava ? `${lava.amount} mB of ${lava.name}` : 'empty');
 ```
@@ -95,7 +95,7 @@ console.log(lava ? `${lava.amount} mB of ${lava.name}` : 'empty');
 ```ts
 import peripheral from 'peripheral';
 
-const [tank] = peripheral.find('pocket_equipment', (d) => d.types.includes('fluid_storage'));   // an equipped tank
+const [tank] = peripheral.find('pocket_module', (d) => d.types.includes('fluid_storage'));   // an equipped tank
 const pumped = tank.pump!();   // the water source the player looks at, as an empty bucket would
 console.log(`${pumped} mB`);
 ```
@@ -105,7 +105,7 @@ console.log(`${pumped} mB`);
 ```ts
 import peripheral from 'peripheral';
 
-const [tank] = peripheral.find('pocket_equipment', (d) => d.types.includes('fluid_storage'));   // an equipped tank
+const [tank] = peripheral.find('pocket_module', (d) => d.types.includes('fluid_storage'));   // an equipped tank
 tank.pour!(1000, 'minecraft:water');   // where the player looks, as a water bucket would
 ```
 
@@ -114,7 +114,7 @@ tank.pour!(1000, 'minecraft:water');   // where the player looks, as a water buc
 ```ts
 import peripheral from 'peripheral';
 
-const [tank] = peripheral.find('pocket_equipment', (d) => d.types.includes('fluid_storage'));   // an equipped tank
+const [tank] = peripheral.find('pocket_module', (d) => d.types.includes('fluid_storage'));   // an equipped tank
 const [info] = tank.getTanks!();
 console.log(`${info.amount} / ${info.capacity} mB`);
 ```
@@ -124,7 +124,7 @@ console.log(`${info.amount} / ${info.capacity} mB`);
 ```ts
 import peripheral from 'peripheral';
 
-const [tank] = peripheral.find('pocket_equipment', (d) => d.types.includes('fluid_storage'));   // an equipped tank
+const [tank] = peripheral.find('pocket_module', (d) => d.types.includes('fluid_storage'));   // an equipped tank
 console.log(tank.getCapacity!());   // 8000
 ```
 
@@ -133,7 +133,7 @@ console.log(tank.getCapacity!());   // 8000
 ```ts
 import peripheral from 'peripheral';
 
-const [tank] = peripheral.find('pocket_equipment', (d) => d.types.includes('fluid_storage'));   // an equipped tank
+const [tank] = peripheral.find('pocket_module', (d) => d.types.includes('fluid_storage'));   // an equipped tank
 console.log(tank.getFluidLimits!('minecraft:water').canInsert);
 ```
 
@@ -142,7 +142,7 @@ console.log(tank.getFluidLimits!('minecraft:water').canInsert);
 ```ts
 import peripheral from 'peripheral';
 
-const [tank] = peripheral.find('pocket_equipment', (d) => d.types.includes('fluid_storage'));   // an equipped tank
+const [tank] = peripheral.find('pocket_module', (d) => d.types.includes('fluid_storage'));   // an equipped tank
 const [machine] = peripheral.find('fluid_storage');
 tank.pushFluid!(machine.id, 1000);
 ```
@@ -152,7 +152,7 @@ tank.pushFluid!(machine.id, 1000);
 ```ts
 import peripheral from 'peripheral';
 
-const [tank] = peripheral.find('pocket_equipment', (d) => d.types.includes('fluid_storage'));   // an equipped tank
+const [tank] = peripheral.find('pocket_module', (d) => d.types.includes('fluid_storage'));   // an equipped tank
 const [source] = peripheral.find('fluid_storage');
 tank.pullFluid!(source.id);
 ```
@@ -162,7 +162,7 @@ tank.pullFluid!(source.id);
 ```ts
 import peripheral from 'peripheral';
 
-const [battery] = peripheral.find('pocket_equipment', (d) => d.types.includes('energy_storage'));
+const [battery] = peripheral.find('pocket_module', (d) => d.types.includes('energy_storage'));
 console.log(`${battery.getEnergy!()} FE in the battery`);
 ```
 
@@ -171,7 +171,7 @@ console.log(`${battery.getEnergy!()} FE in the battery`);
 ```ts
 import peripheral from 'peripheral';
 
-const [battery] = peripheral.find('pocket_equipment', (d) => d.types.includes('energy_storage'));
+const [battery] = peripheral.find('pocket_module', (d) => d.types.includes('energy_storage'));
 console.log(battery.getEnergyCapacity!());
 ```
 
@@ -180,7 +180,7 @@ console.log(battery.getEnergyCapacity!());
 ```ts
 import peripheral from 'peripheral';
 
-const [battery] = peripheral.find('pocket_equipment', (d) => d.types.includes('energy_storage'));
+const [battery] = peripheral.find('pocket_module', (d) => d.types.includes('energy_storage'));
 console.log(battery.getEnergyLimits!().maxExtract);
 ```
 
@@ -189,7 +189,7 @@ console.log(battery.getEnergyLimits!().maxExtract);
 ```ts
 import peripheral from 'peripheral';
 
-const [battery] = peripheral.find('pocket_equipment', (d) => d.types.includes('energy_storage'));
+const [battery] = peripheral.find('pocket_module', (d) => d.types.includes('energy_storage'));
 const [machine] = peripheral.find('energy_storage');
 battery.pushEnergy!(machine.id, 10_000);
 ```
@@ -199,7 +199,7 @@ battery.pushEnergy!(machine.id, 10_000);
 ```ts
 import peripheral from 'peripheral';
 
-const [battery] = peripheral.find('pocket_equipment', (d) => d.types.includes('energy_storage'));
+const [battery] = peripheral.find('pocket_module', (d) => d.types.includes('energy_storage'));
 const [cell] = peripheral.find('energy_storage');
 battery.pullEnergy!(cell.id);
 ```

@@ -6,7 +6,9 @@
   "pattern": ["#", "P"],
   "result": {
     "components": {
-      "cc_polyglot:pocket_upgrade": {"id": "cc_polyglot:speaker", "item": {"count": 1, "id": "cc_polyglot:speaker"}}
+      "cc_polyglot:pocket_modules": [
+        {"module": {"id": "cc_polyglot:speaker", "item": {"count": 1, "id": "cc_polyglot:speaker"}}, "slot": 0}
+      ]
     },
     "count": 1,
     "id": "cc_polyglot:pocket_computer_advanced"

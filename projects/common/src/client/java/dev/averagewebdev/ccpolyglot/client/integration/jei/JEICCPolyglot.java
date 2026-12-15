@@ -7,8 +7,6 @@ package dev.averagewebdev.ccpolyglot.client.integration.jei;
 import dev.averagewebdev.ccpolyglot.api.CCPolyglotAPI;
 import dev.averagewebdev.ccpolyglot.shared.ModRegistry;
 import dev.averagewebdev.ccpolyglot.shared.integration.RecipeModHelpers;
-import dev.averagewebdev.ccpolyglot.shared.pocket.items.PocketComputerItem;
-import dev.averagewebdev.ccpolyglot.shared.pocket.core.PocketSide;
 import mezz.jei.api.IModPlugin;
 import mezz.jei.api.JeiPlugin;
 import mezz.jei.api.constants.RecipeTypes;
@@ -73,20 +71,9 @@ public class JEICCPolyglot implements IModPlugin {
     private static final IIngredientSubtypeInterpreter<ItemStack> turtleSubtype = (stack, ctx) -> "turtle:" + RecipeModHelpers.modulesKey(stack);
 
     /**
-     * Distinguishes pocket computers by upgrade and family.
+     * Distinguishes pocket computers by modules and family.
      */
-    private static final IIngredientSubtypeInterpreter<ItemStack> pocketSubtype = (stack, ctx) -> {
-        var name = new StringBuilder("pocket:");
-
-        // Add the upgrade to the identifier
-        var upgrade = PocketComputerItem.getUpgradeWithData(stack);
-        if (upgrade != null) name.append(upgrade.holder().key().location());
-        // TODO(#97): temporary second pocket slot.
-        var bottom = PocketSide.BOTTOM.get(stack);
-        if (bottom != null) name.append('|').append(bottom.holder().key().location());
-
-        return name.toString();
-    };
+    private static final IIngredientSubtypeInterpreter<ItemStack> pocketSubtype = (stack, ctx) -> "pocket:" + RecipeModHelpers.pocketPartsKey(stack);
 
     /**
      * Distinguishes disks by colour.
