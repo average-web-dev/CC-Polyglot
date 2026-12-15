@@ -1171,6 +1171,118 @@ if nativeCommandsOk and nativeCommands ~= nil then
     commands.getBlockInfos = ccFunction(nativeCommands.getBlockInfos)
 end
 
+-- ── turtle: the native layer under CC's rom/apis/turtle/turtle.lua ─────────────────────────────
+-- Only on a turtle (internal/turtle). CC's old functions over ours (#97 P2b, Q6): dig, attack and place act with the
+-- hands (place is a use), an action answers true or false and CC's reason (our failures with an ERR_TURTLE_ code
+-- carry CC's message), slots count from 1, fuel is energy per move. None of ours: hands, modules, the burner,
+-- energy rates, facing, entities.
+
+local nativeTurtleOk, nativeTurtle = pcall(require, "internal/turtle")
+local turtle
+if nativeTurtleOk and nativeTurtle ~= nil then
+    turtle = {}
+
+    --- A turtle action as CC's: true, or false and the reason. Our failures (ERR_TURTLE_…) are CC's false and
+    --- message; other errors (arguments) are raised at the caller (the functions below tail-call it).
+    local function action(f, ...)
+        local result = table.pack(pcall(f, ...))
+        if not result[1] then
+            local err = result[2]
+            if type(err) == "table" and type(err.code) == "string" and err.code:find("^ERR_TURTLE_") then
+                return false, message(err)
+            end
+            error(message(err), 2)
+        end
+        local value, reason = result[2], result[3]
+        if value == false or value == 0 or value == nil or reason ~= nil then return false, reason end
+        return true
+    end
+
+    for _, name in ipairs({
+        "forward", "back", "up", "down", "turnLeft", "turnRight", "dig", "digUp", "digDown", "attack", "attackUp",
+        "attackDown", "drop", "dropUp", "dropDown", "suck", "suckUp", "suckDown",
+    }) do
+        local f = nativeTurtle[name]
+        -- dig / attack take CC's side ("left" / "right"), which names our hand.
+        turtle[name] = function(...) return action(f, ...) end
+    end
+    --- Whether CC's place uses the block in front rather than the item on it: only CC's turtle_can_use blocks.
+    local function canUse(inspect)
+        local ok, info = pcall(inspect)
+        if not ok or type(info) ~= "table" then return false end
+        local tags = info.tags or {}
+        return info.name == "minecraft:composter" or tags["minecraft:beehives"] == true
+            or tags["minecraft:cauldrons"] == true
+    end
+
+    -- CC's place puts down the selected item: as the ROM's placeFrom, it goes into the hand without a mining tool for
+    -- the use, and the hand's own item comes back afterwards (what the use leaves stays in the slot). It sneaks, as
+    -- CC uses no block but its turtle_can_use ones (a chest behind the space in front is not opened).
+    for name, native in pairs({ place = "use", placeUp = "useUp", placeDown = "useDown" }) do
+        local f = nativeTurtle[native]
+        local inspect = nativeTurtle[native:gsub("^use", "inspect")]
+        turtle[name] = function(text)
+            if text ~= nil and type(text) ~= "string" then
+                error("bad argument #1 (string expected, got " .. type(text) .. ")", 2)
+            end
+            local slot = call(2, nativeTurtle.getSelectedSlot)
+            if call(2, nativeTurtle.getItemCount, slot) == 0 then return false, "No items to place" end
+            local hand = call(2, nativeTurtle.isMiningTool, "right") and "left" or "right"
+            local held, why = action(nativeTurtle.equip, hand, slot)
+            if not held then return false, why end
+            local result = table.pack(pcall(action, f, hand, { sneak = not canUse(inspect), text = text }))
+            action(nativeTurtle.equip, hand, slot)
+            if not result[1] then error(result[2], 0) end
+            return result[2], result[3]
+        end
+    end
+    function turtle.transferTo(slot, count)
+        if count == nil then return action(nativeTurtle.transferTo, slot) end
+        return action(nativeTurtle.transferTo, slot, count)
+    end
+    for name, native in pairs({ inspect = "inspect", inspectUp = "inspectUp", inspectDown = "inspectDown" }) do
+        local f = nativeTurtle[native]
+        turtle[name] = function()
+            local info, reason = call(2, f)
+            if info == nil or reason ~= nil then return false, reason or "No block to inspect" end
+            return true, info
+        end
+    end
+    function turtle.select(slot)
+        call(2, nativeTurtle.select, slot)
+        return true
+    end
+    for _, name in ipairs({
+        "getSelectedSlot", "getItemCount", "getItemSpace", "getItemDetail", "detect", "detectUp", "detectDown",
+        "compare", "compareUp", "compareDown", "compareTo",
+    }) do
+        turtle[name] = ccFunction(nativeTurtle[name])
+    end
+
+    --- CC's fuel is moves: our energy over the energy a move costs; "unlimited" when moving costs nothing.
+    local function perMove()
+        if not call(3, nativeTurtle.isEnergyNeeded) then return nil end
+        local cost = call(3, nativeTurtle.getEnergyPerMovement)
+        if cost <= 0 then return nil end
+        return cost
+    end
+    function turtle.getFuelLevel()
+        local cost = perMove()
+        if cost == nil then return "unlimited" end
+        return math.floor(call(2, nativeTurtle.getEnergy) / cost)
+    end
+    function turtle.getFuelLimit()
+        local cost = perMove()
+        if cost == nil then return "unlimited" end
+        return math.floor(call(2, nativeTurtle.getEnergyCapacity) / cost)
+    end
+
+    -- Our turtle events CC has no counterpart of.
+    for _, event in ipairs({ "turtle_burner", "turtle_burnt", "turtle_tool_broken" }) do
+        nativeEvents[event] = function() end
+    end
+end
+
 -- ── The globals CC's bios expects, then the bios ──────────────────────────────────
 
 local globals = _G
@@ -1179,7 +1291,7 @@ local _ = process.stdout, process.stderr
 -- A palette CraftOS changed goes back also when the process ends some other way (an error, a signal).
 process.on("exit", function() restorePalette() end)
 globals.fs, globals.term, globals.redstone, globals.rs, globals.peripheral = fs, term, redstone, redstone, peripheral
-globals.http, globals.commands = http, commands
+globals.http, globals.commands, globals.turtle = http, commands, turtle
 globals._HOST = system.getHost()
 -- Our runtime's helpers that CC has no counterpart of.
 os.exit, os.getenv = nil, nil

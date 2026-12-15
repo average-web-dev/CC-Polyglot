@@ -43,6 +43,16 @@ class Craftos_Test {
         thenComputerOk()
     }
 
+    /** CC's turtle API over the hands: the cobblestone it dug is placed where the stone was, the chest is empty again. */
+    @GameTest(timeoutTicks = Timeouts.COMPUTER_TIMEOUT)
+    fun Turtle(helper: GameTestHelper) = helper.sequence {
+        thenComputerOk()
+        thenExecute {
+            helper.assertBlockPresent(Blocks.COBBLESTONE, BlockPos(2, 2, 2))
+            helper.assertContainerEmpty(BlockPos(2, 2, 3))
+        }
+    }
+
     /** `craftos -s`'s exit code and arguments. */
     @GameTest(timeoutTicks = Timeouts.COMPUTER_TIMEOUT)
     fun Exit_code(helper: GameTestHelper) = helper.sequence {

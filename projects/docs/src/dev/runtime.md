@@ -589,6 +589,13 @@ Lua is the second built-in language (other languages come from addon mods). It r
     without blocking CraftOS and queues CC's `task_complete`; `getBlockPosition` is three values, block infos keep
     CC's fields (`tags` as a set, `nbt`); ours (`getDimension`, `getEntities`) are not there. Our own
     `task_complete` events (our task ids) never reach CC code;
+  - `turtle` (20.3, #97 P2b Q6): the native layer under CC's `rom/apis/turtle/turtle.lua`, on a turtle only. CC's old
+    functions over ours: an action answers `true`, or `false` and CC's reason (our `ERR_TURTLE_` failures and the
+    "nothing" results carry CC's texts); `dig` / `attack` take CC's side as the hand; `place` puts the selected item
+    into the hand without a mining tool (as the ROM's `placeFrom`) and uses it sneaking, so that, as in CC, no block
+    is used but CC's `turtle_can_use` ones (beehives, cauldrons, the composter); the fuel level is the energy over
+    the energy a move costs (`"unlimited"` when moving costs nothing). None of ours (hands, modules, the burner,
+    energy rates, facing, entities); `turtle_burner`, `turtle_burnt` and `turtle_tool_broken` are dropped;
   - the natives CraftOS hands to CC code (`ccFunction`, `ccResults`; the handles they return too) answer in CC's
     form: an error object becomes its message, raised at the caller (as Cobalt places a Java error), an argument
     error worded as CC's (`bad argument #1 (number expected, got string)`: no function name, a device method's own
@@ -620,7 +627,7 @@ Tests: `lang/lua/LuaValuesTest`, `core/computer/StdioLuaTest` (Lua programs from
 `core/computer/StdioLuaLibraryTest` (the ROM libraries, programs in `src/test/lua/stdio/`, the twins of
 `src/test/ts/stdio/`),
 `core/computer/StdioCraftOSTest` (a CC script with `craftos -s`, the CraftOS shell), the gametests `Craftos_Test`
-(typical CC scripts in a world: redstone with `parallel`, a wired network, the exit code), `Monitor_Test.Craftos_monitor`,
+(typical CC scripts in a world: redstone with `parallel`, a wired network, the exit code, CC's turtle API), `Monitor_Test.Craftos_monitor`,
 `Inventory_Test.Craftos_details`, `Devices_Test.Craftos_commands`,
 `lang/js/GraalJSProcessTest` (the watchdog and SIGKILL on a Lua process), and the conformance suite
 (`lang/lua/LuaConformance`, see [Testing](testing.md#conformance-suite)).
