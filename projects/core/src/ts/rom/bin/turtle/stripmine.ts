@@ -23,6 +23,7 @@ import { fail, requireTurtle } from '/rom/lib/internal/program';
 import { DEFAULT_PATTERN } from '/rom/lib/internal/stripmine/plan';
 import { DEFAULT_JUNK, DEFAULT_ORES, type JobState, Miner, newJob } from '/rom/lib/internal/stripmine/miner';
 import { PROGRAM, disableAutostart, enableAutostart, fileStore, removeAutostart } from '/rom/lib/internal/stripmine/store';
+import { requireMiningTool } from '/rom/lib/internal/turtle_work';
 
 export const command = defineCommand({
     name: 'stripmine',
@@ -67,7 +68,7 @@ export function main(argv: string[]): void {
     if (consoleNumber !== undefined) return runOnConsole(consoleNumber, argv);
 
     let turtle = requireTurtle(NAME);
-    if (turtle === undefined) return;
+    if (turtle === undefined || !requireMiningTool(turtle, NAME)) return;
     let state = store.load();
     let miner: Miner;
     if (args.get('resume')) {

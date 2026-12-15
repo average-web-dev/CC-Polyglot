@@ -41,6 +41,9 @@ import dev.averagewebdev.ccpolyglot.shared.config.Config;
 import dev.averagewebdev.ccpolyglot.shared.data.BlockNamedEntityLootCondition;
 import dev.averagewebdev.ccpolyglot.shared.data.HasComputerIdLootCondition;
 import dev.averagewebdev.ccpolyglot.shared.data.PlayerCreativeLootCondition;
+import dev.averagewebdev.ccpolyglot.shared.equipment.EquipmentEnergyMethods;
+import dev.averagewebdev.ccpolyglot.shared.equipment.EquipmentFluidMethods;
+import dev.averagewebdev.ccpolyglot.shared.equipment.EquipmentInventoryMethods;
 import dev.averagewebdev.ccpolyglot.shared.integration.PermissionRegistry;
 import dev.averagewebdev.ccpolyglot.shared.lectern.CustomLecternBlock;
 import dev.averagewebdev.ccpolyglot.shared.lectern.CustomLecternBlockEntity;
@@ -77,12 +80,12 @@ import dev.averagewebdev.ccpolyglot.shared.pocket.apis.PocketAPI;
 import dev.averagewebdev.ccpolyglot.shared.pocket.core.PocketEvents;
 import dev.averagewebdev.ccpolyglot.shared.pocket.items.PocketComputerItem;
 import dev.averagewebdev.ccpolyglot.shared.pocket.peripherals.PocketCharger;
-import dev.averagewebdev.ccpolyglot.shared.pocket.player.PlayerEvents;
-import dev.averagewebdev.ccpolyglot.shared.pocket.player.PocketPlayerUpgrade;
 import dev.averagewebdev.ccpolyglot.shared.pocket.peripherals.PocketCompass;
 import dev.averagewebdev.ccpolyglot.shared.pocket.peripherals.PocketEquipment;
 import dev.averagewebdev.ccpolyglot.shared.pocket.peripherals.PocketModem;
 import dev.averagewebdev.ccpolyglot.shared.pocket.peripherals.PocketSpeaker;
+import dev.averagewebdev.ccpolyglot.shared.pocket.player.PlayerEvents;
+import dev.averagewebdev.ccpolyglot.shared.pocket.player.PocketPlayerUpgrade;
 import dev.averagewebdev.ccpolyglot.shared.pocket.recipes.PocketComputerUpgradeRecipe;
 import dev.averagewebdev.ccpolyglot.shared.recipe.*;
 import dev.averagewebdev.ccpolyglot.shared.recipe.function.CopyComponents;
@@ -90,30 +93,26 @@ import dev.averagewebdev.ccpolyglot.shared.recipe.function.RecipeFunction;
 import dev.averagewebdev.ccpolyglot.shared.tank.TankBlock;
 import dev.averagewebdev.ccpolyglot.shared.tank.TankBlockEntity;
 import dev.averagewebdev.ccpolyglot.shared.turtle.FurnaceFuelHandler;
-import dev.averagewebdev.ccpolyglot.shared.turtle.burner.BurnerContents;
 import dev.averagewebdev.ccpolyglot.shared.turtle.TurtleOverlay;
 import dev.averagewebdev.ccpolyglot.shared.turtle.apis.TurtleAPI;
 import dev.averagewebdev.ccpolyglot.shared.turtle.blocks.TurtleBlock;
 import dev.averagewebdev.ccpolyglot.shared.turtle.blocks.TurtleBlockEntity;
+import dev.averagewebdev.ccpolyglot.shared.turtle.burner.BurnerContents;
 import dev.averagewebdev.ccpolyglot.shared.turtle.core.TurtleAccessInternal;
-import dev.averagewebdev.ccpolyglot.shared.equipment.EquipmentEnergyMethods;
-import dev.averagewebdev.ccpolyglot.shared.equipment.EquipmentFluidMethods;
-import dev.averagewebdev.ccpolyglot.shared.equipment.EquipmentInventoryMethods;
 import dev.averagewebdev.ccpolyglot.shared.turtle.inventory.TurtleMenu;
 import dev.averagewebdev.ccpolyglot.shared.turtle.items.MultiTankContents;
 import dev.averagewebdev.ccpolyglot.shared.turtle.items.MultiTankItem;
 import dev.averagewebdev.ccpolyglot.shared.turtle.items.TankContents;
 import dev.averagewebdev.ccpolyglot.shared.turtle.items.TankItem;
 import dev.averagewebdev.ccpolyglot.shared.turtle.items.TurtleItem;
+import dev.averagewebdev.ccpolyglot.shared.turtle.modules.TurtleModuleContents;
 import dev.averagewebdev.ccpolyglot.shared.turtle.recipes.TurtleUpgradeRecipe;
-import dev.averagewebdev.ccpolyglot.shared.turtle.upgrades.GenericTurtleTool;
 import dev.averagewebdev.ccpolyglot.shared.turtle.upgrades.TurtleCompass;
 import dev.averagewebdev.ccpolyglot.shared.turtle.upgrades.TurtleCraftingTable;
 import dev.averagewebdev.ccpolyglot.shared.turtle.upgrades.TurtleEquipment;
-import dev.averagewebdev.ccpolyglot.shared.turtle.upgrades.TurtleHand;
+import dev.averagewebdev.ccpolyglot.shared.turtle.hands.TurtleHands;
 import dev.averagewebdev.ccpolyglot.shared.turtle.upgrades.TurtleModem;
 import dev.averagewebdev.ccpolyglot.shared.turtle.upgrades.TurtleSpeaker;
-import dev.averagewebdev.ccpolyglot.shared.turtle.upgrades.TurtleTool;
 import dev.averagewebdev.ccpolyglot.shared.upgrade.CarrierAttribute;
 import dev.averagewebdev.ccpolyglot.shared.upgrade.CarrierKind;
 import dev.averagewebdev.ccpolyglot.shared.upgrade.UpgradeHook;
@@ -379,24 +378,6 @@ public final class ModRegistry {
         );
 
         /**
-         * The left upgrade of a turtle.
-         *
-         * @see TurtleItem
-         */
-        public static final RegistryEntry<DataComponentType<UpgradeData<ITurtleUpgrade>>> LEFT_TURTLE_UPGRADE = register("left_turtle_upgrade", b -> b
-            .persistent(dev.averagewebdev.ccpolyglot.impl.TurtleUpgrades.instance().upgradeDataCodec()).networkSynchronized(dev.averagewebdev.ccpolyglot.impl.TurtleUpgrades.instance().upgradeDataStreamCodec())
-        );
-
-        /**
-         * The right upgrade of a turtle.
-         *
-         * @see TurtleItem
-         */
-        public static final RegistryEntry<DataComponentType<UpgradeData<ITurtleUpgrade>>> RIGHT_TURTLE_UPGRADE = register("right_turtle_upgrade", b -> b
-            .persistent(dev.averagewebdev.ccpolyglot.impl.TurtleUpgrades.instance().upgradeDataCodec()).networkSynchronized(dev.averagewebdev.ccpolyglot.impl.TurtleUpgrades.instance().upgradeDataStreamCodec())
-        );
-
-        /**
          * The fuel level of a turtle.
          */
         public static final RegistryEntry<DataComponentType<Integer>> FUEL = register("fuel", b -> b
@@ -414,6 +395,20 @@ public final class ModRegistry {
          * The items in a turtle's upgrade slots (#97).
          */
         public static final RegistryEntry<DataComponentType<ItemContainerContents>> TURTLE_UPGRADES = register("turtle_upgrades", b -> b
+            .persistent(ItemContainerContents.CODEC).networkSynchronized(ItemContainerContents.STREAM_CODEC)
+        );
+
+        /**
+         * The modules in a turtle's module slots (#97).
+         */
+        public static final RegistryEntry<DataComponentType<TurtleModuleContents>> TURTLE_MODULES = register("turtle_modules", b -> b
+            .persistent(TurtleModuleContents.CODEC).networkSynchronized(TurtleModuleContents.STREAM_CODEC)
+        );
+
+        /**
+         * The items in a turtle's hands (#97): left, then right.
+         */
+        public static final RegistryEntry<DataComponentType<ItemContainerContents>> TURTLE_HANDS = register("turtle_hands", b -> b
             .persistent(ItemContainerContents.CODEC).networkSynchronized(ItemContainerContents.STREAM_CODEC)
         );
 
@@ -526,11 +521,6 @@ public final class ModRegistry {
         public static final RegistryEntry<UpgradeType<TurtleEquipment>> EQUIPMENT =
             REGISTRY.register("equipment", () -> UpgradeType.simpleWithCustomIngredient(TurtleEquipment::new));
 
-        public static final RegistryEntry<UpgradeType<TurtleTool>> TOOL = REGISTRY.register("tool", () -> UpgradeType.create(TurtleTool.CODEC));
-        public static final RegistryEntry<UpgradeType<GenericTurtleTool>> GENERIC_TOOL =
-            REGISTRY.register("generic_tool", () -> UpgradeType.simpleWithCustomIngredient(GenericTurtleTool::new));
-        public static final RegistryEntry<UpgradeType<TurtleHand>> HAND =
-            REGISTRY.register("hand", () -> UpgradeType.simpleWithCustomItem(TurtleHand::new));
     }
 
     public static class PocketUpgradeTypes {
@@ -679,7 +669,7 @@ public final class ModRegistry {
             turtle(() -> Config.turtleTurnTicks, () -> Config.advancedTurtleTurnTicks), 1, MAX_TICKS);
         public static final RegistryEntry<CarrierAttribute> ACTION_TICKS = register("action_ticks",
             turtle(() -> Config.turtleActionTicks, () -> Config.advancedTurtleActionTicks), 1, MAX_TICKS);
-        /** The module slots (#97 P2a reads it): two on every tier. */
+        /** The module slots: two on every tier. */
         public static final RegistryEntry<CarrierAttribute> MODULE_SLOTS = register("module_slots",
             (kind, family) -> 2, 0, 32);
     }
@@ -687,6 +677,10 @@ public final class ModRegistry {
     /** The code upgrades run (#97); none built in yet (the hands' hook comes with #97 P2b). */
     public static class UpgradeHooks {
         static final RegistrationHelper<UpgradeHook> REGISTRY = PlatformHelper.get().createRegistrationHelper(UpgradeHook.REGISTRY);
+
+        /** The mechanical hand's: the turtle has hands while it is fitted ({@link TurtleHands#present()}). */
+        public static final RegistryEntry<UpgradeHook> HANDS = REGISTRY.register("hands", () -> new UpgradeHook() {
+        });
     }
 
     public static class Permissions {

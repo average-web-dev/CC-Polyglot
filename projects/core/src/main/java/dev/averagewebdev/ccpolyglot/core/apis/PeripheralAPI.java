@@ -26,8 +26,9 @@ import org.slf4j.LoggerFactory;
 import java.util.*;
 
 /**
- * The devices (peripherals) of a computer, by id: those on its sides and those reached through a network (a wired
- * modem's remote peripherals, attached with {@link IComputerAccess#attachDevice}) alike. A device's id is the same
+ * The devices (peripherals) of a computer, by id: those on its sides, those that are part of it on no side (a turtle's
+ * modules) and those reached through a network (a wired modem's remote peripherals, attached with
+ * {@link IComputerAccess#attachDevice}) alike. A device's id is the same
  * wherever it is attached ({@link dev.averagewebdev.ccpolyglot.core.computer.ComputerEnvironment#deviceId}); a side name still
  * finds the device on that side. The ROM module {@code peripheral} wraps this one.
  *
@@ -218,6 +219,8 @@ public class PeripheralAPI implements IComputerAPI, IAPIEnvironment.IPeripheralC
     private final MethodSupplier<PeripheralMethod> peripheralMethods;
     /** The device on each side. */
     private final @Nullable PeripheralWrapper[] sides = new PeripheralWrapper[6];
+    /** The devices on no side ({@link IAPIEnvironment.IPeripheralChangeListener#onDeviceChanged}), by id. */
+    private final Map<String, PeripheralWrapper> sideless = new HashMap<>();
     /**
      * Every device by id. A device reached in several ways (on a side and through a cable) is attached once: the
      * first of its attachments is the one in use, the next takes over when it goes.
@@ -254,6 +257,20 @@ public class PeripheralAPI implements IComputerAPI, IAPIEnvironment.IPeripheralC
             if (newPeripheral != null) {
                 var id = environment.getComputerEnvironment().deviceId(side, newPeripheral);
                 var device = sides[index] = new PeripheralWrapper(newPeripheral, id, null);
+                addDevice(device);
+            }
+        }
+    }
+
+    @Override
+    public void onDeviceChanged(String id, @Nullable IPeripheral newPeripheral) {
+        synchronized (devices) {
+            var old = sideless.remove(id);
+            if (old != null) removeDevice(old);
+
+            if (newPeripheral != null) {
+                var device = new PeripheralWrapper(newPeripheral, id, null);
+                sideless.put(id, device);
                 addDevice(device);
             }
         }
@@ -366,7 +383,7 @@ public class PeripheralAPI implements IComputerAPI, IAPIEnvironment.IPeripheralC
     }
 
     /**
-     * The ids of every attached device, on a side or reached through a network, sorted.
+     * The ids of every attached device, on a side, on none (part of the computer) or reached through a network, sorted.
      *
      * @return The device ids.
      */

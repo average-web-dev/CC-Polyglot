@@ -15,7 +15,7 @@ minewatch
 minewatch home
 ```
 
-You need a mining turtle (a turtle with a pickaxe), some coal, a chest, and for steps 4 and 5 a wireless modem for the
+You need a mining turtle (a turtle with hands and a pickaxe in one of them), some coal, a chest, and for steps 4 and 5 a wireless modem for the
 turtle and a wireless pocket computer. [Turtles](../../guide/turtles) explains how to equip a turtle and how energy
 works.
 

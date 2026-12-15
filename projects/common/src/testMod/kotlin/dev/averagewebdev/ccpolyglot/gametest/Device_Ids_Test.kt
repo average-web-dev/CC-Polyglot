@@ -6,9 +6,7 @@ package dev.averagewebdev.ccpolyglot.gametest
 
 import dev.averagewebdev.ccpolyglot.api.CCPolyglotAPI
 import dev.averagewebdev.ccpolyglot.api.turtle.ITurtleUpgrade
-import dev.averagewebdev.ccpolyglot.api.turtle.TurtleSide
 import dev.averagewebdev.ccpolyglot.api.upgrades.UpgradeData
-import dev.averagewebdev.ccpolyglot.core.computer.ComputerSide
 import dev.averagewebdev.ccpolyglot.gametest.api.getBlockEntity
 import dev.averagewebdev.ccpolyglot.gametest.api.sequence
 import dev.averagewebdev.ccpolyglot.shared.ModRegistry
@@ -16,6 +14,7 @@ import dev.averagewebdev.ccpolyglot.shared.computer.core.DeviceIds
 import dev.averagewebdev.ccpolyglot.shared.computer.core.ServerContext
 import dev.averagewebdev.ccpolyglot.shared.platform.PlatformHelper
 import dev.averagewebdev.ccpolyglot.shared.turtle.blocks.TurtleBlockEntity
+import dev.averagewebdev.ccpolyglot.shared.turtle.core.TurtleAccessInternal
 import net.minecraft.core.BlockPos
 import net.minecraft.gametest.framework.GameTest
 import net.minecraft.gametest.framework.GameTestHelper
@@ -114,8 +113,8 @@ class Device_Ids_Test {
     }
 
     /**
-     * A turtle upgrade's id is kept in the upgrade data of its side, so it goes with the turtle's item and comes back
-     * when the turtle is placed again.
+     * A turtle module's id is kept in the module's upgrade data, so it goes with the turtle's item and comes back when
+     * the turtle is placed again.
      */
     @GameTest(template = "monitor_test.creates_terminal")
     fun Upgrade_ids_stay_with_the_turtle(helper: GameTestHelper) = helper.sequence {
@@ -125,13 +124,13 @@ class Device_Ids_Test {
             val turtle = helper.getBlockEntity(pos, ModRegistry.BlockEntities.TURTLE_NORMAL.get())
             val speaker = helper.level.registryAccess().registryOrThrow(ITurtleUpgrade.REGISTRY)
                 .getHolder(ResourceLocation.fromNamespaceAndPath(CCPolyglotAPI.MOD_ID, "speaker")).orElseThrow()
-            turtle.access.setUpgrade(TurtleSide.LEFT, UpgradeData.ofDefault(speaker))
+            modules(turtle).set(0, UpgradeData.ofDefault(speaker))
 
             val computer = turtle.createServerComputer()
-            val id = computer.deviceId(ComputerSide.LEFT, computer.getPeripheral(ComputerSide.LEFT)!!)
+            val id = modules(turtle).get(0)!!.deviceId()!!
             assertTrue(id.startsWith("speaker_"), "$id is a speaker")
             assertEquals(id, upgradeId(turtle), "The id is in the upgrade data")
-            val uuid = turtle.access.getUpgradeData(TurtleSide.LEFT).get(ModRegistry.DataComponents.DEVICE_ID.get())!!.get().uuid
+            val uuid = modules(turtle).get(0)!!.data().get(ModRegistry.DataComponents.DEVICE_ID.get())!!.get().uuid
             assertEquals(uuid, computer.deviceUuid(id), "and its UUID, which the computer reports")
 
             // Break the turtle and place its item again.
@@ -144,17 +143,19 @@ class Device_Ids_Test {
 
             assertEquals(id, upgradeId(placed), "The item carried the id")
             val placedComputer = placed.createServerComputer()
-            assertEquals(id, placedComputer.deviceId(ComputerSide.LEFT, placedComputer.getPeripheral(ComputerSide.LEFT)!!))
+            assertEquals(id, modules(placed).get(0)!!.deviceId())
             assertEquals(uuid, placedComputer.deviceUuid(id), "The UUID came along")
 
-            // Unequipped and equipped again, the upgrade is a new device.
-            placed.access.setUpgrade(TurtleSide.LEFT, null)
-            placed.access.setUpgrade(TurtleSide.LEFT, UpgradeData.ofDefault(speaker))
-            assertNotEquals(id, upgradeId(placed), "A new id after unequipping")
+            // Taken out and plugged in again, the module is a new device.
+            modules(placed).set(0, null)
+            modules(placed).set(0, UpgradeData.ofDefault(speaker))
+            assertNotEquals(id, upgradeId(placed), "A new id after taking it out")
             helper.setBlock(pos, Blocks.AIR)
         }
     }
 
+    private fun modules(turtle: TurtleBlockEntity) = (turtle.access as TurtleAccessInternal).modules
+
     private fun upgradeId(turtle: TurtleBlockEntity): String? =
-        turtle.access.getUpgradeData(TurtleSide.LEFT).get(ModRegistry.DataComponents.DEVICE_ID.get())?.orElse(null)?.id
+        modules(turtle).get(0)?.data()?.get(ModRegistry.DataComponents.DEVICE_ID.get())?.orElse(null)?.id
 }

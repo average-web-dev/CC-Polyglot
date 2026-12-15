@@ -11,8 +11,6 @@ import dev.averagewebdev.ccpolyglot.api.component.ComputerComponents;
 import dev.averagewebdev.ccpolyglot.api.filesystem.WritableMount;
 import dev.averagewebdev.ccpolyglot.api.peripheral.IPeripheral;
 import dev.averagewebdev.ccpolyglot.api.peripheral.WorkMonitor;
-import dev.averagewebdev.ccpolyglot.api.turtle.ITurtleAccess;
-import dev.averagewebdev.ccpolyglot.api.turtle.TurtleSide;
 import dev.averagewebdev.ccpolyglot.core.computer.Computer;
 import dev.averagewebdev.ccpolyglot.core.computer.ComputerEnvironment;
 import dev.averagewebdev.ccpolyglot.core.computer.ComputerLog;
@@ -304,6 +302,16 @@ public class ServerComputer implements ComputerEnvironment {
         return computer.getEnvironment().getPeripheral(side);
     }
 
+    /**
+     * Attach a device that is part of the computer but on none of its sides (a turtle's module), or detach it.
+     *
+     * @param id         The device's id.
+     * @param peripheral The device, or {@code null} to detach the one with this id.
+     */
+    public final void setDevice(String id, @Nullable IPeripheral peripheral) {
+        computer.getEnvironment().setDevice(id, peripheral);
+    }
+
     public final void setLabel(@Nullable String label) {
         computer.setLabel(label);
     }
@@ -332,12 +340,6 @@ public class ServerComputer implements ComputerEnvironment {
         var ids = ServerContext.get(level.getServer()).deviceIds();
         var type = peripheral.getType();
 
-        if (components.get(ComputerComponents.TURTLE) instanceof ITurtleAccess turtle) {
-            var turtleSide = side == ComputerSide.LEFT ? TurtleSide.LEFT : side == ComputerSide.RIGHT ? TurtleSide.RIGHT : null;
-            if (turtleSide != null && turtle.getPeripheral(turtleSide) == peripheral) {
-                return ids.upgradeId(turtle.getUpgradeData(turtleSide), peripheral, data -> turtle.setUpgradeData(turtleSide, data));
-            }
-        }
         // TODO(#97): temporary second pocket slot.
         if (components.get(ComputerComponents.POCKET) instanceof PocketBrain brain) {
             var pocketSide = PocketSide.of(side);

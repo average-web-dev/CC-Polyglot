@@ -4,12 +4,12 @@
 
 package dev.averagewebdev.ccpolyglot.shared.turtle.recipes;
 
-import dev.averagewebdev.ccpolyglot.api.turtle.ITurtleUpgrade;
-import dev.averagewebdev.ccpolyglot.api.turtle.TurtleSide;
-import dev.averagewebdev.ccpolyglot.api.upgrades.UpgradeData;
-import dev.averagewebdev.ccpolyglot.impl.TurtleUpgrades;
 import dev.averagewebdev.ccpolyglot.shared.ModRegistry;
+import dev.averagewebdev.ccpolyglot.shared.turtle.core.TurtleModules;
+import dev.averagewebdev.ccpolyglot.shared.turtle.hands.TurtleHands;
 import dev.averagewebdev.ccpolyglot.shared.turtle.items.TurtleItem;
+import dev.averagewebdev.ccpolyglot.shared.upgrade.CarrierKind;
+import dev.averagewebdev.ccpolyglot.shared.upgrade.UpgradeDefinition;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.crafting.CraftingBookCategory;
@@ -18,6 +18,14 @@ import net.minecraft.world.item.crafting.CustomRecipe;
 import net.minecraft.world.item.crafting.RecipeSerializer;
 import net.minecraft.world.level.Level;
 
+import java.util.ArrayList;
+import java.util.Comparator;
+
+/**
+ * A turtle with one or two items beside it in a row (#97): an upgrade for turtles goes into the next free upgrade slot,
+ * a tool into the first empty hand (the left one first) of a turtle with hands, anything else that is a module into the
+ * next free module slot. Upgrades go in first, so that the mechanical hand and a tool can be crafted on together.
+ */
 public final class TurtleUpgradeRecipe extends CustomRecipe {
     public TurtleUpgradeRecipe(CraftingBookCategory category) {
         super(category);
@@ -101,32 +109,30 @@ public final class TurtleUpgradeRecipe extends CustomRecipe {
             return ItemStack.EMPTY;
         }
 
-        // At this point we have a turtle + 1 or 2 items
-        // Get the turtle we already have
-        @SuppressWarnings({ "unchecked", "rawtypes" })
-        UpgradeData<ITurtleUpgrade>[] upgrades = new UpgradeData[]{
-            TurtleItem.getUpgradeWithData(turtle, TurtleSide.LEFT),
-            TurtleItem.getUpgradeWithData(turtle, TurtleSide.RIGHT),
-        };
-
-        // Get the upgrades for the new items.
-        // Note: because the turtle is facing towards us, the directions are flipped. Items placed to the left
-        // of the turtle, are equipped on its right (and vice versa).
-        var items = new ItemStack[]{ rightItem, leftItem };
-        for (var i = 0; i < 2; i++) {
-            if (!items[i].isEmpty()) {
-                var itemUpgrade = TurtleUpgrades.instance().get(registryAccess, items[i]);
-                if (itemUpgrade == null || upgrades[i] != null) {
-                    return ItemStack.EMPTY;
-                }
-                upgrades[i] = itemUpgrade;
-            }
+        var items = new ArrayList<ItemStack>(2);
+        for (var item : new ItemStack[]{ leftItem, rightItem }) {
+            if (!item.isEmpty()) items.add(item);
         }
+        items.sort(Comparator.comparing(x -> !isUpgrade(registryAccess, x)));
 
-        var newStack = turtle.copyWithCount(1);
-        newStack.set(ModRegistry.DataComponents.LEFT_TURTLE_UPGRADE.get(), upgrades[0]);
-        newStack.set(ModRegistry.DataComponents.RIGHT_TURTLE_UPGRADE.get(), upgrades[1]);
-        return newStack;
+        var result = turtle;
+        for (var item : items) {
+            if (isUpgrade(registryAccess, item)) {
+                result = TurtleItem.withUpgrade(result, registryAccess, item);
+            } else if (TurtleHands.isTool(item) && TurtleItem.hasHands(result)) {
+                result = TurtleItem.withHand(result, item);
+            } else {
+                var module = TurtleModules.moduleOf(registryAccess, item);
+                if (module == null) return ItemStack.EMPTY;
+                result = TurtleItem.withModule(result, registryAccess, module);
+            }
+            if (result.isEmpty()) return ItemStack.EMPTY;
+        }
+        return result;
+    }
+
+    private static boolean isUpgrade(HolderLookup.Provider registries, ItemStack item) {
+        return UpgradeDefinition.find(registries, item, CarrierKind.TURTLE) != null;
     }
 
     @Override

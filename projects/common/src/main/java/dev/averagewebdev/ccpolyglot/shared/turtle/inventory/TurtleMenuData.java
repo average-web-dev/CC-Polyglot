@@ -4,12 +4,12 @@
 
 package dev.averagewebdev.ccpolyglot.shared.turtle.inventory;
 
-import dev.averagewebdev.ccpolyglot.api.turtle.TurtleSide;
 import dev.averagewebdev.ccpolyglot.shared.turtle.core.TurtleBrain;
 import net.minecraft.world.inventory.ContainerData;
 
 /**
- * What the turtle's screen shows besides its slots: the selected slot, the energy and the burner's flame.
+ * What the turtle's screen shows besides its slots: the selected slot, the energy, the burner's flame and how many
+ * upgrade and module slots the turtle has, and whether it has hands.
  * <p>
  * Menus sync their data as shorts, so the energy and the capacity are split into two 16-bit halves and the flame is
  * scaled to {@code 0} – {@link #FLAME_SCALE}.
@@ -24,9 +24,14 @@ record TurtleMenuData(TurtleBrain turtle) implements ContainerData {
     static final int CAPACITY_HIGH = 4;
     /** What is left of the flame, {@code 1} – {@link #FLAME_SCALE}; {@code 0} while no flame burns. */
     static final int FLAME = 5;
-    /** The tank that feeds the burner: {@code 0} none, {@code 1} left, {@code 2} right. */
+    /** The tank that feeds the burner: {@code 0} none, else its module slot plus one. */
     static final int FEEDER = 6;
-    static final int COUNT = 7;
+    static final int UPGRADE_SLOTS = 7;
+    /** The module slots, as {@link ModuleSlotsContainer} counts them. */
+    static final int MODULE_SLOTS = 8;
+    /** Whether the turtle has hands: {@code 1} or {@code 0}. */
+    static final int HANDS = 9;
+    static final int COUNT = 10;
 
     static final int FLAME_SCALE = 1000;
 
@@ -45,8 +50,11 @@ record TurtleMenuData(TurtleBrain turtle) implements ContainerData {
             }
             case FEEDER -> {
                 var feeder = turtle.getBurner().getFeeder();
-                yield feeder == null ? 0 : feeder == TurtleSide.LEFT ? 1 : 2;
+                yield feeder == null ? 0 : feeder + 1;
             }
+            case UPGRADE_SLOTS -> turtle.getUpgradeSlots().size();
+            case MODULE_SLOTS -> new ModuleSlotsContainer(turtle).getContainerSize();
+            case HANDS -> turtle.getHands().present() ? 1 : 0;
             default -> 0;
         };
     }

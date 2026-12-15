@@ -1,4 +1,4 @@
-/** Full information about an item (getItemDetail, turtle.getItemDetail(slot, true), turtle.getEquippedLeft(), …). */
+/** Full information about an item (getItemDetail, turtle.getItemDetail(slot, true), turtle.getModules(), …). */
 interface ItemDetail {
     /** The item id, e.g. "minecraft:dirt". */
     name: string;

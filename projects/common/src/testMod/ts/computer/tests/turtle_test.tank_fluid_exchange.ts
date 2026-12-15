@@ -2,7 +2,7 @@
 //
 // SPDX-License-Identifier: MPL-2.0
 
-// Tanks equipped on a turtle, reached from outside (#120): their turtle_equipment devices set the fill and drain rate of
+// A turtle's tank modules, reached from outside (#120): their turtle_module devices set the fill and drain rate of
 // each side, and move fluid to and from the block on a side. Turtle_Test.Tank_fluid_exchange then fills and drains the
 // tanks through the turtle's sides and with a bucket.
 // In front: a tank block holding 3000 mB of water. Slots at the start: 0 and 1 an empty tank.
@@ -12,7 +12,7 @@ import turtle from 'turtle';
 type Tank = Device<IPeripheral & AbstractFluidMethods & EquipmentTankExtras & EquipmentFluidExchange>;
 
 function tanks(): Tank[] {
-    return peripheral.find('turtle_equipment', (d) => d.types.includes('fluid_storage')) as Tank[];
+    return peripheral.find('turtle_module', (d) => d.types.includes('fluid_storage')) as Tank[];
 }
 
 /** Run `action` and return the error's message. */
@@ -26,13 +26,11 @@ function errorMessage(action: () => unknown): unknown {
 }
 
 turtle.select(0);
-test.eq(true, turtle.equipLeft(), 'equip the left tank');
-let [left] = tanks();
-test.assert(left !== undefined, 'the left tank is a turtle_equipment device');
+let left = peripheral.wrap(turtle.equipModule()) as unknown as Tank;
+test.assert(tanks().some((d) => d.id === left.id), 'the first tank is a turtle_module device');
 turtle.select(1);
-test.eq(true, turtle.equipRight(), 'equip the right tank');
-let right = tanks().find((d) => d.id !== left.id)!;
-test.assert(right !== undefined, 'the right tank is a turtle_equipment device');
+let right = peripheral.wrap(turtle.equipModule()) as unknown as Tank;
+test.assert(tanks().some((d) => d.id === right.id), 'the second tank is a turtle_module device');
 
 // The defaults: every side fills (as fast as the server allows), none drains.
 test.eq(1000, left.getMaxFillRate());

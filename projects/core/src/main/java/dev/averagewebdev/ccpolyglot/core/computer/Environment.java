@@ -20,7 +20,9 @@ import it.unimi.dsi.fastutil.ints.Int2ObjectMap;
 import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
 import org.jspecify.annotations.Nullable;
 
+import java.util.HashMap;
 import java.util.Iterator;
+import java.util.Map;
 
 /**
  * Represents the "environment" that a {@link Computer} exists in.
@@ -36,6 +38,8 @@ public final class Environment implements IAPIEnvironment, MachineTimers {
     private final MetricsObserver metrics;
 
     private final IPeripheral[] peripherals = new IPeripheral[ComputerSide.COUNT];
+    /** The devices on no side ({@link #setDevice}), by id; guarded by {@link #peripherals}. */
+    private final Map<String, IPeripheral> devices = new HashMap<>();
     private @Nullable IPeripheralChangeListener peripheralListener = null;
 
     private final Int2ObjectMap<Timer> timers = new Int2ObjectOpenHashMap<>();
@@ -158,6 +162,39 @@ public final class Environment implements IAPIEnvironment, MachineTimers {
                 peripherals[index] = peripheral;
                 if (peripheralListener != null) peripheralListener.onPeripheralChanged(side, peripheral);
             }
+        }
+    }
+
+    /**
+     * Attach a device that is part of the computer but on none of its sides (a turtle's module) under its id, or
+     * detach it ({@code null}). The id is the caller's: such a device has no side to derive one from.
+     *
+     * @param id         The device's id.
+     * @param peripheral The device, or {@code null} to detach the one with this id.
+     */
+    public void setDevice(String id, @Nullable IPeripheral peripheral) {
+        synchronized (peripherals) {
+            var existing = devices.get(id);
+            if (PeripheralHelpers.equals(existing, peripheral)) return;
+
+            if (peripheral == null) {
+                devices.remove(id);
+            } else {
+                devices.put(id, peripheral);
+            }
+            if (peripheralListener != null) peripheralListener.onDeviceChanged(id, peripheral);
+        }
+    }
+
+    /**
+     * The device on no side with this id ({@link #setDevice}).
+     *
+     * @param id The device's id.
+     * @return The device, or {@code null}.
+     */
+    public @Nullable IPeripheral getDevice(String id) {
+        synchronized (peripherals) {
+            return devices.get(id);
         }
     }
 

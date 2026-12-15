@@ -2,7 +2,7 @@
 //
 // SPDX-License-Identifier: MPL-2.0
 
-// An equipped tank and the turtle's burner (#118): `tank.burn` lights fluid as one flame, `tank.feedBurner` feeds it a
+// A tank module and the turtle's burner (#118): `tank.burn` lights fluid as one flame, `tank.feedBurner` feeds it a
 // millibucket at a time until the turtle is full, and only one flame burns at a time.
 // The gametest sets the burn rate to 100 FE per tick and the capacity to 3000 FE.
 // Slots at the start: 0 a tank, 1 and 2 a lava bucket, 3 a coal.
@@ -41,9 +41,9 @@ const burnt: unknown[][] = [];
 system.on('turtle_burnt', (...args) => void burnt.push(args));
 
 turtle.select(0);
-test.eq(true, turtle.equipLeft(), 'equip the tank');
-let [tank] = peripheral.find('turtle_equipment', (d) => d.types.includes('fluid_storage')) as Tank[];
-test.assert(tank !== undefined, 'a turtle_equipment device with a fluid_storage');
+let name = turtle.equipModule();
+let tank = peripheral.wrap(name) as unknown as Tank;
+test.assert(tank.types.includes('fluid_storage'), 'a turtle_module device with a fluid_storage');
 test.eq(1000, tank.drain(1));
 test.eq(1000, tank.drain(2));
 
@@ -52,7 +52,7 @@ test.eq(10, tank.burn(10), 'light 10 mB');
 test.eq(1990, lava(tank));
 let burner = turtle.getBurner();
 test.eq('minecraft:lava', burner.fuel);
-test.eq('left', burner.source);
+test.eq(name, burner.source, 'the source is the tank by its device name');
 test.assert(burner.energyLeft > 0 && burner.energyLeft <= 1000, `energy left ${burner.energyLeft}`);
 test.eq('ERR_TURTLE_BUSY', errorCode(() => tank.burn(10)), 'one flame at a time');
 test.eq('ERR_TURTLE_BUSY', errorCode(() => tank.feedBurner(true)), 'no feed while a flame burns');
@@ -75,6 +75,6 @@ tank.feedBurner(false);
 test.eq(false, turtle.getBurner().feeding);
 test.eq(8000, turtle.burn(), 'the coal lights once the feed stopped');
 await until('both flames reported', () => burnt.length >= 2);
-test.eq(JSON.stringify([['minecraft:lava', 1000, 'left'], ['minecraft:lava', 2000, 'left']]), JSON.stringify(burnt));
+test.eq(JSON.stringify([['minecraft:lava', 1000, name], ['minecraft:lava', 2000, name]]), JSON.stringify(burnt));
 
 export {};

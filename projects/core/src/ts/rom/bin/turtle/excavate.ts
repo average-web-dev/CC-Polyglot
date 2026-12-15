@@ -10,13 +10,13 @@
 // starting at the layer below it. The turtle digs it layer by layer, empties its inventory into the chest behind the
 // start when it is full (and again at the end), burns fuel items when it runs low, and walks home when it is done,
 // at bedrock, when the fuel only just suffices for the way back, or when it cannot carry on. With items that hold items
-// (shulker boxes, backpacks; one equipped beside the pickaxe or carried) what it digs goes into them, and it only walks
+// (shulker boxes, backpacks; one plugged in as a module or carried) what it digs goes into them, and it only walks
 // home once they are full.
 
 import { defineCommand } from 'util';
 import { fail, requireTurtle } from '/rom/lib/internal/program';
 import { Stash, holdsItems } from '/rom/lib/internal/turtle_stash';
-import { SLOTS, Stop, canAfford, dropAll, emptySlot, move, refuelFor, stockBurner } from '/rom/lib/internal/turtle_work';
+import { SLOTS, Stop, canAfford, dropAll, emptySlot, move, refuelFor, requireMiningTool, stockBurner } from '/rom/lib/internal/turtle_work';
 
 export const command = defineCommand({
     name: 'excavate',
@@ -134,7 +134,7 @@ export function main(argv: string[]): void {
     let diameter = args.positionals.diameter;
     let maxDepth = args.get('depth') ?? Infinity;
     let turtle = requireTurtle('excavate');
-    if (turtle === undefined) return;
+    if (turtle === undefined || !requireMiningTool(turtle, 'excavate')) return;
     run(turtle, diameter, maxDepth);
 }
 

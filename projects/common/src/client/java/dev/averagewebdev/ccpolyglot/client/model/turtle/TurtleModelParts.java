@@ -8,11 +8,9 @@ import com.google.common.cache.CacheBuilder;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Transformation;
 import dev.averagewebdev.ccpolyglot.api.client.TransformedModel;
-import dev.averagewebdev.ccpolyglot.api.turtle.ITurtleUpgrade;
 import dev.averagewebdev.ccpolyglot.api.turtle.TurtleSide;
-import dev.averagewebdev.ccpolyglot.api.upgrades.UpgradeData;
 import dev.averagewebdev.ccpolyglot.client.platform.ClientPlatformHelper;
-import dev.averagewebdev.ccpolyglot.client.turtle.TurtleUpgradeModellers;
+import dev.averagewebdev.ccpolyglot.client.turtle.HandModels;
 import dev.averagewebdev.ccpolyglot.shared.turtle.TurtleOverlay;
 import dev.averagewebdev.ccpolyglot.shared.turtle.items.TurtleItem;
 import dev.averagewebdev.ccpolyglot.shared.util.DataComponentUtil;
@@ -51,12 +49,25 @@ public final class TurtleModelParts<T> {
 
     private record Combination(
         boolean colour,
-        @Nullable UpgradeData<ITurtleUpgrade> leftUpgrade,
-        @Nullable UpgradeData<ITurtleUpgrade> rightUpgrade,
+        HandItem leftHand,
+        HandItem rightHand,
         @Nullable TurtleOverlay overlay,
         boolean christmas,
         boolean flip
     ) {
+    }
+
+    /** A hand's item as a cache key: items compare by their item and components, not by identity. */
+    private record HandItem(ItemStack stack) {
+        @Override
+        public boolean equals(Object o) {
+            return o instanceof HandItem other && ItemStack.isSameItemSameComponents(stack, other.stack);
+        }
+
+        @Override
+        public int hashCode() {
+            return ItemStack.hashItemAndComponents(stack);
+        }
     }
 
     private final BakedModel familyModel;
@@ -97,13 +108,13 @@ public final class TurtleModelParts<T> {
 
     private Combination getCombination(ItemStack stack) {
         var christmas = Holiday.getCurrent() == Holiday.CHRISTMAS;
-        var leftUpgrade = TurtleItem.getUpgradeWithData(stack, TurtleSide.LEFT);
-        var rightUpgrade = TurtleItem.getUpgradeWithData(stack, TurtleSide.RIGHT);
+        var leftHand = new HandItem(TurtleItem.getHand(stack, TurtleSide.LEFT));
+        var rightHand = new HandItem(TurtleItem.getHand(stack, TurtleSide.RIGHT));
         var overlay = TurtleItem.getOverlay(stack);
         var label = DataComponentUtil.getCustomName(stack);
         var flip = label != null && (label.equals("Dinnerbone") || label.equals("Grumm"));
 
-        return new Combination(stack.has(DataComponents.DYED_COLOR), leftUpgrade, rightUpgrade, overlay, christmas, flip);
+        return new Combination(stack.has(DataComponents.DYED_COLOR), leftHand, rightHand, overlay, christmas, flip);
     }
 
     private List<BakedModel> buildModel(Combination combo) {
@@ -119,8 +130,8 @@ public final class TurtleModelParts<T> {
         var showChristmas = TurtleOverlay.showElfOverlay(combo.overlay(), combo.christmas());
         if (showChristmas) addPart(parts, modelManager, transformation, TurtleOverlay.ELF_MODEL);
 
-        addUpgrade(parts, transformation, TurtleSide.LEFT, combo.leftUpgrade());
-        addUpgrade(parts, transformation, TurtleSide.RIGHT, combo.rightUpgrade());
+        addHand(parts, transformation, TurtleSide.LEFT, combo.leftHand().stack());
+        addHand(parts, transformation, TurtleSide.RIGHT, combo.rightHand().stack());
 
         return parts;
     }
@@ -129,9 +140,9 @@ public final class TurtleModelParts<T> {
         parts.add(transform(ClientPlatformHelper.get().getModel(modelManager, model), transformation));
     }
 
-    private void addUpgrade(List<BakedModel> parts, Transformation transformation, TurtleSide side, @Nullable UpgradeData<ITurtleUpgrade> upgrade) {
-        if (upgrade == null) return;
-        var model = TurtleUpgradeModellers.getModel(upgrade, side);
+    private void addHand(List<BakedModel> parts, Transformation transformation, TurtleSide side, ItemStack item) {
+        if (item.isEmpty()) return;
+        var model = HandModels.model(item, side);
         parts.add(transform(model.model(), transformation.compose(model.matrix())));
     }
 

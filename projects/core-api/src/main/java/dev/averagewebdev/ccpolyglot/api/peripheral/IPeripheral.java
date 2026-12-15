@@ -15,7 +15,7 @@ import java.util.Set;
  * A peripheral is an external device that a computer can interact with.
  * <p>
  * Peripherals can be supplied by both a block (or block entity), or from
- * {@linkplain dev.averagewebdev.ccpolyglot.api.turtle.ITurtleUpgrade#createPeripheral(dev.averagewebdev.ccpolyglot.api.turtle.ITurtleAccess, dev.averagewebdev.ccpolyglot.api.turtle.TurtleSide) turtle}
+ * turtle
  * or {@linkplain dev.averagewebdev.ccpolyglot.api.pocket.IPocketUpgrade#createPeripheral(dev.averagewebdev.ccpolyglot.api.pocket.IPocketAccess) pocket}
  * upgrades.
  * <p>

@@ -4,7 +4,6 @@
 
 package dev.averagewebdev.ccpolyglot.api.turtle;
 
-import net.minecraft.core.Direction;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -13,7 +12,6 @@ import org.jspecify.annotations.Nullable;
  * or had nothing to do, and an error with a {@linkplain #getErrorCode() code} for a failure.
  *
  * @see TurtleCommand#execute(ITurtleAccess)
- * @see ITurtleUpgrade#useTool(ITurtleAccess, TurtleSide, TurtleVerb, Direction)
  */
 public final class TurtleCommandResult {
     private static final TurtleCommandResult EMPTY_SUCCESS = new TurtleCommandResult(Kind.SUCCESS, null, null, null);

@@ -355,7 +355,9 @@ showed the short form on the program's stderr.
 
 Every peripheral has an id like computers and disks (`monitor_3`) plus a UUID, the same on
 every computer and stored with the device (`DeviceIds`). `PeripheralAPI` keeps **one registry** for devices on the
-sides and devices a peripheral attaches (`IComputerAccess.attachDevice`; wired modems attach their network's). The
+sides, devices a peripheral attaches (`IComputerAccess.attachDevice`; wired modems attach their network's) and devices
+on no side (`Environment.setDevice(id, peripheral)`, `ServerComputer.setDevice`: a turtle's modules, by the id
+`DeviceIds.upgradeId` keeps in the module's item). The
 ROM's `peripheral` takes an id, a `/dev` path, a UUID or a side; the OS names devices in `/dev` per type
 (`/dev/monitor0`, `/dev/by-uuid/<uuid>`) and emits `device_attach` / `device_detach`. The native keeps the names:
 the OS calls `nameDevice` / `unnameDevice` (root only), which write the files; `resolve(idOrPath)` and `getPath(id)`

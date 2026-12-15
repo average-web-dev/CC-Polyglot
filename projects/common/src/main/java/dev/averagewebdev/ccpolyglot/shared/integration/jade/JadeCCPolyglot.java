@@ -8,6 +8,7 @@ import dev.averagewebdev.ccpolyglot.shared.computer.blocks.AbstractComputerBlock
 import dev.averagewebdev.ccpolyglot.shared.peripheral.diskdrive.DiskDriveBlock;
 import dev.averagewebdev.ccpolyglot.shared.peripheral.diskdrive.DiskDriveBlockEntity;
 import dev.averagewebdev.ccpolyglot.shared.turtle.blocks.TurtleBlock;
+import dev.averagewebdev.ccpolyglot.shared.turtle.blocks.TurtleBlockEntity;
 import snownee.jade.api.IWailaClientRegistration;
 import snownee.jade.api.IWailaCommonRegistration;
 import snownee.jade.api.IWailaPlugin;
@@ -26,6 +27,7 @@ public final class JadeCCPolyglot implements IWailaPlugin {
     @Override
     public void register(IWailaCommonRegistration registration) {
         registration.registerBlockDataProvider(DiskDriveProvider.INSTANCE, DiskDriveBlockEntity.class);
+        registration.registerBlockDataProvider(TurtleUpgradesProvider.INSTANCE, TurtleBlockEntity.class);
     }
 
     @Override

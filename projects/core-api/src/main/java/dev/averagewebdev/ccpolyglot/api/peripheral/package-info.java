@@ -6,7 +6,7 @@
  * Peripherals for blocks and upgrades.
  * <p>
  * A peripheral is an external device that a computer can interact with. Peripherals can be supplied by both a block (or
- * block entity), or from {@linkplain dev.averagewebdev.ccpolyglot.api.turtle.ITurtleUpgrade#createPeripheral(dev.averagewebdev.ccpolyglot.api.turtle.ITurtleAccess, dev.averagewebdev.ccpolyglot.api.turtle.TurtleSide) turtle}
+ * block entity), or from turtle
  * or {@linkplain dev.averagewebdev.ccpolyglot.api.pocket.IPocketUpgrade#createPeripheral(dev.averagewebdev.ccpolyglot.api.pocket.IPocketAccess) pocket}
  * upgrades.
  *

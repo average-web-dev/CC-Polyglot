@@ -5,18 +5,15 @@
 package dev.averagewebdev.ccpolyglot.api.turtle;
 
 import dev.averagewebdev.ccpolyglot.api.CCPolyglotAPI;
-import dev.averagewebdev.ccpolyglot.api.peripheral.IPeripheral;
 import dev.averagewebdev.ccpolyglot.api.upgrades.UpgradeBase;
 import dev.averagewebdev.ccpolyglot.api.upgrades.UpgradeType;
 import dev.averagewebdev.ccpolyglot.impl.CCPolyglotAPIService;
-import net.minecraft.core.Direction;
 import net.minecraft.core.Registry;
 import net.minecraft.core.RegistrySetBuilder.PatchedRegistries;
 import net.minecraft.core.component.DataComponentPatch;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.Items;
-import org.jspecify.annotations.Nullable;
 
 import java.util.function.Function;
 
@@ -130,46 +127,6 @@ public interface ITurtleUpgrade extends UpgradeBase {
      * @see TurtleUpgradeType for the differences between them.
      */
     TurtleUpgradeType getUpgradeType();
-
-    /**
-     * Will only be called for peripheral upgrades. Creates a peripheral for a turtle being placed using this upgrade.
-     * <p>
-     * The peripheral created will be stored for the lifetime of the upgrade and will be passed as an argument to
-     * {@link #update(ITurtleAccess, TurtleSide)}. It will be attached, detached and have methods called in the same
-     * manner as a Computer peripheral.
-     *
-     * @param turtle Access to the turtle that the peripheral is being created for.
-     * @param side   Which side of the turtle (left or right) that the upgrade resides on.
-     * @return The newly created peripheral. You may return {@code null} if this upgrade is a Tool
-     * and this method is not expected to be called.
-     */
-    @Nullable
-    default IPeripheral createPeripheral(ITurtleAccess turtle, TurtleSide side) {
-        return null;
-    }
-
-    /**
-     * Will only be called for Tool turtle. Called when turtle.dig() or turtle.attack() is called
-     * by the turtle, and the tool is required to do some work.
-     * <p>
-     * Conforming implementations should fire loader-specific events when using the tool, for instance Forge's
-     * {@code AttackEntityEvent}.
-     *
-     * @param turtle    Access to the turtle that the tool resides on.
-     * @param side      Which side of the turtle (left or right) the tool resides on.
-     * @param verb      Which action (dig, attack or use) the turtle is being called on to perform.
-     * @param direction Which world direction the action should be performed in, relative to the turtles
-     *                  position. This will either be up, down, or the direction the turtle is facing, depending on
-     *                  whether dig, digUp or digDown was called.
-     * @return {@link TurtleCommandResult#success()} if the action was done ({@code turtle.dig()} returns
-     * {@code true}, and the tool performs a swinging animation), {@link TurtleCommandResult#nothing(String)} if there
-     * was nothing to do ({@code false}), {@link TurtleCommandResult#failure(String, String)} if it failed in the world
-     * (an error with a code, such as {@code ERR_TURTLE_TOOL}), or {@link TurtleCommandResult#failure()} if this upgrade
-     * does not do {@code verb}.
-     */
-    default TurtleCommandResult useTool(ITurtleAccess turtle, TurtleSide side, TurtleVerb verb, Direction direction) {
-        return TurtleCommandResult.failure();
-    }
 
     /**
      * Called once per tick for each turtle which has the upgrade equipped.

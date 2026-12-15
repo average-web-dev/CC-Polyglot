@@ -6,6 +6,7 @@
 // burnt in the turtle's burner, finding a free slot, digging through obstacles.
 
 import system from 'system';
+import { fail } from '/rom/lib/internal/program';
 
 /** How often a blocked move is retried (falling gravel, mobs) before it counts as obstructed. */
 const MOVE_RETRIES = 8;
@@ -192,6 +193,54 @@ const DETECTS: Record<Direction, (t: TurtleModule) => boolean> = {
 const ATTACKS: Record<Direction, (t: TurtleModule) => boolean> = {
     forward: (t) => t.attack(), up: (t) => t.attackUp(), down: (t) => t.attackDown(),
 };
+const USES: Record<Direction, (t: TurtleModule, hand: TurtleSide) => boolean> = {
+    forward: (t, hand) => t.use(hand), up: (t, hand) => t.useUp(hand), down: (t, hand) => t.useDown(hand),
+};
+
+/**
+ * Check that the turtle can dig: it has hands, and one of them holds a mining tool. Otherwise report why
+ * (`prog: …`, exit code 1) and give false.
+ */
+export function requireMiningTool(turtle: TurtleModule, program: string): boolean {
+    if (!turtle.hasHands()) {
+        fail(program, 'the turtle has no hands (craft a mechanical hand onto it)');
+        return false;
+    }
+    if (!turtle.isMiningTool('right') && !turtle.isMiningTool('left')) {
+        fail(program, 'no pickaxe in a hand (equip right <slot>)');
+        return false;
+    }
+    return true;
+}
+
+/** The hand placeFrom uses: the one without a mining tool. */
+function placingHand(turtle: TurtleModule): TurtleSide {
+    return turtle.isMiningTool('right') ? 'left' : 'right';
+}
+
+/**
+ * Take back into the inventory what a placeFrom left in its hand when the computer restarted between its two swaps.
+ * A job that places calls it when it starts; it needs that hand empty anyway.
+ */
+export function restoreHand(turtle: TurtleModule): void {
+    let hand = placingHand(turtle);
+    if (turtle.getHand(hand) !== null) turtle.unequip(hand);
+}
+
+/**
+ * Place the item in an inventory slot (a block, a torch, a bucket on a fluid) in `direction`: it goes into the hand
+ * that holds no mining tool for the `use`, and the hand's own item comes back afterwards; what the item leaves (the
+ * rest of the stack, a filled bucket) ends up in the slot again. Whether something was placed or used.
+ */
+export function placeFrom(turtle: TurtleModule, slot: number, direction: Direction): boolean {
+    let hand = placingHand(turtle);
+    turtle.equip(hand, slot);
+    try {
+        return USES[direction](turtle, hand);
+    } finally {
+        turtle.equip(hand, slot);
+    }
+}
 
 /** Waits `ticks` game ticks (system.sleep; tests pass something faster). */
 export type Wait = (ticks: number) => void;

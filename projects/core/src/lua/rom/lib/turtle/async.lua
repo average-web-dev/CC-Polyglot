@@ -20,14 +20,13 @@ end
 for _, name in ipairs({
     "absorbEnergy", "attack", "attackDown", "attackUp", "back", "burn", "compare", "compareDown", "compareTo",
     "compareUp", "detect", "detectDown", "detectUp", "dig", "digDown", "digUp", "down", "drop", "dropDown",
-    "dropUp", "emptyBurner", "equipLeft", "equipRight", "fillBurner", "forward", "getBurner", "getChargeRate",
-    "getDischargeRate", "getEnergy", "getEnergyCapacity", "getEnergyPerMovement", "getEquippedLeft",
-    "getEquippedRight", "getFacing", "getItemCount", "getItemDetail", "getItemSpace", "getMaxChargeRate",
-    "getMaxDischargeRate", "getSelectedSlot", "inspect", "inspectDown", "inspectEntity", "inspectEntityDown",
-    "inspectEntityUp", "inspectUp", "isEnergyNeeded", "isMiningTool", "isTool", "place", "placeDown", "placeUp",
+    "dropUp", "emptyBurner", "equip", "equipModule", "fillBurner", "forward", "getBurner", "getChargeRate",
+    "getDischargeRate", "getEnergy", "getEnergyCapacity", "getEnergyPerMovement", "getFacing", "getHand", "getItemCount",
+    "getItemDetail", "getItemSpace", "getMaxChargeRate", "getMaxDischargeRate", "getModules", "getSelectedSlot", "hasHands", "inspect", "inspectDown", "inspectEntity", "inspectEntityDown",
+    "inspectEntityUp", "inspectUp", "isEnergyNeeded", "isMiningTool", "isTool",
     "select", "setBurnerMode", "setChargeRate",
     "setDischargeRate", "suck", "suckDown", "suckUp", "transferEnergy", "transferTo", "turnLeft", "turnRight",
-    "up", "use", "useDown", "useUp",
+    "unequip", "unequipModule", "up", "use", "useDown", "useUp",
 }) do
     local fn = native[name]
     -- loop.call takes the callback first.

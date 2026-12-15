@@ -54,7 +54,7 @@ public class ItemDetails {
 
     /**
      * Full information about an item ({@code getItemDetail}, {@code turtle.getItemDetail(slot, true)},
-     * {@code turtle.getEquippedLeft()}, …).
+     * {@code turtle.getModules()}, …).
      *
      * @param name              The item id, e.g. {@code "minecraft:dirt"}.
      * @param count             The number of items.

@@ -1,5 +1,8 @@
 ## Setting up
 
+The turtle needs hands (craft a mechanical hand onto it) with a pickaxe in one of them: `equip right 0` puts the
+pickaxe in slot 0 into the right hand. The stack that seals water and lava goes into the other hand for a moment.
+
 Place the turtle where the first tunnel should start, facing the way the tunnels should go, with a chest directly
 behind it. Give it fuel (or let it find coal on the way) and, if you like, an empty bucket: with a bucket it takes lava
 sources beside its tunnels as fuel. Then run `stripmine`.
@@ -25,19 +28,17 @@ allowed). Giving `--ore` or `--junk` replaces the default list; repeat the optio
 
 ## Shulker boxes and backpacks
 
-An item that holds items (a shulker box, another mod's backpack; `holds.items` in its item details), equipped on the side
-without the pickaxe or carried in the inventory, is the turtle's storage, called a box here: what it
-mines goes straight into the box after every dig, and it no longer walks to the chest when its inventory fills up.
-When the box is full, the turtle swaps it for the next box it carries on the same side (partly filled boxes first,
-then empty ones), and it only walks to the chest once no box has room. There it empties its inventory and then every
-box into the chest; the boxes stay with the turtle. The chest is still needed.
+An item that holds items (a shulker box, another mod's backpack; `holds.items` in its item details), plugged in as a
+module or carried in the inventory, is the turtle's storage, called a box here: what it mines goes straight into the box
+after every dig, and it no longer walks to the chest when its inventory fills up. A carried box is plugged into a free
+module slot once needed. When the box is full, the turtle swaps it for the next box it carries in the same module slot
+(partly filled boxes first, then empty ones), and it only walks to the chest once no box has room. There it empties its
+inventory and then every box into the chest; the boxes stay with the turtle. The chest is still needed.
 
 Buckets, the sealing stack and the boxes stay in the inventory. Fuel it finds is burnt in the burner as far as the way
 home and another tunnel need; the rest goes into the box, and the turtle takes it out again when its fuel runs low.
 
-Without a free side (a modem or a compass beside the pickaxe) the turtle fills its inventory as usual. When it is
-nearly full, it takes the pickaxe off for a moment, equips a box in its place, empties the inventory into it and puts
-the pickaxe back on. Should the computer stop in the middle of this, the pickaxe goes back on when the job resumes.
+Without a box module and without a free module slot the turtle fills its inventory as usual.
 
 ## The pattern
 

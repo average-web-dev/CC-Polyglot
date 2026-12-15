@@ -18,7 +18,7 @@
 // - Everything else is recomputed from the position and the phase (routes) or done again (looking around a block,
 //   throwing junk away); vein following keeps its stack of frames in the state.
 
-import { SLOTS, Stop, type Wait, clearBurner, dropAll, findItem, isBurning, move, refuelFor, turtleErrorCode } from '/rom/lib/internal/turtle_work';
+import { SLOTS, Stop, type Wait, clearBurner, dropAll, findItem, isBurning, move, placeFrom, refuelFor, restoreHand, turtleErrorCode } from '/rom/lib/internal/turtle_work';
 import { Stash, type StashOptions, holdsItems } from '/rom/lib/internal/turtle_stash';
 import {
     type Pattern, type Pos, START, bandBase, bandOf, entrance, route, routeLength,
@@ -133,7 +133,7 @@ export type Outcome = { kind: 'done' | 'paused' | 'stuck'; message: string };
 export interface MinerHooks {
     log?: (message: string) => void;
     wait?: Wait;
-    /** The devices of the equipped boxes (tests pass fakes). */
+    /** The devices of the box modules (tests pass fakes). */
     device?: StashOptions['device'];
 }
 
@@ -201,6 +201,7 @@ export class Miner {
             device: this.device,
             wait: this.wait,
         });
+        restoreHand(this.turtle);
         if (state.phase === 'paused') {
             state.phase = state.resumeAt;
             state.stop = null;
@@ -329,7 +330,7 @@ export class Miner {
         this.tidy();
         let used = SLOTS - this.emptySlots() - state.slotsAtStart;
         state.slotsPerTunnel = Math.max(state.slotsPerTunnel, used);
-        this.stash?.stow(Math.max(MIN_FREE, state.slotsPerTunnel) + 1);
+        this.stash?.stow();
         let found = state.ores - state.oresAtStart;
         this.log(`${this.tunnelName()} done: ${found} ore block${found === 1 ? '' : 's'}`);
         state.tunnel++;
@@ -435,7 +436,7 @@ export class Miner {
         if (block.name === LAVA && block.state.level === 0 && this.collectLava(dir)) return false;
         let slot = this.state.sealItem === null ? -1 : findItem(this.turtle, this.state.sealItem);
         if (slot === -1) return false;
-        return this.withSlot(slot, () => this.attempt(() => this.place(dir)));
+        return this.attempt(() => this.place(slot, dir));
     }
 
     /**
@@ -450,8 +451,8 @@ export class Miner {
         if (!clearBurner(turtle)) return false;
         let slot = findItem(turtle, BUCKET);
         if (slot === -1) return false;
+        if (!this.attempt(() => this.place(slot, dir)) || turtle.getItemDetail(slot)?.name !== LAVA_BUCKET) return false;
         return this.withSlot(slot, () => {
-            if (!this.attempt(() => this.place(dir)) || turtle.getItemDetail(slot)?.name !== LAVA_BUCKET) return false;
             turtle.fillBurner(1);
             turtle.burn();
             turtle.emptyBurner();
@@ -517,7 +518,7 @@ export class Miner {
             if (this.heading === 2 && this.atStart()) this.face(0);
             this.withSlot(slot, () => dropAll(turtle));
         }
-        this.stash?.stow(MIN_FREE);
+        this.stash?.stow();
     }
 
     /**
@@ -738,11 +739,11 @@ export class Miner {
         return this.turtle.dig();
     }
 
-    private place(dir: Dir): boolean {
-        if (dir === UP) return this.turtle.placeUp();
-        if (dir === DOWN) return this.turtle.placeDown();
+    private place(slot: number, dir: Dir): boolean {
+        if (dir === UP) return placeFrom(this.turtle, slot, 'up');
+        if (dir === DOWN) return placeFrom(this.turtle, slot, 'down');
         this.face(dir);
-        return this.turtle.place();
+        return placeFrom(this.turtle, slot, 'forward');
     }
 
     /**

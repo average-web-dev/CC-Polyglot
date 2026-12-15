@@ -20,12 +20,12 @@ interface DeviceInfo {
 }
 
 /**
- * An item equipped on a turtle (a shulker box, a tank, a battery). Its methods depend on what the item holds, as its
- * `types` say: `inventory` with {@link EquipmentInventoryExtras}, `fluid_storage` with {@link EquipmentTankExtras} and
- * {@link EquipmentFluidExchange} (only while equipped on a turtle), `energy_storage` (a battery: part of the turtle's
- * energy, #133).
+ * A turtle's module that holds items, fluids or energy (a shulker box, a tank, a battery). Its methods depend on what
+ * the item holds, as its `types` say: `inventory` with {@link EquipmentInventoryExtras}, `fluid_storage` with
+ * {@link EquipmentTankExtras} and {@link EquipmentFluidExchange} (only while it is a turtle's module), `energy_storage`
+ * (a battery: part of the turtle's energy, #133).
  */
-type TurtleEquipmentDevice = IPeripheral & Partial<
+type TurtleModuleDevice = IPeripheral & Partial<
     AbstractInventoryMethods & EquipmentInventoryExtras &
     AbstractFluidMethods & EquipmentTankExtras & EquipmentFluidExchange &
     AbstractEnergyMethods
@@ -56,7 +56,8 @@ interface PeripheralTypeMap {
     printer: PrinterPeripheral;
     redstone_relay: RedstoneRelayPeripheral;
     speaker: SpeakerPeripheral;
-    turtle_equipment: TurtleEquipmentDevice;
+    turtle: TurtlePeripheral;
+    turtle_module: TurtleModuleDevice;
     workbench: CraftingTablePeripheral;
 }
 

@@ -4,7 +4,6 @@
 
 package dev.averagewebdev.ccpolyglot.shared.turtle.inventory;
 
-import dev.averagewebdev.ccpolyglot.api.turtle.TurtleSide;
 import dev.averagewebdev.ccpolyglot.shared.ModRegistry;
 import dev.averagewebdev.ccpolyglot.shared.computer.core.ComputerFamily;
 import dev.averagewebdev.ccpolyglot.shared.computer.core.ServerComputer;
@@ -12,10 +11,15 @@ import dev.averagewebdev.ccpolyglot.shared.computer.inventory.AbstractComputerMe
 import dev.averagewebdev.ccpolyglot.shared.network.container.ComputerContainerData;
 import dev.averagewebdev.ccpolyglot.shared.turtle.blocks.TurtleBlockEntity;
 import dev.averagewebdev.ccpolyglot.shared.turtle.core.TurtleBrain;
+import dev.averagewebdev.ccpolyglot.shared.turtle.core.TurtleModules;
+import dev.averagewebdev.ccpolyglot.shared.turtle.core.TurtleUpgradeSlots;
+import dev.averagewebdev.ccpolyglot.shared.upgrade.CarrierKind;
+import dev.averagewebdev.ccpolyglot.shared.upgrade.UpgradeDefinition;
 import net.minecraft.world.Container;
 import net.minecraft.world.SimpleContainer;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.inventory.ClickType;
 import net.minecraft.world.inventory.ContainerData;
 import net.minecraft.world.inventory.SimpleContainerData;
 import net.minecraft.world.inventory.Slot;
@@ -29,28 +33,59 @@ public final class TurtleMenu extends AbstractComputerMenu {
     public static final int PLAYER_START_Y = 134;
     public static final int TURTLE_START_X = SIDEBAR_WIDTH + 175;
     public static final int PLAYER_START_X = SIDEBAR_WIDTH + BORDER;
-    public static final int UPGRADE_START_X = SIDEBAR_WIDTH + 254;
+    /** The tab right of the turtle's inventory: the burner and the energy gauge. */
+    public static final int SIDE_TAB_X = SIDEBAR_WIDTH + 254;
+    /** The hands' slots, at the top of the side tab: left, then right below it. */
+    public static final int HANDS_Y = PLAYER_START_Y + 1;
     /** The burner's slot, under the flame, level with the turtle inventory's last row. */
     public static final int BURNER_Y = PLAYER_START_Y + 1 + 3 * 18;
-    /** The burner's flame (14 × 14), between the upgrade slots and the burner. */
-    public static final int FLAME_X = UPGRADE_START_X + 1;
+    /** The burner's flame (14 × 14), above the burner. */
+    public static final int FLAME_X = SIDE_TAB_X + 1;
     public static final int FLAME_Y = PLAYER_START_Y + 38;
     public static final int FLAME_SIZE = 14;
-    /** The energy gauge right of the slots: its inside, from the first upgrade slot down to the burner. */
-    public static final int ENERGY_X = UPGRADE_START_X + 19;
+    /** The energy gauge right of the slots: its inside, from the tab's top down to the burner. */
+    public static final int ENERGY_X = SIDE_TAB_X + 19;
     public static final int ENERGY_Y = PLAYER_START_Y + 1;
     public static final int ENERGY_WIDTH = 4;
     public static final int ENERGY_HEIGHT = 70;
 
+    /** The page that shows the terminal. */
+    public static final int PAGE_TERMINAL = 0;
+    /** The page that shows the module and upgrade slots, in the terminal's place. */
+    public static final int PAGE_MODULES = 1;
+    /** Where a page goes: the inside of the terminal's frame. */
+    public static final int PAGE_X = SIDEBAR_WIDTH + 9;
+    public static final int PAGE_Y = 9;
+    public static final int PAGE_WIDTH = 236;
+    public static final int PAGE_HEIGHT = 119;
+    /** Slots per row on the modules page; a row wraps after this many. */
+    public static final int SLOTS_PER_ROW = 12;
+    /** The first slot's box (18 × 18; its item one pixel in) of each group on the modules page, and its label. */
+    public static final int SLOTS_X = PAGE_X + (PAGE_WIDTH - SLOTS_PER_ROW * 18) / 2;
+    public static final int UPGRADES_LABEL_Y = PAGE_Y + 4;
+    public static final int UPGRADES_Y = PAGE_Y + 14;
+    public static final int MODULES_LABEL_Y = UPGRADES_Y + 18 + 5;
+    public static final int MODULES_Y = MODULES_LABEL_Y + 10;
+
     private static final int TURTLE_SLOTS = 16;
     private static final int PLAYER_SLOTS_END = TURTLE_SLOTS + 36;
-    private static final int BURNER_SLOT = PLAYER_SLOTS_END + 2;
+    /** The burner's slot in the menu. */
+    public static final int BURNER_SLOT = PLAYER_SLOTS_END;
+    /** The first upgrade slot in the menu, then the module slots. */
+    public static final int UPGRADE_SLOTS = BURNER_SLOT + 1;
+    public static final int MODULE_SLOTS = UPGRADE_SLOTS + TurtleUpgradeSlots.MAX_SLOTS;
+    private static final int PART_SLOTS_END = MODULE_SLOTS + TurtleModules.MAX_SLOTS;
+    /** The left hand's slot in the menu, then the right hand's. */
+    public static final int HAND_SLOTS = PART_SLOTS_END;
+    private static final int SLOTS_END = HAND_SLOTS + HandsContainer.SIZE;
 
     private final ContainerData data;
+    private int page = PAGE_TERMINAL;
 
     private TurtleMenu(
         int id, Predicate<Player> canUse, ComputerFamily family, @Nullable ServerComputer computer, @Nullable ComputerContainerData menuData,
-        Inventory playerInventory, Container inventory, Container turtleUpgrades, Container burner, ContainerData data
+        Inventory playerInventory, Container inventory, Container burner, Container upgrades, Container modules, Container hands,
+        ContainerData data
     ) {
         super(ModRegistry.Menus.TURTLE.get(), id, canUse, family, computer, menuData);
         this.data = data;
@@ -75,29 +110,89 @@ public final class TurtleMenu extends AbstractComputerMenu {
             addSlot(new Slot(playerInventory, x, PLAYER_START_X + x * 18, PLAYER_START_Y + 3 * 18 + 5));
         }
 
-        // Turtle upgrades
-        var registries = playerInventory.player.level().registryAccess();
-        addSlot(new UpgradeSlot(turtleUpgrades, registries, TurtleSide.LEFT, 0, UPGRADE_START_X, PLAYER_START_Y + 1));
-        addSlot(new UpgradeSlot(turtleUpgrades, registries, TurtleSide.RIGHT, 1, UPGRADE_START_X, PLAYER_START_Y + 1 + 18));
+        addSlot(new BurnerSlot(burner, SIDE_TAB_X, BURNER_Y));
 
-        addSlot(new BurnerSlot(burner, UPGRADE_START_X, BURNER_Y));
+        var registries = playerInventory.player.level().registryAccess();
+        for (var slot = 0; slot < TurtleUpgradeSlots.MAX_SLOTS; slot++) {
+            addSlot(new TurtlePartSlot(
+                upgrades, slot, slotX(slot), UPGRADES_Y + 1,
+                i -> page == PAGE_MODULES && i < getUpgradeSlots(),
+                x -> UpgradeDefinition.find(registries, x, CarrierKind.TURTLE) != null,
+                TurtlePartSlot.UPGRADE_ICON
+            ));
+        }
+        for (var slot = 0; slot < TurtleModules.MAX_SLOTS; slot++) {
+            addSlot(new TurtlePartSlot(
+                modules, slot, slotX(slot), slotY(MODULES_Y, slot),
+                i -> page == PAGE_MODULES && i < getModuleSlots(),
+                x -> TurtleModules.moduleOf(registries, x) != null,
+                TurtlePartSlot.MODULE_ICON
+            ));
+        }
+
+        for (var slot = 0; slot < HandsContainer.SIZE; slot++) {
+            addSlot(new HandSlot(hands, slot, SIDE_TAB_X, HANDS_Y + slot * 18, this::hasHands));
+        }
+    }
+
+    /** The x of a slot's item on the modules page. */
+    public static int slotX(int slot) {
+        return SLOTS_X + 1 + slot % SLOTS_PER_ROW * 18;
+    }
+
+    /** The y of a slot's item on the modules page, in the group whose first box is at {@code top}. */
+    public static int slotY(int top, int slot) {
+        return top + 1 + slot / SLOTS_PER_ROW * 18;
     }
 
     public static TurtleMenu ofBrain(int id, Inventory player, TurtleBrain turtle) {
         return new TurtleMenu(
             // Laziness in turtle.getOwner() is important here!
             id, p -> turtle.getOwner().stillValid(p), turtle.getFamily(), turtle.getOwner().createServerComputer(), null,
-            player, turtle.getInventory(), new UpgradeContainer(turtle), new BurnerContainer(turtle.getBurner()),
-            new TurtleMenuData(turtle)
+            player, turtle.getInventory(), new BurnerContainer(turtle.getBurner()), new UpgradeSlotsContainer(turtle),
+            new ModuleSlotsContainer(turtle), new HandsContainer(turtle), new TurtleMenuData(turtle)
         );
     }
 
     public static TurtleMenu ofMenuData(int id, Inventory player, ComputerContainerData data) {
         return new TurtleMenu(
             id, x -> true, data.family(), null, data,
-            player, new SimpleContainer(TurtleBlockEntity.INVENTORY_SIZE), new SimpleContainer(2), new SimpleContainer(1),
-            new SimpleContainerData(TurtleMenuData.COUNT)
+            player, new SimpleContainer(TurtleBlockEntity.INVENTORY_SIZE), new SimpleContainer(1),
+            new SimpleContainer(TurtleUpgradeSlots.MAX_SLOTS), new SimpleContainer(TurtleModules.MAX_SLOTS),
+            new SimpleContainer(HandsContainer.SIZE), new SimpleContainerData(TurtleMenuData.COUNT)
         );
+    }
+
+    /**
+     * The page shown, {@link #PAGE_TERMINAL} or {@link #PAGE_MODULES}. The client tells the server through
+     * {@link #clickMenuButton}, as the module and upgrade slots work only while their page is shown.
+     *
+     * @return The page.
+     */
+    public int getPage() {
+        return page;
+    }
+
+    @Override
+    public boolean clickMenuButton(Player player, int id) {
+        if (id != PAGE_TERMINAL && id != PAGE_MODULES) return false;
+        page = id;
+        return true;
+    }
+
+    /** How many upgrade slots the turtle has. */
+    public int getUpgradeSlots() {
+        return data.get(TurtleMenuData.UPGRADE_SLOTS);
+    }
+
+    /** How many module slots the turtle has, with filled ones a lower count left over. */
+    public int getModuleSlots() {
+        return data.get(TurtleMenuData.MODULE_SLOTS);
+    }
+
+    /** Whether the turtle has hands, so that the hands' slots are shown. */
+    public boolean hasHands() {
+        return data.get(TurtleMenuData.HANDS) != 0;
     }
 
     public int getSelectedSlot() {
@@ -122,31 +217,32 @@ public final class TurtleMenu extends AbstractComputerMenu {
     }
 
     /**
-     * The tank that feeds the burner.
+     * Whether a tank module feeds the burner.
      *
-     * @return Its side, or {@code null} if none feeds it.
+     * @return Whether one does.
      */
-    public @Nullable TurtleSide getFeeder() {
-        return switch (data.get(TurtleMenuData.FEEDER)) {
-            case 1 -> TurtleSide.LEFT;
-            case 2 -> TurtleSide.RIGHT;
-            default -> null;
-        };
+    public boolean isFed() {
+        return data.get(TurtleMenuData.FEEDER) != 0;
     }
 
     private ItemStack tryItemMerge(Player player, int slotNum, int firstSlot, int lastSlot, boolean reverse) {
-        return tryItemMerge(player, slotNum, false, firstSlot, lastSlot, reverse);
+        return tryItemMerge(player, slotNum, firstSlot, firstSlot, firstSlot, lastSlot, reverse);
     }
 
-    /** Move a slot's stack, into the burner first if {@code burnerFirst} and it may go there. */
-    private ItemStack tryItemMerge(Player player, int slotNum, boolean burnerFirst, int firstSlot, int lastSlot, boolean reverse) {
+    /** Move a slot's stack into the slots from {@code preferredFirst} first, as far as they take it. */
+    private ItemStack tryItemMerge(Player player, int slotNum, int preferredFirst, int preferredLast, int firstSlot, int lastSlot) {
+        return tryItemMerge(player, slotNum, preferredFirst, preferredLast, firstSlot, lastSlot, false);
+    }
+
+    private ItemStack tryItemMerge(
+        Player player, int slotNum, int preferredFirst, int preferredLast, int firstSlot, int lastSlot, boolean reverse
+    ) {
         var slot = slots.get(slotNum);
         var originalStack = ItemStack.EMPTY;
         if (slot != null && slot.hasItem()) {
             var clickedStack = slot.getItem();
             originalStack = clickedStack.copy();
-            var moved = burnerFirst && slots.get(BURNER_SLOT).mayPlace(clickedStack)
-                && moveItemStackTo(clickedStack, BURNER_SLOT, BURNER_SLOT + 1, false);
+            var moved = preferredFirst < preferredLast && moveItemStackTo(clickedStack, preferredFirst, preferredLast, false);
             if (!clickedStack.isEmpty()) moved |= moveItemStackTo(clickedStack, firstSlot, lastSlot, reverse);
             if (!moved) return ItemStack.EMPTY;
 
@@ -166,16 +262,22 @@ public final class TurtleMenu extends AbstractComputerMenu {
     }
 
     @Override
+    public void clicked(int slotNum, int button, ClickType type, Player player) {
+        // A hidden slot cannot be clicked, whatever a client sends.
+        if (slotNum >= 0 && slotNum < slots.size() && !slots.get(slotNum).isActive()) return;
+        super.clicked(slotNum, button, type, player);
+    }
+
+    @Override
     public ItemStack quickMoveStack(Player player, int slotNum) {
-        if (slotNum >= 0 && slotNum < TURTLE_SLOTS) {
-            return tryItemMerge(player, slotNum, TURTLE_SLOTS, PLAYER_SLOTS_END, true);
-        } else if (slotNum == BURNER_SLOT) {
+        if (slotNum >= 0 && slotNum < TURTLE_SLOTS || slotNum >= BURNER_SLOT && slotNum < SLOTS_END) {
             return tryItemMerge(player, slotNum, TURTLE_SLOTS, PLAYER_SLOTS_END, true);
         } else if (slotNum >= TURTLE_SLOTS && slotNum < PLAYER_SLOTS_END) {
-            // Fuel and energy items go into the burner first.
-            return tryItemMerge(player, slotNum, true, 0, TURTLE_SLOTS, false);
-        } else if (slotNum >= PLAYER_SLOTS_END) {
-            return tryItemMerge(player, slotNum, 0, TURTLE_SLOTS, false);
+            return page == PAGE_MODULES
+                // Upgrades and modules go into their slots first, then into the turtle's inventory.
+                ? tryItemMerge(player, slotNum, UPGRADE_SLOTS, PART_SLOTS_END, 0, TURTLE_SLOTS)
+                // Fuel and energy items go into the burner first.
+                : tryItemMerge(player, slotNum, BURNER_SLOT, BURNER_SLOT + 1, 0, TURTLE_SLOTS);
         }
         return ItemStack.EMPTY;
     }

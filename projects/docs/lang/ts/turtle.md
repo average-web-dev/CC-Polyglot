@@ -22,20 +22,20 @@ try {
 ```ts
 import turtle from 'turtle';
 
-turtle.select(0);                              // a bucket
+turtle.equip('right', 0);                      // a bucket into the right hand
 turtle.use();                                  // fill it from the water in front
-turtle.select(1);                              // a block
-turtle.use('left', { sneak: true });           // place it against the chest behind the empty space in front
-turtle.select(2);                              // a brush, with suspicious sand in front
-turtle.use();                                  // brush until it is done
-turtle.select(3);                              // empty
-turtle.dig(undefined, { force: true });        // break the glass in front by hand, without drops
+turtle.equip('right', 1);                      // a block (the water bucket goes into slot 1)
+turtle.use('right', { sneak: true });          // place it against the chest behind the empty space in front
+turtle.equip('left', 2);                       // a brush, with suspicious sand in front
+turtle.use('left');                            // brush until it is done
+turtle.unequip('left');
+turtle.dig('left', { force: true });           // break the glass in front by hand, without drops
 ```
 
 ```ts
 import system from 'system';
 
-system.on('turtle_tool_broken', (side, item) => console.log(`The ${side} tool (${item}) broke`));
+system.on('turtle_tool_broken', (hand, item) => console.log(`The tool in the ${hand} hand (${item}) broke`));
 ```
 
 ## absorbUntil {#absorbUntil}
@@ -166,7 +166,7 @@ while (turtle.digUp()) {}   // gravel keeps falling
 ```ts
 import turtle from 'turtle';
 
-turtle.digDown('right');   // with the tool on the right
+turtle.digDown('right');   // with the item in the right hand
 ```
 
 ## use {#use}
@@ -174,8 +174,8 @@ turtle.digDown('right');   // with the tool on the right
 ```ts
 import turtle from 'turtle';
 
-turtle.select(0);   // seeds
-turtle.use();      // plant them on the farmland in front
+turtle.equip('right', 0);   // seeds
+turtle.use();               // plant them on the farmland in front
 ```
 
 ## useUp {#useUp}
@@ -192,37 +192,6 @@ turtle.useUp();   // flip the lever above
 import turtle from 'turtle';
 
 turtle.useDown('left', { ticks: 40 });   // hold the item for two seconds
-```
-
-## place {#place}
-
-```ts
-import turtle from 'turtle';
-
-import { Vector } from 'geometry';
-
-turtle.select(1);
-turtle.place({ text: 'Mine entrance' });   // a sign
-turtle.select(2);
-turtle.place({ look: Vector.EAST });       // stairs facing east
-```
-
-## placeUp {#placeUp}
-
-```ts
-import turtle from 'turtle';
-
-turtle.select(3);   // torches
-turtle.placeUp();
-```
-
-## placeDown {#placeDown}
-
-```ts
-import turtle from 'turtle';
-
-turtle.select(4);   // cobblestone
-if (!turtle.detectDown()) turtle.placeDown();   // bridge the gap
 ```
 
 ## drop {#drop}
@@ -481,7 +450,7 @@ import turtle from 'turtle';
 
 const before = turtle.getSelectedSlot();
 turtle.select(3);
-turtle.placeUp();
+turtle.drop();
 turtle.select(before);
 ```
 
@@ -568,39 +537,73 @@ const got = turtle.absorbEnergy('back', 10_000);
 console.log(`got ${got} FE`);
 ```
 
-## equipLeft {#equipLeft}
+## equipModule {#equipModule}
 
 ```ts
-import turtle from 'turtle';
-
-turtle.select(0);   // a diamond pickaxe
-turtle.equipLeft();   // what was there before lands in slot 0
-```
-
-## equipRight {#equipRight}
-
-```ts
+import peripheral from 'peripheral';
 import turtle from 'turtle';
 
 turtle.select(1);   // a wireless modem
-turtle.equipRight();
+const name = turtle.equipModule();
+const modem = peripheral.wrap(name);   // the module's device, on no side
+console.log(`plugged in ${name}: ${modem?.types.join(', ')}`);
 ```
 
-## getEquippedLeft {#getEquippedLeft}
+## unequipModule {#unequipModule}
 
 ```ts
 import turtle from 'turtle';
 
-const tool = turtle.getEquippedLeft();
-console.log(tool ? tool.displayName : 'nothing on the left');
+turtle.select(2);   // an empty slot for it
+if (!turtle.unequipModule(0)) console.log('module slot 0 is empty');
 ```
 
-## getEquippedRight {#getEquippedRight}
+## getModules {#getModules}
 
 ```ts
 import turtle from 'turtle';
 
-console.log(turtle.getEquippedRight()?.name);   // e.g. 'cc_polyglot:wireless_modem_normal'
+for (const module of turtle.getModules()) {
+    console.log(`${module.slot}: ${module.item.displayName} (${module.name ?? 'no device'})`);
+}
+```
+
+## equip {#equip}
+
+```ts
+import turtle from 'turtle';
+
+turtle.equip('left', 0);                     // a pickaxe from slot 0 into the left hand
+const torch = turtle.equip('right', 1);      // torches into the right hand
+console.log(`holding ${torch?.count ?? 0} torches`);
+```
+
+## unequip {#unequip}
+
+```ts
+import turtle from 'turtle';
+
+turtle.select(15);
+if (turtle.unequip('right')) console.log('the right hand is empty now');
+```
+
+## getHand {#getHand}
+
+```ts
+import turtle from 'turtle';
+
+const tool = turtle.getHand('left');
+if (tool?.damage !== undefined && tool.maxDamage !== undefined && tool.damage > tool.maxDamage - 10) {
+    console.log(`the ${tool.displayName} is nearly worn out`);
+}
+```
+
+## hasHands {#hasHands}
+
+```ts
+import turtle from 'turtle';
+
+if (!turtle.hasHands()) console.error('this turtle needs the mechanical hand upgrade');
 ```
 
 ## isMiningTool {#isMiningTool}
@@ -618,7 +621,7 @@ turtle.dig(side);
 ```ts
 import turtle from 'turtle';
 
-if (!turtle.isTool('left') && !turtle.isTool('right')) console.error('equip a tool first');
+if (!turtle.isTool('left') && !turtle.isTool('right')) console.error('put a tool into a hand first');
 ```
 
 ## inspect {#inspect}

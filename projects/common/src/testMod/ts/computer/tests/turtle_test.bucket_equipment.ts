@@ -2,7 +2,7 @@
 //
 // SPDX-License-Identifier: MPL-2.0
 
-// A bucket equipped on a turtle (#104 P2) is a tank of 1000 mB. Filling and emptying it swaps the item (a bucket, a
+// A bucket as a turtle's module (#104 P2, #97) is a tank of 1000 mB. Filling and emptying it swaps the item (a bucket, a
 // water bucket), but the device stays the same: one type and id, no detach / attach, and the wrapped device works on.
 // In front: a water source (walled in). Above: an empty cauldron. Slot 0: an empty bucket.
 import peripheral from 'peripheral';
@@ -21,21 +21,21 @@ function fluid(bucket: Bucket): string {
     return held === undefined ? 'empty' : `${held.name} ${held.amount}`;
 }
 
-/** The equipped bucket's device as the device list reports it now. */
+/** The bucket module's device as the device list reports it now. */
 function listed(): string {
-    let [device] = peripheral.find('turtle_equipment');
+    let [device] = peripheral.find('turtle_module');
     return device === undefined ? 'none' : `${device.id} ${device.types.join(',')}`;
 }
 
 turtle.select(0);
-test.eq(true, turtle.equipLeft(), 'equip the bucket');
+turtle.equipModule();
 await tick();
 
 let changes: string[] = [];
 system.on('peripheral', (id) => changes.push(`attach ${id}`));
 system.on('peripheral_detach', (id) => changes.push(`detach ${id}`));
 
-let [bucket] = peripheral.find('turtle_equipment') as Bucket[];
+let [bucket] = peripheral.find('turtle_module') as Bucket[];
 test.assert(bucket !== undefined, 'the bucket is a device');
 test.eq('minecraft:bucket', bucket.types[0], 'the type of every bucket');
 test.assert(bucket.types.includes('fluid_storage'), `types: ${bucket.types.join(', ')}`);
