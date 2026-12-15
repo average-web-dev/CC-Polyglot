@@ -70,4 +70,16 @@ class ModuleIconsTest {
         var facing = icon.transformDirection(new Vector3f(0, 0, 1)).normalize();
         assertEquals(1, facing.y(), EPSILON, "The icon faces up");
     }
+
+    @Test
+    void backItemHangsBehindTheBackpack() {
+        var back = ModuleIcons.backTransform();
+        var centre = back.transformPosition(new Vector3f(0, 0, 0));
+        assertEquals(0.5f, centre.x(), EPSILON, "Centred across the back");
+        assertTrue(centre.z() >= 15 * PIXEL, "Behind the backpack");
+
+        var edge = back.transformPosition(new Vector3f(0.5f, 0.5f, 0)).sub(centre);
+        assertEquals(4 * PIXEL, Math.abs(edge.x()), EPSILON, "8 px wide");
+        assertEquals(4 * PIXEL, Math.abs(edge.y()), EPSILON, "8 px high");
+    }
 }

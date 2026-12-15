@@ -12,8 +12,10 @@ import dev.averagewebdev.ccpolyglot.api.turtle.TurtleSide;
 import dev.averagewebdev.ccpolyglot.client.platform.ClientPlatformHelper;
 import dev.averagewebdev.ccpolyglot.client.turtle.HandModels;
 import dev.averagewebdev.ccpolyglot.client.turtle.ModuleIcons;
+import dev.averagewebdev.ccpolyglot.client.turtle.look.TurtleLooks;
 import dev.averagewebdev.ccpolyglot.shared.ModRegistry;
 import dev.averagewebdev.ccpolyglot.shared.turtle.TurtleOverlay;
+import dev.averagewebdev.ccpolyglot.shared.turtle.core.TurtleModules;
 import dev.averagewebdev.ccpolyglot.shared.turtle.items.TurtleItem;
 import dev.averagewebdev.ccpolyglot.shared.turtle.modules.TurtleModuleContents;
 import dev.averagewebdev.ccpolyglot.shared.util.DataComponentUtil;
@@ -56,6 +58,7 @@ public final class TurtleModelParts<T> {
         HandItem rightHand,
         int moduleSlots,
         List<HandItem> modules,
+        HandItem back,
         @Nullable TurtleOverlay overlay,
         boolean christmas,
         boolean flip
@@ -126,7 +129,11 @@ public final class TurtleModelParts<T> {
             modules.add(new HandItem(module == null ? ItemStack.EMPTY : module.getUpgradeItem()));
         }
 
-        return new Combination(stack.has(DataComponents.DYED_COLOR), leftHand, rightHand, moduleSlots, modules, overlay, christmas, flip);
+        var backSlot = TurtleModules.backSlot(stack.getOrDefault(ModRegistry.DataComponents.TURTLE_MODULES.get(), TurtleModuleContents.EMPTY));
+        var backModule = backSlot < 0 ? null : TurtleItem.getModule(stack, backSlot);
+        var back = new HandItem(backModule == null ? ItemStack.EMPTY : backModule.getUpgradeItem());
+
+        return new Combination(stack.has(DataComponents.DYED_COLOR), leftHand, rightHand, moduleSlots, modules, back, overlay, christmas, flip);
     }
 
     /** The module slots of a turtle item: its upgrades' as far as the client knows them, at least the ones in use. */
@@ -158,8 +165,24 @@ public final class TurtleModelParts<T> {
         addHand(parts, transformation, TurtleSide.RIGHT, combo.rightHand().stack());
 
         addModules(parts, modelManager, transformation, combo);
+        addBack(parts, modelManager, transformation, combo.back().stack());
 
         return parts;
+    }
+
+    /** The module worn on the back, as the placed turtle draws it; an item drawn by its own renderer is left out. */
+    private void addBack(List<BakedModel> parts, ModelManager modelManager, Transformation transformation, ItemStack item) {
+        if (item.isEmpty()) return;
+        var look = TurtleLooks.of(item).back();
+        if (look.isPresent()) {
+            parts.add(transform(ClientPlatformHelper.get().getModel(modelManager, look.get()), transformation));
+            return;
+        }
+
+        var model = Minecraft.getInstance().getItemRenderer().getItemModelShaper().getItemModel(item);
+        if (model.isCustomRenderer()) return;
+        var matrix = ModuleIcons.backTransform().mul(ModuleIcons.displayTransform(model.getTransforms().fixed));
+        parts.add(transform(model, transformation.compose(new Transformation(matrix))));
     }
 
     /** The module slots as buttons on the head with their modules' icons, as the placed turtle draws them. */
@@ -177,7 +200,7 @@ public final class TurtleModelParts<T> {
             var model = itemModels.getItemModel(item);
             // An item drawn by its own renderer has nothing to bake (#97 P6 Q10).
             if (model.isCustomRenderer()) continue;
-            var icon = cell.iconTransform().mul(ModuleIcons.guiTransform(model.getTransforms().gui));
+            var icon = cell.iconTransform().mul(ModuleIcons.displayTransform(model.getTransforms().gui));
             parts.add(transform(model, transformation.compose(new Transformation(icon))));
         }
     }

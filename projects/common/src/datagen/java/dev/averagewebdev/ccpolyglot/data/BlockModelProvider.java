@@ -72,6 +72,11 @@ class BlockModelProvider {
         Optional.of("_left"),
         TextureSlot.TEXTURE
     );
+    private static final ModelTemplate TURTLE_BACK = new ModelTemplate(
+        Optional.of(ResourceLocation.fromNamespaceAndPath(CCPolyglotAPI.MOD_ID, "block/turtle_back_base")),
+        Optional.of("_back"),
+        TextureSlot.TEXTURE
+    );
     private static final ModelTemplate TURTLE_UPGRADE_RIGHT = new ModelTemplate(
         Optional.of(ResourceLocation.fromNamespaceAndPath(CCPolyglotAPI.MOD_ID, "block/turtle_upgrade_base_right")),
         Optional.of("_left"),
@@ -107,6 +112,7 @@ class BlockModelProvider {
         for (var shulker : TurtleEquipment.SHULKER_BOXES) {
             var id = BuiltInRegistries.ITEM.getKey(shulker);
             registerTurtleUpgrade(generators, TurtleEquipmentModeller.shulkerModel(shulker), id.withPrefix("block/"));
+            TURTLE_BACK.create(TurtleEquipmentModeller.backModel(TurtleEquipmentModeller.shulkerModel(shulker)), TextureMapping.defaultTexture(id.withPrefix("block/")), generators.modelOutput);
         }
         registerTurtleUpgrade(generators, TurtleEquipmentModeller.TANK_MODEL, ResourceLocation.withDefaultNamespace("block/copper_block"));
         registerTurtleModem(generators, "block/turtle_modem_normal", "block/wireless_modem_normal_face");

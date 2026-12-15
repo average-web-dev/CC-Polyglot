@@ -247,6 +247,16 @@ public class TurtleBlockEntity extends AbstractComputerBlockEntity implements Ba
         return module == null ? ItemStack.EMPTY : module.item();
     }
 
+    /**
+     * The item of the module worn on the back, as the client draws it.
+     *
+     * @return Its item, empty for none.
+     */
+    public ItemStack getBackModuleItem() {
+        var slot = brain.getBackModule();
+        return slot < 0 ? ItemStack.EMPTY : getModuleItem(slot);
+    }
+
     public int getColour() {
         return brain.getColour();
     }

@@ -32,6 +32,16 @@ public record TurtleLook(Optional<Hand> hand, Optional<ResourceLocation> back, O
     ).apply(i, TurtleLook::new));
 
     /**
+     * This look with a model on the turtle's back.
+     *
+     * @param model The back model.
+     * @return The new look.
+     */
+    public TurtleLook withBack(ResourceLocation model) {
+        return new TurtleLook(hand, Optional.of(model), body);
+    }
+
+    /**
      * The models this look names, to be loaded with the others.
      *
      * @return The model ids.

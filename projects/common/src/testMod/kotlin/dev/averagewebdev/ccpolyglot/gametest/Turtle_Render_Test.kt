@@ -168,4 +168,35 @@ class Turtle_Render_Test {
         thenExecute { helper.lookAtBack() }
         thenScreenshot("back")
     }
+
+    /**
+     * The first module that holds items is worn on the back, chosen by the server: with a tank in slot 0 and a shulker
+     * box in slot 1, the box (its look's back model); without the box, nothing.
+     */
+    @ClientGameTest(template = Structures.DEFAULT)
+    fun Back_module(helper: GameTestHelper) = helper.sequence {
+        lateinit var turtle: TurtleAccessInternal
+        thenExecute {
+            val registries = helper.level.registryAccess()
+            turtle = helper.placeTurtle()
+            turtle.modules.set(0, TurtleModules.moduleOf(registries, ItemStack(ModRegistry.Items.TANK.get())))
+            turtle.modules.set(1, TurtleModules.moduleOf(registries, ItemStack(Items.MAGENTA_SHULKER_BOX)))
+            assertEquals(1, turtle.modules.backSlot(), "The shulker box is worn on the back, the tank is not")
+            helper.lookAtBack()
+        }
+        thenIdle(5)
+        thenOnClient {
+            val back = turtle(helper).backModuleItem
+            assertEquals(Items.MAGENTA_SHULKER_BOX, back.item, "The client knows the back module")
+            assertTrue(TurtleLooks.of(back).back().isPresent, "A shulker box has a back model")
+        }
+        thenScreenshot()
+        thenExecute {
+            turtle.modules.set(1, null)
+            assertEquals(-1, turtle.modules.backSlot(), "Nothing is worn on the back")
+        }
+        thenIdle(5)
+        thenOnClient { assertTrue(turtle(helper).backModuleItem.isEmpty, "The client knows the back is empty") }
+        thenScreenshot("empty")
+    }
 }

@@ -80,6 +80,16 @@ public final class TurtleEquipmentModeller implements TurtleUpgradeModeller<Turt
     }
 
     /**
+     * The model of an item worn on the turtle's back (#97 P6), named after its slab models.
+     *
+     * @param name The slab models' name, as {@link #shulkerModel} gives it.
+     * @return The back model.
+     */
+    public static ResourceLocation backModel(String name) {
+        return ResourceLocation.fromNamespaceAndPath(CCPolyglotAPI.MOD_ID, name + "_back");
+    }
+
+    /**
      * The model of a slab at a turtle's side, as the looks of shulker boxes and the tank name them.
      *
      * @param name The model's name without the side suffix, such as {@link #TANK_MODEL}.

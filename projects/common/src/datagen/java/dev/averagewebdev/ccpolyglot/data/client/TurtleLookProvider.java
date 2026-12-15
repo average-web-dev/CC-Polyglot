@@ -18,7 +18,8 @@ import java.util.Optional;
 import java.util.function.BiConsumer;
 
 /**
- * Our own {@link TurtleLook}s: shulker boxes and the tank as slabs in the turtle's hands.
+ * Our own {@link TurtleLook}s: shulker boxes and the tank as slabs in the turtle's hands, shulker boxes as a box on its
+ * back.
  */
 public final class TurtleLookProvider {
     private TurtleLookProvider() {
@@ -26,7 +27,8 @@ public final class TurtleLookProvider {
 
     public static void addLooks(BiConsumer<ResourceLocation, TurtleLook> out) {
         for (var shulker : TurtleEquipment.SHULKER_BOXES) {
-            add(out, shulker, slabs(TurtleEquipmentModeller.shulkerModel(shulker)));
+            var model = TurtleEquipmentModeller.shulkerModel(shulker);
+            add(out, shulker, slabs(model).withBack(TurtleEquipmentModeller.backModel(model)));
         }
         add(out, ModRegistry.Items.TANK.get(), slabs(TurtleEquipmentModeller.TANK_MODEL));
     }

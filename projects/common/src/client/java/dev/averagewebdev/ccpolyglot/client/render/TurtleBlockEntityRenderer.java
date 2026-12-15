@@ -34,8 +34,8 @@ import org.jspecify.annotations.Nullable;
 public class TurtleBlockEntityRenderer implements BlockEntityRenderer<TurtleBlockEntity> {
     public static final ResourceLocation COLOUR_TURTLE_MODEL = ResourceLocation.fromNamespaceAndPath(CCPolyglotAPI.MOD_ID, "block/turtle_colour");
 
-    /** How far away, in blocks, module icons are drawn. */
-    private static final double ICON_DISTANCE = 32;
+    /** How far away, in blocks, module icons and an item on the back are drawn. */
+    private static final double DETAIL_DISTANCE = 32;
 
     private final BlockEntityRenderDispatcher renderer;
     private final Font font;
@@ -108,21 +108,22 @@ public class TurtleBlockEntityRenderer implements BlockEntityRenderer<TurtleBloc
         renderHand(transform, buffers, lightmapCoord, overlayLight, turtle, TurtleSide.LEFT, partialTicks);
         renderHand(transform, buffers, lightmapCoord, overlayLight, turtle, TurtleSide.RIGHT, partialTicks);
 
-        renderModules(transform, buffers, lightmapCoord, overlayLight, turtle);
+        // Module icons and the back item are a few pixels each: further away they are not worth an item render each.
+        var camera = renderer.camera;
+        var near = camera != null && camera.getPosition().distanceToSqr(turtle.getBlockPos().getCenter()) <= DETAIL_DISTANCE * DETAIL_DISTANCE;
+        renderModules(transform, buffers, lightmapCoord, overlayLight, turtle, near);
+        renderBack(transform, buffers, lightmapCoord, overlayLight, turtle, near);
 
         transform.popPose();
     }
 
     /** The module slots as buttons on the head, each module's icon on its button (#97 P6). */
-    private void renderModules(PoseStack transform, MultiBufferSource buffers, int lightmapCoord, int overlayLight, TurtleBlockEntity turtle) {
+    private void renderModules(PoseStack transform, MultiBufferSource buffers, int lightmapCoord, int overlayLight, TurtleBlockEntity turtle, boolean showIcons) {
         var cells = ModuleIcons.layout(turtle.getModuleSlots());
         if (cells.isEmpty()) return;
 
         var modelManager = Minecraft.getInstance().getItemRenderer().getItemModelShaper().getModelManager();
         var button = ClientPlatformHelper.get().getModel(modelManager, ModuleIcons.BUTTON_MODEL);
-        // Icons are a few pixels wide: further away they are not worth an item render each.
-        var camera = renderer.camera;
-        var showIcons = camera != null && camera.getPosition().distanceToSqr(turtle.getBlockPos().getCenter()) <= ICON_DISTANCE * ICON_DISTANCE;
 
         for (var cell : cells) {
             transform.pushPose();
@@ -136,6 +137,24 @@ public class TurtleBlockEntityRenderer implements BlockEntityRenderer<TurtleBloc
             transform.mulPose(cell.iconTransform());
             Minecraft.getInstance().getItemRenderer().renderStatic(
                 item, ItemDisplayContext.GUI, lightmapCoord, overlayLight, transform, buffers, turtle.getLevel(), 0
+            );
+            transform.popPose();
+        }
+    }
+
+    /** The module worn on the back (#97 P6): its look's back model, else the item as an item frame shows it. */
+    private void renderBack(PoseStack transform, MultiBufferSource buffers, int lightmapCoord, int overlayLight, TurtleBlockEntity turtle, boolean near) {
+        var item = turtle.getBackModuleItem();
+        if (item.isEmpty()) return;
+
+        var look = TurtleLooks.of(item).back();
+        if (look.isPresent()) {
+            renderModel(transform, buffers, lightmapCoord, overlayLight, look.get(), null);
+        } else if (near) {
+            transform.pushPose();
+            transform.mulPose(ModuleIcons.backTransform());
+            Minecraft.getInstance().getItemRenderer().renderStatic(
+                item, ItemDisplayContext.FIXED, lightmapCoord, overlayLight, transform, buffers, turtle.getLevel(), 0
             );
             transform.popPose();
         }

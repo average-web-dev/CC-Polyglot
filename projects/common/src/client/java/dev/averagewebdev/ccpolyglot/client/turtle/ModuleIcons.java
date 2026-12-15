@@ -9,6 +9,7 @@ import com.mojang.math.Axis;
 import dev.averagewebdev.ccpolyglot.api.CCPolyglotAPI;
 import net.minecraft.client.renderer.block.model.ItemTransform;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.item.ItemDisplayContext;
 import org.joml.Matrix4f;
 
 import java.util.ArrayList;
@@ -35,6 +36,8 @@ public final class ModuleIcons {
     private static final float TOP = 14 * PIXEL;
     /** How much of a button the icon covers. */
     private static final float ICON_SCALE = 0.75f;
+    /** Just behind the turtle's backpack, where an item on the back hangs. */
+    private static final float BACK_Z = 15.5f * PIXEL;
     /** How flat an icon is pressed onto its button. */
     private static final float ICON_DEPTH = 0.01f;
 
@@ -106,12 +109,27 @@ public final class ModuleIcons {
     }
 
     /**
-     * An item's GUI transformation and the item renderer's centring, as one matrix, to bake an icon into a model.
+     * Where the module worn on the back is drawn, when its look has no back model (#97 P6): as an item frame on the
+     * back would show it, a flat item 8 × 8 pixels, before the item's own {@linkplain ItemDisplayContext#FIXED fixed}
+     * transformation.
      *
-     * @param transform The item model's GUI transformation.
+     * @return The transformation of the item's space, centred as the item renderer centres an item.
+     */
+    public static Matrix4f backTransform() {
+        return new Matrix4f()
+            .translate(8 * PIXEL, 9.5f * PIXEL, BACK_Z)
+            .rotate(Axis.YP.rotationDegrees(180))
+            .scale(0.5f);
+    }
+
+    /**
+     * An item's display transformation and the item renderer's centring, as one matrix, to bake the item into a
+     * model.
+     *
+     * @param transform One of the item model's display transformations.
      * @return The matrix the item renderer would apply.
      */
-    public static Matrix4f guiTransform(ItemTransform transform) {
+    public static Matrix4f displayTransform(ItemTransform transform) {
         var stack = new PoseStack();
         transform.apply(false, stack);
         stack.translate(-0.5f, -0.5f, -0.5f);
