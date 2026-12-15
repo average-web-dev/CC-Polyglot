@@ -109,8 +109,8 @@ eq(audioAsync.stop("left"), true)
 eq({ #log("speaker_left") - leftLines, #log("speaker_right") - rightLines }, { 1, 0 }, "only the left speaker stopped")
 
 -- Sources that cannot be played: nil and the error
-fs.writeFileSync("/song.ogg", "OggS" .. ("x"):rep(100))
-fs.writeFileSync("/odd.wav", "RIFF\36\0\0\0WAVEfmt \16\0\0\0\1\0\2\0\68\172\0\0\16\177\2\0\4\0\16\0data\0\0\0\0")
+fs.writeFile("/song.ogg", "OggS" .. ("x"):rep(100))
+fs.writeFile("/odd.wav", "RIFF\36\0\0\0WAVEfmt \16\0\0\0\1\0\2\0\68\172\0\0\16\177\2\0\4\0\16\0data\0\0\0\0")
 do
     local src, err = audio.newSource("/song.ogg")
     eq(src, nil)
@@ -125,7 +125,7 @@ end
 
 -- Playing: two chunks (8 KiB of DFPWM, 65536 samples, are one chunk) and a bit.
 local sound = dfpwm.encode(sine(65536 * 2 + 4000))
-fs.writeFileSync("/music.dfpwm", sound)
+fs.writeFile("/music.dfpwm", sound)
 do
     local src = assert(audio.newSource("/music.dfpwm", { volume = 0.5 }))
     eq(src:getDuration(), (65536 * 2 + 4000) / 48000)
@@ -200,9 +200,9 @@ do
 end
 
 -- A program that plays keeps its job alive until the sound ends; ending it stops the speakers.
-fs.writeFileSync("/play.lua", [[
+fs.writeFile("/play.lua", [[
 local audio = require("audio")
-local src = assert(audio.newSource({ data = require("fs").readFileSync("/music.dfpwm"):sub(1, 8192 * 2) }))
+local src = assert(audio.newSource({ data = require("fs").readFile("/music.dfpwm"):sub(1, 8192 * 2) }))
 src:on("ended", function() print("ended") end)
 src:on("play", function()
     print("started")

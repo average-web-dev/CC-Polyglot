@@ -49,8 +49,8 @@ end
 
 local function load(path, parse)
     validators.validateString(path, "path")
-    local ok, text = pcall(fs.readFileSync, path, "utf8")
-    if not ok then return nil, text end
+    local text, err = fs.readFile(path)
+    if text == nil then return nil, err end
     return parse(text)
 end
 

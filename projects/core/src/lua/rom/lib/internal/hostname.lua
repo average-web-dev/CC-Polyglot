@@ -29,8 +29,8 @@ local function trim(text)
 end
 
 local function firstLine(file)
-    local ok, text = pcall(fs.readFileSync, file, "utf8")
-    if not ok then return nil end
+    local text = fs.readFile(file)
+    if text == nil then return nil end
     for line in string.gmatch(text, "[^\n]+") do
         local trimmed = trim(line)
         if trimmed ~= "" and string.sub(trimmed, 1, 1) ~= "#" then return trimmed end
@@ -55,15 +55,15 @@ function M.setHostname(name)
     if not M.isValidHostname(name) then
         errors.raise(errors.new("TypeError", nil, tostring(name) .. ": invalid hostname", 2))
     end
-    fs.mkdirSync("/etc", { recursive = true })
-    fs.writeFileSync(M.HOSTNAME_FILE, name .. "\n")
+    assert(fs.mkdir("/etc", { recursive = true }))
+    assert(fs.writeFile(M.HOSTNAME_FILE, name .. "\n"))
 end
 
 --- The entries of /etc/hosts: lower-case name → computer id (the first entry for a name wins).
 function M.hosts()
     local table_ = {}
-    local ok, text = pcall(fs.readFileSync, M.HOSTS_FILE, "utf8")
-    if not ok then return table_ end
+    local text = fs.readFile(M.HOSTS_FILE)
+    if text == nil then return table_ end
     for line in string.gmatch(text .. "\n", "(.-)\n") do
         local fields = {}
         for field in string.gmatch(string.gsub(line, "#.*", ""), "%S+") do fields[#fields + 1] = field end

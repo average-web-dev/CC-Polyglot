@@ -6,16 +6,15 @@ SPDX-License-Identifier: MPL-2.0
 
 # fs
 
-## access {#access}
+## Introduction {#_intro}
 
 ```lua
-local fs = require('fs')
-
-if pcall(fs.accessSync, '/disk/startup.lua', fs.constants.R_OK) then
-    print('The disk has a startup file.')
-else
-    print('No startup file on the disk.')
+-- Lua's own io: a file read line by line, another written piece by piece.
+local log = assert(io.open('/var/log/door.log', 'a'))
+for line in io.lines('/etc/doors.txt') do
+    log:write(os.date('!%H:%M '), 'checked ', line, '\n')
 end
+log:close()
 ```
 
 ## appendFile {#appendFile}
@@ -23,25 +22,62 @@ end
 ```lua
 local fs = require('fs')
 
-fs.appendFileSync('/var/log/door.log', os.date('!%Y-%m-%dT%H:%M:%SZ') .. ' opened\n')
+assert(fs.appendFile('/var/log/door.log', os.date('!%Y-%m-%dT%H:%M:%SZ') .. ' opened\n'))
 ```
 
-## copyFile {#copyFile}
+## attributes {#attributes}
 
 ```lua
 local fs = require('fs')
 
--- Fails with EEXIST instead of overwriting an existing backup.
-fs.copyFileSync('/etc/hosts', '/disk/hosts.bak', fs.constants.COPYFILE_EXCL)
+local info, err = fs.attributes('/etc/miner.cfg')
+if info then
+    print(info.mode .. ', ' .. info.size .. ' bytes, ' .. info.permissions)
+    print('changed ' .. os.date('!%Y-%m-%d %H:%M', info.modification))
+else
+    print('No configuration: ' .. err.code)
+end
+print(fs.attributes('/rom', 'mode'))   -- "directory"
 ```
 
-## cp {#cp}
+## chdir {#chdir}
+
+```lua
+local fs = require('fs')
+
+local ok, err = fs.chdir('/disk')
+if not ok then print('No disk: ' .. err.code) end
+```
+
+## copy {#copy}
 
 ```lua
 local fsAsync = require('fs/async')
 
-fsAsync.cp('/home/projects', '/disk/projects', { recursive = true })
-print('Backed up to the disk.')
+local ok, err = fsAsync.copy('/home/projects', '/disk/projects', { recursive = true })
+print(ok and 'Backed up to the disk.' or 'Backup failed: ' .. tostring(err))
+```
+
+## currentdir {#currentdir}
+
+```lua
+local fs = require('fs')
+
+print('Working in ' .. fs.currentdir())
+```
+
+## dir {#dir}
+
+```lua
+local fs = require('fs')
+
+for name, mode in fs.dir('/home') do
+    print(mode == 'directory' and name .. '/' or name)
+end
+-- Every file below /home/projects, by its path from there.
+for path, mode in fs.dir('/home/projects', { recursive = true }) do
+    if mode == 'file' then print(path) end
+end
 ```
 
 ## exists {#exists}
@@ -49,17 +85,23 @@ print('Backed up to the disk.')
 ```lua
 local fs = require('fs')
 
-if not fs.existsSync('/etc/miner.cfg') then fs.writeFileSync('/etc/miner.cfg', 'depth=32\n') end
+if not fs.exists('/etc/miner.cfg') then fs.writeFile('/etc/miner.cfg', 'depth=32\n') end
 ```
 
-## lstat {#lstat}
+## isDir {#isDir}
 
 ```lua
 local fs = require('fs')
 
--- A computer has no links, so lstat gives what stat gives.
-local stats = fs.lstatSync('/rom')
-print(stats:isDirectory(), stats.readOnly)   -- true true
+if not fs.isDir('/var/log') then fs.mkdir('/var/log', { recursive = true }) end
+```
+
+## isFile {#isFile}
+
+```lua
+local fs = require('fs')
+
+if fs.isFile('/disk/startup.lua') then print('The disk has a startup file.') end
 ```
 
 ## mkdir {#mkdir}
@@ -67,34 +109,23 @@ print(stats:isDirectory(), stats.readOnly)   -- true true
 ```lua
 local fs = require('fs')
 
-fs.mkdirSync('/home/logs/2026', { recursive = true })   -- creates /home/logs too
-```
-
-## readdir {#readdir}
-
-```lua
-local fs = require('fs')
-
-for _, entry in ipairs(fs.readdirSync('/home', { withFileTypes = true })) do
-    print(entry:isDirectory() and entry.name .. '/' or entry.name)
-end
+assert(fs.mkdir('/home/projects/turtle', { recursive = true }))
+local ok, err = fs.mkdir('/home/projects')
+if not ok then print(err.code) end   -- EEXIST
 ```
 
 ## readFile {#readFile}
 
 ```lua
 local fs = require('fs')
-local fsAsync = require('fs/async')
+local json = require('json')
 
-local text = fs.readFileSync('/rom/motd.txt', 'utf8')    -- decoded as UTF-8
-local bytes = fs.readFileSync('/home/song.dfpwm')       -- the bytes, as a string
-
-fs.readFile('/etc/hostname', 'utf8', function(err, name)
-    if err then print(err.message) else print('I am ' .. name) end
-end)
-
-local settings = fsAsync.readFile('/etc/miner.cfg', 'utf8')   -- waits in the current task
-print(#text, #bytes, settings)
+local text, err = fs.readFile('/etc/miner.json')
+if text == nil then
+    print('No settings (' .. err.code .. '), using the defaults.')
+    text = '{}'
+end
+local settings = json.decode(text)
 ```
 
 ## realpath {#realpath}
@@ -102,7 +133,16 @@ print(#text, #bytes, settings)
 ```lua
 local fs = require('fs')
 
-print(fs.realpathSync('../rom/./bin'))   -- "/rom/bin", run in /home
+print(fs.realpath('/home/../rom//bin'))   -- "/rom/bin"
+```
+
+## remove {#remove}
+
+```lua
+local fs = require('fs')
+
+fs.remove('/tmp/draft.txt', { force = true })          -- gone, or never there
+assert(fs.remove('/tmp/build', { recursive = true }))  -- a directory with its contents
 ```
 
 ## rename {#rename}
@@ -110,16 +150,8 @@ print(fs.realpathSync('../rom/./bin'))   -- "/rom/bin", run in /home
 ```lua
 local fs = require('fs')
 
--- Keep the previous log as log.1.
-fs.renameSync('/var/log/door.log', '/var/log/door.log.1')
-```
-
-## rm {#rm}
-
-```lua
-local fs = require('fs')
-
-fs.rmSync('/tmp/build', { recursive = true, force = true })   -- no error if it is not there
+local ok, err = fs.rename('/home/notes.txt', '/disk/notes.txt')
+if not ok then print('Could not move the notes: ' .. tostring(err)) end
 ```
 
 ## rmdir {#rmdir}
@@ -127,39 +159,26 @@ fs.rmSync('/tmp/build', { recursive = true, force = true })   -- no error if it 
 ```lua
 local fs = require('fs')
 
-fs.rmdirSync('/home/empty')   -- fails with ENOTEMPTY if anything is left in it
+local ok, err = fs.rmdir('/home/old')
+if not ok and err.code == 'ENOTEMPTY' then print('/home/old still has files in it.') end
 ```
 
-## stat {#stat}
+## touch {#touch}
 
 ```lua
 local fs = require('fs')
 
-local stats = fs.statSync('/home/notes.txt', { throwIfNoEntry = false })
-if stats == nil then
-    print('No notes yet.')
-else
-    print(stats.size .. ' bytes, changed ' .. os.date('%c', math.floor(stats.mtimeMs / 1000)))
-end
-```
-
-## unlink {#unlink}
-
-```lua
-local fs = require('fs')
-
-fs.unlinkSync('/home/old.js')
+assert(fs.touch('/var/run/miner.alive'))   -- created, or its time moved to now
 ```
 
 ## writeFile {#writeFile}
 
 ```lua
 local fs = require('fs')
-local fsAsync = require('fs/async')
+local json = require('json')
 
-fs.writeFileSync('/etc/miner.cfg', 'depth=32\n')
-fs.writeFileSync('/home/raw.bin', '\x43\x43')                     -- bytes are strings too
-fsAsync.writeFile('/home/hello.txt', 'Hello!\n', { flag = 'a' })   -- append
+local ok, err = fs.writeFile('/etc/miner.json', json.encode({ depth = 32 }))
+if not ok then print('Not saved: ' .. tostring(err)) end
 ```
 
 ## getDrive {#getDrive}
@@ -195,46 +214,4 @@ if capacity then print(math.floor(capacity / 1024) .. ' KiB in all') end
 local fs = require('fs')
 
 if fs.isReadOnly('/disk') then print('The disk is write-protected.') end
-```
-
-## constants {#constants}
-
-```lua
-local fs = require('fs')
-
-fs.accessSync('/home', fs.constants.R_OK + fs.constants.W_OK)   -- the flags are bits
-fs.copyFileSync('a.txt', 'b.txt', fs.constants.COPYFILE_EXCL)
-```
-
-## F_OK {#F_OK}
-
-```lua
-local fs = require('fs')
-
-fs.accessSync('/etc/hosts', fs.F_OK)   -- raises ENOENT if it does not exist
-```
-
-## R_OK {#R_OK}
-
-```lua
-local fs = require('fs')
-
-fs.accessSync('/rom/motd.txt', fs.R_OK)
-```
-
-## W_OK {#W_OK}
-
-```lua
-local fs = require('fs')
-
-local ok, err = pcall(fs.accessSync, '/rom', fs.W_OK)
-if not ok then print(err.code) end   -- "EROFS"
-```
-
-## X_OK {#X_OK}
-
-```lua
-local fs = require('fs')
-
-fs.accessSync('/rom/os/bin/ls.js', fs.X_OK)
 ```

@@ -52,7 +52,7 @@ local function notFound(program, level)
 end
 
 local function isFile(file)
-    return fs.existsSync(file) and not fs.statSync(file):isDirectory()
+    return fs.isFile(file)
 end
 
 local function withExtension(base)

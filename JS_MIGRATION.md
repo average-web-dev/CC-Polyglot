@@ -1450,7 +1450,20 @@ CC: Tweaked code: an OS / program of its own, run as `craftos` or booted (20.8),
     (`EADDRINUSE`, `ENOBUFS`, `ENOTFOUND`, `EACCES`, `ETIMEDOUT`, `ECLOSED`). Waiting is in the calling task, as
     datagrams arrive through the loop, so there is no `dgram/async` (the plan's) beside it. Node's event socket is
     `internal/dgram_socket`, which `rednet`, `gps` and the hostname queries keep using; the wire is unchanged.
-  - [ ] B1 (`fs` with `io.open` / lfs names), B2 (stdio as files), B3 (`io.popen` / `os.execute`).
+  - [x] B1: `fs` after LuaFileSystem (`attributes(path, field?)` with lfs's fields, times in seconds; `dir(path,
+    { recursive? })` an iterator of name and mode, raising as lfs's; `mkdir`, `rmdir`, `touch`, `currentdir`, `chdir`)
+    with Penlight's helpers (`readFile`, `writeFile`, `appendFile`, `exists`, `isFile`, `isDir`), `remove` (`os.remove`'s,
+    `recursive` / `force`), `rename`, `copy`, `realpath` and the CC extensions; no `Sync` forms, no callbacks, no
+    encodings (strings are bytes). Failures a program must expect give `nil, err` (Q1), a misuse raises; relative paths
+    start at the working directory. `fs` and `fs/async` share `internal/fs_core` (a flavour: block or wait in the
+    task). Lua's `io.open` (modes `r w a r+ w+ a+`, `b` ignored), `io.lines(name)`, `io.close`, `io.type`, files with
+    `read` / `lines` / `write` / `seek` / `flush` / `setvbuf` / `close` (`internal/file`, over `fs`'s natives: the
+    contents held while open, written back on flush, close and at the process's end through `internal/loop.atExit`;
+    what was only added at the end is appended with the natives' append, a change before it writes the file anew; a
+    writing mode fails at the open on a read-only mount, a failed close gives `nil, err`), `os.remove`, `os.rename`.
+    The escape conformance case no longer lists `io.open`, `os.remove`, `os.rename` and checks that a path cannot climb
+    out of the computer's root.
+  - [ ] B2 (stdio as files), B3 (`io.popen` / `os.execute`).
 
 ### 20.3 — Translating the APIs onto our native APIs
 - [ ] `fs` with CC handles.

@@ -104,10 +104,10 @@ local timer = require('timer')
 local FILE = path.join(nodeOs.homedir(), '.todo')
 
 local function load()
-    local ok, text = pcall(fs.readFileSync, FILE, 'utf8')
-    if not ok then
-        if text.code == 'ENOENT' then return {} end   -- the first run: no list yet
-        error(text)
+    local text, err = fs.readFile(FILE)
+    if text == nil then
+        if err.code == 'ENOENT' then return {} end   -- the first run: no list yet
+        error(err)
     end
     local tasks = {}
     for line in text:gmatch('[^\n]+') do
@@ -121,7 +121,7 @@ local function save(tasks)
     for i, task in ipairs(tasks) do
         lines[i] = (task.done and '[x] ' or '[ ] ') .. task.text .. '\n'
     end
-    fs.writeFileSync(FILE, table.concat(lines))
+    assert(fs.writeFile(FILE, table.concat(lines)))
 end
 
 -- "5": in five minutes; "@18": at 18:00 in the world. Returns false if `when` is neither.

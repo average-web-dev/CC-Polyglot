@@ -410,6 +410,8 @@ local immediates = {}
 local operations = {}
 --- What a keep-alive handle asks to be done when its process ends before it was closed.
 local ownerDead = {}
+--- What runs once the 'exit' listeners ran (open files are written back).
+local exitHooks = {}
 
 local function runOwnerDead()
     local pending = ownerDead
@@ -468,6 +470,11 @@ local loop = {
     end,
     immediate = function(fn, ...) return setImmediateCallback(fn, pack(...)) end,
     clearImmediate = clearImmediateCallback,
+    --- Run `fn` when the process ends, after its 'exit' listeners.
+    atExit = function(fn)
+        expect(1, fn, "function", "atExit")
+        exitHooks[#exitHooks + 1] = fn
+    end,
     --- Call a native function without blocking: `callback(nil, results…)` or `callback(err)` later, as a task.
     --- Start the native `fn(…)` without waiting: `callback(nil, results…)` or `callback(err)`, always later, also
     --- for a failure the call raises at once (a bad argument), as the callback forms of JS's modules do.
@@ -756,6 +763,10 @@ end
 local function runExit(code)
     if code ~= nil then process.exitCode = code end
     runExitListeners(exitCode())
+    for _, fn in ipairs(exitHooks) do
+        local ok, err = pcall(fn)
+        if not ok then write(2, describe(err) .. "\n") end
+    end
     local final = exitCode()
     runOwnerDead()
     return final
@@ -1099,17 +1110,23 @@ local function lines(...)
     return function() return read(unpack(formats, 1, formats.n)) end
 end
 
+--- Lua's files, in the ROM library internal/file (loaded with the first use).
+local function files() return require("internal/file") end
+
 io = {
     --- Write strings and numbers to standard output.
     write = writer(1),
     read = read,
-    --- An iterator over standard input: each call reads in the formats ("l" by default).
+    --- An iterator over the file `filename`, or standard input without one: each call reads in the formats ("l" by
+    --- default).
     lines = function(filename, ...)
-        if filename ~= nil then
-            error("bad argument #1 to 'lines' (io.lines reads standard input; use fs for files)", 2)
-        end
+        -- Tail calls, so that an error's level names the caller.
+        if filename ~= nil then return files().lines(filename, ...) end
         return lines(...)
     end,
+    open = function(filename, mode) return files().open(filename, mode) end,
+    close = function(file) return files().close(file) end,
+    type = function(value) return files().type(value) end,
     stdin = {
         read = function(_, ...) return read(...) end,
         lines = function(_, ...) return lines(...) end,
@@ -1123,6 +1140,17 @@ io = {
 os = {
     --- End the process with an exit code (`process.exitCode`, else 0, by default; true is 0, false 1).
     exit = function(code) exitNow(code) end,
+    --- Remove a file or an empty directory: true, or `nil, err`.
+    remove = function(filename)
+        expect(1, filename, "string", "remove")
+        return require("fs").remove(filename)
+    end,
+    --- Rename a file or directory: true, or `nil, err`.
+    rename = function(oldname, newname)
+        expect(1, oldname, "string", "rename")
+        expect(2, newname, "string", "rename")
+        return require("fs").rename(oldname, newname)
+    end,
     getenv = function(name)
         expect(1, name, "string", "getenv")
         return env[name]

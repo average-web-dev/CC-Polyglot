@@ -117,9 +117,7 @@ local function bytesOf(src, request)
         end
         return body
     end
-    local ok, data = pcall(fs.readFileSync, src)
-    if not ok then return nil, data end
-    return data
+    return fs.readFile(src)
 end
 
 local function checkVolume(volume, level)

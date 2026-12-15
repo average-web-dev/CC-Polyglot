@@ -5,10 +5,12 @@
 package dev.averagewebdev.ccpolyglot.core.computer;
 
 import dev.averagewebdev.ccpolyglot.api.peripheral.IPeripheral;
+import dev.averagewebdev.ccpolyglot.api.scripting.IComputerAPI;
 import dev.averagewebdev.ccpolyglot.api.scripting.ScriptFunction;
 import dev.averagewebdev.ccpolyglot.api.scripting.constraint.Index;
 import dev.averagewebdev.ccpolyglot.core.apis.FakeSpeaker;
 import dev.averagewebdev.ccpolyglot.core.apis.PeripheralAPITest;
+import dev.averagewebdev.ccpolyglot.core.filesystem.FileSystemException;
 import dev.averagewebdev.ccpolyglot.core.filesystem.MemoryMount;
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
@@ -110,9 +112,24 @@ class StdioLuaLibraryTest {
         run("system.lua");
     }
 
+    /** With a read-only disk at {@code /disk}, as a write-protected floppy is. */
     @Test
     void fs() {
-        run("fs.lua");
+        run("fs.lua", RUNNER, x -> x.addApi(new IComputerAPI() {
+            @Override
+            public String[] getNames() {
+                return new String[0];
+            }
+
+            @Override
+            public void startup() {
+                try {
+                    x.getAPIEnvironment().getFileSystem().mount("disk", "disk", new MemoryMount().addFile("song.txt", "la"));
+                } catch (FileSystemException e) {
+                    throw new IllegalStateException(e);
+                }
+            }
+        }));
     }
 
     @Test

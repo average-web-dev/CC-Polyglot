@@ -28,7 +28,7 @@ end
 hostname.setHostname("luabox")
 -- The OS's network daemon (JS) answers hostname queries for this computer; the test boots without the OS. Its sockets
 -- are unref'd (the OS keeps itself alive), so the helper holds its process open.
-fs.writeFileSync("/netd.js", "require('/rom/lib/internal/netd').start();\n"
+fs.writeFile("/netd.js", "require('/rom/lib/internal/netd').start();\n"
     .. "require('fs').writeFileSync('/netd-ready', '');\n"
     .. "setInterval(() => {}, 60000);\n")
 child_process.spawn("/netd.js", {}, { stdio = "ignore" })
@@ -96,7 +96,7 @@ end)
 
 -- Tell the JS side this side is ready (netd, hosts and sockets run) until it answers: a cold start takes real time,
 -- while the timers count game ticks, which run faster here.
-while not fs.existsSync("/netd-ready") do async.sleep(100) end
+while not fs.exists("/netd-ready") do async.sleep(100) end
 ask(socket, { kind = "ready" }, 6100, "13", function(m) return type(m) == "table" and m.kind == "go" end, fromInbox, 2000)
 
 -- dgram to the JS computer by its hostname (a Lua query, answered by the JS computer's netd).

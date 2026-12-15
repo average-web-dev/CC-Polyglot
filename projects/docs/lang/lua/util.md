@@ -66,7 +66,7 @@ print(defaults.depth.max)   -- 64: the copy has tables of its own
 local util = require('util')
 local fs = require('fs')
 
-local settings = util.parseEnv(fs.readFileSync('/home/.env', 'utf8'))
+local settings = util.parseEnv(fs.readFile('/home/.env') or '')
 print(settings.DEPTH or '32')
 ```
 

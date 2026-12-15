@@ -58,7 +58,7 @@ local fs = require('fs')
 
 system.on('file_transfer', function(files)
     for _, file in ipairs(files:getFiles()) do
-        fs.writeFileSync('/home/' .. file:getName(), file:readAll() or '')
+        fs.writeFile('/home/' .. file:getName(), file:readAll() or '')
         file:close()
     end
 end)
@@ -414,7 +414,7 @@ local fs = require('fs')
 
 system.on('file_transfer', function(files)
     for _, file in ipairs(files:getFiles()) do
-        fs.writeFileSync('/home/' .. file:getName(), file:readAll() or '')
+        fs.writeFile('/home/' .. file:getName(), file:readAll() or '')
         file:close()
     end
 end)

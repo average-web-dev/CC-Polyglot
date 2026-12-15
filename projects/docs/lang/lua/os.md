@@ -12,7 +12,7 @@ SPDX-License-Identifier: MPL-2.0
 local nodeOs = require('os')   -- the global os stays Lua's own
 local fs = require('fs')
 
-fs.writeFileSync('/home/list.txt', table.concat({ 'coal', 'iron', 'gold' }, nodeOs.EOL) .. nodeOs.EOL)
+fs.writeFile('/home/list.txt', table.concat({ 'coal', 'iron', 'gold' }, nodeOs.EOL) .. nodeOs.EOL)
 ```
 
 ## constants {#constants}
@@ -95,5 +95,5 @@ local nodeOs = require('os')
 local fs = require('fs')
 local path = require('path')
 
-fs.mkdirSync(path.join(nodeOs.tmpdir(), 'build-' .. process.pid), { recursive = true })
+fs.mkdir(path.join(nodeOs.tmpdir(), 'build-' .. process.pid), { recursive = true })
 ```

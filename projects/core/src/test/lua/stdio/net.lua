@@ -33,15 +33,15 @@ system.setComputerLabel("My Lab")
 eq(hostname.hostname(), "My-Lab", "the label, blanks become -")
 hostname.setHostname("door")
 eq(os_.hostname(), "door", "os.hostname reads /etc/hostname")
-eq(fs.readFileSync("/etc/hostname", "utf8"), "door\n")
+eq(fs.readFile("/etc/hostname"), "door\n")
 for _, bad in ipairs({ "not valid", "42", "localhost", "Broadcast" }) do
     ok(not pcall(hostname.setHostname, bad), bad .. " is no hostname")
 end
-fs.writeFileSync("/etc/hostname", "# comment\n\n  Gate  \n")
+fs.writeFile("/etc/hostname", "# comment\n\n  Gate  \n")
 eq(hostname.hostname(), "Gate", "first line that is no comment")
 
 -- ── dns ──
-fs.writeFileSync("/etc/hosts", "# static\n7 mill lumber  # alias\nxx broken\n9 Mill\n")
+fs.writeFile("/etc/hosts", "# static\n7 mill lumber  # alias\nxx broken\n9 Mill\n")
 eq(dnsAsync.toip("12"), 12, "ids resolve to themselves")
 eq(dnsAsync.toip("localhost"), id)
 eq(dnsAsync.toip("gate"), id, "own hostname, any case")
@@ -156,7 +156,7 @@ eq(reused:setsockname(5000), true, "the port is free again")
 reused:close()
 
 -- A JS program on the same computer: the same datagrams both ways.
-fs.writeFileSync("/echo.js", [[
+fs.writeFile("/echo.js", [[
     const dgram = require('dgram'), fs = require('fs');
     const socket = dgram.createSocket('udp4');
     socket.on('message', (msg, rinfo) => {
@@ -166,7 +166,7 @@ fs.writeFileSync("/echo.js", [[
 ]])
 local echo = child_process.spawn("/echo.js")
 for _ = 1, 100 do
-    if fs.existsSync("/echo-ready") then break end
+    if fs.exists("/echo-ready") then break end
     sleep(50)
 end
 sender:sendto({ list = { 1, 2 }, name = "lua" }, tostring(id), 7000)

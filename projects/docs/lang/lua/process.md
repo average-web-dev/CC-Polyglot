@@ -68,7 +68,7 @@ print(process.platform)   -- "computercraft"
 ```lua
 local fs = require('fs')
 
-fs.writeFileSync('/var/run/miner.pid', tostring(process.pid))
+fs.writeFile('/var/run/miner.pid', tostring(process.pid))
 ```
 
 ## ppid {#ppid}
@@ -82,7 +82,7 @@ print('Started by process ' .. process.ppid)
 ```lua
 local fs = require('fs')
 
-if not fs.existsSync('/etc/miner.cfg') then
+if not fs.exists('/etc/miner.cfg') then
     process.stderr:write('No configuration.\n')
     process.exitCode = 1   -- the program ends normally, with code 1
 end
@@ -100,7 +100,7 @@ print('Working in ' .. process.cwd())
 local fs = require('fs')
 
 process.chdir('/home/projects')
-for _, name in ipairs(fs.readdirSync('.')) do print(name) end
+for name in fs.dir('.') do print(name) end
 ```
 
 ## exit {#exit}
@@ -108,7 +108,7 @@ for _, name in ipairs(fs.readdirSync('.')) do print(name) end
 ```lua
 local fs = require('fs')
 
-if not fs.existsSync('/disk') then
+if not fs.exists('/disk') then
     process.stderr:write('Insert a disk first.\n')
     process.exit(2)
 end
@@ -119,7 +119,7 @@ end
 ```lua
 local fs = require('fs')
 
-local pid = tonumber(fs.readFileSync('/var/run/miner.pid', 'utf8'))
+local pid = tonumber(assert(fs.readFile('/var/run/miner.pid')))
 process.kill(pid, 'SIGTERM')
 ```
 
