@@ -8,6 +8,7 @@
 local M = {}
 
 local DEFAULT_DEPTH = 2
+local DEFAULT_COMPACT = 3
 local BREAK_LENGTH = 80
 local MAX_ARRAY_LENGTH = 100
 local MAX_STRING_LENGTH = 10000
@@ -76,9 +77,11 @@ end
 
 local inspectValue
 
+--- A table as text, and its height when its entries are written out: how many levels of such tables it holds (0 for
+--- none), which `compact` compares.
 local function inspectTable(value, depth, options, seen, level)
     local meta = getmetatable(value)
-    if type(meta) == "table" and rawget(meta, "__tostring") ~= nil then
+    if options.customInspect and type(meta) == "table" and rawget(meta, "__tostring") ~= nil then
         local ok, text = pcall(tostring, value)
         if ok and type(text) == "string" then return text end
     end
@@ -88,11 +91,15 @@ local function inspectTable(value, depth, options, seen, level)
 
     seen[value] = true
     local parts = {}
+    local height = 0
+    local function add(prefix, item)
+        local text, itemHeight = inspectValue(item, depth + 1, options, seen, level + 1)
+        if itemHeight ~= nil then height = math.max(height, itemHeight + 1) end
+        parts[#parts + 1] = prefix .. text
+    end
     local n, isList = listLength(value)
     local shownItems = math.min(n, options.maxArrayLength)
-    for i = 1, shownItems do
-        parts[#parts + 1] = inspectValue(rawget(value, i), depth + 1, options, seen, level + 1)
-    end
+    for i = 1, shownItems do add("", rawget(value, i)) end
     if shownItems < n then parts[#parts + 1] = "... " .. plural(n - shownItems, "item") end
     if not isList then
         local keys = {}
@@ -102,18 +109,24 @@ local function inspectTable(value, depth, options, seen, level)
         table.sort(keys, keyOrder)
         for _, key in ipairs(keys) do
             local shown = isIdentifier(key) and key
-                or "[" .. inspectValue(key, depth + 1, options, seen, level + 1) .. "]"
-            parts[#parts + 1] = shown .. " = " .. inspectValue(rawget(value, key), depth + 1, options, seen, level + 1)
+                or "[" .. (inspectValue(key, depth + 1, options, seen, level + 1)) .. "]"
+            add(shown .. " = ", rawget(value, key))
         end
     end
     seen[value] = nil
 
-    local line = "{ " .. table.concat(parts, ", ") .. " }"
-    local width = #(options.colors and M.stripVTControlCharacters(line) or line) + #options.indent * level
-    if width <= options.breakLength and not string.find(line, "\n", 1, true) then return line end
+    -- compact as Node's: true = one line whenever it fits, false = never, n = only when it holds fewer than n levels
+    -- of tables written out.
+    local compact = options.compact
+    if compact == true or (compact ~= false and height < compact) then
+        local line = "{ " .. table.concat(parts, ", ") .. " }"
+        local width = #(options.colors and M.stripVTControlCharacters(line) or line) + #options.indent * level
+        if width <= options.breakLength and not string.find(line, "\n", 1, true) then return line, height end
+    end
     local newline = options.newline
     local inner = newline .. string.rep(options.indent, level + 1)
-    return "{" .. inner .. table.concat(parts, "," .. inner) .. newline .. string.rep(options.indent, level) .. "}"
+    return "{" .. inner .. table.concat(parts, "," .. inner) .. newline .. string.rep(options.indent, level) .. "}",
+        height
 end
 
 inspectValue = function(value, depth, options, seen, level)
@@ -151,8 +164,11 @@ end
 --- A value as Lua writes it. `options` (inspect.lua's, and Node's extras): `depth` (levels of nested tables shown,
 --- default 2; `math.huge` for all), `newline` and `indent` (what a table written over several lines puts between its
 --- entries, default "\n" and two spaces), `process(item, path)` (see applyProcess), `breakLength` (a table longer than
---- this is written over several lines, default 80), `colors` (ANSI colours as Node's inspect.styles, default false),
---- `maxArrayLength` (list entries shown, default 100), `maxStringLength` (characters of a string shown, default 10000).
+--- this is written over several lines, default 80), `compact` (as Node's: `true` writes a table on one line whenever it
+--- fits, `false` never, a number only when it holds fewer than that many levels of tables written out; default 3),
+--- `customInspect` (a table's `__tostring` is shown instead of its entries, default true), `colors` (ANSI colours as
+--- Node's inspect.styles, default false), `maxArrayLength` (list entries shown, default 100), `maxStringLength`
+--- (characters of a string shown, default 10000).
 function M.inspect(value, options)
     local errors = require("internal/errors")
     if options ~= nil and type(options) ~= "table" then
@@ -165,6 +181,8 @@ function M.inspect(value, options)
         indent = options.indent or INDENT,
         breakLength = options.breakLength or BREAK_LENGTH,
         colors = options.colors == true,
+        compact = options.compact == nil and DEFAULT_COMPACT or options.compact,
+        customInspect = options.customInspect ~= false,
         maxArrayLength = math.max(0, options.maxArrayLength or MAX_ARRAY_LENGTH),
         maxStringLength = math.max(0, options.maxStringLength or MAX_STRING_LENGTH),
     }
@@ -173,6 +191,9 @@ function M.inspect(value, options)
             errors.raise(errors.invalidArgType("options." .. key, "string", options[key], 2))
         end
     end
+    if type(resolved.compact) ~= "boolean" and type(resolved.compact) ~= "number" then
+        errors.raise(errors.invalidArgType("options.compact", "boolean or number", options.compact, 2))
+    end
     if resolved.depth == math.huge then resolved.depth = nil end
     if options.process ~= nil then
         if type(options.process) ~= "function" then
@@ -180,7 +201,7 @@ function M.inspect(value, options)
         end
         value = applyProcess(value, options.process, {}, {})
     end
-    return inspectValue(value, 0, resolved, {}, 0)
+    return (inspectValue(value, 0, resolved, {}, 0))
 end
 
 --- The text without its escape sequences (CSI and OSC).

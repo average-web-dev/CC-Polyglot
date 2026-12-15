@@ -22,6 +22,7 @@ export const command = defineCommand({
         + 'script in its environment. CC programs run unchanged; the process ends when the shell or the script does.',
     options: {
         script: { short: 's', type: 'string', complete: 'file', description: 'Run this script instead of the shell; its outcome is the exit code', placeholder: 'script' },
+        console: { description: 'The console\'s session, as the OS starts it with console.shell craftos: CC\'s reboot reboots the computer' },
     },
     positionals: [{ name: 'args', placeholder: 'args…', variadic: true, passthrough: true }],
     examples: ['craftos', 'craftos -s hello.lua', 'craftos -s /disk/startup.lua --verbose'],
@@ -35,12 +36,16 @@ export function main(argv: string[]): void {
         command.fail('arguments need a script (-s)');
         return;
     }
+    if (script !== undefined && args.get('console')) {
+        command.fail('--console runs the shell, not a script');
+        return;
+    }
     // The shell owns the whole screen, as on a CC computer; bash's screen comes back when it ends.
     let shell = script === undefined;
     if (shell) process.stdout.write(CSI.alternateScreen(true));
     // CraftOS gives back a palette it changed; killed, it cannot, so the colours shown before are kept here.
     let palette = process.stdout.isTTY ? PALETTE_INDICES.map((i) => process.stdout.getPaletteColor(i)) : [];
-    let result = spawnSync(BOOT, script === undefined ? [] : ['-s', script, ...words]);
+    let result = spawnSync(BOOT, script !== undefined ? ['-s', script, ...words] : args.get('console') ? ['--console'] : []);
     // CraftOS asks for the keyboard protocol and bracketed paste while it reads keys and undoes that when it ends;
     // killed, it cannot.
     if (result.signal && process.stdout.isTTY) {

@@ -449,7 +449,7 @@ Lua is the second built-in language (other languages come from addon mods). It r
     terminal's own. The CraftOS layer restores that view where CC programs see it: `term`'s glyphs (20.5),
     the APIs and `string.len`-based code in 20.3. `runtime.lua` does not.
 - A `.lua` always runs in our Lua, with or without a shebang; CraftOS is a program of its own (`craftos`,
-  `craftos -s <script>`, later a boot target), run like an emulator. A script sees `lang/lua/runtime.lua`, the
+  `craftos -s <script>`, or the first console's session, 20.8), run like an emulator. A script sees `lang/lua/runtime.lua`, the
   start of the JS module tree in Lua (20.L; the libraries come in L2–L6):
   - its arguments as `...` and `arg` (`arg[0]` is the program); a chunk that returns a table with `main` has
     `main(args, cwd)` called, as in JS;
@@ -545,8 +545,12 @@ Lua is the second built-in language (other languages come from addon mods). It r
 - CraftOS (20.2) is CC's Lua ROM, restored from the tag `lua-rom-last` into `projects/core/src/lua/craftos/` and
   copied as it is to `/rom/craftos` (`bios.lua`, `rom/`). The program `craftos` (TypeScript, `/rom/bin/craftos`)
   runs `/rom/craftos/boot.lua` as a Lua child in the foreground: the shell in the alternate screen, or with
-  `-s script args…` one script in the shell's environment, its outcome the exit code. `boot.lua` is the machine
-  layer, what CC's Java side was:
+  `-s script args…` one script in the shell's environment, its outcome the exit code. With the config key
+  `console.shell` set to `craftos` (20.8), the JS OS starts `craftos --console` instead of bash as the first
+  console's first session of a boot (`rom/os/index.ts`, `sessionFor`); once it ends (`exit`), bash takes over there
+  until the next boot. There is no boot target `craftos`: CraftOS stays a process under the JS OS, and the
+  firmware's targets (19.6) are the JS OS alone until mods bring other languages. `boot.lua` is the machine layer,
+  what CC's Java side was:
   - `fs` over `internal/fs`: CC's paths (`rom/…` is `/rom/craftos/rom`, the rest the computer's), CC's error
     strings, handles over whole-file reads and writes;
   - CC's native `term` over the TTY (20.5): it keeps cursor, colours and palette itself (CC's native terminal
@@ -561,8 +565,8 @@ Lua is the second built-in language (other languages come from addon mods). It r
     it. A resize of CraftOS's TTY is CC's `term_resize` (the `tty_resize` of other TTYs is not CC's);
   - `os` (id, label, alarms, clock, time) over `internal/system`; `os.startTimer` is a timer of the process
     (`loop.schedule`), so the computer's own `timer` events (other processes') never reach CC code, whose ids
-    would match CraftOS's; `shutdown` / `reboot` end the process until
-    CraftOS is a boot target (20.8); `redstone` / `rs` as CC's (20.3 B: sides in any case with CC's
+    would match CraftOS's; `shutdown` / `reboot` end the process (CC's bios shuts down when its shell exits, so
+    that is `exit`), and `reboot` also reboots the computer when CraftOS is the console's session (below); `redstone` / `rs` as CC's (20.3 B: sides in any case with CC's
     `unknown option` error, analog values truncated and checked, bundled cables as bit masks over our tables keyed
     by dye, `testBundledInput`, the `redstone` event without arguments);
   - `peripheral` (20.3 C): the native layer CC's own `rom/apis/peripheral.lua` expects. A device is named as in CC:

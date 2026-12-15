@@ -6,11 +6,14 @@
 -- Lua over our native modules, and then the bios itself. `craftos` runs this file as a Lua process:
 --   boot.lua               the CraftOS shell
 --   boot.lua -s <script> … the script in CraftOS, then the process ends with its outcome
+--   boot.lua --console     the CraftOS shell as the first console's session (console.shell, 20.8)
 -- It invents no rights: whatever was native in CC goes through a native module, whose checks in Java apply to this
--- process. Until CraftOS is a boot target (20.8), shutting down or rebooting ends the process.
+-- process. Shutting down ends the process (CC's bios shuts down when its shell exits: back to bash); rebooting does
+-- too, but reboots the computer as the console's session, which then comes back into CraftOS.
 
 local args = table.pack(...)
 local script
+local consoleSession = args[1] == "--console"
 if args[1] == "-s" then
     if args[2] == nil then
         io.write("craftos: -s needs a script\n")
@@ -670,7 +673,11 @@ local function finish(code)
     exit(code)
 end
 function os.shutdown() finish(exitCode) end
-function os.reboot() finish(exitCode) end
+function os.reboot()
+    -- The computer reboots once this tick is over; the process gives the terminal back meanwhile.
+    if consoleSession then native.system.reboot() end
+    finish(exitCode)
+end
 
 -- ── redstone: CC's API over internal/redstone ──────────────────────────────────────
 -- Sides as CC's enum argument (any case), analog values truncated and checked as CC does, bundled cables as bit masks
