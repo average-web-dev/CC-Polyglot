@@ -28,7 +28,7 @@ import dev.averagewebdev.ccpolyglot.shared.turtle.hands.TurtleHands;
 import dev.averagewebdev.ccpolyglot.shared.turtle.inventory.BurnerContainer;
 import dev.averagewebdev.ccpolyglot.shared.turtle.inventory.HandsContainer;
 import dev.averagewebdev.ccpolyglot.shared.turtle.inventory.ModuleSlotsContainer;
-import dev.averagewebdev.ccpolyglot.shared.turtle.inventory.UpgradeSlotsContainer;
+import dev.averagewebdev.ccpolyglot.shared.upgrade.UpgradeSlotsContainer;
 import net.minecraft.world.Container;
 import net.minecraft.world.SimpleContainer;
 import net.minecraft.world.item.ItemStack;
@@ -93,7 +93,7 @@ public class TurtlePeripheral extends ComputerPeripheral {
      */
     @ScriptFunction(mainThread = true)
     public final TurtleSlots getUpgrades() {
-        return slots(new UpgradeSlotsContainer(access()));
+        return slots(new UpgradeSlotsContainer(access().getUpgradeSlots()));
     }
 
     /**
@@ -172,7 +172,7 @@ public class TurtlePeripheral extends ComputerPeripheral {
         @Index @IntegerValued @Range(min = 0) Optional<Integer> toSlot
     ) throws ScriptException {
         checkCaller(computer);
-        var container = new UpgradeSlotsContainer(access());
+        var container = new UpgradeSlotsContainer(access().getUpgradeSlots());
         if (slot < container.getContainerSize() && !container.getItem(slot).isEmpty() && !container.mayTake(slot)) {
             throw ScriptError.state(TurtleErrorCodes.SLOTS_IN_USE, "The module slots or hands of this upgrade hold items").exception();
         }
@@ -196,7 +196,7 @@ public class TurtlePeripheral extends ComputerPeripheral {
         @Index @IntegerValued @Range(min = 0) Optional<Integer> slot
     ) throws ScriptException {
         checkCaller(computer);
-        return pull(computer, new UpgradeSlotsContainer(access()), fromName, fromSlot, slot, Optional.of(1));
+        return pull(computer, new UpgradeSlotsContainer(access().getUpgradeSlots()), fromName, fromSlot, slot, Optional.of(1));
     }
 
     /**

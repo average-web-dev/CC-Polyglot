@@ -18,7 +18,6 @@ import dev.averagewebdev.ccpolyglot.shared.platform.PlatformHelper;
 import dev.averagewebdev.ccpolyglot.shared.turtle.TurtleOverlay;
 import dev.averagewebdev.ccpolyglot.shared.turtle.blocks.TurtleBlock;
 import dev.averagewebdev.ccpolyglot.shared.turtle.core.TurtleModules;
-import dev.averagewebdev.ccpolyglot.shared.turtle.core.TurtleUpgradeSlots;
 import dev.averagewebdev.ccpolyglot.shared.turtle.hands.HandNames;
 import dev.averagewebdev.ccpolyglot.shared.turtle.hands.TurtleHands;
 import dev.averagewebdev.ccpolyglot.shared.turtle.modules.TurtleModuleContents;
@@ -26,6 +25,7 @@ import dev.averagewebdev.ccpolyglot.shared.turtle.upgrades.TurtleEquipment;
 import dev.averagewebdev.ccpolyglot.shared.upgrade.CarrierAttributeValues;
 import dev.averagewebdev.ccpolyglot.shared.upgrade.CarrierKind;
 import dev.averagewebdev.ccpolyglot.shared.upgrade.UpgradeDefinition;
+import dev.averagewebdev.ccpolyglot.shared.upgrade.UpgradeSlots;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.core.NonNullList;
@@ -234,9 +234,9 @@ public class TurtleItem extends BlockItem {
         if (!(stack.getItem() instanceof TurtleItem turtle)) return ItemStack.EMPTY;
         if (UpgradeDefinition.find(registries, upgrade, CarrierKind.TURTLE) == null) return ItemStack.EMPTY;
 
-        var items = NonNullList.withSize(TurtleUpgradeSlots.MAX_SLOTS, ItemStack.EMPTY);
+        var items = NonNullList.withSize(UpgradeSlots.MAX_SLOTS, ItemStack.EMPTY);
         stack.getOrDefault(ModRegistry.DataComponents.TURTLE_UPGRADES.get(), ItemContainerContents.EMPTY).copyInto(items);
-        for (var slot = 0; slot < TurtleUpgradeSlots.count(turtle.getFamily()); slot++) {
+        for (var slot = 0; slot < UpgradeSlots.count(turtle.getFamily()); slot++) {
             if (!items.get(slot).isEmpty()) continue;
             items.set(slot, upgrade.copyWithCount(1));
             var last = items.size();
@@ -315,7 +315,7 @@ public class TurtleItem extends BlockItem {
         if (upgrades.equals(ItemContainerContents.EMPTY) || registries == null) {
             return CarrierAttributeValues.base(CarrierKind.TURTLE, getFamily());
         }
-        return TurtleUpgradeSlots.values(registries, getFamily(), upgrades.stream().toList());
+        return UpgradeSlots.values(registries, CarrierKind.TURTLE, getFamily(), upgrades.stream().toList());
     }
 
     /**

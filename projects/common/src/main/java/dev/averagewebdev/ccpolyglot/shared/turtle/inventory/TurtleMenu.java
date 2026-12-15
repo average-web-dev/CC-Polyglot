@@ -12,9 +12,11 @@ import dev.averagewebdev.ccpolyglot.shared.network.container.ComputerContainerDa
 import dev.averagewebdev.ccpolyglot.shared.turtle.blocks.TurtleBlockEntity;
 import dev.averagewebdev.ccpolyglot.shared.turtle.core.TurtleBrain;
 import dev.averagewebdev.ccpolyglot.shared.turtle.core.TurtleModules;
-import dev.averagewebdev.ccpolyglot.shared.turtle.core.TurtleUpgradeSlots;
 import dev.averagewebdev.ccpolyglot.shared.upgrade.CarrierKind;
+import dev.averagewebdev.ccpolyglot.shared.upgrade.PartSlot;
 import dev.averagewebdev.ccpolyglot.shared.upgrade.UpgradeDefinition;
+import dev.averagewebdev.ccpolyglot.shared.upgrade.UpgradeSlots;
+import dev.averagewebdev.ccpolyglot.shared.upgrade.UpgradeSlotsContainer;
 import net.minecraft.world.Container;
 import net.minecraft.world.SimpleContainer;
 import net.minecraft.world.entity.player.Inventory;
@@ -73,7 +75,7 @@ public final class TurtleMenu extends AbstractComputerMenu {
     public static final int BURNER_SLOT = PLAYER_SLOTS_END;
     /** The first upgrade slot in the menu, then the module slots. */
     public static final int UPGRADE_SLOTS = BURNER_SLOT + 1;
-    public static final int MODULE_SLOTS = UPGRADE_SLOTS + TurtleUpgradeSlots.MAX_SLOTS;
+    public static final int MODULE_SLOTS = UPGRADE_SLOTS + UpgradeSlots.MAX_SLOTS;
     private static final int PART_SLOTS_END = MODULE_SLOTS + TurtleModules.MAX_SLOTS;
     /** The left hand's slot in the menu, then the right hand's. */
     public static final int HAND_SLOTS = PART_SLOTS_END;
@@ -113,20 +115,20 @@ public final class TurtleMenu extends AbstractComputerMenu {
         addSlot(new BurnerSlot(burner, SIDE_TAB_X, BURNER_Y));
 
         var registries = playerInventory.player.level().registryAccess();
-        for (var slot = 0; slot < TurtleUpgradeSlots.MAX_SLOTS; slot++) {
-            addSlot(new TurtlePartSlot(
+        for (var slot = 0; slot < UpgradeSlots.MAX_SLOTS; slot++) {
+            addSlot(new PartSlot(
                 upgrades, slot, slotX(slot), UPGRADES_Y + 1,
                 i -> page == PAGE_MODULES && i < getUpgradeSlots(),
                 x -> UpgradeDefinition.find(registries, x, CarrierKind.TURTLE) != null,
-                TurtlePartSlot.UPGRADE_ICON
+                PartSlot.UPGRADE_ICON
             ));
         }
         for (var slot = 0; slot < TurtleModules.MAX_SLOTS; slot++) {
-            addSlot(new TurtlePartSlot(
+            addSlot(new PartSlot(
                 modules, slot, slotX(slot), slotY(MODULES_Y, slot),
                 i -> page == PAGE_MODULES && i < getModuleSlots(),
                 x -> TurtleModules.moduleOf(registries, x) != null,
-                TurtlePartSlot.MODULE_ICON
+                PartSlot.MODULE_ICON
             ));
         }
 
@@ -149,7 +151,7 @@ public final class TurtleMenu extends AbstractComputerMenu {
         return new TurtleMenu(
             // Laziness in turtle.getOwner() is important here!
             id, p -> turtle.getOwner().stillValid(p), turtle.getFamily(), turtle.getOwner().createServerComputer(), null,
-            player, turtle.getInventory(), new BurnerContainer(turtle.getBurner()), new UpgradeSlotsContainer(turtle),
+            player, turtle.getInventory(), new BurnerContainer(turtle.getBurner()), new UpgradeSlotsContainer(turtle.getUpgradeSlots()),
             new ModuleSlotsContainer(turtle), new HandsContainer(turtle), new TurtleMenuData(turtle)
         );
     }
@@ -158,7 +160,7 @@ public final class TurtleMenu extends AbstractComputerMenu {
         return new TurtleMenu(
             id, x -> true, data.family(), null, data,
             player, new SimpleContainer(TurtleBlockEntity.INVENTORY_SIZE), new SimpleContainer(1),
-            new SimpleContainer(TurtleUpgradeSlots.MAX_SLOTS), new SimpleContainer(TurtleModules.MAX_SLOTS),
+            new SimpleContainer(UpgradeSlots.MAX_SLOTS), new SimpleContainer(TurtleModules.MAX_SLOTS),
             new SimpleContainer(HandsContainer.SIZE), new SimpleContainerData(TurtleMenuData.COUNT)
         );
     }

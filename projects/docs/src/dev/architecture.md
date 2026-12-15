@@ -98,13 +98,15 @@ the base, multiply the total), rounds integers down and clamps; it caches nothin
 
 What an item does as an upgrade is data: `UpgradeDefinition`s in the datapack registry `cc_polyglot:upgrade`, looked up
 per stack and kind of carrier (`UpgradeDefinition.find`, the first by id). Code an upgrade runs is an `UpgradeHook`
-from the static registry `cc_polyglot:upgrade_hook`, called on an `UpgradeCarrier`. The turtle's upgrade slots are
-`TurtleUpgradeSlots` (in the brain, saved as `Upgrades` and kept in the item as `turtle_upgrades`); it caches the
-modifiers of its items and hands out the values (`TurtleAccessInternal.getAttributes`), which `TurtleEnergy`, the
+from the static registry `cc_polyglot:upgrade_hook`, called on an `UpgradeCarrier`. A carrier's upgrade slots are an
+`UpgradeSlots` (the turtle's `TurtleUpgradeSlots` in the brain, saved as `Upgrades` and kept in the item as
+`turtle_upgrades`; the pocket computer's `PocketUpgradeSlots`, `pocket_upgrades`); it caches the modifiers of its items,
+tells the hooks, refuses a change that would leave a module (or a turtle's held item) without its place, and hands out
+the values (`TurtleAccessInternal.getAttributes`), which `TurtleEnergy`, the
 burner, the move command and the animations read. A turtle item computes the same from its component
 (`TurtleItem.getAttributes`). Its module slots are `TurtleModules` (as many as the attribute `module_slots`; saved as
 `Modules`, the item component `turtle_modules`): each module is a `TurtleModuleUpgrade` or equipment, and its device
-is attached on no side. Players reach both kinds of slot on the screen's modules page (`TurtleMenu`, `TurtlePartSlot`),
+is attached on no side. Players reach both kinds of slot on the screen's modules page (`TurtleMenu`, `PartSlot`, `UpgradeSlotsContainer`),
 other computers through the `turtle` device (`TurtlePeripheral`), and crafting puts modules in (`TurtleUpgradeRecipe`,
 `TurtleItem.withModule`). The format and the attributes are described for pack authors in
 [upgrades and attributes](../reference/upgrades.md). These classes become public API later (#97 P7).

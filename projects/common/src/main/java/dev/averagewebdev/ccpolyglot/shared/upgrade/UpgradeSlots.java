@@ -13,6 +13,7 @@ import net.minecraft.world.item.component.ItemContainerContents;
 import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
+import java.util.List;
 
 /**
  * The upgrade slots of a carrier (#97): items whose {@linkplain UpgradeDefinition definitions} change its attributes
@@ -114,10 +115,10 @@ public abstract class UpgradeSlots implements UpgradeCarrier {
      * @param slot  The slot.
      * @param stack The upgrade, or an empty stack.
      * @return Whether it was put there: not for a slot the tier lacks, an item that is no upgrade for this carrier, or a
-     * change that would take module slots in use away ({@link #keepsModules}).
+     * change that would leave something the carrier holds without its place ({@link #keepsContents}).
      */
     public boolean set(int slot, ItemStack stack) {
-        if (slot < 0 || slot >= size() || !accepts(stack) || !keepsModules(slot, stack)) return false;
+        if (slot < 0 || slot >= size() || !accepts(stack) || !keepsContents(slot, stack)) return false;
 
         var old = items.get(slot);
         items.set(slot, stack.copy());
@@ -132,19 +133,32 @@ public abstract class UpgradeSlots implements UpgradeCarrier {
     }
 
     /**
-     * Whether the carrier would still have a slot for each of its modules with this item in an upgrade slot.
+     * Whether the carrier would keep what it holds with this item in an upgrade slot: a slot for each of its modules,
+     * and whatever else {@link #keepsOthers} asks for.
      *
      * @param slot  The upgrade slot.
      * @param stack The new item, or an empty stack.
-     * @return Whether no module would lose its slot.
+     * @return Whether nothing would lose its place.
      */
-    public boolean keepsModules(int slot, ItemStack stack) {
-        var used = usedModuleSlots();
-        if (used == 0) return true;
+    public boolean keepsContents(int slot, ItemStack stack) {
         var changed = new ArrayList<>(items);
         changed.set(slot, stack);
+        if (!keepsOthers(changed)) return false;
+
+        var used = usedModuleSlots();
+        if (used == 0) return true;
         var slots = values(registries(), kind(), family(), changed).getInt(ModRegistry.CarrierAttributes.MODULE_SLOTS.get());
         return slots >= used;
+    }
+
+    /**
+     * Whether the carrier keeps what it holds besides its modules with these upgrades.
+     *
+     * @param upgrades The items the upgrade slots would hold.
+     * @return Whether nothing would lose its place.
+     */
+    protected boolean keepsOthers(List<ItemStack> upgrades) {
+        return true;
     }
 
     /**
@@ -202,7 +216,13 @@ public abstract class UpgradeSlots implements UpgradeCarrier {
         }
     }
 
-    private @Nullable UpgradeHook hookOf(ItemStack item) {
+    /**
+     * The hook of an upgrade.
+     *
+     * @param item The upgrade's item.
+     * @return Its hook, if it is an upgrade for this carrier with one.
+     */
+    protected @Nullable UpgradeHook hookOf(ItemStack item) {
         if (item.isEmpty()) return null;
         var definition = UpgradeDefinition.find(registries(), item, kind());
         return definition == null ? null : definition.hook().map(x -> x.value()).orElse(null);
