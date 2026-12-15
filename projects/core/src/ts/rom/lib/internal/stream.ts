@@ -690,7 +690,9 @@ export class PipeWriteStream extends WritableBase {
     #writeOrFail(data: string | ArrayBufferView): boolean {
         if (this.#pipe.write(data)) return true;
         if (!this.#pipe.isEnded()) {
-            this.failed(codeError('ENOBUFS', 'the pipe is full and its reader does not read'));
+            this.failed(codeError('ENOBUFS',
+                'the pipe holds four times its capacity and its reader does not read: write in pieces and wait for '
+                + "'drain' once write() returns false"));
         } else if (!this.#endedHere && this.onBrokenPipe !== undefined) {
             this.onBrokenPipe();
         }

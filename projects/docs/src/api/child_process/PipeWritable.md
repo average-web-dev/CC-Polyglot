@@ -15,8 +15,10 @@ SPDX-License-Identifier: MPL-2.0
 
 The writing end of a pipe, such as the standard input of a child whose input is piped, as Node's writable streams.
 A pipe holds as much as the server's pipe capacity: when it is full, a write says so and a `drain` event follows once
-the reader caught up. Code that waits writes into a full pipe by waiting; code that does not wait keeps the data in
-the stream, up to four times the capacity, beyond which the stream fails with `ENOBUFS`.
+the reader caught up. Code that waits writes into a full pipe by waiting, a write larger than the pipe in pieces. Code
+that does not wait (async code) keeps the data in the pipe, up to four times the capacity, beyond which the data is
+dropped and the stream fails with `ENOBUFS`: such code writes in pieces and waits for `drain` once `write` returns
+false.
 
 ### In Lua
 
