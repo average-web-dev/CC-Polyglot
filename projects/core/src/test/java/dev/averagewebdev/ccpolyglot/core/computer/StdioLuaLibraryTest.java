@@ -121,8 +121,8 @@ class StdioLuaLibraryTest {
     }
 
     @Test
-    void timers() {
-        run("timers.lua");
+    void timer() {
+        run("timer.lua");
     }
 
     @Test

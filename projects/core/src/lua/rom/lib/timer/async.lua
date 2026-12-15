@@ -2,11 +2,19 @@
 --
 -- SPDX-License-Identifier: MPL-2.0
 
---- `timers/async`: timers that wait in a task (timers/promises.ts in Lua). `options.ref = false` lets the process
---- end while one waits.
+--- `timer/async` (`timer.async`; JS's `timers/promises`): timers that wait in a task. `options.ref = false` lets the
+--- process end while one waits.
+---
+--- ```lua
+--- timer.async.after(500)                               -- waits half a second (as async.sleep)
+--- for n in timer.async.every(1000) do                  -- each second, n counting from 1
+---     if n == 3 then break end
+--- end
+--- ```
 
 local async = require("internal/async")
 local errors = require("internal/errors")
+local native = require("internal/timer")
 
 local M = {}
 
@@ -16,33 +24,35 @@ local function isRef(options)
     return options.ref ~= false
 end
 
---- Wait `delay` ms; `value`.
-function M.setTimeout(delay, value, options)
-    local ref = isRef(options)
+local function wait(start, ref)
     async.await(1, function(callback)
-        local timeout = setTimeout(callback, delay)
-        if not ref then timeout:unref() end
-        return { close = function() timeout:close() end }
+        local t = start(callback)
+        if not ref then t:unref() end
+        return { close = function() t:cancel() end }
     end)
+end
+
+--- Wait `ms` milliseconds; `value`.
+function M.after(ms, value, options)
+    local ref = isRef(options)
+    if type(ms) ~= "number" then errors.raise(errors.invalidArgType("ms", "number", ms, 2)) end
+    wait(function(callback) return native.after(ms, callback) end, ref)
     return value
 end
 
 --- Wait for the next turn of the loop; `value`.
-function M.setImmediate(value, options)
+function M.immediate(value, options)
     local ref = isRef(options)
-    async.await(1, function(callback)
-        local immediate = setImmediate(callback)
-        if not ref then immediate:unref() end
-        return { close = function() clearImmediate(immediate) end }
-    end)
+    wait(function(callback) return native.immediate(callback) end, ref)
     return value
 end
 
---- An iterator that waits for each tick of an interval: `for i, value in setInterval(100, x) do`, `i` counting from 1.
---- Ticks that come before they are taken are kept. It ends with `:close()` or when its task is closed while it
---- waits (`break` does not close it).
-function M.setInterval(delay, value, options)
+--- An iterator that waits for each tick of an interval: `for n, value in timer.async.every(100, x) do`, `n` counting
+--- from 1. Ticks that come before they are taken are kept. Leaving the loop with `break` stops the interval at the
+--- iterator's next call only: call `:close()`, or let its task end.
+function M.every(ms, value, options)
     local ref = isRef(options)
+    if type(ms) ~= "number" then errors.raise(errors.invalidArgType("ms", "number", ms, 2)) end
     local fired, count, done = 0, 0, false
     local waiter = nil
     local function wakeWaiter()
@@ -52,16 +62,16 @@ function M.setInterval(delay, value, options)
             w()
         end
     end
-    local interval = setInterval(function()
+    local interval = native.every(ms, function()
         fired = fired + 1
         wakeWaiter()
-    end, delay)
+    end)
     if not ref then interval:unref() end
 
     local iterator = {}
     function iterator:close()
         done = true
-        interval:close()
+        interval:cancel()
         wakeWaiter()
     end
     return setmetatable(iterator, {
@@ -85,11 +95,5 @@ function M.setInterval(delay, value, options)
         end,
     })
 end
-
---- `scheduler.wait(delay)` and `scheduler.yield()`.
-M.scheduler = {
-    wait = function(delay, options) M.setTimeout(delay, nil, options) end,
-    yield = function() M.setImmediate() end,
-}
 
 return M

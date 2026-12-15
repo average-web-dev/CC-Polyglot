@@ -15,37 +15,29 @@ local first = string.match('/home/me/notes.txt', '^' .. path.sep .. '([^/]+)')
 print(first)   -- "home"
 ```
 
-## delimiter {#delimiter}
+## dirsep {#dirsep}
 
 ```lua
 local path = require('path')
 
-for dir in string.gmatch(process.env.PATH or '', '[^' .. path.delimiter .. ']+') do print(dir) end
+for dir in string.gmatch(process.env.PATH or '', '[^' .. path.dirsep .. ']+') do print(dir) end
 ```
 
-## posix {#posix}
+## normpath {#normpath}
 
 ```lua
 local path = require('path')
 
-print(path.posix == path)   -- true: paths are always POSIX paths
+print(path.normpath('/home//me/../you/./notes.txt'))   -- "/home/you/notes.txt"
 ```
 
-## normalize {#normalize}
+## isabs {#isabs}
 
 ```lua
 local path = require('path')
 
-print(path.normalize('/home//me/../you/./notes.txt'))   -- "/home/you/notes.txt"
-```
-
-## isAbsolute {#isAbsolute}
-
-```lua
-local path = require('path')
-
-local file = process.argv[3] or 'notes.txt'
-print(path.isAbsolute(file) and file or path.join(process.cwd(), file))
+local file = arg[1] or 'notes.txt'
+print(path.isabs(file) and file or path.join(process.cwd(), file))
 ```
 
 ## join {#join}
@@ -54,24 +46,25 @@ print(path.isAbsolute(file) and file or path.join(process.cwd(), file))
 local path = require('path')
 
 print(path.join('/home', 'me', '..', 'logs', 'today.log'))   -- "/home/logs/today.log"
+print(path.join('/home/me', '/etc/hosts'))                 -- "/etc/hosts": an absolute part starts again
 ```
 
-## resolve {#resolve}
+## abspath {#abspath}
 
 ```lua
 local path = require('path')
 
--- Run in /home/me: relative parts start from the working directory.
-print(path.resolve('notes.txt'))       -- "/home/me/notes.txt"
-print(path.resolve('/etc', 'hosts'))   -- "/etc/hosts"
+-- Run in /home/me: a relative path starts from the working directory.
+print(path.abspath('notes.txt'))            -- "/home/me/notes.txt"
+print(path.abspath('hosts', '/etc'))        -- "/etc/hosts"
 ```
 
-## relative {#relative}
+## relpath {#relpath}
 
 ```lua
 local path = require('path')
 
-print(path.relative('/home/me/projects', '/home/me/notes.txt'))   -- "../notes.txt"
+print(path.relpath('/home/me/notes.txt', '/home/me/projects'))   -- "../notes.txt"
 ```
 
 ## dirname {#dirname}
@@ -87,39 +80,32 @@ print(path.dirname('/home/me/notes.txt'))   -- "/home/me"
 ```lua
 local path = require('path')
 
-print(path.basename('/home/me/notes.txt'))           -- "notes.txt"
-print(path.basename('/home/me/notes.txt', '.txt'))   -- "notes"
+print(path.basename('/home/me/notes.txt'))   -- "notes.txt"
 ```
 
-## extname {#extname}
+## extension {#extension}
 
 ```lua
 local path = require('path')
 
-if path.extname('/home/me/miner.lua') == '.lua' then print('A Lua file.') end
+if path.extension('/home/me/miner.lua') == '.lua' then print('A Lua file.') end
 ```
 
-## parse {#parse}
+## splitext {#splitext}
 
 ```lua
 local path = require('path')
 
-local parts = path.parse('/home/me/notes.txt')
-print(parts.dir, parts.name, parts.ext)   -- "/home/me" "notes" ".txt"
+local root, ext = path.splitext('/home/me/notes.txt')
+print(root, ext)                -- "/home/me/notes" ".txt"
+print(path.basename(root))      -- "notes"
 ```
 
-## format {#format}
+## splitpath {#splitpath}
 
 ```lua
 local path = require('path')
 
-print(path.format({ dir = '/home/me', name = 'notes', ext = '.bak' }))   -- "/home/me/notes.bak"
-```
-
-## toNamespacedPath {#toNamespacedPath}
-
-```lua
-local path = require('path')
-
-print(path.toNamespacedPath('/home/me'))   -- "/home/me": only Windows has namespaced paths
+local dir, base = path.splitpath('/home/me/notes.txt')
+print(dir, base)   -- "/home/me" "notes.txt"
 ```

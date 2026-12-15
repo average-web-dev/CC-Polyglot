@@ -89,12 +89,13 @@ setInterval(() => console.log('still here'), 5000);
 
 ```lua
 local system = require('system')
+local timer = require('timer')
 
 system.on('redstone', function(side, strength)
     print('Redstone on ' .. side .. ': ' .. strength)
 end)
 
-setInterval(function() print('still here') end, 5000)
+timer.every(5000, function() print('still here') end)
 ```
 
 A program keeps running while it has something to wait for: a timer (`setTimeout`, `setInterval`), the keyboard

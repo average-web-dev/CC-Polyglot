@@ -55,7 +55,7 @@ local turning = async.run(function()
 end)
 -- Once the turn started, this task runs on within the same tick (an immediate, no timer); a call that parked the
 -- whole process would come back only after the turn.
-while order[1] ~= "start" do async.await(1, setImmediate) end
+while order[1] ~= "start" do async.await(1, require("timer").immediate) end
 order[#order + 1] = "meanwhile"
 async.await(turning)
 eq("start,meanwhile,turned", table.concat(order, ","), "the other task ran while the turtle turned")

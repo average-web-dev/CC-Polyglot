@@ -6,7 +6,7 @@
 
 ---Run other programs, in any language, as processes of their own.
 ---@class ChildProcessModule
----@field ChildProcess child_process.ChildProcess The class of running children (made by spawn and exec).
+---@field ChildProcess child_process.ChildProcess The class of running children (made by spawn).
 local child_process = {}
 
 ---Where a child's streams go: "pipe" (a fresh native pipe; the parent gets the other end), "inherit" (the parent's),
@@ -17,7 +17,7 @@ local child_process = {}
 ---How a child runs.
 ---@class SpawnOptions
 ---@field cwd? string The child's working directory (default: the parent's).
----@field stdio? StdioOption The child's streams (default "pipe" for spawn / exec / execSync, "inherit" for spawnSync).
+---@field stdio? StdioOption The child's streams (default "pipe" for spawn / execSync, "inherit" for spawnSync).
 ---@field detached? boolean A session of its own, without a controlling TTY (no signals from the parent's TTY).
 ---@field env? table<string, string> Environment variables for the child, over the parent's.
 
@@ -33,11 +33,10 @@ local child_process = {}
 ---What spawnSync returns.
 ---@class SpawnSyncResult
 ---@field pid integer
----@field status integer|nil The exit code; nil if the program could not be started or a signal ended it.
+---@field status integer|nil The exit code; nil if a signal ended it.
 ---@field signal string|nil The signal that ended it.
 ---@field stdout string What the child wrote (stdio "pipe"; "" otherwise).
 ---@field stderr string
----@field error table|nil Why the program could not be started (ENOENT), or the output was too long.
 
 ---How run() runs a program.
 ---@class RunOptions
@@ -78,12 +77,6 @@ function PipeReadable:off(event, listener) end
 ---@param ... any
 ---@return boolean
 function PipeReadable:emit(event, ...) end
-
----Remove a listener (`off`).
----@param event string
----@param listener fun(...: any)
----@return child_process.PipeReadable self
-function PipeReadable:removeListener(event, listener) end
 
 ---Remove the listeners of an event, or of every event.
 ---@param event? string
@@ -168,12 +161,6 @@ function PipeWritable:off(event, listener) end
 ---@return boolean
 function PipeWritable:emit(event, ...) end
 
----Remove a listener (`off`).
----@param event string
----@param listener fun(...: any)
----@return child_process.PipeWritable self
-function PipeWritable:removeListener(event, listener) end
-
 ---Remove the listeners of an event, or of every event.
 ---@param event? string
 ---@return child_process.PipeWritable self
@@ -247,38 +234,40 @@ function ChildProcess:emit(event, ...) end
 ---@return boolean
 function ChildProcess:kill(signal) end
 
----Start a program (a path, or a name on PATH) and return at once.
+---Start a program (a path, or a name on PATH) and return at once; nil and the error if it cannot be started
+---(ENOENT: no such program).
 ---@param program string
 ---@param args? string[]
 ---@param options? SpawnOptions
----@return child_process.ChildProcess
+---@return child_process.ChildProcess|nil
+---@return table|nil err
 function child_process.spawn(program, args, options) end
 
----Run a program and wait for it, with the caller's streams unless `options.stdio` says otherwise.
+---Run a program and wait for it, with the caller's streams unless `options.stdio` says otherwise. A status other than
+---0 is a result too; nil and the error if it cannot be started (ENOENT) or wrote more than `maxBuffer`
+---(`ERR_CHILD_PROCESS_STDIO_MAXBUFFER`, with the result's fields).
 ---@param program string
 ---@param args? string[]
 ---@param options? SpawnSyncOptions
----@return SpawnSyncResult
+---@return SpawnSyncResult|nil
+---@return table|nil err
 function child_process.spawnSync(program, args, options) end
 
----Run a command line through `bash -c` and collect its output: `callback(err, stdout, stderr)`.
----@param command string
----@param options? SpawnSyncOptions|fun(err: table|nil, stdout: string, stderr: string)
----@param callback? fun(err: table|nil, stdout: string, stderr: string)
----@return child_process.ChildProcess
-function child_process.exec(command, options, callback) end
-
----Run a command line through `bash -c`, wait for it and return what it wrote; raises if it fails.
+---Run a command line through `bash -c`, wait for it and return what it wrote; nil and the error if it fails (a status
+---other than 0: `err.code` and `err.status` the exit status, `err.signal`, `err.stdout`, `err.stderr`, `err.cmd`).
 ---@param command string
 ---@param options? SpawnSyncOptions
----@return string
+---@return string|nil
+---@return table|nil err
 function child_process.execSync(command, options) end
 
----Run a program and wait for it, as the shell does; returns its exit code (raises ENOENT if there is none).
+---Run a program and wait for it, as the shell does. As Lua's `os.execute`: true when it exited with 0, else nil and
+---the error (ENOENT; or `err.code` and `err.status` the exit status, `err.signal` the signal that ended it).
 ---@param program string
 ---@param args? string[]
 ---@param options? RunOptions
----@return integer
+---@return true|nil
+---@return table|nil err
 function child_process.run(program, args, options) end
 
 return child_process

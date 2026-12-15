@@ -23,6 +23,11 @@ function errors.raise(e)
     error(e, 0)
 end
 
+--- Whether `e` is a system error (`ENOENT`, `EACCES`, …): a failure a program must expect, not a misuse.
+function errors.isSystemError(e)
+    return type(e) == "table" and type(e.code) == "string" and e.code:match("^E%u+$") ~= nil
+end
+
 local function describeName(name)
     if string.find(name, ".", 1, true) then return '"' .. name .. '" property' end
     return '"' .. name .. '" argument'

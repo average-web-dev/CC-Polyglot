@@ -2,13 +2,20 @@
 --
 -- SPDX-License-Identifier: MPL-2.0
 
---- `path`: Node's POSIX path functions (path.ts in Lua).
+--- `path`: POSIX path functions with Penlight's names (`pl.path`; path.ts in Lua, L7): `join`, `normpath`,
+--- `abspath`, `relpath`, `isabs`, `dirname`, `basename`, `extension`, `splitext`, `splitpath`. Whether a path exists
+--- is `fs`'s business.
+---
+--- ```lua
+--- path.join("/rom", "lib", "../bin")      -- /rom/bin
+--- path.splitext("notes/todo.txt")         -- "notes/todo", ".txt"
+--- path.relpath("/a/d", "/a/b/c")          -- ../../d
+--- ```
 
 local validators = require("internal/validators")
 local validateString = validators.validateString
 
-local path = { sep = "/", delimiter = ":" }
-path.posix = path
+local path = { sep = "/", dirsep = ":" }
 
 local function split(text)
     local out = {}
@@ -36,7 +43,8 @@ local function normalizeSegments(text, absolute)
     return table.concat(out, "/")
 end
 
-function path.normalize(p)
+--- `p` with `.` and `..` segments and doubled slashes resolved (leading `..` are kept unless the path is absolute).
+function path.normpath(p)
     validateString(p, "path")
     if p == "" then return "." end
     local absolute = startsWith(p, "/")
@@ -47,48 +55,40 @@ function path.normalize(p)
     return absolute and "/" .. result or result
 end
 
-function path.isAbsolute(p)
+function path.isabs(p)
     validateString(p, "path")
     return startsWith(p, "/")
 end
 
+--- The paths joined with `/`, normalized; an absolute path starts again from there, as Penlight's.
 function path.join(...)
     local parts = {}
     for i = 1, select("#", ...) do
         local p = select(i, ...)
         validateString(p, "path")
+        if startsWith(p, "/") then parts = {} end
         if p ~= "" then parts[#parts + 1] = p end
     end
     if #parts == 0 then return "." end
-    return path.normalize(table.concat(parts, "/"))
+    return path.normpath(table.concat(parts, "/"))
 end
 
---- An absolute path: the paths from right to left until one is absolute, else against process.cwd().
-function path.resolve(...)
-    local n = select("#", ...)
-    local resolved, absolute = "", false
-    local i = n
-    while i >= 0 and not absolute do
-        local p
-        if i >= 1 then
-            p = select(i, ...)
-            validateString(p, "paths[" .. i .. "]")
-        else
-            p = process.cwd()
-        end
-        if p ~= "" then
-            resolved = resolved == "" and p or p .. "/" .. resolved
-            absolute = startsWith(p, "/")
-        end
-        i = i - 1
+--- The absolute form of `p`, against `pwd` (default: process.cwd()).
+function path.abspath(p, pwd)
+    validateString(p, "path")
+    if pwd ~= nil then validateString(pwd, "pwd") end
+    if not startsWith(p, "/") then
+        pwd = pwd or process.cwd()
+        p = (startsWith(pwd, "/") and pwd or process.cwd() .. "/" .. pwd) .. "/" .. p
     end
-    return "/" .. normalizeSegments(resolved, true)
+    return "/" .. normalizeSegments(p, true)
 end
 
-function path.relative(from, to)
-    validateString(from, "from")
-    validateString(to, "to")
-    local fromParts, toParts = split(path.resolve(from)), split(path.resolve(to))
+--- `p` relative to `start` (default: process.cwd()).
+function path.relpath(p, start)
+    validateString(p, "path")
+    if start ~= nil then validateString(start, "start") end
+    local fromParts, toParts = split(path.abspath(start or process.cwd())), split(path.abspath(p))
     local common = 0
     while common < #fromParts and common < #toParts and fromParts[common + 1] == toParts[common + 1] do
         common = common + 1
@@ -126,16 +126,15 @@ function path.dirname(p)
     return dir
 end
 
-function path.basename(p, suffix)
+--- The last segment of `p` (trailing slashes ignored).
+function path.basename(p)
     validateString(p, "path")
-    if suffix ~= nil then validateString(suffix, "suffix") end
     local finish = trimEnd(p, 0)
-    local base = string.sub(p, lastSlash(p, finish) + 1, finish)
-    if suffix ~= nil and suffix ~= base and endsWith(base, suffix) then base = string.sub(base, 1, #base - #suffix) end
-    return base
+    return string.sub(p, lastSlash(p, finish) + 1, finish)
 end
 
-function path.extname(p)
+--- The extension of `p` with its dot (`.gz` of `a.tar.gz`), or "" (a leading dot starts no extension).
+function path.extension(p)
     validateString(p, "path")
     local base = path.basename(p)
     local dot = 0
@@ -145,30 +144,16 @@ function path.extname(p)
     return dot <= 1 and "" or string.sub(base, dot)
 end
 
---- `{ root, dir, base, ext, name }` of a path.
-function path.parse(p)
-    validateString(p, "path")
-    local root = startsWith(p, "/") and "/" or ""
-    local base, ext = path.basename(p), path.extname(p)
-    local dir = p == "" and "" or path.dirname(p)
-    if dir == "." and not startsWith(p, ".") then dir = "" end
-    return { root = root, dir = dir, base = base, ext = ext, name = ext ~= "" and string.sub(base, 1, #base - #ext) or base }
+--- `p` without its extension, and the extension: `splitext("a/b.txt")` is `"a/b", ".txt"`.
+function path.splitext(p)
+    local ext = path.extension(p)
+    local finish = trimEnd(p, 0)
+    return string.sub(p, 1, finish - #ext), ext
 end
 
-function path.format(parts)
-    validators.validateTable(parts, "pathObject")
-    local function text(value) return value ~= nil and value ~= "" and value or nil end
-    local dir = text(parts.dir) or text(parts.root) or ""
-    local ext = text(parts.ext) or ""
-    if ext ~= "" and not startsWith(ext, ".") then ext = "." .. ext end
-    local base = text(parts.base) or (text(parts.name) or "") .. ext
-    if dir == "" then return base end
-    return dir == parts.root and dir .. base or dir .. "/" .. base
-end
-
---- Node's Windows helper; on POSIX the path unchanged.
-function path.toNamespacedPath(p)
-    return p
+--- The directory and the last segment: `splitpath("/a/b.txt")` is `"/a", "b.txt"`.
+function path.splitpath(p)
+    return path.dirname(p), path.basename(p)
 end
 
 return path

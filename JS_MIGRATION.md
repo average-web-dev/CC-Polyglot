@@ -1328,7 +1328,7 @@ CC: Tweaked code: an OS / program of its own, run as `craftos` or booted (20.8),
     public class (`events.EventEmitter`) as the TS extractor does, so they need no section of their own. Found on the
     way: `runGametest` did not have the compiled test programs as an input (a changed one did not run again after a
     green run); it has now.
-- [ ] **L6:** Lua's answer to the web globals, then `color`, `geometry`, `snbt`, `image`, `canvas`, `audio`. The plan
+- [x] **L6:** Lua's answer to the web globals, then `color`, `geometry`, `snbt`, `image`, `canvas`, `audio`. The plan
   is `p20-L6-plan.md` of the coordinating session.
   - **Guideline (user, 2026-12-14): the same capabilities as JS, in Lua's form.** Functions, names and results follow
     the common Lua libraries, not JS / Node, as `json` follows lua-cjson. Shared logic stays in Java; only the shell is
@@ -1410,6 +1410,36 @@ CC: Tweaked code: an OS / program of its own, run as `craftos` or booted (20.8),
   callbacks of `commands`); then the middle ones (timers, `readline`, `dgram`); last the big ones (`fs` with `io.open`
   / lfs names, stdio as files, `io.popen` / `os.execute`). The middle and big ones get a plan each before they are
   built.
+  - The error style goes with each module's Lua form (the coordinator, 2026-12-15): `storage` and `child_process`
+    first, `dns` with `toip`, `fs` with its plan, so no file is changed twice.
+  - [x] Q1 in `storage` and `child_process`. `storage`: every operation gives nil and the error for what a program
+    must expect (`ERR_STORAGE_INVALID`, `ERR_STORAGE_LOCKED`, a file system error), `set` / `delete` / the journal's
+    writes give true; a misuse and the errors of the caller's own `fn` are raised (`internal/errors.isSystemError`
+    tells a system error). `child_process`: `spawn`, `spawnSync`, `execSync` and `run` give nil and the error for
+    ENOENT, a refused start and maxBuffer; `execSync` and `run` also for a status other than 0 (`err.code` /
+    `err.status` the exit status, `err.signal`), and `run` gives true otherwise, as Lua's `os.execute`. `spawnSync`'s
+    result has no `error` field (a `mapped` entry). JS is unchanged.
+  - [x] The small items (L7b): `dns` after LuaSocket (`toip` → id and `{ name, ids }` or nil and the error,
+    `gethostname`; `lookup` / `resolve` go); `rednet` in CC's form (`receive(protocol, timeout, from)` and the
+    listeners give `sender, message, protocol, distance`, `lookup` without a name several ids; `send`, `broadcast`,
+    `receive` and `lookup` also in `rednet`); `path` with Penlight's names (`normpath`, `isabs`, `abspath`,
+    `relpath`, `extension`, `splitext`, `splitpath`, `dirsep`; `join` restarts at an absolute part); `util` without
+    `format`, `formatWithOptions`, `callbackify`, `deprecate`, `debuglog` (Lua formats with `string.format`),
+    `inspect` with inspect.lua's `newline`, `indent`, `process`; `events` trimmed to `on`, `once`, `off`, `emit`,
+    `listenerCount`, `removeAllListeners` (no limits, no error monitor, no prepend), `events.once` / `events.on` with a
+    `timeout`; the callback forms `child_process.exec` and `commands.spawn` go. `arg` / `...` already held the
+    arguments; the docs use them. All JS differences are `mapped` entries (or member exceptions for Node's listener
+    limit, `deprecate` and `debuglog`).
+  - The plans of the middle and big items are approved (the coordinator, 2026-12-15, `p20-L7-plans.md`): M1 without
+    timer globals or aliases (nothing to migrate before a release), M2 keeps readline's `Interface` beside
+    `readline.readline`, B1 gives `io.open` our error object and `fs.attributes` lfs's names (times in seconds), B2
+    raises for a blocking `read` once `on("key")` put the stream in event mode; order B1, B2, B3.
+  - [x] M1: `timer` (after luv's timers and hump.timer) replaces `timers` and the timer globals: `after(ms, fn, ...)`,
+    `every`, `immediate` give a `Timer` (`cancel`, `reset`, `isActive`, `ref` / `unref` / `hasRef`); `timer/async`
+    (`timer.async`) has `after`, `immediate` and `every` (an iterator). The ROM's Lua libraries use
+    `internal/timer`; CraftOS no longer needs to hide the globals.
+  - [ ] M2 (`readline`), M3 (`dgram`), B1 (`fs` with `io.open` / lfs names), B2 (stdio as files), B3 (`io.popen` /
+    `os.execute`).
 
 ### 20.3 — Translating the APIs onto our native APIs
 - [ ] `fs` with CC handles.

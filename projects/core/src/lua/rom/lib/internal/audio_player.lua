@@ -19,6 +19,7 @@ local fs = require("fs")
 local native = require("internal/audio")
 local peripheral = require("peripheral")
 local peripheralAsync = require("peripheral/async")
+local timers = require("internal/timer")
 
 local M = {}
 
@@ -261,15 +262,15 @@ local function waitEmpty(session, id)
         local timer
         local function done()
             session.waiting[id] = nil
-            if timer ~= nil then clearTimeout(timer) end
+            if timer ~= nil then timer:cancel() end
             callback()
         end
         session.waiting[id] = done
-        timer = setTimeout(done, EMPTY_TIMEOUT_MS)
+        timer = timers.after(EMPTY_TIMEOUT_MS, done)
         return {
             close = function()
                 session.waiting[id] = nil
-                clearTimeout(timer)
+                timer:cancel()
             end,
         }
     end)

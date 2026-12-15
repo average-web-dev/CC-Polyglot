@@ -17,8 +17,9 @@ local validators = require("internal/validators")
 local kernel = require("internal/kernel")
 local internalProcess = require("internal/process")
 local pty = require("internal/pty")
+local timers = require("internal/timer")
 -- Held from the start: CraftOS removes these globals once the streams exist (`boot.lua`).
-local process, setImmediate, setTimeout, clearTimeout = process, setImmediate, setTimeout, clearTimeout
+local process = process
 
 local EventEmitter = events.EventEmitter
 local M = {}
@@ -49,7 +50,7 @@ end
 
 --- Run `fn` once the current task is done (Node's process.nextTick for a write's callback).
 local function later(fn, ...)
-    if type(fn) == "function" then setImmediate(fn, ...) end
+    if type(fn) == "function" then timers.immediate(fn, ...) end
 end
 
 local function validateChunk(chunk)
@@ -193,7 +194,7 @@ function ReadStream:_sync()
         bus.off("pipe_data", self._wrapper)
         loop.handleClose(self._handle)
         self._wrapper, self._handle = nil, nil
-        if self._timer ~= nil then clearTimeout(self._timer) end
+        if self._timer ~= nil then self._timer:cancel() end
         self._timer = nil
     end
     if self._handle ~= nil then loop.handleRef(self._handle, self.readableFlowing ~= false and self._refd) end
@@ -245,14 +246,14 @@ function ReadStream:_deliverKeys(data)
         decoder = keys.InputDecoder.new()
         self._decoder = decoder
     end
-    if self._timer ~= nil then clearTimeout(self._timer) end
+    if self._timer ~= nil then self._timer:cancel() end
     self._timer = nil
     self:_dispatchKeys(decoder:feed(data, options(decoder.pending .. data)))
     if decoder:timesOut() then
-        self._timer = setTimeout(function()
+        self._timer = timers.after(keys.SEQUENCE_TIMEOUT_MS, function()
             self._timer = nil
             self:_dispatchKeys(decoder:flush(options(decoder.pending)))
-        end, keys.SEQUENCE_TIMEOUT_MS)
+        end)
         self._timer:unref()
     end
 end
@@ -277,16 +278,6 @@ function ReadStream:once(event, listener)
     return listenersChanged(self, event)
 end
 
-function ReadStream:prependListener(event, listener)
-    EventEmitter.prependListener(self, event, listener)
-    return listenersChanged(self, event)
-end
-
-function ReadStream:prependOnceListener(event, listener)
-    EventEmitter.prependOnceListener(self, event, listener)
-    return listenersChanged(self, event)
-end
-
 function ReadStream:off(event, listener)
     EventEmitter.off(self, event, listener)
     self:_sync()
@@ -298,9 +289,6 @@ function ReadStream:removeAllListeners(event)
     self:_sync()
     return self
 end
-
-ReadStream.addListener = ReadStream.on
-ReadStream.removeListener = ReadStream.off
 
 --- A TTY's input: raw mode, the keyboard protocol, and keys for "data" as a terminal traditionally sends them.
 local TtyReadStream = class(ReadStream, {
@@ -623,8 +611,6 @@ function TtyWriteStream:listenerCount(event)
     return EventEmitter.listenerCount(self, event)
 end
 
-TtyWriteStream.addListener = TtyWriteStream.on
-TtyWriteStream.removeListener = TtyWriteStream.off
 
 -- ── TTYs ─────────────────────────────────────────────────────────────────────────
 

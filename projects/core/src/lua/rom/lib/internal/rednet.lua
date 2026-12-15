@@ -10,7 +10,7 @@
 ---   { rednet = "host", protocol, name }           an answer to a lookup
 ---
 --- A message goes to the first `receive` waiting for it, else to the "message" listeners, else into a queue (the
---- last QUEUE_LIMIT messages). The socket keeps the program alive while there are listeners, waiters or hosted names.
+--- last QUEUE_LIMIT messages). Lua's form is CC's: a message is `sender, message, protocol, distance`. The socket keeps the program alive while there are listeners, waiters or hosted names.
 --- The waiting functions wait in the calling task.
 
 local dgram = require("dgram")
@@ -20,6 +20,7 @@ local async = require("internal/async")
 local errors = require("internal/errors")
 local validators = require("internal/validators")
 local EventEmitter = require("events").EventEmitter
+local timers = require("internal/timer")
 
 local M = {}
 
@@ -43,7 +44,7 @@ local function deliver(st, message)
         end
     end
     if st.emitter:listenerCount("message") > 0 then
-        st.emitter:emit("message", message)
+        st.emitter:emit("message", message.sender, message.message, message.protocol, message.distance)
         return
     end
     st.queue[#st.queue + 1] = message
@@ -98,11 +99,13 @@ function M.refresh()
     refresh(M.state())
 end
 
+--- The id `target` names as a string, or nil if no computer has that name.
 local function address(target)
     if type(target) == "number" then return tostring(math.floor(target)) end
     validators.validateString(target, "target")
     if string.find(target, "^%d+$") then return target end
-    return tostring(math.floor(lookupModule.resolve(target)[1]))
+    local id = lookupModule.toip(target)
+    return id ~= nil and tostring(id) or nil
 end
 
 local function wire(protocol, message)
@@ -119,8 +122,8 @@ end
 --- Send a message to a computer (id or hostname); whether it went out (not whether it arrived).
 function M.send(target, message, protocol)
     local data = wire(protocol, message)
-    local ok, to = pcall(address, target)
-    if not ok then return false end
+    local to = address(target)
+    if to == nil then return false end
     return sendTo(to, data)
 end
 
@@ -131,27 +134,30 @@ function M.broadcast(message, protocol)
     return sendTo(dgram.BROADCAST, data)
 end
 
---- The next message that matches (`options.protocol`, `options.from`), from the queue or as it arrives; nil after
---- `options.timeout` seconds (without one it waits for ever).
-function M.receive(options)
-    if options == nil then options = {} end
-    validators.validateTable(options, "options")
-    if options.protocol ~= nil then validators.validateString(options.protocol, "options.protocol") end
-    if options.from ~= nil then validators.validateNumber(options.from, "options.from") end
-    if options.timeout ~= nil then validators.validateNumber(options.timeout, "options.timeout") end
+local function unpackMessage(message)
+    if message == nil then return nil end
+    return message.sender, message.message, message.protocol, message.distance
+end
+
+--- The next message that matches `protocol` and `from`, from the queue or as it arrives: `sender, message, protocol,
+--- distance`, or nil after `timeout` seconds (without one it waits for ever). As CC's, `receive(timeout)` works too.
+function M.receive(protocol, timeout, from)
+    if type(protocol) == "number" and timeout == nil then protocol, timeout = nil, protocol end
+    if protocol ~= nil then validators.validateString(protocol, "protocol") end
+    if timeout ~= nil then validators.validateNumber(timeout, "timeout") end
+    if from ~= nil then validators.validateNumber(from, "from") end
     local st = M.state()
     local function matches(message)
-        return (options.protocol == nil or message.protocol == options.protocol)
-            and (options.from == nil or message.sender == options.from)
+        return (protocol == nil or message.protocol == protocol) and (from == nil or message.sender == from)
     end
     for i, message in ipairs(st.queue) do
-        if matches(message) then return table.remove(st.queue, i) end
+        if matches(message) then return unpackMessage(table.remove(st.queue, i)) end
     end
-    return async.await(1, function(settle)
+    return unpackMessage(async.await(1, function(settle)
         local timer
         local waiter = { matches = matches }
         function waiter.done(message)
-            if timer ~= nil then clearTimeout(timer) end
+            if timer ~= nil then timer:cancel() end
             st.waiters[waiter] = nil
             for i, w in ipairs(st.waiterOrder) do
                 if w == waiter then table.remove(st.waiterOrder, i) break end
@@ -159,11 +165,11 @@ function M.receive(options)
             refresh(st)
             settle(message)
         end
-        if options.timeout ~= nil then timer = setTimeout(function() waiter.done(nil) end, options.timeout * 1000) end
+        if timeout ~= nil then timer = timers.after(timeout * 1000, function() waiter.done(nil) end) end
         st.waiters[waiter] = true
         st.waiterOrder[#st.waiterOrder + 1] = waiter
         refresh(st)
-    end)
+    end))
 end
 
 --- Answer lookups for `protocol` as `name`.
@@ -200,7 +206,7 @@ local function lookupOnce(protocol, name, all, timeout)
         local function finish()
             if finished then return end
             finished = true
-            if timer ~= nil then clearTimeout(timer) end
+            if timer ~= nil then timer:cancel() end
             st.lookups[lookup] = nil
             refresh(st)
             settle(found)
@@ -212,7 +218,7 @@ local function lookupOnce(protocol, name, all, timeout)
         end
         st.lookups[lookup] = true
         refresh(st)
-        timer = setTimeout(finish, timeout * 1000)
+        timer = timers.after(timeout * 1000, finish)
         -- This computer's own hosts count too.
         local mine = st.hosted[protocol]
         if mine ~= nil and (name == nil or mine[name]) then lookup.found(net.computerId()) end
@@ -223,7 +229,7 @@ local function lookupOnce(protocol, name, all, timeout)
 end
 
 --- The computers that host `protocol`: with a `name`, the first one that answers as that name (nil if none does);
---- without, the ids of all of them, sorted (waits for the whole timeout).
+--- without, the ids of all of them as several results, sorted, as CC's (waits for the whole timeout).
 function M.lookup(protocol, name, options)
     validators.validateString(protocol, "protocol")
     if name ~= nil then validators.validateString(name, "name") end
@@ -235,7 +241,7 @@ function M.lookup(protocol, name, options)
     local ids = lookupOnce(protocol, name, name == nil, timeout)
     if name ~= nil then return ids[1] end
     table.sort(ids)
-    return ids
+    return table.unpack(ids, 1, #ids)
 end
 
 

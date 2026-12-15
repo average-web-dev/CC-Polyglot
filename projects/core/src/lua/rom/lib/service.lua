@@ -14,6 +14,7 @@ local kernel = require("internal/kernel")
 local client = require("internal/service_client")
 local errors = require("internal/errors")
 local validators = require("internal/validators")
+local timers = require("internal/timer")
 
 local service = {}
 
@@ -242,7 +243,7 @@ function service.on(event, listener)
         if #stopListeners == 0 then process.on("SIGTERM", onTerminate) end
         stopListeners[#stopListeners + 1] = listener
     elseif service.current() ~= nil then
-        setImmediate(listener)
+        timers.immediate(listener)
     end
     return service
 end

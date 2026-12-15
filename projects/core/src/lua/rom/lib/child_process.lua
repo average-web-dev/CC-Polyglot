@@ -5,12 +5,16 @@
 --- `child_process`: run other programs, in any language (child_process.ts in Lua).
 ---
 --- ```lua
---- local child = child_process.spawn("ls", { "-l" })                     -- output through a pipe
+--- local child = assert(child_process.spawn("ls", { "-l" }))             -- output through a pipe
 --- child.stdout:on("data", function(d) … end) child:on("exit", function(code) … end)
 --- local result = child_process.spawnSync("ls", {}, { stdio = "pipe" })   -- result.status, result.stdout
---- child_process.exec("ls /rom", function(err, stdout, stderr) … end)     -- a command line, through bash -c
---- local code = child_process.run("edit", { "notes.txt" })               -- run here and wait: its exit code
+--- local out = child_process.execSync("ls /rom | wc -l")                  -- a command line, through bash -c
+--- local ok, err = child_process.run("edit", { "notes.txt" })            -- as os.execute: true, or nil and err
 --- ```
+---
+--- Failures a program must expect (Q1 of 20.L L6) give nil and an error: no such program (ENOENT), a start the
+--- system refused, too much output (maxBuffer), and for `execSync` / `run` a status other than 0 (`err.code` and
+--- `err.status` the exit status, `err.signal` the signal that ended it). A misuse (a bad argument) raises.
 ---
 --- A child is a process of its own, in its parent's process group and session unless `detached`. `stdio` picks its
 --- streams: "pipe" (native pipes: child.stdin / child.stdout / child.stderr), "inherit" (the parent's), "ignore", a
@@ -63,10 +67,10 @@ end
 local function resolveProgram(program, cwd, searchPath, level)
     local found
     if string.find(program, "/", 1, true) then
-        found = withExtension(path.resolve(cwd, program))
+        found = withExtension(path.abspath(program, cwd))
     else
         for dir in string.gmatch(searchPath or process.env.PATH or DEFAULT_PATH, "[^:]+") do
-            found = withExtension(path.resolve(cwd, dir, program))
+            found = withExtension(path.abspath(path.join(dir, program), cwd))
             if found ~= nil then break end
         end
     end
@@ -270,12 +274,20 @@ function ChildProcess:_exited(status)
     end
 end
 
---- Start a program and return at once: a ChildProcess. Without a "data" listener its piped output is kept until it
---- is read.
+--- A failed start: nil and the error when a program must expect it (ENOENT, a start the system refused), else raised.
+local function failedStart(err)
+    if errors.isSystemError(err) then return nil, err end
+    error(err, 0)
+end
+
+--- Start a program and return at once: a ChildProcess, or nil and the error. Without a "data" listener its piped
+--- output is kept until it is read.
 function M.spawn(program, args, options)
-    local pid, start, ends, tty = prepare(program, args or {}, options, "pipe", 2)
+    local prepared, pid, start, ends, tty = pcall(prepare, program, args or {}, options, "pipe", 3)
+    if not prepared then return failedStart(pid) end
     local child = ChildProcess._new(pid, ends, tty)
-    startChild(pid, start, child)
+    local started, err = pcall(startChild, pid, start, child)
+    if not started then return failedStart(err) end
     -- A running child keeps this process alive, as in Node.
     child._handle = loop.handle()
     return child
@@ -288,20 +300,18 @@ local function maxBufferError(name)
 end
 
 --- Run a program and wait for it, with the caller's streams unless `options.stdio` says otherwise:
---- `{ pid, status, signal, stdout, stderr, error }`. `options.input`: what a piped stdin reads; `options.maxBuffer`:
---- the most characters collected from a piped output (1 MiB), beyond which the child is ended.
+--- `{ pid, status, signal, stdout, stderr }` (a status other than 0 is a result too), or nil and the error: ENOENT, a
+--- refused start, or `ERR_CHILD_PROCESS_STDIO_MAXBUFFER` (with the result's fields). `options.input`: what a piped
+--- stdin reads; `options.maxBuffer`: the most characters collected from a piped output (1 MiB), beyond which the
+--- child is ended.
 function M.spawnSync(program, args, options)
     options = options or {}
-    local ok, pid, start, ends = pcall(prepare, program, args or {}, options, "inherit", 3)
-    if not ok then
-        if type(pid) == "table" and pid.code == "ENOENT" then
-            return { pid = 0, status = nil, signal = nil, stdout = "", stderr = "", error = pid }
-        end
-        error(pid, 0)
-    end
+    local prepared, pid, start, ends = pcall(prepare, program, args or {}, options, "inherit", 3)
+    if not prepared then return failedStart(pid) end
     local maxBuffer = options.maxBuffer or DEFAULT_MAX_BUFFER
     local result, failure
-    startChild(pid, start, { _exited = function(_, status) result = status end })
+    local started, err = pcall(startChild, pid, start, { _exited = function(_, status) result = status end })
+    if not started then return failedStart(err) end
     if ends.stdin ~= nil then
         -- The child reads its input while it runs: a big input waits for room in the pipe.
         if options.input ~= nil then ends.stdin:write(options.input) end
@@ -354,17 +364,21 @@ function M.spawnSync(program, args, options)
     for _, pipe in ipairs(ends.outputs) do pipe:close() end
     readAll()
     local out = { pid = pid, status = result.signal == nil and result.code or nil, signal = result.signal,
-        stdout = "", stderr = "", error = failure }
+        stdout = "", stderr = "" }
     for _, reader in ipairs(readers) do out[reader.name] = table.concat(reader.parts) end
+    if failure ~= nil then
+        for key, value in pairs(out) do failure[key] = value end
+        return nil, failure
+    end
     return out
 end
 
 -- ── exec, execSync, run ─────────────────────────────────────────────────────────
 
---- An error for a command that failed (Node's exec / execSync).
-local function commandFailed(command, status, stdout, stderr)
+--- An error for a command that failed (Node's execSync): `code` and `status` the exit status.
+local function commandFailed(command, status, signal, stdout, stderr)
     return errors.new("Error", status, "Command failed: " .. command .. "\n" .. stderr, 3,
-        { status = status, stdout = stdout, stderr = stderr, cmd = command })
+        { status = status, signal = signal, stdout = stdout, stderr = stderr, cmd = command })
 end
 
 local function exitStatus(result)
@@ -372,61 +386,33 @@ local function exitStatus(result)
     return SIGNAL_EXIT_BASE + (Signal[result.signal] or 0)
 end
 
---- Run a command line through `bash -c` and collect its output: `callback(err, stdout, stderr)`.
-function M.exec(command, options, callback)
-    if type(options) == "function" then callback, options = options, nil end
-    validators.validateString(command, "command")
-    local spawnOptions = {}
-    for key, value in pairs(options or {}) do spawnOptions[key] = value end
-    spawnOptions.stdio = "pipe"
-    local child = M.spawn(BASH, { "-c", command }, spawnOptions)
-    local maxBuffer = (options and options.maxBuffer) or DEFAULT_MAX_BUFFER
-    local failure
-    local collected = { stdout = {}, stderr = {} }
-    local sizes = { stdout = 0, stderr = 0 }
-    for _, name in ipairs({ "stdout", "stderr" }) do
-        child[name]:on("data", function(chunk)
-            if sizes[name] >= maxBuffer then return end
-            if sizes[name] + #chunk > maxBuffer then
-                chunk = string.sub(chunk, 1, maxBuffer - sizes[name])
-                if failure == nil then
-                    failure = maxBufferError(name)
-                    child:kill("SIGTERM")
-                end
-            end
-            collected[name][#collected[name] + 1] = chunk
-            sizes[name] = sizes[name] + #chunk
-        end)
-    end
-    child:on("close", function(code)
-        if callback == nil then return end
-        local stdout, stderr = table.concat(collected.stdout), table.concat(collected.stderr)
-        local status = code or 1
-        local err = failure or (status ~= 0 and commandFailed(command, status, stdout, stderr) or nil)
-        callback(err, stdout, stderr)
-    end)
-    return child
-end
-
---- Run a command line through `bash -c`, wait for it and return what it wrote; raises if it fails.
+--- Run a command line through `bash -c`, wait for it and return what it wrote; nil and the error if it fails (a
+--- status other than 0: `err.code` / `err.status`, with its `stdout` and `stderr`).
 function M.execSync(command, options)
     validators.validateString(command, "command")
     local spawnOptions = { stdio = "pipe" }
     for key, value in pairs(options or {}) do spawnOptions[key] = value end
-    local result = M.spawnSync(BASH, { "-c", command }, spawnOptions)
-    if result.error ~= nil then errors.raise(result.error) end
+    local result, err = M.spawnSync(BASH, { "-c", command }, spawnOptions)
+    if result == nil then return nil, err end
     local status = exitStatus(result)
-    if status ~= 0 then errors.raise(commandFailed(command, status, result.stdout, result.stderr)) end
+    if status ~= 0 then return nil, commandFailed(command, status, result.signal, result.stdout, result.stderr) end
     return result.stdout
 end
 
 --- Run a program (a path, or a name on PATH) and wait for it, as the shell does: with the caller's streams unless
---- `options.tty` names a TTY. Returns its exit code; raises ENOENT if there is no such program.
+--- `options.tty` names a TTY. As Lua's `os.execute`: true when it exited with 0, else nil and the error (ENOENT, or
+--- `err.code` / `err.status` the exit status, `err.signal` the signal that ended it).
 function M.run(program, args, options)
     options = options or {}
-    local result = M.spawnSync(program, args, { stdio = options.tty or "inherit", cwd = options.cwd })
-    if result.error ~= nil then errors.raise(result.error) end
-    return exitStatus(result)
+    local result, err = M.spawnSync(program, args, { stdio = options.tty or "inherit", cwd = options.cwd })
+    if result == nil then return nil, err end
+    local status = exitStatus(result)
+    if status ~= 0 then
+        local how = result.signal ~= nil and ("was ended by " .. result.signal) or ("exited with status " .. status)
+        return nil, errors.new("Error", status, program .. " " .. how, 2,
+            { status = status, signal = result.signal, path = program })
+    end
+    return true
 end
 
 return M

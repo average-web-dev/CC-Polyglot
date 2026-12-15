@@ -98,6 +98,7 @@ local nodeOs = require('os')
 local path = require('path')
 local system = require('system')
 local util = require('util')
+local timer = require('timer')
 
 -- One task per line: "[ ] Build a furnace", or "[x] Mine some iron" once it is done.
 local FILE = path.join(nodeOs.homedir(), '.todo')
@@ -131,7 +132,7 @@ local function remind(when, text)
         if hour == nil or hour < 0 or hour >= 24 then return false end
         local alarm = system.setAlarm(hour)
         -- A listener alone does not keep a program running; this timer does, until the alarm comes.
-        setInterval(function() end, 60000)
+        timer.every(60000, function() end)
         system.on('alarm', function(id)
             if id ~= alarm then return end
             print(message)
@@ -141,7 +142,7 @@ local function remind(when, text)
         local minutes = tonumber(when)
         if minutes == nil or minutes <= 0 then return false end
         -- Once the timer has fired, nothing is left to wait for, and the program ends.
-        setTimeout(function() print(message) end, minutes * 60000)
+        timer.after(minutes * 60000, function() print(message) end)
     end
     return true
 end

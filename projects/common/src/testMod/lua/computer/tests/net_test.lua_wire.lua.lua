@@ -68,8 +68,8 @@ end)
 async.await(1, function(callback) socket:bind(6100, callback) end)
 
 rednet.host("chat", "lualobby")
-rednet.on("message", function(m)
-    if m.protocol == "p" then rednetAsync.send(m.sender, { n = m.message.n + 1 }, "p") end
+rednet.on("message", function(sender, message, protocol)
+    if protocol == "p" then rednetAsync.send(sender, { n = message.n + 1 }, "p") end
 end)
 
 -- Tell the JS side this side is ready (netd, hosts and sockets run) until it answers: a cold start takes real time,
@@ -87,8 +87,8 @@ local function retry(attempt)
     return nil
 end
 
-local found = retry(function() return dnsAsync.lookup("jsbox", { timeout = 2 }) end)
-eq("13", found and found.address)
+local found = retry(function() return dnsAsync.toip("jsbox", { timeout = 2 }) end)
+eq(13, found)
 local pong, from = ask(socket, { kind = "ping", list = { 3, 4 }, nested = { flag = false } }, 6100, "jsbox",
     function(m) return type(m) == "table" and m.kind == "pong" end)
 eq("13", from.address)
@@ -102,15 +102,15 @@ eq(false, pong.got.nested.flag)
 
 -- rednet with the JS computer: its hosted name, a message and its answer.
 eq(13, retry(function() return rednetAsync.lookup("chat", "jslobby", { timeout = 2 }) end))
-local answer
+local answerer, answer
 for _ = 1, 20 do
     eq(true, rednetAsync.send("jsbox", { n = 10 }, "q"))
-    answer = rednetAsync.receive({ protocol = "q", timeout = 1 })
-    if answer ~= nil then break end
+    answerer, answer = rednetAsync.receive("q", 1)
+    if answerer ~= nil then break end
 end
-check(answer ~= nil, "no answer by rednet")
-eq(13, answer.sender)
-eq(11, answer.message.n)
+check(answerer ~= nil, "no answer by rednet")
+eq(13, answerer)
+eq(11, answer.n)
 
 -- The JS computer's GPS host answers.
 local gpsSocket = dgram.createSocket("udp4")

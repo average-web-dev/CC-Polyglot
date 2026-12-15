@@ -64,10 +64,11 @@ system.once('disk', function(side) print('A disk was inserted on the ' .. side .
 
 ```lua
 local system = require('system')
+local timer = require('timer')
 
 local function onRedstone(side) print('Redstone changed on ' .. side) end
 system.on('redstone', onRedstone)
-setTimeout(function() system.off('redstone', onRedstone) end, 60000)   -- listen for a minute
+timer.after(60000, function() system.off('redstone', onRedstone) end)   -- listen for a minute
 ```
 
 ## listenerCount {#listenerCount}
@@ -236,10 +237,10 @@ print(system.epoch('utc') - start .. ' ms of real time')
 
 ```lua
 local system = require('system')
-local timersAsync = require('timers/async')
+local timerAsync = require('timer/async')
 
 system.sleep(20)              -- one second (20 ticks); blocks the program
-timersAsync.setTimeout(500)   -- half a second; other tasks of the program go on
+timerAsync.after(500)         -- half a second; other tasks of the program go on
 ```
 
 ## yield {#yield}

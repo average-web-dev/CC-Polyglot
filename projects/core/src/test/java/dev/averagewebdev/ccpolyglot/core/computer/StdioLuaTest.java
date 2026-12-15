@@ -48,7 +48,7 @@ class StdioLuaTest {
                 local mod = require("./lib/mod")
                 print("require " .. mod.name .. " " .. tostring(require("./lib/mod") == mod) .. " " .. require.resolve("async"))
                 process.on("exit", function(code) print("exit listener " .. code) end)
-                setTimeout(function() print("timeout fired") end, 50)
+                require("timer").after(50, function() print("timeout fired") end)
                 events.on("tick", function(n)
                     print("listener " .. n)
                     async.sleep(50)

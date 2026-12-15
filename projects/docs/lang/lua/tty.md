@@ -288,9 +288,11 @@ end)
 ## ReadStream.pause {#ReadStream.pause}
 
 ```lua
+local timer = require('timer')
+
 process.stdin:on('data', function(line)
     process.stdin:pause()   -- no more input until the work is done
-    setTimeout(function() process.stdin:resume() end, 1000)
+    timer.after(1000, function() process.stdin:resume() end)
 end)
 ```
 
@@ -333,12 +335,6 @@ process.stdin:on('data', function(line) io.write('> ' .. line) end)
 process.stdin:on('end', function() print('bye') end)
 ```
 
-## ReadStream.addListener {#ReadStream.addListener}
-
-```lua
-process.stdin:addListener('data', function(line) io.write(line) end)
-```
-
 ## ReadStream.once {#ReadStream.once}
 
 ```lua
@@ -351,14 +347,6 @@ process.stdin:once('data', function(line) print('first line: ' .. line) end)
 local function echo(line) io.write(line) end
 process.stdin:on('data', echo)
 process.stdin:off('data', echo)
-```
-
-## ReadStream.removeListener {#ReadStream.removeListener}
-
-```lua
-local function echo(line) io.write(line) end
-process.stdin:on('data', echo)
-process.stdin:removeListener('data', echo)
 ```
 
 ## ReadStream.removeAllListeners {#ReadStream.removeAllListeners}
@@ -527,12 +515,6 @@ fb:clear(4)
 process.stdout:on('resize', function() print(process.stdout.columns .. ' columns now') end)
 ```
 
-## WriteStream.addListener {#WriteStream.addListener}
-
-```lua
-process.stdout:addListener('resize', function() print('resized') end)
-```
-
 ## WriteStream.once {#WriteStream.once}
 
 ```lua
@@ -545,14 +527,6 @@ process.stdout:once('drain', function() print('room again') end)
 local function onResize() print('resized') end
 process.stdout:on('resize', onResize)
 process.stdout:off('resize', onResize)
-```
-
-## WriteStream.removeListener {#WriteStream.removeListener}
-
-```lua
-local function onResize() print('resized') end
-process.stdout:on('resize', onResize)
-process.stdout:removeListener('resize', onResize)
 ```
 
 ## WriteStream.removeAllListeners {#WriteStream.removeAllListeners}
@@ -1050,7 +1024,9 @@ fb:resetPalette()
 ## FramebufferHandle.close {#FramebufferHandle.close}
 
 ```lua
+local timer = require('timer')
+
 local fb = process.stdout:openFramebuffer()   -- the display, until close() or the program's end
 fb:clear(4)
-setTimeout(function() fb:close() end, 3000)   -- the TTY shows again
+timer.after(3000, function() fb:close() end)   -- the TTY shows again
 ```

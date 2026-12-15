@@ -94,12 +94,6 @@ function ReadStream.new(tty, options) end
 ---@return tty.ReadStream self
 function ReadStream:on(event, listener) end
 
----Add a listener (`on`).
----@param event string
----@param listener fun(...: any)
----@return tty.ReadStream self
-function ReadStream:addListener(event, listener) end
-
 ---Add a listener for the next event only.
 ---@param event string
 ---@param listener fun(...: any)
@@ -111,12 +105,6 @@ function ReadStream:once(event, listener) end
 ---@param listener fun(...: any)
 ---@return tty.ReadStream self
 function ReadStream:off(event, listener) end
-
----Remove a listener (`off`).
----@param event string
----@param listener fun(...: any)
----@return tty.ReadStream self
-function ReadStream:removeListener(event, listener) end
 
 ---Remove the listeners of an event, or of every event.
 ---@param event? string
@@ -283,12 +271,6 @@ function WriteStream:openFramebuffer() end
 ---@return tty.WriteStream self
 function WriteStream:on(event, listener) end
 
----Add a listener (`on`).
----@param event string
----@param listener fun(...: any)
----@return tty.WriteStream self
-function WriteStream:addListener(event, listener) end
-
 ---Add a listener for the next event only.
 ---@param event string
 ---@param listener fun(...: any)
@@ -300,12 +282,6 @@ function WriteStream:once(event, listener) end
 ---@param listener fun(...: any)
 ---@return tty.WriteStream self
 function WriteStream:off(event, listener) end
-
----Remove a listener (`off`).
----@param event string
----@param listener fun(...: any)
----@return tty.WriteStream self
-function WriteStream:removeListener(event, listener) end
 
 ---Remove the listeners of an event, or of every event.
 ---@param event? string

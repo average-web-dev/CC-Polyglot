@@ -11,7 +11,7 @@ SPDX-License-Identifier: MPL-2.0
 ```lua
 local child_process = require('child_process')
 
-local child = child_process.spawn('ls', { '/rom' })   -- a ChildProcess
+local child = assert(child_process.spawn('ls', { '/rom' }))   -- a ChildProcess
 print(getmetatable(child) == child_process.ChildProcess)   -- true
 ```
 
@@ -20,7 +20,8 @@ print(getmetatable(child) == child_process.ChildProcess)   -- true
 ```lua
 local child_process = require('child_process')
 
-local child = child_process.spawn('ls', { '/rom' })
+local child, err = child_process.spawn('ls', { '/rom' })   -- nil and the error: ENOENT
+if child == nil then print(err.message) return end
 child.stdout:on('data', function(data) io.write(data) end)
 child:on('exit', function(code) print('ls exited with ' .. tostring(code)) end)
 ```
@@ -30,9 +31,9 @@ child:on('exit', function(code) print('ls exited with ' .. tostring(code)) end)
 ```lua
 local child_process = require('child_process')
 
-child_process.exec('ls /rom | wc -l', function(err, stdout)
-    if err then print(err.message) else print('entries: ' .. stdout) end
-end)
+-- execSync: the command line's output, or nil and the error (err.code the exit status).
+local listing, err = child_process.execSync('ls /rom | head -n 3')
+if listing == nil then print('ls failed with ' .. tostring(err.code)) else io.write(listing) end
 ```
 
 ## run {#run}
@@ -40,8 +41,9 @@ end)
 ```lua
 local child_process = require('child_process')
 
-local code = child_process.run('edit', { 'notes.txt' })   -- waits, with this program's terminal
-print('edit exited with ' .. code)
+-- As os.execute: true, or nil and the error (err.code the exit status, or ENOENT).
+local ok, err = child_process.run('edit', { 'notes.txt' })   -- waits, with this program's terminal
+if not ok then print('edit failed: ' .. err.message) end
 ```
 
 ## PipeReadable.fd {#PipeReadable.fd}
@@ -49,7 +51,7 @@ print('edit exited with ' .. code)
 ```lua
 local child_process = require('child_process')
 
-local child = child_process.spawn('ls', { '/rom' })
+local child = assert(child_process.spawn('ls', { '/rom' }))
 local out = child.stdout   -- a PipeReadable
 print(out.fd)
 ```
@@ -59,7 +61,7 @@ print(out.fd)
 ```lua
 local child_process = require('child_process')
 
-local child = child_process.spawn('ls', { '/rom' })
+local child = assert(child_process.spawn('ls', { '/rom' }))
 local out = child.stdout   -- a PipeReadable
 print(out.isTTY)   -- false
 ```
@@ -69,7 +71,7 @@ print(out.isTTY)   -- false
 ```lua
 local child_process = require('child_process')
 
-local child = child_process.spawn('ls', { '/rom' })
+local child = assert(child_process.spawn('ls', { '/rom' }))
 local out = child.stdout   -- a PipeReadable
 print(out.readable)   -- true
 ```
@@ -79,7 +81,7 @@ print(out.readable)   -- true
 ```lua
 local child_process = require('child_process')
 
-local child = child_process.spawn('ls', { '/rom' })
+local child = assert(child_process.spawn('ls', { '/rom' }))
 local out = child.stdout   -- a PipeReadable
 print(out.readableFlowing)   -- nil: nobody reads yet
 out:on('data', function() end)
@@ -91,7 +93,7 @@ print(out.readableFlowing)   -- true
 ```lua
 local child_process = require('child_process')
 
-local child = child_process.spawn('ls', { '/rom' })
+local child = assert(child_process.spawn('ls', { '/rom' }))
 local out = child.stdout   -- a PipeReadable
 out:on('end', function() print(out.readableEnded) end)   -- true
 ```
@@ -100,12 +102,13 @@ out:on('end', function() print(out.readableEnded) end)   -- true
 
 ```lua
 local child_process = require('child_process')
+local timer = require('timer')
 
-local child = child_process.spawn('ls', { '/rom' })
+local child = assert(child_process.spawn('ls', { '/rom' }))
 local out = child.stdout   -- a PipeReadable
 out:on('data', function(data)
     out:pause()   -- stop for a moment
-    setTimeout(function() out:resume() end, 100)
+    timer.after(100, function() out:resume() end)
 end)
 ```
 
@@ -114,7 +117,7 @@ end)
 ```lua
 local child_process = require('child_process')
 
-local child = child_process.spawn('ls', { '/rom' })
+local child = assert(child_process.spawn('ls', { '/rom' }))
 local out = child.stdout   -- a PipeReadable
 out:pause()
 out:resume()
@@ -125,7 +128,7 @@ out:resume()
 ```lua
 local child_process = require('child_process')
 
-local child = child_process.spawn('ls', { '/rom' })
+local child = assert(child_process.spawn('ls', { '/rom' }))
 local out = child.stdout   -- a PipeReadable
 out:pause()
 print(out:isPaused())   -- true
@@ -136,7 +139,7 @@ print(out:isPaused())   -- true
 ```lua
 local child_process = require('child_process')
 
-local child = child_process.spawn('ls', { '/rom' })
+local child = assert(child_process.spawn('ls', { '/rom' }))
 local out = child.stdout   -- a PipeReadable
 out:setEncoding('utf8')   -- data are strings already
 ```
@@ -146,7 +149,7 @@ out:setEncoding('utf8')   -- data are strings already
 ```lua
 local child_process = require('child_process')
 
-local child = child_process.spawn('ls', { '/rom' })
+local child = assert(child_process.spawn('ls', { '/rom' }))
 local out = child.stdout   -- a PipeReadable
 out:unref()
 out:ref()   -- keep this program running while it flows again
@@ -157,7 +160,7 @@ out:ref()   -- keep this program running while it flows again
 ```lua
 local child_process = require('child_process')
 
-local child = child_process.spawn('ls', { '/rom' })
+local child = assert(child_process.spawn('ls', { '/rom' }))
 local out = child.stdout   -- a PipeReadable
 out:on('data', function(data) io.write(data) end)
 out:unref()   -- this program may end while it flows
@@ -168,7 +171,7 @@ out:unref()   -- this program may end while it flows
 ```lua
 local child_process = require('child_process')
 
-local child = child_process.spawn('ls', { '/rom' })
+local child = assert(child_process.spawn('ls', { '/rom' }))
 local out = child.stdout   -- a PipeReadable
 local chunk = out:readSync()   -- blocks until there is data
 while chunk ~= nil do
@@ -182,7 +185,7 @@ end
 ```lua
 local child_process = require('child_process')
 
-local child = child_process.spawn('ls', { '/rom' })
+local child = assert(child_process.spawn('ls', { '/rom' }))
 local out = child.stdout   -- a PipeReadable
 out:destroy()   -- not interested in the output
 ```
@@ -192,7 +195,7 @@ out:destroy()   -- not interested in the output
 ```lua
 local child_process = require('child_process')
 
-local child = child_process.spawn('ls', { '/rom' })
+local child = assert(child_process.spawn('ls', { '/rom' }))
 local out = child.stdout   -- a PipeReadable
 out:on('data', function(data) io.write(data) end)
 out:on('end', function() print('done') end)
@@ -203,7 +206,7 @@ out:on('end', function() print('done') end)
 ```lua
 local child_process = require('child_process')
 
-local child = child_process.spawn('ls', { '/rom' })
+local child = assert(child_process.spawn('ls', { '/rom' }))
 local out = child.stdout   -- a PipeReadable
 out:once('data', function(data) print('first: ' .. data) end)
 ```
@@ -213,23 +216,11 @@ out:once('data', function(data) print('first: ' .. data) end)
 ```lua
 local child_process = require('child_process')
 
-local child = child_process.spawn('ls', { '/rom' })
+local child = assert(child_process.spawn('ls', { '/rom' }))
 local out = child.stdout   -- a PipeReadable
 local function onData(data) io.write(data) end
 out:on('data', onData)
 out:off('data', onData)
-```
-
-## PipeReadable.removeListener {#PipeReadable.removeListener}
-
-```lua
-local child_process = require('child_process')
-
-local child = child_process.spawn('ls', { '/rom' })
-local out = child.stdout   -- a PipeReadable
-local function onData(data) io.write(data) end
-out:on('data', onData)
-out:removeListener('data', onData)
 ```
 
 ## PipeReadable.removeAllListeners {#PipeReadable.removeAllListeners}
@@ -237,7 +228,7 @@ out:removeListener('data', onData)
 ```lua
 local child_process = require('child_process')
 
-local child = child_process.spawn('ls', { '/rom' })
+local child = assert(child_process.spawn('ls', { '/rom' }))
 local out = child.stdout   -- a PipeReadable
 out:removeAllListeners('data')
 ```
@@ -247,7 +238,7 @@ out:removeAllListeners('data')
 ```lua
 local child_process = require('child_process')
 
-local child = child_process.spawn('ls', { '/rom' })
+local child = assert(child_process.spawn('ls', { '/rom' }))
 local out = child.stdout   -- a PipeReadable
 out:on('data', function(data) io.write(data) end)
 out:emit('data', 'as if read\n')
@@ -258,7 +249,7 @@ out:emit('data', 'as if read\n')
 ```lua
 local child_process = require('child_process')
 
-local child = child_process.spawn('ls', { '/rom' })
+local child = assert(child_process.spawn('ls', { '/rom' }))
 local out = child.stdout   -- a PipeReadable
 print(out:listenerCount('data'))   -- 0
 ```
@@ -268,7 +259,7 @@ print(out:listenerCount('data'))   -- 0
 ```lua
 local child_process = require('child_process')
 
-local child = child_process.spawn('ls', { '/rom' })
+local child = assert(child_process.spawn('ls', { '/rom' }))
 local out = child.stdout   -- a PipeReadable
 out:setRawMode(true)   -- a pipe has no modes: nothing happens
 ```
@@ -278,7 +269,7 @@ out:setRawMode(true)   -- a pipe has no modes: nothing happens
 ```lua
 local child_process = require('child_process')
 
-local child = child_process.spawn('ls', { '/rom' })
+local child = assert(child_process.spawn('ls', { '/rom' }))
 local out = child.stdout   -- a PipeReadable
 print(out.isRaw)   -- false
 ```
@@ -288,7 +279,7 @@ print(out.isRaw)   -- false
 ```lua
 local child_process = require('child_process')
 
-local child = child_process.spawn('ls', { '/rom' })
+local child = assert(child_process.spawn('ls', { '/rom' }))
 print('started ' .. child.pid)
 ```
 
@@ -297,7 +288,7 @@ print('started ' .. child.pid)
 ```lua
 local child_process = require('child_process')
 
-local child = child_process.spawn('ls', { '/rom' })
+local child = assert(child_process.spawn('ls', { '/rom' }))
 print(child.tty ~= nil)   -- true on a terminal: this program's
 ```
 
@@ -306,7 +297,7 @@ print(child.tty ~= nil)   -- true on a terminal: this program's
 ```lua
 local child_process = require('child_process')
 
-local child = child_process.spawn('wc', { '-l' })
+local child = assert(child_process.spawn('wc', { '-l' }))
 child.stdin:write('one\ntwo\n')
 child.stdin:close()
 ```
@@ -316,7 +307,7 @@ child.stdin:close()
 ```lua
 local child_process = require('child_process')
 
-local child = child_process.spawn('ls', { '/rom' })
+local child = assert(child_process.spawn('ls', { '/rom' }))
 child.stdout:on('data', function(data) io.write(data) end)
 ```
 
@@ -325,7 +316,7 @@ child.stdout:on('data', function(data) io.write(data) end)
 ```lua
 local child_process = require('child_process')
 
-local child = child_process.spawn('ls', { '/nowhere' })
+local child = assert(child_process.spawn('ls', { '/nowhere' }))
 child.stderr:on('data', function(data) io.write('error: ' .. data) end)
 ```
 
@@ -334,7 +325,7 @@ child.stderr:on('data', function(data) io.write('error: ' .. data) end)
 ```lua
 local child_process = require('child_process')
 
-local child = child_process.spawn('ls', { '/rom' })
+local child = assert(child_process.spawn('ls', { '/rom' }))
 child:on('exit', function() print(child.exitCode) end)   -- 0
 ```
 
@@ -343,7 +334,7 @@ child:on('exit', function() print(child.exitCode) end)   -- 0
 ```lua
 local child_process = require('child_process')
 
-local child = child_process.spawn('sleep', { '100' })
+local child = assert(child_process.spawn('sleep', { '100' }))
 child:kill()
 child:on('exit', function() print(child.signalCode) end)   -- SIGTERM
 ```
@@ -353,7 +344,7 @@ child:on('exit', function() print(child.signalCode) end)   -- SIGTERM
 ```lua
 local child_process = require('child_process')
 
-local child = child_process.spawn('sleep', { '100' })
+local child = assert(child_process.spawn('sleep', { '100' }))
 child:kill()
 print(child.killed)   -- true
 ```
@@ -362,9 +353,10 @@ print(child.killed)   -- true
 
 ```lua
 local child_process = require('child_process')
+local timer = require('timer')
 
-local child = child_process.spawn('sleep', { '100' })
-setTimeout(function() child:kill('SIGINT') end, 1000)
+local child = assert(child_process.spawn('sleep', { '100' }))
+timer.after(1000, function() child:kill('SIGINT') end)
 ```
 
 ## ChildProcess.on {#ChildProcess.on}
@@ -372,7 +364,7 @@ setTimeout(function() child:kill('SIGINT') end, 1000)
 ```lua
 local child_process = require('child_process')
 
-local child = child_process.spawn('ls', { '/rom' })
+local child = assert(child_process.spawn('ls', { '/rom' }))
 child:on('close', function(code, signal) print('closed', code, signal) end)
 ```
 
@@ -381,7 +373,7 @@ child:on('close', function(code, signal) print('closed', code, signal) end)
 ```lua
 local child_process = require('child_process')
 
-local child = child_process.spawn('ls', { '/rom' })
+local child = assert(child_process.spawn('ls', { '/rom' }))
 child:once('exit', function(code) print('exit ' .. tostring(code)) end)
 ```
 
@@ -390,7 +382,7 @@ child:once('exit', function(code) print('exit ' .. tostring(code)) end)
 ```lua
 local child_process = require('child_process')
 
-local child = child_process.spawn('ls', { '/rom' })
+local child = assert(child_process.spawn('ls', { '/rom' }))
 local function onExit(code) print(code) end
 child:on('exit', onExit)
 child:off('exit', onExit)
@@ -401,7 +393,7 @@ child:off('exit', onExit)
 ```lua
 local child_process = require('child_process')
 
-local child = child_process.spawn('ls', { '/rom' })
+local child = assert(child_process.spawn('ls', { '/rom' }))
 child:on('progress', function(n) print(n .. '%') end)
 child:emit('progress', 50)
 ```
@@ -411,7 +403,7 @@ child:emit('progress', 50)
 ```lua
 local child_process = require('child_process')
 
-local child = child_process.spawn('cat')
+local child = assert(child_process.spawn('cat'))
 local input = child.stdin   -- a PipeWritable
 print(input.fd)   -- 0
 ```
@@ -421,7 +413,7 @@ print(input.fd)   -- 0
 ```lua
 local child_process = require('child_process')
 
-local child = child_process.spawn('cat')
+local child = assert(child_process.spawn('cat'))
 local input = child.stdin   -- a PipeWritable
 print(input.isTTY)   -- false
 ```
@@ -431,7 +423,7 @@ print(input.isTTY)   -- false
 ```lua
 local child_process = require('child_process')
 
-local child = child_process.spawn('cat')
+local child = assert(child_process.spawn('cat'))
 local input = child.stdin   -- a PipeWritable
 print(input.writable)   -- true until it is closed
 ```
@@ -441,7 +433,7 @@ print(input.writable)   -- true until it is closed
 ```lua
 local child_process = require('child_process')
 
-local child = child_process.spawn('cat')
+local child = assert(child_process.spawn('cat'))
 local input = child.stdin   -- a PipeWritable
 input:close()
 print(input.writableEnded)   -- true
@@ -452,7 +444,7 @@ print(input.writableEnded)   -- true
 ```lua
 local child_process = require('child_process')
 
-local child = child_process.spawn('cat')
+local child = assert(child_process.spawn('cat'))
 local input = child.stdin   -- a PipeWritable
 input:write('last line\n')
 input:close()   -- JS's end(): the child sees the end of input
@@ -463,7 +455,7 @@ input:close()   -- JS's end(): the child sees the end of input
 ```lua
 local child_process = require('child_process')
 
-local child = child_process.spawn('cat')
+local child = assert(child_process.spawn('cat'))
 local input = child.stdin   -- a PipeWritable
 input:destroy()
 ```
@@ -473,7 +465,7 @@ input:destroy()
 ```lua
 local child_process = require('child_process')
 
-local child = child_process.spawn('cat')
+local child = assert(child_process.spawn('cat'))
 local input = child.stdin   -- a PipeWritable
 input:on('drain', function() print('room again') end)
 ```
@@ -483,7 +475,7 @@ input:on('drain', function() print('room again') end)
 ```lua
 local child_process = require('child_process')
 
-local child = child_process.spawn('cat')
+local child = assert(child_process.spawn('cat'))
 local input = child.stdin   -- a PipeWritable
 input:once('close', function() print('closed') end)
 ```
@@ -493,23 +485,11 @@ input:once('close', function() print('closed') end)
 ```lua
 local child_process = require('child_process')
 
-local child = child_process.spawn('cat')
+local child = assert(child_process.spawn('cat'))
 local input = child.stdin   -- a PipeWritable
 local function onDrain() end
 input:on('drain', onDrain)
 input:off('drain', onDrain)
-```
-
-## PipeWritable.removeListener {#PipeWritable.removeListener}
-
-```lua
-local child_process = require('child_process')
-
-local child = child_process.spawn('cat')
-local input = child.stdin   -- a PipeWritable
-local function onDrain() end
-input:on('drain', onDrain)
-input:removeListener('drain', onDrain)
 ```
 
 ## PipeWritable.removeAllListeners {#PipeWritable.removeAllListeners}
@@ -517,7 +497,7 @@ input:removeListener('drain', onDrain)
 ```lua
 local child_process = require('child_process')
 
-local child = child_process.spawn('cat')
+local child = assert(child_process.spawn('cat'))
 local input = child.stdin   -- a PipeWritable
 input:removeAllListeners('drain')
 ```
@@ -527,7 +507,7 @@ input:removeAllListeners('drain')
 ```lua
 local child_process = require('child_process')
 
-local child = child_process.spawn('cat')
+local child = assert(child_process.spawn('cat'))
 local input = child.stdin   -- a PipeWritable
 input:on('note', print)
 input:emit('note', 'hello')
@@ -538,7 +518,7 @@ input:emit('note', 'hello')
 ```lua
 local child_process = require('child_process')
 
-local child = child_process.spawn('cat')
+local child = assert(child_process.spawn('cat'))
 local input = child.stdin   -- a PipeWritable
 print(input:listenerCount('drain'))   -- 0
 ```
@@ -548,7 +528,7 @@ print(input:listenerCount('drain'))   -- 0
 ```lua
 local child_process = require('child_process')
 
-local child = child_process.spawn('cat')
+local child = assert(child_process.spawn('cat'))
 local input = child.stdin   -- a PipeWritable
 if not input:write('a lot of text\n') then
     input:once('drain', function() print('go on') end)
@@ -560,7 +540,7 @@ end
 ```lua
 local child_process = require('child_process')
 
-local child = child_process.spawn('cat')
+local child = assert(child_process.spawn('cat'))
 local input = child.stdin   -- a PipeWritable
 print(input.columns)   -- nil: a pipe has no width
 ```
@@ -570,7 +550,7 @@ print(input.columns)   -- nil: a pipe has no width
 ```lua
 local child_process = require('child_process')
 
-local child = child_process.spawn('cat')
+local child = assert(child_process.spawn('cat'))
 local input = child.stdin   -- a PipeWritable
 print(input.rows)   -- nil
 ```
@@ -580,7 +560,7 @@ print(input.rows)   -- nil
 ```lua
 local child_process = require('child_process')
 
-local child = child_process.spawn('cat')
+local child = assert(child_process.spawn('cat'))
 local input = child.stdin   -- a PipeWritable
 print(input:hasColors())   -- false
 ```

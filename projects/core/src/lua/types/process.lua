@@ -43,12 +43,6 @@ function process.kill(pid, signal) end
 ---@return ProcessModule
 function process.on(event, listener) end
 
----As `on`.
----@param event string
----@param listener fun(...: any)
----@return ProcessModule
-function process.addListener(event, listener) end
-
 ---Listen to the next such event only.
 ---@param event string
 ---@param listener fun(...: any)
@@ -60,12 +54,6 @@ function process.once(event, listener) end
 ---@param listener fun(...: any)
 ---@return ProcessModule
 function process.off(event, listener) end
-
----As `off`.
----@param event string
----@param listener fun(...: any)
----@return ProcessModule
-function process.removeListener(event, listener) end
 
 ---The number of listeners of an event.
 ---@param event string

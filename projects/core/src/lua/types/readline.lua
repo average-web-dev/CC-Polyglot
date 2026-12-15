@@ -66,41 +66,17 @@ function Interface.new(input, output, completer, terminal) end
 ---@return readline.Interface self
 function Interface:on(event, listener) end
 
----Add a listener (`on`).
----@param event string
----@param listener fun(...: any)
----@return readline.Interface self
-function Interface:addListener(event, listener) end
-
----Add a listener before the others.
----@param event string
----@param listener fun(...: any)
----@return readline.Interface self
-function Interface:prependListener(event, listener) end
-
 ---Add a listener for the next event only.
 ---@param event string
 ---@param listener fun(...: any)
 ---@return readline.Interface self
 function Interface:once(event, listener) end
 
----Add a listener for the next event only, before the others.
----@param event string
----@param listener fun(...: any)
----@return readline.Interface self
-function Interface:prependOnceListener(event, listener) end
-
 ---Remove a listener.
 ---@param event string
 ---@param listener fun(...: any)
 ---@return readline.Interface self
 function Interface:off(event, listener) end
-
----Remove a listener (`off`).
----@param event string
----@param listener fun(...: any)
----@return readline.Interface self
-function Interface:removeListener(event, listener) end
 
 ---Remove the listeners of an event, or of every event.
 ---@param event? string
@@ -117,24 +93,6 @@ function Interface:emit(event, ...) end
 ---@param event string
 ---@return integer
 function Interface:listenerCount(event) end
-
----The listeners of `event`.
----@param event string
----@return fun(...: any)[]
-function Interface:listeners(event) end
-
----The events with listeners.
----@return string[]
-function Interface:eventNames() end
-
----Set how many listeners an event may have before a warning.
----@param n integer
----@return readline.Interface self
-function Interface:setMaxListeners(n) end
-
----How many listeners an event may have before a warning.
----@return integer
-function Interface:getMaxListeners() end
 
 ---Set the prompt.
 ---@param prompt string

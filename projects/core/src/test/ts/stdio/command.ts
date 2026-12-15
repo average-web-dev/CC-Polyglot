@@ -287,7 +287,7 @@ eq(json(results), json(['ok null 7', 'falsy ERR_FALSY_VALUE_REJECTION null']));
     ].join('\n'));
     fs.writeFileSync('/completion/plain.lua', 'print("no definition here")');
     fs.writeFileSync('/completion/slow.lua',
-        '-- defineCommand comes later\nrequire("timers").setInterval(function() end, 1000)');
+        '-- defineCommand comes later\nrequire("timer").every(1000, function() end)');
 
     // A Lua program completes itself in completion mode, its functions included.
     eq(json(await metadata.completeByRunning('/completion/greet.lua', ['--color'], 'g', ctx)), json(['green']));

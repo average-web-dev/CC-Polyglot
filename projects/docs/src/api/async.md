@@ -19,7 +19,7 @@ Waiting for work that finishes later, without blocking the process. The module d
 - In **Lua**, which has no promises, it is the model of *tasks* (after Neovim's `vim.async`). A task is a function
   running as a coroutine. Every entry point of a Lua program runs as a task: its main chunk, a listener, a timer
   callback. So a program can wait anywhere: for another task, for a function with a callback, for a timer. The forms
-  of the `/async` modules (`fs/async`, `timers/async`) wait this way.
+  of the `/async` modules (`fs/async`, `timer/async`) wait this way.
 
 Tasks are structured: a task started inside another one is its child. A child starts at its parent's next
 checkpoint, the parent ends only after its children, and a child that fails without being waited for fails its

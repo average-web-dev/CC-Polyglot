@@ -28,7 +28,7 @@ env.set('MINER_DEPTH', '32')   -- programs started from now on see it
 ```lua
 local env = require('env')
 
-env.unset('NODE_DEBUG')   -- stop the debug output of util.debuglog
+env.unset('NODE_DEBUG')   -- remove a variable
 ```
 
 ## has {#has}
