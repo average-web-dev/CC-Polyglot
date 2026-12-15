@@ -1,21 +1,31 @@
 ---@meta internal/pocket
 
 ---Meant for ROM library code (`/rom/lib`); programs use the public module around it.
----Control the current pocket computer: add or remove its upgrades, find out which way it faces and take its action keys.
+---Control the current pocket computer: plug its modules in and out, find out which way it faces and take its action keys.
 ---@class PocketAPI
 local pocket = {}
 
----Search the player's inventory for another upgrade, replacing the one in a slot with that item if found.
----@param side? "top"|"bottom"
----@return boolean
+---Plug a module in: search the player's inventory for an item that is one (a modem, a speaker, a compass, or any item that holds items, fluids or energy: a shulker box, a tank, a battery), starting from the selected slot, then the offhand.
+---@param slot? number Counts from 1.
+---@return string
 ---@return string|nil
-function pocket.equip(side) end
+function pocket.equipModule(slot) end
 
----Remove the upgrade in one of the pocket computer's slots.
----@param side? "top"|"bottom"
+---Take a module out, by its device name, into the player's inventory (dropped if it is full).
+---@param name string
 ---@return boolean
 ---@return string|nil
-function pocket.unequip(side) end
+function pocket.unequipModule(name) end
+
+---Take the module in a module slot out into the player's inventory (dropped if it is full).
+---@param slot number Counts from 1.
+---@return boolean
+---@return string|nil
+function pocket.unequipModule(slot) end
+
+---The pocket computer's modules, by slot; empty slots are left out.
+---@return PocketModuleInfo[]
+function pocket.getModules() end
 
 ---Which way the pocket computer faces: the way its holder looks.
 ---@return PocketFacing

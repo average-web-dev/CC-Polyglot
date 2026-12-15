@@ -32,7 +32,7 @@ import java.util.Optional;
  * fluid cannot be placed there); without a player {@code ERR_POCKET_NO_PLAYER}, outside a hand
  * {@code ERR_POCKET_NOT_HELD}.
  *
- * @cc.module pocket_equipment.fluid_storage
+ * @cc.module pocket_module.fluid_storage
  */
 public final class PocketTankExtras {
     private static final FluidTargets.Codes CODES = new FluidTargets.Codes(PocketAPI.NO_SPACE, PocketAPI.OBSTRUCTED);

@@ -15,6 +15,7 @@ import dev.averagewebdev.ccpolyglot.core.computer.ComputerSide
 import dev.averagewebdev.ccpolyglot.gametest.api.*
 import dev.averagewebdev.ccpolyglot.mixin.gametest.GameTestHelperAccessor
 import dev.averagewebdev.ccpolyglot.shared.ModRegistry
+import dev.averagewebdev.ccpolyglot.shared.pocket.core.PocketModuleContents
 import dev.averagewebdev.ccpolyglot.shared.computer.core.ComputerState
 import dev.averagewebdev.ccpolyglot.shared.computer.core.ServerContext
 import dev.averagewebdev.ccpolyglot.shared.platform.PlatformHelper
@@ -45,13 +46,14 @@ import net.minecraft.world.level.block.Blocks
 import net.minecraft.world.level.block.LecternBlock
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNotNull
+import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertThrows
 import java.util.*
 import kotlin.random.Random
 
 class Pocket_Computer_Test {
     /**
-     * Ticking a pocket computer in the inventory turns it on, with its upgrade's peripheral on the back: the peripheral
+     * Ticking a pocket computer in the inventory turns it on, with its module's device attached on no side: the device
      * is made once the instance id is on the stack.
      */
     @GameTest(template = Structures.DEFAULT)
@@ -64,7 +66,7 @@ class Pocket_Computer_Test {
 
         thenExecute {
             val stack = ItemStack(ModRegistry.Items.POCKET_COMPUTER_NORMAL.get())
-            stack.set(ModRegistry.DataComponents.POCKET_UPGRADE.get(), upgrade)
+            PocketModuleContents.set(stack, 0, upgrade)
             stack.set(ModRegistry.DataComponents.ON.get(), true)
             player.setItemInHand(InteractionHand.MAIN_HAND, stack)
         }
@@ -79,7 +81,8 @@ class Pocket_Computer_Test {
             assertEquals(upgrade.holder(), actual.holder(), "Upgrade should be set")
             // The modem stores its device id in the upgrade's data, which needs a valid holder.
             context.assertFalse(actual.data().isEmpty, "The modem stored its device id")
-            assertNotNull(computer.getPeripheral(ComputerSide.TOP), "The upgrade's peripheral is on the top")
+            assertNotNull(computer.brain.slot(0).device(), "The module's device is attached")
+            assertNull(computer.getPeripheral(ComputerSide.TOP), "on no side")
             context.assertTrue(computer.isOn, "Pocket computer should be on")
         }
     }
@@ -244,15 +247,12 @@ class Pocket_Computer_Test {
     }
 
     /**
-     * Loads a structure created on an older version of the game, and checks that data fixers have been applied.
+     * Loads a structure created on an older version of the game, and checks that data fixers have been applied. The
+     * old pocket upgrade is dropped: there are no migrations before the first release.
      */
     @GameTest
     fun Data_fixers(helper: GameTestHelper) = helper.sequence {
         thenExecute {
-            val upgrade = helper.level.registryAccess().registryOrThrow(IPocketUpgrade.REGISTRY)
-                .getHolder(ResourceLocation.fromNamespaceAndPath(CCPolyglotAPI.MOD_ID, "wireless_modem_normal"))
-                .orElseThrow()
-
             helper.assertContainerExactly(
                 BlockPos(2, 2, 2),
                 listOf(
@@ -261,7 +261,6 @@ class Pocket_Computer_Test {
                         it.applyComponents(
                             DataComponentPatch.builder()
                                 .set(ModRegistry.DataComponents.COMPUTER_ID.get(), NonNegativeId(123))
-                                .set(ModRegistry.DataComponents.POCKET_UPGRADE.get(), UpgradeData.ofDefault(upgrade))
                                 .build(),
                         )
                     },

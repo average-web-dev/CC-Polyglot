@@ -29,8 +29,6 @@ import dev.averagewebdev.ccpolyglot.shared.network.NetworkMessage;
 import dev.averagewebdev.ccpolyglot.shared.network.client.ClientNetworkContext;
 import dev.averagewebdev.ccpolyglot.shared.network.client.ComputerTerminalClientMessage;
 import dev.averagewebdev.ccpolyglot.shared.network.server.ServerNetworking;
-import dev.averagewebdev.ccpolyglot.shared.pocket.core.PocketBrain;
-import dev.averagewebdev.ccpolyglot.shared.pocket.core.PocketSide;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.player.Player;
@@ -339,15 +337,6 @@ public class ServerComputer implements ComputerEnvironment {
     public final String deviceId(ComputerSide side, IPeripheral peripheral) {
         var ids = ServerContext.get(level.getServer()).deviceIds();
         var type = peripheral.getType();
-
-        // TODO(#97): temporary second pocket slot.
-        if (components.get(ComputerComponents.POCKET) instanceof PocketBrain brain) {
-            var pocketSide = PocketSide.of(side);
-            var slot = pocketSide == null ? null : brain.slot(pocketSide);
-            if (slot != null && slot.getUpgrade() != null) {
-                return ids.upgradeId(slot.getUpgradeData(), peripheral, slot::setUpgradeData);
-            }
-        }
 
         // A device whose target is this computer's own block is part of the computer, not a block of its own.
         var holder = DeviceIds.holderOf(peripheral.getTarget());

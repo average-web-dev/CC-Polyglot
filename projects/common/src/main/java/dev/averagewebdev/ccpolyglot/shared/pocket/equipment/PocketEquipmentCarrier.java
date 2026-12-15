@@ -21,8 +21,8 @@ import java.util.Set;
  * @param pocket The pocket computer.
  */
 public record PocketEquipmentCarrier(IPocketAccess pocket) implements EquipmentCarrier {
-    /** The type of every item equipped on a pocket computer. */
-    public static final String TYPE = "pocket_equipment";
+    /** The type of every item that holds something, plugged into a pocket computer as a module. */
+    public static final String TYPE = "pocket_module";
 
     /**
      * Create the device of the item equipped on a pocket computer.

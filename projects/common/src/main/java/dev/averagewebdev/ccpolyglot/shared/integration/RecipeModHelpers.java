@@ -9,17 +9,22 @@ import dev.averagewebdev.ccpolyglot.api.pocket.IPocketUpgrade;
 import dev.averagewebdev.ccpolyglot.api.turtle.ITurtleUpgrade;
 import dev.averagewebdev.ccpolyglot.api.upgrades.UpgradeBase;
 import dev.averagewebdev.ccpolyglot.api.upgrades.UpgradeData;
+import dev.averagewebdev.ccpolyglot.impl.PocketUpgrades;
 import dev.averagewebdev.ccpolyglot.shared.ModRegistry;
+import dev.averagewebdev.ccpolyglot.shared.pocket.core.PocketModuleContents;
 import dev.averagewebdev.ccpolyglot.shared.pocket.items.PocketComputerItem;
 import dev.averagewebdev.ccpolyglot.shared.turtle.items.TurtleItem;
 import dev.averagewebdev.ccpolyglot.shared.turtle.modules.TurtleModuleContents;
 import dev.averagewebdev.ccpolyglot.shared.turtle.modules.TurtleModuleUpgrade;
+import dev.averagewebdev.ccpolyglot.shared.upgrade.CarrierKind;
+import dev.averagewebdev.ccpolyglot.shared.upgrade.UpgradeDefinition;
 import net.minecraft.core.Holder;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.core.Registry;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.component.ItemContainerContents;
 
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -155,6 +160,48 @@ public final class RecipeModHelpers {
             key.append(entry.slot()).append('=').append(entry.module().holder().key().location());
         }
         return key.toString();
+    }
+
+    /**
+     * What tells pocket computer items apart in recipe mods: their modules, by slot and upgrade (not the module's item),
+     * and the items in their upgrade slots.
+     *
+     * @param stack The pocket computer.
+     * @return A key, equal for pocket computers with the same modules and upgrades.
+     */
+    public static String pocketPartsKey(ItemStack stack) {
+        var key = new StringBuilder();
+        for (var entry : PocketModuleContents.of(stack).modules()) {
+            if (!key.isEmpty()) key.append('|');
+            key.append(entry.slot()).append('=').append(entry.module().holder().key().location());
+        }
+        var upgrades = stack.getOrDefault(ModRegistry.DataComponents.POCKET_UPGRADES.get(), ItemContainerContents.EMPTY);
+        var slot = 0;
+        for (var upgrade : upgrades.stream().toList()) {
+            if (!upgrade.isEmpty()) key.append("|u").append(slot).append('=').append(upgrade.getItemHolder().getRegisteredName());
+            slot++;
+        }
+        return key.toString();
+    }
+
+    /**
+     * An item for each upgrade a pocket computer takes in its upgrade slots, sorted by the definitions' ids. Items that
+     * are also pocket modules are left out: crafting plugs those in as modules.
+     *
+     * @param registries The currently available registries.
+     * @return The items.
+     */
+    public static List<ItemStack> pocketUpgradeItems(HolderLookup.Provider registries) {
+        List<Holder.Reference<UpgradeDefinition>> definitions = new ArrayList<>();
+        forEachRegistry(registries, UpgradeDefinition.REGISTRY, definitions::add);
+        definitions.sort(Comparator.comparing(x -> x.key().location()));
+        return definitions.stream()
+            .filter(x -> x.value().fits(CarrierKind.POCKET))
+            .flatMap(x -> x.value().item().stream())
+            .map(ItemStack::new)
+            .filter(x -> PocketUpgrades.instance().get(registries, x) == null && UpgradeDefinition.find(registries, x, CarrierKind.POCKET) != null)
+            .distinct()
+            .toList();
     }
 
     static <T> void forEachRegistry(HolderLookup.Provider registries, ResourceKey<Registry<T>> registry, Consumer<Holder.Reference<T>> consumer) {

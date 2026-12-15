@@ -7,17 +7,21 @@
 
 import native from 'internal/player/promises';
 
+export const chargeItem = native.chargeItem;
+export const dischargeItem = native.dischargeItem;
 export const dropItem = native.dropItem;
 export const getContainerItemDetail = native.getContainerItemDetail;
 export const getHands = native.getHands;
 export const getItemDetail = native.getItemDetail;
 export const getState = native.getState;
 export const inspect = native.inspect;
+export const isAutoCharge = native.isAutoCharge;
 export const list = native.list;
 export const listContainer = native.listContainer;
 export const moveItem = native.moveItem;
 export const pullFromContainer = native.pullFromContainer;
 export const pushToContainer = native.pushToContainer;
+export const setAutoCharge = native.setAutoCharge;
 export const size = native.size;
 export const swapItems = native.swapItems;
 export const use = native.use;

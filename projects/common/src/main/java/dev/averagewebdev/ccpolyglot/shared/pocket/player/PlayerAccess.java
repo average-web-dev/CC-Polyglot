@@ -10,6 +10,7 @@ import dev.averagewebdev.ccpolyglot.api.pocket.IPocketAccess;
 import dev.averagewebdev.ccpolyglot.api.scripting.Outcome;
 import dev.averagewebdev.ccpolyglot.api.scripting.ScriptError;
 import dev.averagewebdev.ccpolyglot.api.scripting.ScriptException;
+import dev.averagewebdev.ccpolyglot.shared.ModRegistry;
 import dev.averagewebdev.ccpolyglot.shared.config.Config;
 import dev.averagewebdev.ccpolyglot.shared.details.BlockDetails;
 import dev.averagewebdev.ccpolyglot.shared.details.EntityDetails;
@@ -49,8 +50,8 @@ import java.util.stream.IntStream;
  * dropped (E11).
  * <p>
  * Reading their items and what they look at needs only the server's {@code pocket.player_access} not to be
- * {@code off}. Everything else needs the player upgrade ({@link PocketPlayerUpgrade}) in one of the pocket computer's
- * slots, and changing anything the switch at {@code full}. The upgrade only switches this on: building player access
+ * {@code off}. Everything else needs the player upgrade (an upgrade with the hook {@code cc_polyglot:player}) in the
+ * pocket computer's upgrade slots, and changing anything the switch at {@code full}. The upgrade only switches this on: building player access
  * into the pocket computer means dropping {@link #checkUpgrade}.
  * <p>
  * Slots are the player's inventory as {@link Inventory} numbers them: 0–8 the hotbar, 9–35 the rest, 36–39 the armour
@@ -59,6 +60,10 @@ import java.util.stream.IntStream;
 public final class PlayerAccess {
     /** The error code when the pocket computer has no player upgrade. */
     public static final String NO_UPGRADE = "ERR_NO_PLAYER_UPGRADE";
+    /** The error code when the pocket computer has no charger upgrade. */
+    public static final String NO_CHARGER = "ERR_NO_CHARGER";
+    /** The error code when the pocket computer carries no battery to charge from. */
+    public static final String NO_ENERGY = "ERR_NO_ENERGY";
     /** The error code when an item cannot go into or leave a slot (armour, Curse of Binding). */
     public static final String SLOT = "ERR_PLAYER_SLOT";
     /** The error code when an item cannot be used (it is used over time, or holds no items for a container call). */
@@ -364,6 +369,40 @@ public final class PlayerAccess {
         return player.gameMode.useItem(player, level, player.getItemInHand(hand), hand).consumesAction();
     }
 
+    // --- Charging: the charger upgrade, unless the switch is off ---------------------------------------------------
+
+    public int charge(int slot, Optional<Integer> limit, boolean charge) throws ScriptException {
+        int max = limit.orElse(Integer.MAX_VALUE);
+        if (max <= 0) throw new ScriptException("Limit must be > 0");
+        var player = charger();
+        var brain = PocketTarget.brain(pocket);
+        if (PocketCharging.energy(brain) == null) throw error(NO_ENERGY, "The pocket computer carries no battery");
+        return PocketCharging.move(brain, player, slot, charge, max);
+    }
+
+    public void setAutoCharge(boolean enabled) throws ScriptException {
+        var brain = PocketTarget.brain(pocket);
+        if (enabled) {
+            checkReadable();
+            checkCharger(brain);
+        }
+        brain.setAutoCharge(enabled);
+    }
+
+    public boolean isAutoCharge() throws ScriptException {
+        return PocketTarget.brain(pocket).isAutoCharge();
+    }
+
+    private ServerPlayer charger() throws ScriptException {
+        var player = reader();
+        checkCharger(PocketTarget.brain(pocket));
+        return player;
+    }
+
+    private static void checkCharger(PocketBrain brain) throws ScriptException {
+        if (!PocketCharging.hasCharger(brain)) throw error(NO_CHARGER, "The pocket computer has no charger upgrade");
+    }
+
     // --- Gates ----------------------------------------------------------------------------------------------------
 
     private PocketHolder.PlayerHolder holder() throws ScriptException {
@@ -394,14 +433,13 @@ public final class PlayerAccess {
     }
 
     /**
-     * Whether a pocket computer has the player upgrade in one of its slots.
+     * Whether a pocket computer has the player upgrade.
      *
      * @param brain The pocket computer.
      * @return Whether it has the upgrade.
      */
     public static boolean hasUpgrade(PocketBrain brain) {
-        return brain.slots().stream().map(PocketBrain.Slot::getUpgrade)
-            .anyMatch(upgrade -> upgrade != null && upgrade.upgrade() instanceof PocketPlayerUpgrade);
+        return brain.upgrades().hasHook(ModRegistry.UpgradeHooks.PLAYER.get());
     }
 
     /**

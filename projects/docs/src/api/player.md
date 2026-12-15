@@ -24,7 +24,9 @@ What a program may do depends on the server and on the pocket computer:
 - Reading the player's items, hands and what they look at works unless the server's `pocket.player_access` is `off`
   (`EPERM`).
 - The player's state and the contents of item containers they carry need the **player upgrade** (an armour stand for
-  now) in one of the pocket computer's slots (`ERR_NO_PLAYER_UPGRADE`).
+  now) in the pocket computer's upgrade slots (`ERR_NO_PLAYER_UPGRADE`).
+- Charging the player's items from the pocket computer's batteries needs the **charger upgrade** (the pocket charger)
+  in its upgrade slots (`ERR_NO_CHARGER`), and a battery among its modules (`ERR_NO_ENERGY`).
 - Moving, dropping and using items also need `pocket.player_access` at `full` (`EPERM` under `read_only`).
 
 The running pocket computer itself is never moved, dropped or used (`EBUSY`). An armour slot takes one piece of its kind
@@ -32,7 +34,7 @@ The running pocket computer itself is never moved, dropped or used (`EBUSY`). An
 
 What the player looks at is the pocket computer's target: the block or entity under their crosshair, within their
 reach, as they see it (other players are looked through). `inspect()` describes it, `use()` acts on it, and an equipped
-tank ([`pocket_equipment`](./devices/pocket_equipment.md)) pumps and pours there. The target has no coordinates, only
+tank module ([`pocket_module`](./devices/pocket_module.md)) pumps and pours there. The target has no coordinates, only
 the side of the block, the distance from the player's eyes and the way there (`vector`).
 
 ### Events
@@ -88,6 +90,26 @@ when nothing is in reach. Works from anywhere in the player's inventory.
 ## getState {#getState}
 
 The player's health, hunger, air, fire, effects and experience level. Needs the player upgrade.
+
+## chargeItem {#chargeItem}
+
+Moves energy from the pocket computer's batteries into an item of the player, at most `limit`. Gives the energy moved:
+0 when nothing moved (an empty slot, an item that holds no energy or is full, empty batteries, the pocket computer
+itself). Needs the charger upgrade.
+
+## dischargeItem {#dischargeItem}
+
+Moves energy from an item of the player into the pocket computer's batteries, at most `limit`. Gives the energy moved,
+0 when nothing moved. Needs the charger upgrade.
+
+## setAutoCharge {#setAutoCharge}
+
+Charges the items in the player's hands every tick, as much as they and the batteries allow. Off until switched on
+(which needs the charger upgrade), and off again when the charger is removed or the computer restarts.
+
+## isAutoCharge {#isAutoCharge}
+
+Whether the items in the player's hands are charged every tick.
 
 ## listContainer {#listContainer}
 

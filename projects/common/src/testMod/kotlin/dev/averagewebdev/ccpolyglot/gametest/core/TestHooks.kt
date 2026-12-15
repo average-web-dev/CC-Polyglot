@@ -127,6 +127,7 @@ object TestHooks {
         Pocket_Computer_Test::class.java,
         Pocket_Equipment_Test::class.java,
         Pocket_Player_Test::class.java,
+        Pocket_Upgrade_Test::class.java,
         Printer_Test::class.java,
         Printout_Test::class.java,
         Recipe_Test::class.java,

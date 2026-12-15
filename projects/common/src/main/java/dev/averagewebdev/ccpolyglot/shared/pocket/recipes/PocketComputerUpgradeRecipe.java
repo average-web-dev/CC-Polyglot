@@ -4,11 +4,8 @@
 
 package dev.averagewebdev.ccpolyglot.shared.pocket.recipes;
 
-import dev.averagewebdev.ccpolyglot.api.pocket.IPocketUpgrade;
-import dev.averagewebdev.ccpolyglot.api.upgrades.UpgradeData;
 import dev.averagewebdev.ccpolyglot.impl.PocketUpgrades;
 import dev.averagewebdev.ccpolyglot.shared.ModRegistry;
-import dev.averagewebdev.ccpolyglot.shared.pocket.core.PocketSide;
 import dev.averagewebdev.ccpolyglot.shared.pocket.items.PocketComputerItem;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.world.item.ItemStack;
@@ -59,32 +56,28 @@ public final class PocketComputerUpgradeRecipe extends CustomRecipe {
 
         if (computer.isEmpty()) return ItemStack.EMPTY;
 
-        // TODO(#97): temporary second pocket slot: the top slot first, then the bottom one.
-        var side = PocketSide.TOP.get(computer) == null ? PocketSide.TOP : PocketSide.BOTTOM.get(computer) == null ? PocketSide.BOTTOM : null;
-        if (side == null) return ItemStack.EMPTY;
-
-        // Check for upgrades around the item
-        UpgradeData<IPocketUpgrade> upgrade = null;
+        // Only the item above the pocket computer, a module or an upgrade.
+        var part = ItemStack.EMPTY;
         for (var y = 0; y < inventory.height(); y++) {
             for (var x = 0; x < inventory.width(); x++) {
                 var item = inventory.getItem(x, y);
                 if (x == computerX && y == computerY) continue;
 
                 if (x == computerX && y == computerY - 1) {
-                    upgrade = PocketUpgrades.instance().get(registryAccess, item);
-                    if (upgrade == null) return ItemStack.EMPTY;
+                    part = item;
                 } else if (!item.isEmpty()) {
                     return ItemStack.EMPTY;
                 }
             }
         }
 
-        if (upgrade == null) return ItemStack.EMPTY;
+        if (part.isEmpty()) return ItemStack.EMPTY;
 
-        // Construct the new stack
-        var result = computer.copyWithCount(1);
-        side.set(result, upgrade);
-        return result;
+        // A module into the first free module slot, else an upgrade into the first free upgrade slot.
+        var module = PocketUpgrades.instance().get(registryAccess, part);
+        return module != null
+            ? PocketComputerItem.withModule(computer, registryAccess, module)
+            : PocketComputerItem.withUpgrade(computer, registryAccess, part);
     }
 
     @Override

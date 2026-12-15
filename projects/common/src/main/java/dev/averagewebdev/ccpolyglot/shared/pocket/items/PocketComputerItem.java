@@ -21,10 +21,17 @@ import dev.averagewebdev.ccpolyglot.shared.pocket.core.PocketActions;
 import dev.averagewebdev.ccpolyglot.shared.pocket.core.PocketBrain;
 import dev.averagewebdev.ccpolyglot.shared.pocket.core.PocketEnergy;
 import dev.averagewebdev.ccpolyglot.shared.pocket.core.PocketHolder;
+import dev.averagewebdev.ccpolyglot.shared.pocket.core.PocketModuleContents;
 import dev.averagewebdev.ccpolyglot.shared.pocket.core.PocketServerComputer;
+import dev.averagewebdev.ccpolyglot.shared.pocket.inventory.PocketComputerMenu;
 import dev.averagewebdev.ccpolyglot.shared.pocket.player.PlayerEventHooks;
-import dev.averagewebdev.ccpolyglot.shared.pocket.core.PocketSide;
+import dev.averagewebdev.ccpolyglot.shared.upgrade.CarrierAttributeValues;
+import dev.averagewebdev.ccpolyglot.shared.upgrade.CarrierKind;
+import dev.averagewebdev.ccpolyglot.shared.upgrade.UpgradeDefinition;
+import dev.averagewebdev.ccpolyglot.shared.upgrade.UpgradeSlots;
 import dev.averagewebdev.ccpolyglot.shared.util.*;
+import net.minecraft.core.HolderLookup;
+import net.minecraft.core.NonNullList;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
@@ -37,6 +44,7 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.component.DyedItemColor;
+import net.minecraft.world.item.component.ItemContainerContents;
 import net.minecraft.world.level.Level;
 import org.jspecify.annotations.Nullable;
 
@@ -63,11 +71,7 @@ public class PocketComputerItem extends Item {
         brain.updateFromItem(stack);
         PocketEnergy.evenOut(brain);
 
-        // Update pocket upgrades. TODO(#97): temporary second pocket slot.
-        for (var slot : brain.slots()) {
-            var upgrade = slot.getUpgrade();
-            if (upgrade != null) upgrade.upgrade().update(slot.access(), brain.computer().getPeripheral(slot.side().computerSide()));
-        }
+        brain.tick();
 
         // Sync pocket state back to the item
         if (updateItem(stack, brain)) holder.setChanged();
@@ -143,21 +147,30 @@ public class PocketComputerItem extends Item {
             var stop = false;
             for (var slot : brain.slots()) {
                 var upgrade = slot.getUpgrade();
-                if (upgrade == null) continue;
-                stop = upgrade.upgrade().onRightClick(world, slot.access(), computer.getPeripheral(slot.side().computerSide()));
+                if (upgrade == null || !slot.isActive()) continue;
+                stop = upgrade.upgrade().onRightClick(world, slot.access(), slot.device());
                 // Sync back just in case. We don't need to setChanged, as we'll return the item anyway.
                 updateItem(stack, brain);
                 if (stop) break;
             }
 
-            if (!stop) openMenu(player, stack, holder, hand == InteractionHand.OFF_HAND, computer);
+            if (!stop && hand == InteractionHand.MAIN_HAND) {
+                PlatformHelper.get().openMenu(
+                    player, stack.getHoverName(),
+                    (id, inventory, entity) -> PocketComputerMenu.ofBrain(id, inventory, p -> holder.isValid(computer), brain, holder.slot()),
+                    new PocketComputerMenu.Data(new ComputerContainerData(computer, stack), holder.slot())
+                );
+            } else if (!stop) {
+                openTypingMenu(player, stack, holder, computer);
+            }
         }
         return new InteractionResultHolder<>(InteractionResult.sidedSuccess(world.isClientSide), stack);
     }
 
-    private static void openMenu(Player player, ItemStack stack, PocketHolder holder, boolean isTypingOnly, ServerComputer computer) {
+    /** Held in the offhand, a pocket computer is only typed into: the screen shows no terminal. */
+    private static void openTypingMenu(Player player, ItemStack stack, PocketHolder holder, ServerComputer computer) {
         PlatformHelper.get().openMenu(player, stack.getHoverName(), (id, inventory, entity) -> new ComputerMenuWithoutInventory(
-            isTypingOnly ? ModRegistry.Menus.POCKET_COMPUTER_NO_TERM.get() : ModRegistry.Menus.COMPUTER.get(), id, inventory,
+            ModRegistry.Menus.POCKET_COMPUTER_NO_TERM.get(), id, inventory,
             p -> holder.isValid(computer),
             computer
         ), new ComputerContainerData(computer, stack));
@@ -166,12 +179,8 @@ public class PocketComputerItem extends Item {
     @Override
     public Component getName(ItemStack stack) {
         var baseString = getDescriptionId(stack);
-        // TODO(#97): temporary second pocket slot: named after the top upgrade, else the bottom one.
+        // Named after the first module.
         var upgrade = getUpgrade(stack);
-        if (upgrade == null) {
-            var bottom = PocketSide.BOTTOM.get(stack);
-            if (bottom != null) upgrade = bottom.upgrade();
-        }
         if (upgrade != null) {
             return Component.translatable(baseString + ".upgraded", upgrade.getAdjective());
         } else {
@@ -224,7 +233,9 @@ public class PocketComputerItem extends Item {
 
         var computerID = NonNegativeId.getOrCreate(server, stack, ModRegistry.DataComponents.COMPUTER_ID.get(), IDAssigner.COMPUTER);
         var brain = new PocketBrain(
-            holder, getUpgradeWithData(stack), PocketSide.BOTTOM.get(stack), DyedItemColor.getOrDefault(stack, -1),
+            holder, PocketModuleContents.of(stack),
+            stack.getOrDefault(ModRegistry.DataComponents.POCKET_UPGRADES.get(), ItemContainerContents.EMPTY),
+            DyedItemColor.getOrDefault(stack, -1),
             ServerComputer.properties(computerID, getFamily())
                 .label(getLabel(stack))
                 .storageCapacity(StorageCapacity.getOrDefault(stack.get(ModRegistry.DataComponents.STORAGE_CAPACITY.get()), -1))
@@ -322,7 +333,7 @@ public class PocketComputerItem extends Item {
         // item. However, if we've just crafted the computer with an upgrade, we should sync the other way, and update
         // the computer.
         var brain = computer.getBrain();
-        for (var slot : brain.slots()) slot.setUpgrade(slot.side().get(stack));
+        brain.loadFromItem(stack);
         brain.setColour(DyedItemColor.getOrDefault(stack, -1));
     }
 
@@ -340,16 +351,92 @@ public class PocketComputerItem extends Item {
         return stack.getOrDefault(ModRegistry.DataComponents.ON.get(), false);
     }
 
+    /**
+     * The attribute values of a pocket computer's item, from its upgrades.
+     *
+     * @param stack      The pocket computer.
+     * @param registries The registries, with the upgrade definitions.
+     * @return Its values.
+     */
+    public static CarrierAttributeValues getAttributes(ItemStack stack, HolderLookup.Provider registries) {
+        var family = stack.getItem() instanceof PocketComputerItem pocket ? pocket.getFamily() : ComputerFamily.NORMAL;
+        var upgrades = stack.getOrDefault(ModRegistry.DataComponents.POCKET_UPGRADES.get(), ItemContainerContents.EMPTY);
+        return UpgradeSlots.values(registries, CarrierKind.POCKET, family, upgrades.nonEmptyItems());
+    }
+
+    /**
+     * The module slots of a pocket computer's item.
+     *
+     * @param stack      The pocket computer.
+     * @param registries The registries, with the upgrade definitions.
+     * @return The number of slots.
+     */
+    public static int getModuleSlots(ItemStack stack, HolderLookup.Provider registries) {
+        return Math.min(PocketBrain.MAX_MODULES, getAttributes(stack, registries).getInt(ModRegistry.CarrierAttributes.MODULE_SLOTS.get()));
+    }
+
+    /**
+     * A pocket computer's item with an upgrade in its first free upgrade slot.
+     *
+     * @param stack      The pocket computer.
+     * @param registries The registries, with the upgrade definitions.
+     * @param upgrade    The upgrade's item; one of it goes in.
+     * @return A new stack of one, or an empty stack if the item is no upgrade for pocket computers or there is no free
+     * upgrade slot.
+     */
+    public static ItemStack withUpgrade(ItemStack stack, HolderLookup.Provider registries, ItemStack upgrade) {
+        if (!(stack.getItem() instanceof PocketComputerItem pocket) || UpgradeDefinition.find(registries, upgrade, CarrierKind.POCKET) == null) {
+            return ItemStack.EMPTY;
+        }
+
+        var items = NonNullList.withSize(UpgradeSlots.MAX_SLOTS, ItemStack.EMPTY);
+        stack.getOrDefault(ModRegistry.DataComponents.POCKET_UPGRADES.get(), ItemContainerContents.EMPTY).copyInto(items);
+        for (var slot = 0; slot < UpgradeSlots.count(pocket.getFamily()); slot++) {
+            if (!items.get(slot).isEmpty()) continue;
+            items.set(slot, upgrade.copyWithCount(1));
+            var result = stack.copyWithCount(1);
+            result.set(ModRegistry.DataComponents.POCKET_UPGRADES.get(), ItemContainerContents.fromItems(items));
+            return result;
+        }
+        return ItemStack.EMPTY;
+    }
+
+    /**
+     * A pocket computer's item with a module in its first free module slot.
+     *
+     * @param stack      The pocket computer.
+     * @param registries The registries, with the upgrade definitions.
+     * @param module     The module.
+     * @return A new stack of one, or an empty stack if it has no free module slot.
+     */
+    public static ItemStack withModule(ItemStack stack, HolderLookup.Provider registries, UpgradeData<IPocketUpgrade> module) {
+        if (!(stack.getItem() instanceof PocketComputerItem)) return ItemStack.EMPTY;
+        var slot = PocketModuleContents.of(stack).firstFree(getModuleSlots(stack, registries));
+        if (slot < 0) return ItemStack.EMPTY;
+        var result = stack.copyWithCount(1);
+        PocketModuleContents.set(result, slot, module);
+        return result;
+    }
+
+    /**
+     * The first module of a pocket computer's item: what it is named after.
+     *
+     * @param stack The pocket computer.
+     * @return The module, or {@code null} if it has none.
+     */
     public static @Nullable IPocketUpgrade getUpgrade(ItemStack stack) {
         var upgrade = getUpgradeWithData(stack);
         return upgrade == null ? null : upgrade.upgrade();
     }
 
+    /**
+     * The first module of a pocket computer's item, with its data.
+     *
+     * @param stack The pocket computer.
+     * @return The module, or {@code null} if it has none.
+     */
     public static @Nullable UpgradeData<IPocketUpgrade> getUpgradeWithData(ItemStack stack) {
-        return stack.get(ModRegistry.DataComponents.POCKET_UPGRADE.get());
-    }
-
-    public static void setUpgrade(ItemStack stack, @Nullable UpgradeData<IPocketUpgrade> upgrade) {
-        stack.set(ModRegistry.DataComponents.POCKET_UPGRADE.get(), upgrade);
+        var modules = PocketModuleContents.of(stack).modules();
+        return modules.isEmpty() ? null : modules.getFirst().module();
     }
 }

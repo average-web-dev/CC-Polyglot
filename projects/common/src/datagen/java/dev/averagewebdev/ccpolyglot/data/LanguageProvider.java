@@ -88,6 +88,7 @@ public final class LanguageProvider implements DataProvider {
         add(ModRegistry.Items.MULTI_TANK.get().getDescriptionId() + ".total", "%s / %s mB");
         add(TurtleItem.ENERGY_TOOLTIP, "Energy: %s / %s");
         add(ModRegistry.Items.MECHANICAL_HAND.get(), "Mechanical Hand");
+        add(ModRegistry.Items.POCKET_CHARGER.get(), "Pocket Charger");
         add(ModRegistry.Items.SPEAKER.get(), "Speaker");
         add(ModRegistry.Items.MONITOR_NORMAL.get(), "Monitor");
         add(ModRegistry.Items.MONITOR_ADVANCED.get(), "Advanced Monitor");
@@ -137,8 +138,6 @@ public final class LanguageProvider implements DataProvider {
         add("upgrade.cc_polyglot.wireless_modem_normal.adjective", "Wireless");
         add("upgrade.cc_polyglot.wireless_modem_advanced.adjective", "Ender");
         add("upgrade.cc_polyglot.speaker.adjective", "Noisy");
-        add("upgrade.cc_polyglot.charger.adjective", "Charging");
-        add("upgrade.cc_polyglot.player.adjective", "Personal");
         add("upgrade.cc_polyglot.compass.adjective", "Navigating");
         add("upgrade.cc_polyglot.recovery_compass.adjective", "Recovering");
         add(TurtleEquipment.ADJECTIVE, "Equipped");

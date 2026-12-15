@@ -20,7 +20,7 @@ import net.minecraft.world.level.block.ShulkerBoxBlock;
 /**
  * Opening a shulker box equipped on a pocket computer for the player carrying it.
  *
- * @cc.module pocket_equipment.inventory
+ * @cc.module pocket_module.inventory
  */
 public final class PocketInventoryExtras {
     private final EquippedItem item;

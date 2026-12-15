@@ -45,6 +45,26 @@ function player.listContainer(slot) end
 ---@return ItemDetail|nil
 function player.getContainerItemDetail(slot, inner) end
 
+---Charge an item of the player from the pocket computer's batteries. Needs the charger upgrade.
+---@param slot number
+---@param limit? number
+---@return number
+function player.chargeItem(slot, limit) end
+
+---Take energy from an item of the player into the pocket computer's batteries. Needs the charger upgrade.
+---@param slot number
+---@param limit? number
+---@return number
+function player.dischargeItem(slot, limit) end
+
+---Charge the items in the player's hands every tick. Needs the charger upgrade to switch on.
+---@param enabled boolean
+function player.setAutoCharge(enabled) end
+
+---Whether the items in the player's hands are charged every tick.
+---@return boolean
+function player.isAutoCharge() end
+
 ---Move items from one of the player's slots to another. Needs the player upgrade and full player access.
 ---@param from number
 ---@param to number

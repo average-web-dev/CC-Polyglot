@@ -18,6 +18,7 @@ import dev.averagewebdev.ccpolyglot.data.client.ExtraModelsProvider;
 import dev.averagewebdev.ccpolyglot.shared.turtle.TurtleOverlay;
 import dev.averagewebdev.ccpolyglot.shared.turtle.inventory.BurnerSlot;
 import dev.averagewebdev.ccpolyglot.shared.turtle.inventory.TurtlePartSlot;
+import dev.averagewebdev.ccpolyglot.shared.upgrade.UpgradeDefinition;
 import net.minecraft.Util;
 import net.minecraft.client.renderer.texture.atlas.SpriteSource;
 import net.minecraft.client.renderer.texture.atlas.SpriteSources;
@@ -62,6 +63,7 @@ public final class DataProviders {
                 builder.add(ITurtleUpgrade.REGISTRY, TurtleUpgradeProvider::addUpgrades);
                 builder.add(IPocketUpgrade.REGISTRY, PocketUpgradeProvider::addUpgrades);
                 builder.add(TurtleOverlay.REGISTRY, TurtleOverlays::register);
+                builder.add(UpgradeDefinition.REGISTRY, UpgradeDefinitions::register);
             }));
         var fullRegistries = fullRegistryPatch.thenApply(RegistrySetBuilder.PatchedRegistries::full);
 

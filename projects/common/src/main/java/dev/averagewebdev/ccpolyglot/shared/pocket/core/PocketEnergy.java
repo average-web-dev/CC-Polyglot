@@ -38,7 +38,7 @@ public final class PocketEnergy {
     }
 
     /**
-     * The batteries of a running pocket computer, top first.
+     * The batteries of a running pocket computer, by module slot.
      *
      * @param brain The pocket computer.
      * @return Their energy.
@@ -47,7 +47,7 @@ public final class PocketEnergy {
         var batteries = new ArrayList<EnergyHandle>(2);
         for (var slot : brain.slots()) {
             var handle = slot.getUpgradeHandle();
-            if (handle == null || !(handle.getUpgrade() instanceof PocketEquipment)) continue;
+            if (handle == null || !slot.isActive() || !(handle.getUpgrade() instanceof PocketEquipment)) continue;
             var reference = reference(handle);
             if (!mayBeBattery(reference.get())) continue;
             var energy = PlatformHelper.get().getEnergyStorage(reference);
@@ -68,7 +68,7 @@ public final class PocketEnergy {
     }
 
     /**
-     * The batteries of a pocket computer's item as stores, top first: what a charger charges when the pocket computer
+     * The batteries of a pocket computer's item as stores, by module slot: what a charger charges when the pocket computer
      * itself is charged. Changes are written into the stack. Not for use inside a transaction (Fabric): reading is.
      *
      * @param pocket The pocket computer's item, a stack of one.
@@ -88,7 +88,7 @@ public final class PocketEnergy {
                 @Override
                 public void set(ItemStack item) {
                     this.item = item;
-                    PocketEquipment.setEquippedItem(pocket, equipped.side(), item);
+                    PocketEquipment.setEquippedItem(pocket, equipped.slot(), item);
                 }
             };
             var energy = PlatformHelper.get().getEnergyStorage(reference);

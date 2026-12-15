@@ -1,14 +1,13 @@
 ---@meta
 
----@class PocketEquipmentDevice: IPeripheral, AbstractFluidMethods, AbstractInventoryMethods, PocketInventoryExtras, PocketTankExtras
----@field type "pocket_equipment"
+---@class PocketModuleDevice: IPeripheral, AbstractFluidMethods, AbstractInventoryMethods, PocketInventoryExtras, PocketTankExtras
+---@field type "pocket_module"
 
 ---@class TurtleModuleDevice: IPeripheral, AbstractFluidMethods, AbstractInventoryMethods, EquipmentFluidExchange, EquipmentInventoryExtras, EquipmentTankExtras
 ---@field type "turtle_module"
 
 ---The device types (`peripheral.find("monitor")`): type → the class of its methods.
 ---@class PeripheralTypeMap
----@field charger PocketChargerPeripheral
 ---@field command CommandBlockPeripheral
 ---@field compass CompassPeripheral
 ---@field computer ComputerPeripheral
@@ -18,7 +17,7 @@
 ---@field inventory AbstractInventoryMethods
 ---@field modem ModemPeripheral
 ---@field monitor MonitorPeripheral
----@field pocket_equipment PocketEquipmentDevice
+---@field pocket_module PocketModuleDevice
 ---@field printer PrinterPeripheral
 ---@field redstone_relay RedstoneRelayPeripheral
 ---@field speaker SpeakerPeripheral

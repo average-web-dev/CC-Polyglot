@@ -1,8 +1,12 @@
 interface PocketAPI {
-    /** Search the player's inventory for another upgrade, replacing the one in a slot with that item if found. */
-    equip(side?: "top" | "bottom"): boolean;
-    /** Remove the upgrade in one of the pocket computer's slots. */
-    unequip(side?: "top" | "bottom"): boolean;
+    /** Plug a module in: search the player's inventory for an item that is one (a modem, a speaker, a compass, or any item that holds items, fluids or energy: a shulker box, a tank, a battery), starting from the selected slot, then the offhand. */
+    equipModule(slot?: number): string;
+    /** Take a module out, by its device name, into the player's inventory (dropped if it is full). */
+    unequipModule(name: string): boolean;
+    /** Take the module in a module slot out into the player's inventory (dropped if it is full). */
+    unequipModule(slot: number): boolean;
+    /** The pocket computer's modules, by slot; empty slots are left out. */
+    getModules(): PocketModuleInfo[];
     /** Which way the pocket computer faces: the way its holder looks. */
     getFacing(): PocketFacing;
     /** Take one of the pocket computer's four action keys ("Pocket Action 1" to "4" in the game's controls) for the calling process. */

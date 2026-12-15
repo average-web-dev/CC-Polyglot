@@ -2,10 +2,9 @@
 //
 // SPDX-License-Identifier: MPL-2.0
 
-// unequip — take a module out of a turtle, or an upgrade off a pocket computer, back into the inventory:
+// unequip — take a module out of a turtle or a pocket computer, back into the inventory:
 //
-//   unequip <device | slot>       turtle: the module of that device name or module slot
-//   unequip [top|bottom]          pocket computer: that slot, else the top one if it has an upgrade, else the bottom
+//   unequip <device | slot>       the module of that device name or module slot
 
 import { currentDevice } from '/rom/lib/internal/equip';
 import { defineCommand } from 'util';
@@ -13,11 +12,10 @@ import { actionFailed, fail } from '/rom/lib/internal/program';
 
 export const command = defineCommand({
     name: 'unequip',
-    description: 'Take a module out of a turtle (by its device name or module slot) or the upgrade off a pocket '
-        + 'computer (the given slot, else the top one if it has an upgrade, else the bottom); it goes back into the '
-        + 'inventory.',
-    positionals: [{ name: 'device', placeholder: 'device | slot | top | bottom', complete: 'device' }],
-    examples: ['unequip modem_0', 'unequip 1', 'unequip bottom'],
+    description: 'Take a module out of a turtle or a pocket computer, by its device name or module slot; it goes '
+        + 'back into the inventory.',
+    positionals: [{ name: 'device', placeholder: 'device | slot', complete: 'device' }],
+    examples: ['unequip modem_0', 'unequip 1'],
 });
 
 export function main(argv: string[]): void {
@@ -26,28 +24,8 @@ export function main(argv: string[]): void {
     let device = currentDevice();
     if (device === undefined) return fail('unequip', 'requires a turtle or a pocket computer');
 
-    if (device.kind === 'pocket') {
-        if (which !== undefined && which !== 'top' && which !== 'bottom') {
-            return fail('unequip', `${which}: A pocket computer has a top and a bottom slot`);
-        }
-        let unequipped: 'top' | 'bottom' | undefined;
-        try {
-            for (let at of which === undefined ? (['top', 'bottom'] as const) : [which as 'top' | 'bottom']) {
-                if (device.pocket.unequip(at)) {
-                    unequipped = at;
-                    break;
-                }
-            }
-        } catch (e) {
-            return actionFailed('unequip', e);
-        }
-        if (unequipped === undefined) return fail('unequip', 'Nothing to unequip');
-        console.log(`Unequipped the ${unequipped}`);
-        return;
-    }
-
-    let turtle = device.turtle;
-    let modules = turtle.getModules();
+    let carrier = device.kind === 'pocket' ? device.pocket : device.turtle;
+    let modules = carrier.getModules();
     if (which === undefined) {
         if (modules.length === 0) return fail('unequip', 'Nothing to unequip');
         return command.fail(`Which module? ${modules.map((m) => m.name ?? m.slot).join(', ')}`);
@@ -56,7 +34,7 @@ export function main(argv: string[]): void {
     let module = modules.find((m) => slot === undefined ? m.name === which : m.slot === slot);
     if (module === undefined) return fail('unequip', `${which}: No such module`);
     try {
-        turtle.unequipModule(module.slot);
+        carrier.unequipModule(module.slot);
     } catch (e) {
         return actionFailed('unequip', e);
     }

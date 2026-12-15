@@ -78,14 +78,15 @@ import dev.averagewebdev.ccpolyglot.shared.platform.RegistryEntry;
 import dev.averagewebdev.ccpolyglot.shared.pocket.apis.PlayerAPI;
 import dev.averagewebdev.ccpolyglot.shared.pocket.apis.PocketAPI;
 import dev.averagewebdev.ccpolyglot.shared.pocket.core.PocketEvents;
+import dev.averagewebdev.ccpolyglot.shared.pocket.core.PocketModuleContents;
+import dev.averagewebdev.ccpolyglot.shared.pocket.inventory.PocketComputerMenu;
 import dev.averagewebdev.ccpolyglot.shared.pocket.items.PocketComputerItem;
-import dev.averagewebdev.ccpolyglot.shared.pocket.peripherals.PocketCharger;
 import dev.averagewebdev.ccpolyglot.shared.pocket.peripherals.PocketCompass;
 import dev.averagewebdev.ccpolyglot.shared.pocket.peripherals.PocketEquipment;
 import dev.averagewebdev.ccpolyglot.shared.pocket.peripherals.PocketModem;
 import dev.averagewebdev.ccpolyglot.shared.pocket.peripherals.PocketSpeaker;
 import dev.averagewebdev.ccpolyglot.shared.pocket.player.PlayerEvents;
-import dev.averagewebdev.ccpolyglot.shared.pocket.player.PocketPlayerUpgrade;
+import dev.averagewebdev.ccpolyglot.shared.pocket.player.PocketCharging;
 import dev.averagewebdev.ccpolyglot.shared.pocket.recipes.PocketComputerUpgradeRecipe;
 import dev.averagewebdev.ccpolyglot.shared.recipe.*;
 import dev.averagewebdev.ccpolyglot.shared.recipe.function.CopyComponents;
@@ -349,6 +350,7 @@ public final class ModRegistry {
         public static final RegistryEntry<TankItem> TANK = ofBlock(Blocks.TANK, (block, properties) -> new TankItem(block, properties.stacksTo(1)));
         public static final RegistryEntry<MultiTankItem> MULTI_TANK = REGISTRY.register("multi_tank", () -> new MultiTankItem(properties().stacksTo(1)));
         public static final RegistryEntry<Item> MECHANICAL_HAND = REGISTRY.register("mechanical_hand", () -> new Item(properties()));
+        public static final RegistryEntry<Item> POCKET_CHARGER = REGISTRY.register("pocket_charger", () -> new Item(properties()));
     }
 
     public static final class DataComponents {
@@ -433,23 +435,19 @@ public final class ModRegistry {
         );
 
         /**
-         * The top upgrade of a pocket computer.
+         * The modules in a pocket computer's module slots (#97).
          *
          * @see PocketComputerItem
          */
-        public static final RegistryEntry<DataComponentType<UpgradeData<IPocketUpgrade>>> POCKET_UPGRADE = register("pocket_upgrade", b -> b
-            .persistent(PocketUpgrades.instance().upgradeDataCodec()).networkSynchronized(PocketUpgrades.instance().upgradeDataStreamCodec())
+        public static final RegistryEntry<DataComponentType<PocketModuleContents>> POCKET_MODULES = register("pocket_modules", b -> b
+            .persistent(PocketModuleContents.CODEC).networkSynchronized(PocketModuleContents.STREAM_CODEC)
         );
 
         /**
-         * The bottom upgrade of a pocket computer.
-         * <p>
-         * TODO(#97): temporary second pocket slot.
-         *
-         * @see dev.averagewebdev.ccpolyglot.shared.pocket.core.PocketSide
+         * The items in a pocket computer's upgrade slots (#97).
          */
-        public static final RegistryEntry<DataComponentType<UpgradeData<IPocketUpgrade>>> POCKET_BOTTOM_UPGRADE = register("pocket_bottom_upgrade", b -> b
-            .persistent(PocketUpgrades.instance().upgradeDataCodec()).networkSynchronized(PocketUpgrades.instance().upgradeDataStreamCodec())
+        public static final RegistryEntry<DataComponentType<ItemContainerContents>> POCKET_UPGRADES = register("pocket_upgrades", b -> b
+            .persistent(ItemContainerContents.CODEC).networkSynchronized(ItemContainerContents.STREAM_CODEC)
         );
 
         /**
@@ -551,10 +549,6 @@ public final class ModRegistry {
             REGISTRY.register("compass", () -> UpgradeType.simpleWithCustomItem(PocketCompass::new));
         public static final RegistryEntry<UpgradeType<PocketEquipment>> EQUIPMENT =
             REGISTRY.register("equipment", () -> UpgradeType.simpleWithCustomIngredient(PocketEquipment::new));
-        public static final RegistryEntry<UpgradeType<PocketCharger>> CHARGER =
-            REGISTRY.register("charger", () -> UpgradeType.simpleWithCustomItem(PocketCharger::new));
-        public static final RegistryEntry<UpgradeType<PocketPlayerUpgrade>> PLAYER =
-            REGISTRY.register("player", () -> UpgradeType.simpleWithCustomItem(PocketPlayerUpgrade::new));
     }
 
     public static class Menus {
@@ -565,6 +559,9 @@ public final class ModRegistry {
 
         public static final RegistryEntry<MenuType<ComputerMenuWithoutInventory>> POCKET_COMPUTER_NO_TERM = REGISTRY.register("pocket_computer_no_term",
             () -> ContainerData.toType(ComputerContainerData.STREAM_CODEC, (id, inv, data) -> new ComputerMenuWithoutInventory(Menus.POCKET_COMPUTER_NO_TERM.get(), id, inv, data)));
+
+        public static final RegistryEntry<MenuType<PocketComputerMenu>> POCKET_COMPUTER = REGISTRY.register("pocket_computer",
+            () -> ContainerData.toType(PocketComputerMenu.Data.STREAM_CODEC, PocketComputerMenu::ofMenuData));
 
         public static final RegistryEntry<MenuType<PocketComputerLecternMenu>> POCKET_COMPUTER_LECTERN = REGISTRY.register("pocket_computer_lectern",
             () -> ContainerData.toType(PocketComputerLecternMenu.Data.STREAM_CODEC, PocketComputerLecternMenu::new));
@@ -695,6 +692,13 @@ public final class ModRegistry {
     /** The code upgrades run (#97); none built in yet (the hands' hook comes with #97 P2b). */
     public static class UpgradeHooks {
         static final RegistrationHelper<UpgradeHook> REGISTRY = PlatformHelper.get().createRegistrationHelper(UpgradeHook.REGISTRY);
+
+        /** The player upgrade of pocket computers: lets them act on the player carrying them. Only marks it. */
+        public static final RegistryEntry<UpgradeHook> PLAYER = REGISTRY.register("player", () -> new UpgradeHook() {
+        });
+
+        /** The charger upgrade of pocket computers: charges the player's items from their batteries. */
+        public static final RegistryEntry<UpgradeHook> CHARGER = REGISTRY.register("charger", PocketCharging.Hook::new);
     }
 
     public static class Permissions {
@@ -743,6 +747,7 @@ public final class ModRegistry {
                 out.accept(Items.TANK.get());
                 out.accept(Items.MULTI_TANK.get());
                 out.accept(Items.MECHANICAL_HAND.get());
+                out.accept(Items.POCKET_CHARGER.get());
 
                 out.accept(Items.PRINTER.get());
                 out.accept(Items.PRINTED_PAGE.get());
@@ -895,7 +900,8 @@ public final class ModRegistry {
         out.accept(new ItemStack(pocket));
         registries.lookupOrThrow(IPocketUpgrade.REGISTRY).listElements()
             .sorted(Comparator.comparing(x -> x.key().location()))
-            .map(x -> DataComponentUtil.createStack(pocket, DataComponents.POCKET_UPGRADE.get(), UpgradeData.ofDefault(x)))
+            .map(x -> DataComponentUtil.createStack(pocket, DataComponents.POCKET_MODULES.get(),
+                PocketModuleContents.EMPTY.with(0, UpgradeData.ofDefault(x))))
             .forEach(out::accept);
     }
 }

@@ -6,21 +6,29 @@ SPDX-License-Identifier: MPL-2.0
 
 # pocket
 
-## equip {#equip}
+## equipModule {#equipModule}
 
 ```lua
 local pocket = require('pocket')
 
-local ok, err = pocket.equip('bottom')   -- the selected item into the bottom slot
-if not ok then print(err) end
+local name, err = pocket.equipModule()   -- the first module in the inventory into the first free slot
+if not name then print(err) else print('plugged in ' .. name) end
 ```
 
-## unequip {#unequip}
+## unequipModule {#unequipModule}
 
 ```lua
 local pocket = require('pocket')
 
-pocket.unequip()   -- the top slot's upgrade back into the inventory
+pocket.unequipModule(1)   -- the module in the first slot back into the inventory
+```
+
+## getModules {#getModules}
+
+```lua
+local pocket = require('pocket')
+
+for _, m in ipairs(pocket.getModules()) do print(m.slot, m.name, m.item.displayName) end
 ```
 
 ## getEnergy {#getEnergy}

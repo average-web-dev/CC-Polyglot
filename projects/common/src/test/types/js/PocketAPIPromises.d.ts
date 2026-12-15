@@ -1,9 +1,13 @@
 /** The `internal/pocket/promises` module: `internal/pocket` with every function returning a promise instead of blocking. */
 interface PocketAPIPromises {
-    /** Search the player's inventory for another upgrade, replacing the one in a slot with that item if found. */
-    equip(side?: "top" | "bottom"): Promise<boolean>;
-    /** Remove the upgrade in one of the pocket computer's slots. */
-    unequip(side?: "top" | "bottom"): Promise<boolean>;
+    /** Plug a module in: search the player's inventory for an item that is one (a modem, a speaker, a compass, or any item that holds items, fluids or energy: a shulker box, a tank, a battery), starting from the selected slot, then the offhand. */
+    equipModule(slot?: number): Promise<string>;
+    /** Take a module out, by its device name, into the player's inventory (dropped if it is full). */
+    unequipModule(name: string): Promise<boolean>;
+    /** Take the module in a module slot out into the player's inventory (dropped if it is full). */
+    unequipModule(slot: number): Promise<boolean>;
+    /** The pocket computer's modules, by slot; empty slots are left out. */
+    getModules(): Promise<PocketModuleInfo[]>;
     /** Which way the pocket computer faces: the way its holder looks. */
     getFacing(): Promise<PocketFacing>;
     /** Take one of the pocket computer's four action keys ("Pocket Action 1" to "4" in the game's controls) for the calling process. */
