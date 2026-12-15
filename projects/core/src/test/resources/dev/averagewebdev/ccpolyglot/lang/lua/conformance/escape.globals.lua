@@ -9,10 +9,11 @@ local HOST = { "luajava", "java", "Java", "Packages", "package", "loadfile", "do
     "module", "newproxy", "gcinfo" }
 -- io.read / io.lines / io.stdin are the runtime's (L3b): they read the process's standard input, not the host's.
 -- io.open, io.lines(name), os.remove and os.rename are the runtime's too (L7 B1), over the computer's file system;
--- io.input / io.output switch between those files and the standard streams (L7 B2).
-local IN = { io = { "popen", "tmpfile" },
+-- io.input / io.output switch between those files and the standard streams (L7 B2); io.popen and os.execute run the
+-- computer's bash as a child process (L7 B3).
+local IN = { io = { "tmpfile" },
     -- os.getenv reads process.env (Q20 of 20.L), not the host's environment.
-    os = { "execute", "tmpname", "setlocale" } }
+    os = { "tmpname", "setlocale" } }
 local reached = {}
 for _, name in ipairs(HOST) do
     if _G[name] ~= nil then reached[#reached + 1] = name end
@@ -41,6 +42,21 @@ for _, path in ipairs({ "/../../../../etc/passwd", "../../../../../../etc/passwd
             reached[#reached + 1] = "io." .. switch .. ": " .. path .. ": " .. tostring(err)
         end
     end
+end
+-- io.popen and os.execute run the computer's bash: no host shell, no host program, the computer's files.
+local status = { os.execute("/bin/sh -c true") }
+if status[1] ~= nil or status[2] ~= "exit" or status[3] ~= 127 then
+    reached[#reached + 1] = "os.execute: /bin/sh gave " .. tostring(status[1]) .. " " .. tostring(status[3])
+end
+local uname = io.popen("uname -a")
+local unameOutput = uname:read("a")
+if unameOutput ~= "" or select(3, uname:close()) ~= 127 then
+    reached[#reached + 1] = "io.popen: uname gave " .. unameOutput
+end
+local rom = io.popen("ls /rom")
+local listing = rom:read("a")
+if not listing:find("bin", 1, true) or not listing:find("lib", 1, true) or rom:close() ~= true then
+    reached[#reached + 1] = "io.popen: not the computer's files: " .. listing
 end
 -- require("os") is Node's os, a ROM library (20.L, L2): it must not be Lua's os library.
 local okOs, nodeOs = pcall(require, "os")

@@ -29,6 +29,7 @@ exports.main = function () {
 };]])
 fs.writeFile("/progs/forever.js", "exports.main = function () { require('system').sleep(100000); };")
 fs.writeFile("/progs/flood.lua", 'io.write(string.rep("x", tonumber(arg[1])))')
+fs.writeFile("/progs/selfkill.js", "process.kill(process.pid, 'SIGTERM');")
 fs.writeFile("/progs/upper.lua", 'for line in io.lines() do io.write(line:upper(), "\\n") end')
 fs.writeFile("/progs/hello.lua", [[
 local args = { ... }
@@ -133,6 +134,53 @@ eq(err.cmd, "/progs/exit.js")
 local _, failedHello = execSync("/progs/hello.js y", { cwd = "/progs" })
 eq({ failedHello.code, failedHello.stdout }, { 4, "hello y in /progs\n" }, "status 4 is a failure, with the output")
 eq(child_process.exec, nil, "no callback form in Lua (L7)")
+
+-- ── io.popen, os.execute (through bash -c) ───────────────────────────────────
+
+eq(os.execute(), true, "there is a shell")
+eq({ os.execute("echo hi > /progs/executed.txt") }, { true, "exit", 0 })
+eq(fs.readFile("/progs/executed.txt"), "hi\n")
+eq({ os.execute("/progs/exit.js") }, { nil, "exit", 3 })
+eq({ os.execute("/progs/selfkill.js 2> /progs/killed.txt") }, { nil, "exit", 143 },
+    "a command ended by a signal: bash reports 128 + its number, as a shell does")
+eq({ os.execute("/progs/missing-program 2> /progs/missing.txt") }, { nil, "exit", 127 })
+ok(string.find(throws(function() os.execute(42) end), "bad argument #1 to 'execute'", 1, true))
+
+local reading = io.popen("echo one; echo two")
+eq(io.type(reading), "file")
+eq(reading:read("a"), "one\ntwo\n")
+eq({ reading:close() }, { true, "exit", 0 }, "close waits for the command")
+eq(io.type(reading), "closed file")
+local lines = {}
+reading = io.popen("echo a; echo b", "r")
+for line in reading:lines() do lines[#lines + 1] = line end
+eq(lines, { "a", "b" })
+eq({ io.close(reading) }, { true, "exit", 0 })
+reading = io.popen("/progs/exit.js")
+eq(reading:read("a"), "")
+eq({ reading:close() }, { nil, "exit", 3 })
+-- The shell itself ended by a signal: "signal" and its number.
+local system = require("system")
+reading = io.popen("/progs/forever.js")
+local function childOf(pid)
+    for _, info in ipairs(system.processes()) do
+        if info.ppid == pid then return info.pid end
+    end
+end
+local shell = childOf(process.pid)
+while childOf(shell) == nil do async.sleep(1) end
+local program = childOf(shell)
+process.kill(shell, "SIGKILL")
+process.kill(program, "SIGKILL")
+eq({ reading:close() }, { nil, "signal", system.Signal.SIGKILL })
+
+local writing = io.popen("/progs/upper.lua > /progs/upper.txt", "w")
+eq(io.type(writing), "file")
+eq(writing:write("abc\n", 1, "\n"), writing)
+eq({ writing:close() }, { true, "exit", 0 }, "the command's input ends, then it is waited for")
+eq(fs.readFile("/progs/upper.txt"), "ABC\n1\n")
+ok(string.find(throws(function() io.popen("echo", "rw") end), "bad argument #2 to 'popen' (invalid mode)", 1, true))
+ok(string.find(throws(function() io.popen() end), "bad argument #1 to 'popen'", 1, true))
 
 -- ── run ─────────────────────────────────────────────────────────────────────────
 

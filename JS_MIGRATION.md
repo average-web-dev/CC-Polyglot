@@ -1473,7 +1473,11 @@ CC: Tweaked code: an OS / program of its own, run as `craftos` or booted (20.8),
     go; `io.input` / `io.output` switch the default files of `io.read` / `io.write` / `io.lines()`, `io.close()`
     closes the default output. `child_process`'s `"close"` follows `"exit"` (the output stays readable); a
     non-terminal `readline.Interface` reads its lines in a task, a paused one leaves the input.
-  - [ ] B3 (`io.popen` / `os.execute`).
+  - [x] B3: `io.popen(cmd, "r" | "w")` and `os.execute(cmd)` run the command line through `bash -c`
+    (`internal/popen` over `child_process`): `os.execute` waits with the program's streams (`os.execute()` is true),
+    `io.popen` gives the child's stdout or stdin as a B2 file whose `close` waits for the command (in the task, else
+    blocking). Both give Lua 5.2's `true | nil, "exit" | "signal", code`; a signal that ended a command bash ran is
+    bash's status 128 + its number. The escape conformance case no longer lists `io.popen` and `os.execute`.
 
 ### 20.3 — Translating the APIs onto our native APIs
 - [ ] `fs` with CC handles.
