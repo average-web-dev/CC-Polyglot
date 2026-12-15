@@ -1555,6 +1555,7 @@ on Linux. The plan is
   keys (`__keyed` → `KeyedValue`), channel errors are CC's (`StdioCraftOSTest.the_modem_is_ccs`).
   Limit: a channel CraftOS opened first and a program of another language opened too is closed for both by
   CraftOS's `close`.
+- [x] Gametest `Craftos_Test.Network`: four CraftOS `gps host`s, `gps.locate`, rednet lookup / send / broadcast.
 - [ ] Optional, decided later: interop with our `dgram`-based `rednet`.
 
 ### 20.8 — CraftOS on the first console

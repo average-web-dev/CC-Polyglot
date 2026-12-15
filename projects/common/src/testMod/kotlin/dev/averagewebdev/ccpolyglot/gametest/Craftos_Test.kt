@@ -126,6 +126,15 @@ class Craftos_Test {
         }
     }
 
+    /**
+     * CC's gps and rednet in CraftOS over wireless modems (20.7): four CraftOS computers run `gps host`, the client finds
+     * its position with `gps.locate` and talks to the first host with rednet (lookup, send / receive, broadcast).
+     */
+    @GameTest(timeoutTicks = CRAFTOS_NETWORK)
+    fun Network(helper: GameTestHelper) = helper.sequence {
+        thenComputerOk("client")
+    }
+
     /** `craftos -s`'s exit code and arguments. */
     @GameTest(timeoutTicks = Timeouts.COMPUTER_TIMEOUT)
     fun Exit_code(helper: GameTestHelper) = helper.sequence {
@@ -136,3 +145,6 @@ class Craftos_Test {
         private val GAME_PROFILE = GameProfile(UUID.fromString("5b0e9c2a-7d4f-4c1e-9b3a-2f6d8e1c4a70"), "[CC-Polyglot]")
     }
 }
+
+/** About twice the 103 ticks the test takes (both loaders), so that a hang fails soon. */
+private const val CRAFTOS_NETWORK: Int = Timeouts.SECOND * 10

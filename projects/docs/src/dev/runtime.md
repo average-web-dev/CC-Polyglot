@@ -657,7 +657,8 @@ Tests: `lang/lua/LuaValuesTest`, `core/computer/StdioLuaTest` (Lua programs from
 `src/test/ts/stdio/`),
 `core/computer/StdioCraftOSTest` (a CC script with `craftos -s`, the CraftOS shell), the gametests `Craftos_Test`
 (typical CC scripts in a world: redstone with `parallel`, a wired network, the exit code, CC's turtle API,
-`refuel`, modules as sides, CC's pocket API, CC's turtle programs), `Monitor_Test.Craftos_monitor`,
+`refuel`, modules as sides, CC's pocket API, CC's turtle programs, gps and rednet between CraftOS computers),
+`Monitor_Test.Craftos_monitor`,
 `Inventory_Test.Craftos_details`, `Devices_Test.Craftos_commands`,
 `lang/js/GraalJSProcessTest` (the watchdog and SIGKILL on a Lua process), and the conformance suite
 (`lang/lua/LuaConformance`, see [Testing](testing.md#conformance-suite)).
