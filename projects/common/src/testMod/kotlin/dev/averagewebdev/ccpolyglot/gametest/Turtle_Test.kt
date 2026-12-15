@@ -46,6 +46,7 @@ import dev.averagewebdev.ccpolyglot.shared.turtle.core.TurtleModules
 import dev.averagewebdev.ccpolyglot.shared.turtle.inventory.TurtleMenu
 import dev.averagewebdev.ccpolyglot.shared.turtle.modules.TurtleModuleContents
 import dev.averagewebdev.ccpolyglot.shared.turtle.equipment.TurtleEquipmentCarrier
+import dev.averagewebdev.ccpolyglot.shared.turtle.hands.HandNames
 import dev.averagewebdev.ccpolyglot.shared.turtle.hands.TurtleHands
 import dev.averagewebdev.ccpolyglot.shared.turtle.items.MultiTankContents
 import dev.averagewebdev.ccpolyglot.shared.turtle.items.TankContents
@@ -75,6 +76,7 @@ import net.minecraft.world.item.BlockItem
 import net.minecraft.world.item.Item
 import net.minecraft.world.item.ItemStack
 import net.minecraft.world.item.TooltipFlag
+import net.minecraft.network.chat.Component
 import net.minecraft.network.chat.contents.TranslatableContents
 import net.minecraft.world.item.Items
 import net.minecraft.world.item.component.ItemContainerContents
@@ -2589,6 +2591,77 @@ class Turtle_Test {
         helper.assertNotCraftable(
             ItemStack.EMPTY, turtle(), ItemStack(Items.COMPASS),
             ItemStack.EMPTY, ItemStack.EMPTY, ItemStack(Items.DIRT),
+            ItemStack.EMPTY, ItemStack.EMPTY, ItemStack.EMPTY,
+        )
+    }
+
+    /**
+     * Crafting the mechanical hand into a turtle puts it into the first free upgrade slot ("Handy Turtle"); a tool
+     * beside a turtle with hands goes into its first empty hand, the left one first, also crafted on with the hand at
+     * once ("Mining Turtle"). Without hands, with both hands full or with an item a hand cannot hold it is refused
+     * (#97 P2b).
+     */
+    @GameTest(template = Structures.DEFAULT)
+    fun Can_hands_be_crafted(helper: GameTestHelper) = helper.immediate {
+        val registries = helper.level.registryAccess()
+        val hand = ItemStack(ModRegistry.Items.MECHANICAL_HAND.get())
+        val turtle = ItemStack(ModRegistry.Items.TURTLE_NORMAL.get())
+        val handy = TurtleItem.withUpgrade(turtle, registries, hand)
+        val mining = TurtleItem.withHand(handy, ItemStack(Items.DIAMOND_PICKAXE))
+        val both = TurtleItem.withHand(mining, ItemStack(Items.DIAMOND_AXE))
+
+        assertEquals(Component.translatable("block.cc_polyglot.turtle_normal.upgraded", Component.translatable(HandNames.HANDY)), handy.hoverName)
+        assertEquals(Items.DIAMOND_PICKAXE, TurtleItem.getHand(mining, TurtleSide.LEFT).item)
+        assertEquals(Component.translatable("block.cc_polyglot.turtle_normal.upgraded", Component.translatable(HandNames.MINING)), mining.hoverName)
+
+        assertThat(
+            "Craft the hand into a turtle",
+            helper.craftItem(
+                hand, turtle, ItemStack.EMPTY,
+                ItemStack.EMPTY, ItemStack.EMPTY, ItemStack.EMPTY,
+                ItemStack.EMPTY, ItemStack.EMPTY, ItemStack.EMPTY,
+            ),
+            isStack(handy),
+        )
+        assertThat(
+            "Craft the hand and a tool at once",
+            helper.craftItem(
+                ItemStack(Items.DIAMOND_PICKAXE), turtle, hand,
+                ItemStack.EMPTY, ItemStack.EMPTY, ItemStack.EMPTY,
+                ItemStack.EMPTY, ItemStack.EMPTY, ItemStack.EMPTY,
+            ),
+            isStack(mining),
+        )
+        assertThat(
+            "A second tool goes into the right hand",
+            helper.craftItem(
+                ItemStack.EMPTY, mining, ItemStack(Items.DIAMOND_AXE),
+                ItemStack.EMPTY, ItemStack.EMPTY, ItemStack.EMPTY,
+                ItemStack.EMPTY, ItemStack.EMPTY, ItemStack.EMPTY,
+            ),
+            isStack(both),
+        )
+
+        // Both hands full; a normal turtle has one upgrade slot
+        helper.assertNotCraftable(
+            ItemStack.EMPTY, both, ItemStack(Items.DIAMOND_SHOVEL),
+            ItemStack.EMPTY, ItemStack.EMPTY, ItemStack.EMPTY,
+            ItemStack.EMPTY, ItemStack.EMPTY, ItemStack.EMPTY,
+        )
+        helper.assertNotCraftable(
+            ItemStack.EMPTY, handy, hand,
+            ItemStack.EMPTY, ItemStack.EMPTY, ItemStack.EMPTY,
+            ItemStack.EMPTY, ItemStack.EMPTY, ItemStack.EMPTY,
+        )
+        // A tool without hands, and an item a hand cannot hold
+        helper.assertNotCraftable(
+            ItemStack(Items.DIAMOND_PICKAXE), turtle, ItemStack.EMPTY,
+            ItemStack.EMPTY, ItemStack.EMPTY, ItemStack.EMPTY,
+            ItemStack.EMPTY, ItemStack.EMPTY, ItemStack.EMPTY,
+        )
+        helper.assertNotCraftable(
+            ItemStack.EMPTY, handy, ItemStack(Items.BOW),
+            ItemStack.EMPTY, ItemStack.EMPTY, ItemStack.EMPTY,
             ItemStack.EMPTY, ItemStack.EMPTY, ItemStack.EMPTY,
         )
     }

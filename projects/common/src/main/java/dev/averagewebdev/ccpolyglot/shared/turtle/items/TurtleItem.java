@@ -18,12 +18,14 @@ import dev.averagewebdev.ccpolyglot.shared.platform.PlatformHelper;
 import dev.averagewebdev.ccpolyglot.shared.turtle.TurtleOverlay;
 import dev.averagewebdev.ccpolyglot.shared.turtle.blocks.TurtleBlock;
 import dev.averagewebdev.ccpolyglot.shared.turtle.core.TurtleModules;
-import dev.averagewebdev.ccpolyglot.shared.turtle.hands.HandNames;
 import dev.averagewebdev.ccpolyglot.shared.turtle.core.TurtleUpgradeSlots;
+import dev.averagewebdev.ccpolyglot.shared.turtle.hands.HandNames;
+import dev.averagewebdev.ccpolyglot.shared.turtle.hands.TurtleHands;
 import dev.averagewebdev.ccpolyglot.shared.turtle.modules.TurtleModuleContents;
 import dev.averagewebdev.ccpolyglot.shared.turtle.upgrades.TurtleEquipment;
 import dev.averagewebdev.ccpolyglot.shared.upgrade.CarrierAttributeValues;
 import dev.averagewebdev.ccpolyglot.shared.upgrade.CarrierKind;
+import dev.averagewebdev.ccpolyglot.shared.upgrade.UpgradeDefinition;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.core.NonNullList;
@@ -214,6 +216,59 @@ public class TurtleItem extends BlockItem {
             entries.sort(Comparator.comparingInt(TurtleModuleContents.Entry::slot));
             var result = stack.copyWithCount(1);
             result.set(ModRegistry.DataComponents.TURTLE_MODULES.get(), new TurtleModuleContents(entries));
+            return result;
+        }
+        return ItemStack.EMPTY;
+    }
+
+    /**
+     * A turtle item with an upgrade in its first free upgrade slot, as crafting puts it there.
+     *
+     * @param stack      The turtle item.
+     * @param registries The registries with the upgrade definitions.
+     * @param upgrade    The upgrade's item.
+     * @return A copy of one turtle with the upgrade, or an empty stack when the item is no upgrade for turtles, no
+     * upgrade slot is free, or its modules would lose their slots.
+     */
+    public static ItemStack withUpgrade(ItemStack stack, HolderLookup.Provider registries, ItemStack upgrade) {
+        if (!(stack.getItem() instanceof TurtleItem turtle)) return ItemStack.EMPTY;
+        if (UpgradeDefinition.find(registries, upgrade, CarrierKind.TURTLE) == null) return ItemStack.EMPTY;
+
+        var items = NonNullList.withSize(TurtleUpgradeSlots.MAX_SLOTS, ItemStack.EMPTY);
+        stack.getOrDefault(ModRegistry.DataComponents.TURTLE_UPGRADES.get(), ItemContainerContents.EMPTY).copyInto(items);
+        for (var slot = 0; slot < TurtleUpgradeSlots.count(turtle.getFamily()); slot++) {
+            if (!items.get(slot).isEmpty()) continue;
+            items.set(slot, upgrade.copyWithCount(1));
+            var last = items.size();
+            while (last > 0 && items.get(last - 1).isEmpty()) last--;
+
+            var result = stack.copyWithCount(1);
+            result.set(ModRegistry.DataComponents.TURTLE_UPGRADES.get(), ItemContainerContents.fromItems(items.subList(0, last)));
+            var moduleSlots = turtle.getAttributes(result, registries).getInt(ModRegistry.CarrierAttributes.MODULE_SLOTS.get());
+            var modules = result.getOrDefault(ModRegistry.DataComponents.TURTLE_MODULES.get(), TurtleModuleContents.EMPTY).modules();
+            return modules.stream().allMatch(x -> x.slot() < moduleSlots) ? result : ItemStack.EMPTY;
+        }
+        return ItemStack.EMPTY;
+    }
+
+    /**
+     * A turtle item with an item in its first empty hand, the left one first, as crafting puts it there.
+     *
+     * @param stack The turtle item.
+     * @param item  The item.
+     * @return A copy of one turtle with one of the item in a hand, or an empty stack when the turtle has no hands,
+     * both hold something or a hand cannot hold the item.
+     */
+    public static ItemStack withHand(ItemStack stack, ItemStack item) {
+        if (!(stack.getItem() instanceof TurtleItem) || !hasHands(stack) || !TurtleHands.canHold(item)) return ItemStack.EMPTY;
+
+        var hands = NonNullList.withSize(2, ItemStack.EMPTY);
+        stack.getOrDefault(ModRegistry.DataComponents.TURTLE_HANDS.get(), ItemContainerContents.EMPTY).copyInto(hands);
+        for (var hand = 0; hand < hands.size(); hand++) {
+            if (!hands.get(hand).isEmpty()) continue;
+            hands.set(hand, item.copyWithCount(1));
+            var result = stack.copyWithCount(1);
+            result.set(ModRegistry.DataComponents.TURTLE_HANDS.get(), ItemContainerContents.fromItems(hands));
             return result;
         }
         return ItemStack.EMPTY;
