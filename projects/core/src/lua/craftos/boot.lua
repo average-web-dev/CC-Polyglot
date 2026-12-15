@@ -1280,6 +1280,11 @@ end
 -- hands (place is a use), an action answers true or false and CC's reason (our failures with an ERR_TURTLE_ code
 -- carry CC's message), slots count from 1, fuel is energy per move, equipLeft / equipRight are the hands. None of
 -- ours: modules, the burner, energy rates, facing, entities.
+--
+-- CC's 16 slots are a 4 x 4 laid by row and column onto the turtle's own square (#97 P3, Q11): 3 x 3 on a normal
+-- turtle, 4 x 4 on an advanced one. The slots a normal turtle lacks (4, 8, 12 and 13 to 16) are empty, have no room
+-- and can be selected: an empty selection of CraftOS's own, which the item actions treat as an empty slot. A larger
+-- turtle's further rows and columns stay out of CC's sight. CC's crafting layout (1-3, 5-7, 9-11) lands on the 3 x 3.
 
 local nativeTurtleOk, nativeTurtle = pcall(require, "internal/turtle")
 local turtle
@@ -1302,6 +1307,47 @@ if nativeTurtleOk and nativeTurtle ~= nil then
         return true
     end
 
+    local CC_SLOTS, CC_WIDTH = 16, 4
+    local nativeSize = nativeTurtle.getInventorySize()
+    local nativeWidth = math.floor(math.sqrt(nativeSize) + 0.5)
+    -- The selected CC slot while it is one the turtle lacks; nil while the turtle's own selection counts.
+    local missingSelected
+
+    --- CC's slot as the turtle's, or nil for one it lacks.
+    local function toNative(slot)
+        local row, column = math.floor((slot - 1) / CC_WIDTH), (slot - 1) % CC_WIDTH
+        if row >= nativeWidth or column >= nativeWidth then return nil end
+        return row * nativeWidth + column + 1
+    end
+
+    --- The turtle's slot as CC's, or nil for one out of CC's sight.
+    local function toCC(slot)
+        local row, column = math.floor((slot - 1) / nativeWidth), (slot - 1) % nativeWidth
+        if row >= CC_WIDTH or column >= CC_WIDTH then return nil end
+        return row * CC_WIDTH + column + 1
+    end
+
+    --- A slot argument checked as CC does (1 to 16), raised at `level` (by default the caller of the function calling
+    --- this).
+    local function ccSlot(index, slot, level)
+        level = level or 3
+        if type(slot) ~= "number" then
+            error("bad argument #" .. index .. " (number expected, got " .. type(slot) .. ")", level)
+        end
+        slot = math.floor(slot)
+        if slot < 1 or slot > CC_SLOTS then error("Slot number " .. slot .. " out of range", level) end
+        return slot
+    end
+
+    --- The turtle's slot an optional CC slot argument names (the selected one if nil); nil for one it lacks.
+    local function nativeSlot(index, slot)
+        if slot == nil then
+            if missingSelected then return nil end
+            return call(3, nativeTurtle.getSelectedSlot)
+        end
+        return toNative(ccSlot(index, slot, 4))
+    end
+
     for _, name in ipairs({
         "forward", "back", "up", "down", "turnLeft", "turnRight", "dig", "digUp", "digDown", "attack", "attackUp",
         "attackDown", "drop", "dropUp", "dropDown", "suck", "suckUp", "suckDown",
@@ -1309,6 +1355,13 @@ if nativeTurtleOk and nativeTurtle ~= nil then
         local f = nativeTurtle[name]
         -- dig / attack take CC's side ("left" / "right"), which names our hand.
         turtle[name] = function(...) return action(f, ...) end
+    end
+    for _, name in ipairs({ "drop", "dropUp", "dropDown" }) do
+        local f = turtle[name]
+        turtle[name] = function(...)
+            if missingSelected then return false, "No items to drop" end
+            return f(...)
+        end
     end
     --- Whether CC's place uses the block in front rather than the item on it: only CC's turtle_can_use blocks.
     local function canUse(inspect)
@@ -1329,6 +1382,7 @@ if nativeTurtleOk and nativeTurtle ~= nil then
             if text ~= nil and type(text) ~= "string" then
                 error("bad argument #1 (string expected, got " .. type(text) .. ")", 2)
             end
+            if missingSelected then return false, "No items to place" end
             local slot = call(2, nativeTurtle.getSelectedSlot)
             if call(2, nativeTurtle.getItemCount, slot) == 0 then return false, "No items to place" end
             local hand = call(2, nativeTurtle.isMiningTool, "right") and "left" or "right"
@@ -1341,8 +1395,14 @@ if nativeTurtleOk and nativeTurtle ~= nil then
         end
     end
     function turtle.transferTo(slot, count)
-        if count == nil then return action(nativeTurtle.transferTo, slot) end
-        return action(nativeTurtle.transferTo, slot, count)
+        local target = toNative(ccSlot(1, slot))
+        if missingSelected then return false end
+        if target == nil then
+            if call(2, nativeTurtle.getItemCount) == 0 then return false end
+            return false, "No space for items"
+        end
+        if count == nil then return action(nativeTurtle.transferTo, target) end
+        return action(nativeTurtle.transferTo, target, count)
     end
     for name, native in pairs({ inspect = "inspect", inspectUp = "inspectUp", inspectDown = "inspectDown" }) do
         local f = nativeTurtle[native]
@@ -1353,14 +1413,52 @@ if nativeTurtleOk and nativeTurtle ~= nil then
         end
     end
     function turtle.select(slot)
-        call(2, nativeTurtle.select, slot)
+        slot = ccSlot(1, slot)
+        local target = toNative(slot)
+        if target == nil then
+            missingSelected = slot
+        else
+            call(2, nativeTurtle.select, target)
+            missingSelected = nil
+        end
         return true
     end
-    for _, name in ipairs({
-        "getSelectedSlot", "getItemCount", "getItemSpace", "getItemDetail", "detect", "detectUp", "detectDown",
-        "compare", "compareUp", "compareDown", "compareTo",
-    }) do
+    function turtle.getSelectedSlot()
+        return missingSelected or toCC(call(2, nativeTurtle.getSelectedSlot)) or 1
+    end
+    function turtle.getItemCount(slot)
+        local target = nativeSlot(1, slot)
+        if target == nil then return 0 end
+        return call(2, nativeTurtle.getItemCount, target)
+    end
+    function turtle.getItemSpace(slot)
+        local target = nativeSlot(1, slot)
+        if target == nil then return 0 end
+        return call(2, nativeTurtle.getItemSpace, target)
+    end
+    function turtle.getItemDetail(slot, detailed)
+        local target = nativeSlot(1, slot)
+        if target == nil then return nil end
+        return ccResults(call(2, nativeTurtle.getItemDetail, target, detailed))
+    end
+    function turtle.compareTo(slot)
+        local target = toNative(ccSlot(1, slot))
+        local selected = not missingSelected and call(2, nativeTurtle.getSelectedSlot) or nil
+        if selected and target then return call(2, nativeTurtle.compareTo, target) end
+        -- A slot the turtle lacks is empty: it matches only an empty slot.
+        local other = selected or target
+        return other == nil or call(2, nativeTurtle.getItemCount, other) == 0
+    end
+    for _, name in ipairs({ "detect", "detectUp", "detectDown" }) do
         turtle[name] = ccFunction(nativeTurtle[name])
+    end
+    -- An empty selection matches no block, only air or a fluid.
+    for name, detect in pairs({ compare = "detect", compareUp = "detectUp", compareDown = "detectDown" }) do
+        local f = ccFunction(nativeTurtle[name])
+        turtle[name] = function()
+            if missingSelected then return not call(2, nativeTurtle[detect]) end
+            return f()
+        end
     end
 
     --- CC's fuel is moves: our energy over the energy a move costs; "unlimited" when moving costs nothing.
@@ -1405,7 +1503,7 @@ if nativeTurtleOk and nativeTurtle ~= nil then
     local function clearBurner(slot)
         if call(4, nativeTurtle.getBurner).item == nil then return true end
         local target = call(4, nativeTurtle.getItemCount, slot) == 0 and slot or nil
-        for i = 1, 16 do
+        for i = 1, nativeSize do
             if target then break end
             if call(4, nativeTurtle.getItemCount, i) == 0 then target = i end
         end
@@ -1422,6 +1520,7 @@ if nativeTurtleOk and nativeTurtle ~= nil then
         end
         count = count or math.huge
         if count < 0 then error("Refuel count " .. count .. " out of range", 2) end
+        if missingSelected then return false, "No items to combust" end
         local slot = call(2, nativeTurtle.getSelectedSlot)
         if call(2, nativeTurtle.getItemCount, slot) == 0 then return false, "No items to combust" end
         local battery = (storedEnergy(slot) or 0) > 0
@@ -1458,6 +1557,11 @@ if nativeTurtleOk and nativeTurtle ~= nil then
     for side, suffix in pairs({ left = "Left", right = "Right" }) do
         turtle["equip" .. suffix] = function()
             if not call(2, nativeTurtle.hasHands) then return false, "No hands" end
+            -- An empty selection the turtle lacks takes nothing out of the hand.
+            if missingSelected then
+                if call(2, nativeTurtle.getHand, side) == nil then return true end
+                return false, "No space for items"
+            end
             local ok, err = pcall(nativeTurtle.equip, side)
             if ok then return true end
             if type(err) == "table" and type(err.code) == "string" and err.code:find("^ERR_TURTLE_") then

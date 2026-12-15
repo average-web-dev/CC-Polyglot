@@ -606,7 +606,11 @@ Lua is the second built-in language (other languages come from addon mods). It r
     is full; a battery discharges there instead; the burner's leftovers (an empty bucket) come back into the slot;
     `refuel(0)` only checks. `equipLeft` / `equipRight` swap the selected slot with that hand, `getEquippedLeft` /
     `getEquippedRight` give its item (`false, "No hands"` without the hand upgrade). None of ours (modules, the
-    burner, energy rates, facing, entities); `turtle_burner`, `turtle_burnt` and `turtle_tool_broken` are dropped;
+    burner, energy rates, facing, entities); `turtle_burner`, `turtle_burnt` and `turtle_tool_broken` are dropped.
+    CC's 16 slots are a 4 × 4 laid by row and column onto the turtle's own square (#97 P3, Q11): on a normal
+    turtle's 3 × 3, slots 4, 8, 12 and 13–16 are empty, have no room and can be selected (an empty selection of
+    CraftOS's own, which drop, place, refuel, compare and equip treat as an empty slot); CC's crafting layout lands
+    on the 3 × 3; a slot outside 1–16 is CC's `Slot number N out of range`;
   - modules (20.3 Q1, Q4): our modules are devices on no side, CC's upgrades are on sides. A turtle's first two
     modules that are devices appear as `left` and `right` (module slot order) and hide the blocks beside there; a
     pocket computer's module slot 1 is `back`. Further modules keep their ids; no module is in a hub's list. The
