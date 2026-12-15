@@ -1393,6 +1393,17 @@ CC: Tweaked code: an OS / program of its own, run as `craftos` or booted (20.8),
   - [ ] **Open: the drawing primitives twice** (the coordinator, 2026-12-14): lines, circles, rectangles, text,
     flood fill, dithering and the palette's median cut are in `canvas.ts` and in Lua's `canvas.lua`. Move them to
     Java for both languages (a pixel buffer behind a native) when an occasion comes.
+  - [x] L6i: `audio` / `audio/async` (CC's speaker calls with the options as arguments: `playNote(instrument,
+    volume, pitch, speakers)`, `playSound`, `stop`, `speakers`; a sound is a source after LÖVE's `love.audio`:
+    `audio.newSource(src, options)` gives `nil, err` or a source with `play` / `pause` / `stop` / `seek` / `tell`,
+    volume, looping, speakers and the events `play`, `pause`, `ended`, `error`; it streams in a detached task with
+    the keep-alive and the owner-dead stop of JS's player) and `audio/dfpwm` (CC's `cc.audio.dfpwm` whole:
+    `make_encoder` / `make_decoder` functions, `encode` / `decode`, PCM as tables). The reading of the data moved to
+    Java (`core/audio/AudioTrack`, native `internal/audio`: format detection, PCM WAV, DFPWM chunks); JS's
+    `internal/audio_track` wraps it. The `globals` exception is gone: every web global is mapped (timers, events →
+    `events.EventEmitter`, AbortController → closing a task, `Audio` → `newSource`) or excused on its own
+    (`require`, `module`, `exports`, `console`, `process`, `DOMException`; `check-parity` now takes member
+    exceptions for a module Lua has no counterpart of). Tests `AudioTrackTest`, `audio.lua`, `audio.ts` unchanged.
 - [ ] **L7, after L6 (the coordinator's decision, 2026-12-14):** L1–L5 in Lua's form, after the review
   `p20-lua-form-review.md` of the coordinating session. First the error style of Q1 in `fs`, `storage`, `dns`,
   `child_process`; then the small items (callbacks out, `events` trimmed, `arg`, `dns`, `rednet`, `path`, `util`, the
