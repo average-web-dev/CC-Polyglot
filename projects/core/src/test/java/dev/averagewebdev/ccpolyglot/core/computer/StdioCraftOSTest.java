@@ -62,7 +62,7 @@ class StdioCraftOSTest {
                 term.setCursorPos(3, 5)
                 term.blit("hey", "e0b", "f0f")
                 term.setCursorPos(1, 6)
-                term.write("a\\149b\\27c")
+                term.write("a\\149b\\27c\\155[31m\\157x\\144y")
                 term.setCursorPos(1, 7)
                 print("cursor " .. lostX .. "," .. lostY .. " " .. table.concat({ term.getCursorPos() }, ","))
                 """);
@@ -140,7 +140,9 @@ class StdioCraftOSTest {
             assertEquals("  hey", h.line(4));
             assertEquals("e0b", h.colours(4).substring(2, 5));
             assertEquals("f0f", h.backgrounds(4).substring(2, 5));
-            assertEquals("a\u0095b?c", h.line(5), "a byte is a glyph, ESC is not drawn");
+            // U+009B (CSI), U+009D (OSC) and U+0090 (DCS) are C1 controls in Unicode: drawn as glyphs, they start nothing.
+            assertEquals("a\u0095b?c\u009b[31m\u009dx\u0090y", h.line(5), "a byte is a glyph, ESC is not drawn");
+            assertEquals("0".repeat(14), h.colours(5).substring(0, 14), "no colour from \\155[31m");
             assertEquals("b".repeat(51), h.backgrounds(12), "cleared in the background colour");
             assertFalse(h.screen().contains("lost"), "nothing drawn below the screen");
             h.enter("exit");
