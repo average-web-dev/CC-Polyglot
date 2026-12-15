@@ -33,6 +33,12 @@ class Devices_Test {
     fun Exec_lua(helper: GameTestHelper) = helper.sequence {
         thenComputerOk()
     }
+
+    /** CC's commands API in CraftOS (20.3 E; `lua/computer/tests/devices_test.craftos_commands.lua`). */
+    @GameTest(timeoutTicks = LONG)
+    fun Craftos_commands(helper: GameTestHelper) = helper.sequence {
+        thenComputerOk()
+    }
 }
 
 /** Programs start a cold ROM and run many turtle moves: far more ticks than the engine tests need. */

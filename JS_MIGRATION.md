@@ -99,6 +99,9 @@ Each phase in short, with what still holds. Details in the history file.
 - [ ] A structured clone between processes goes through the value model (19.3a: a tree; cycles are refused, shared
   references become copies, `null` survives): a `Date`, `Map`, `Set` or class instance still arrives as a plain
   object.
+- [ ] The end of a job gives back the palette of every TTY it changed (OSC 4), as it leaves raw mode and the
+  alternate screen (a ROM topic, for JS programs too). Until then CraftOS does it itself (20.5 B), except for a
+  monitor after SIGKILL, which nothing restores.
 - Possible hardening after 19.6, not planned (#84, 2026-12-11): freeze the built-ins in the root process only (a
   lockdown in the style of SES), as defence in depth. No foreign code runs there (only the ROM or a boot target the
   computer's owner chose), and programs keep their own built-ins, so #84 was closed without it.
@@ -1483,18 +1486,31 @@ CC: Tweaked code: an OS / program of its own, run as `craftos` or booted (20.8),
 - [x] `fs` with CC handles (`boot.lua`; `StdioCraftOSTest.a_cc_script_runs_in_craftos`).
 - [x] `os`: id, label, timers, alarms, `epoch` / `time` / `day` (`boot.lua` over `internal/system`; tested in
   `a_cc_script_runs_in_craftos`).
-- [ ] `redstone` / `rs`.
-- [ ] `peripheral`, also with side names.
-- [ ] `turtle`, `pocket`, `commands`, `http`.
+- [x] `redstone` / `rs`: CC's API in `boot.lua` over `internal/redstone`, bundled cables as bit masks, CC's errors,
+  the `redstone` event without arguments (`StdioCraftOSTest.redstone_is_ccs`).
+- [x] `peripheral`, also with side names: the native layer under CC's `peripheral.lua` (sides, network names,
+  wired modems as `peripheral_hub`), CC's methods and shapes for the types CC knows, others as another mod's,
+  device events with CC's names (`StdioCraftOSTest.peripherals_are_named_and_shaped_as_in_cc`). Item, fluid and
+  energy details keep our fields (CC's plus ours, as other mods' detail providers add theirs in CC), CC's
+  in CC's form: slots and tanks from 1, the `nbt` hash, mB (gametest `Inventory_Test.Craftos_details`); modem
+  messaging is 20.7.
+- [x] `http` in CC's native shape under CC's own ROM API: request / checkURL / websocket answering `true` or
+  `false, reason`, CC's events paired by URL, CC's response and websocket handles (`WebGlobalsHttpTest`
+  "CraftOS's http", script `src/test/lua/craftos/http.lua`).
+- [x] `commands` in CC's native shape under CC's own ROM API: exec's three values, failures as `false` and the
+  messages, `execAsync` with CC's `task_complete`, block position and infos in CC's form, none of ours
+  (gametest `Devices_Test.Craftos_commands`). CraftOS without HTTP has no `http` (`WebGlobalsHttpTest`
+  "CraftOS has no http").
+- [ ] `turtle` and `pocket` (after #97 P4: `equipBack` maps onto `equipModule`): deferred.
   - `turtle` (decided in #97 P2b, Q6): only CC's old functions over our natives, CC-style. `dig` / `attack` /
     `place` act with the hands as ours do (`place` is a `use`). No functions for hands or modules
     (`equipLeft` / `equipRight` & co. stay out): a CraftOS program gets a turtle whose hands and modules are
     already set up.
-- [ ] Errors CC programs get from the CraftOS APIs are strings, not the error objects of Q12: `pcall` with
-  `err:match` must work. Needs a test.
-- [ ] Return values in CC style:
+- [x] Errors CC programs get from the CraftOS APIs are strings, not the error objects of Q12: `pcall` with
+  `err:match` must work (`ccFunction` in `boot.lua`; `StdioCraftOSTest.natives_fail_and_answer_as_in_cc`).
+- [x] Return values in CC style (the bridge's results, kept by `ccResults`; the same test):
   - multiple return values;
-  - `nil, msg` instead of thrown errors;
+  - `nil, msg` instead of thrown errors, where CC's API does so (`fs.open`; the others with their API below);
   - `Result` becomes `true`, or `false, reason`;
   - tables start at 1.
 
@@ -1505,16 +1521,25 @@ CC: Tweaked code: an OS / program of its own, run as `craftos` or booted (20.8),
 - [x] Blocking calls yield the coroutine, as in CC (Q13, 20.1).
 
 ### 20.5 — Terminal
-- [ ] `term` as a character grid with a cursor, `blit` and a palette. It is drawn into the TTY with ANSI, and the
-  state is kept on our side.
-- [ ] `term.redirect`.
-- [ ] Monitors through `monitor.getTty()` and `setTextScale`.
+- [x] `term` with a cursor, `blit` and a palette, drawn into the TTY with the blit sequence; cursor, colours and
+  palette are kept on our side and the text is clipped there, as CC's native terminal does. No grid of our own: CC's
+  native terminal cannot be read back (only `window` can, with its own buffer). The palette goes to the TTY with
+  OSC 4 and comes back as it was however CraftOS ends (`StdioCraftOSTest.the_palette_comes_back`).
+- [x] `term.redirect`: CC's own, with `window`, over the terminal and onto a monitor (CC's `monitor` program);
+  `StdioCraftOSTest.windows_and_redirect_run_over_the_terminal`.
+- [x] Monitors through `monitor.getTty()` and `setTextScale`: in CraftOS a monitor has CC's methods (a terminal of
+  the factory over its TTY, made on first use, dropped on `peripheral_detach`), not ours; its palette comes back
+  as the console's (gametest `Monitor_Test.Craftos_monitor`, with CC's `monitor` program).
 
 ### 20.6 — Input events from the TTY
 - [x] In raw mode with the kitty protocol, recover `key` / `key_up` / `char` / `paste` from the TTY's input (a fix
   pulled forward: edit's menu needs Ctrl alone; `StdioCraftOSTest.keys_reach_craftos_programs`). Ctrl+T held for a
   second terminates, as in CC; Ctrl+R / Ctrl+S held reboot or shut down the computer (the client does that).
-- [ ] `mouse_*` / `term_resize` / `monitor_touch` from the TTY's input.
+- [x] `mouse_*` from the TTY's input: on an advanced terminal CraftOS asks for SGR mouse reports (1002, 1006) and
+  turns them into `mouse_click` / `mouse_drag` / `mouse_up` / `mouse_scroll`
+  (`StdioCraftOSTest.the_mouse_reaches_craftos_programs`). `monitor_touch` in 20.5 C: native, named by CC's side and
+  trimmed to x, y; `term_resize` in 20.5 D: the `tty_resize` of CraftOS's own TTY
+  (`StdioCraftOSTest.a_resize_is_term_resize`).
 - [x] Ctrl+C (SIGINT, or the key in raw mode) becomes `terminate`.
 
 ### 20.7 — Network
@@ -1574,8 +1599,10 @@ check the caller), `term` on console 0's TTY without the alternate screen, and `
   `watchdog.hard` (Lua code cannot go on after the first step: the interrupt passes `pcall`, and there are no exit
   hooks).
 - [ ] Gametests with typical CC scripts:
-  - turtle, monitor, redstone, `parallel`;
-  - `craftos -s` with an exit code.
+  - [x] monitor (`Monitor_Test.Craftos_monitor`), redstone with `parallel` (`Craftos_Test.Redstone_and_parallel`),
+    peripherals over a wired network (`Craftos_Test.Wired_network`);
+  - [x] `craftos -s` with an exit code and its arguments (`Craftos_Test.Exit_code`);
+  - [ ] turtle (with 20.3's turtle part).
 - [ ] Gametests for both boot targets and for switching between them.
 
 Accept:

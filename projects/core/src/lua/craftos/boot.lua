@@ -64,7 +64,13 @@ local function hostPull()
     return table.unpack(event, 1, event.n)
 end
 
-events.listenAll(hostQueue)
+-- Native events whose form differs from CC's, by name: the filter queues CC's event (or none).
+local nativeEvents = {}
+events.listenAll(function(name, ...)
+    local filter = nativeEvents[name]
+    if filter then return filter(...) end
+    hostQueue(name, ...)
+end)
 
 local function hostStartTimer(seconds)
     if type(seconds) ~= "number" then error("bad argument #1 (number expected, got " .. type(seconds) .. ")", 2) end
@@ -74,6 +80,10 @@ local function hostStartTimer(seconds)
     return id
 end
 
+-- The computer's own timer events (Environment's, started by other processes) are not CraftOS's: its timers are
+-- the process's own (loop.schedule), and the computer's ids would match theirs (a sleep ending early).
+nativeEvents.timer = function() end
+
 local function hostCancelTimer(id)
     if type(id) ~= "number" then error("bad argument #1 (number expected, got " .. type(id) .. ")", 2) end
     loop.cancel(id)
@@ -82,10 +92,13 @@ end
 --- Where CraftOS's own ROM is: `rom/…` in CraftOS.
 local ROM = "/rom/craftos/rom"
 
---- A native error as the plain string CC programs get (they match on it).
+--- A native error as the plain string CC programs get (they match on it). CC's argument errors do not name the
+--- function and count the method's own arguments (`peripheral.call(side, method, x)`: x is #1):
+--- `bad argument #1 (string expected, got nil)`.
 local function message(e)
-    if type(e) == "table" then return tostring(e.message or e) end
-    return tostring(e)
+    local text = type(e) == "table" and tostring(e.message or e) or tostring(e)
+    local number = type(e) == "table" and type(e.argument) == "number" and "#" .. (e.argument + 1) or "%1"
+    return (text:gsub("^bad argument (#%d+) to '[^']*' %(", "bad argument " .. number .. " ("))
 end
 
 --- Call a native, with its failure as CC's error string at `level`.
@@ -93,6 +106,33 @@ local function call(level, f, ...)
     local result = table.pack(pcall(f, ...))
     if not result[1] then error(message(result[2]), level + 1) end
     return table.unpack(result, 2, result.n)
+end
+
+local ccResults
+
+--- A native function as CC's: errors as strings at the caller, the handles it returns with such methods too.
+local function ccFunction(f)
+    return function(...) return ccResults(call(2, f, ...)) end
+end
+
+--- A handle a native returned (a table with methods) as CC's: its methods wrapped by ccFunction. Data tables (no
+--- functions) stay as they are.
+local function ccHandle(value)
+    if type(value) ~= "table" then return value end
+    local functions = false
+    for _, v in pairs(value) do
+        if type(v) == "function" then functions = true break end
+    end
+    if not functions then return value end
+    local handle = {}
+    for k, v in pairs(value) do handle[k] = type(v) == "function" and ccFunction(v) or v end
+    return handle
+end
+
+function ccResults(...)
+    local results = table.pack(...)
+    for i = 1, results.n do results[i] = ccHandle(results[i]) end
+    return table.unpack(results, 1, results.n)
 end
 
 -- ── fs ──────────────────────────────────────────────────────────────────────────
@@ -342,20 +382,17 @@ function fs.open(path, mode)
     error("Unsupported mode", 2)
 end
 
--- ── term (the minimal native terminal: CSI sequences on stdout; the grid and its palette come with 20.5) ─────
--- The shell owns the screen (craftos switches to the alternate screen). A script (-s) writes below what is already
--- there: its row on the screen is not known, so it starts on the bottom row and moves relatively; a new line is a
--- line feed, which scrolls only once the real cursor reaches the bottom. Into a pipe or a file (plain), only the text
--- and its line breaks are written.
+-- ── term (CC's native terminal over a TTY: drawn with CSI sequences and the cc-blit sequence) ─────────────────
+-- A terminal keeps its cursor, colours and palette itself and clips as CC's does: text outside the screen is not
+-- drawn, the cursor still moves. Each draw places the real cursor first, so other output on the same TTY does not
+-- shift it. The shell owns the screen (craftos switches to the alternate screen). A script (-s) writes below what is
+-- already there: its row on the screen is not known, so it starts on the bottom row and moves relatively; a new line
+-- is a line feed, which scrolls only once the real cursor reaches the bottom. Into a pipe or a file (plain), only the
+-- text and its line breaks are written.
 
 local ESC = "\27"
-local tty = streams.tty
-local plain = streams.stdout.tty == nil
-local relative = script ~= nil or plain
-local cursorX, cursorY, blink = 1, 1, false
-local textColour, backgroundColour = 0, 15
 local HEX = "0123456789abcdef"
-local palette = {
+local DEFAULT_PALETTE = {
     0xF0F0F0, 0xF2B233, 0xE57FD8, 0x99B2F2, 0xDEDE6C, 0x7FCC19, 0xF2B2CC, 0x4C4C4C,
     0x999999, 0x4C99B2, 0xB266E5, 0x3366CC, 0x7F664C, 0x57A64E, 0xCC4C4C, 0x111111,
 }
@@ -367,116 +404,229 @@ local function index(colour, n)
     return i
 end
 
-local term = {}
-
-function term.getSize()
-    if tty then
-        local size = tty.getSize()
-        return size.columns, size.rows
-    end
-    return 51, 19
-end
-
-function term.write(text)
-    text = tostring(text)
-    cursorX = cursorX + #text
-    if plain then return write(text) end
-    local digit = HEX:sub(textColour + 1, textColour + 1)
-    local back = HEX:sub(backgroundColour + 1, backgroundColour + 1)
-    write(ESC .. "Pcc-blit;" .. digit:rep(#text) .. ";" .. back:rep(#text) .. ";" .. text .. ESC .. "\\")
-end
-
-function term.blit(text, fg, bg)
-    if #fg ~= #text or #bg ~= #text then error("Arguments must be the same length", 2) end
-    if plain then
-        cursorX = cursorX + #text
-        return write(text)
-    end
-    write(ESC .. "Pcc-blit;" .. fg:lower() .. ";" .. bg:lower() .. ";" .. text .. ESC .. "\\")
-    cursorX = cursorX + #text
-end
-
-function term.setCursorPos(x, y)
-    x, y = math.floor(x), math.floor(y)
-    if plain then
-        if y > cursorY then write(("\n"):rep(y - cursorY)) end
-    elseif relative then
-        local dy = y - cursorY
-        if dy < 0 then write(ESC .. "[" .. -dy .. "A") elseif dy > 0 then write(ESC .. "[" .. dy .. "B") end
-        write(ESC .. "[" .. math.max(x, 1) .. "G")
-    else
-        write(ESC .. "[" .. y .. ";" .. x .. "H")
-    end
-    cursorX, cursorY = x, y
-end
-
-function term.getCursorPos() return cursorX, cursorY end
-
-function term.setCursorBlink(on)
-    blink = on and true or false
-    if not plain then write(ESC .. (blink and "[?25h" or "[?25l")) end
-end
-
-function term.getCursorBlink() return blink end
-
-local function sgr() return ESC .. "[38;6;" .. textColour .. ";48;6;" .. backgroundColour .. "m" end
-
-function term.clear() if not plain then write(sgr() .. ESC .. "[2J") end end
-function term.clearLine() if not plain then write(sgr() .. ESC .. "[2K") end end
-
-function term.scroll(n)
-    n = math.floor(n)
-    if plain then
-        if n > 0 then write(("\n"):rep(n)) end
-    elseif relative and n > 0 then
-        write(sgr() .. ("\n"):rep(n) .. ESC .. "[" .. math.max(cursorX, 1) .. "G")
-    elseif n > 0 then
-        write(sgr() .. ESC .. "[" .. n .. "S")
-    elseif n < 0 then
-        write(sgr() .. ESC .. "[" .. -n .. "T")
-    end
-end
-
-function term.isColour() return not plain and tty ~= nil and tty.isColor() end
-
-function term.setTextColour(colour)
-    textColour = index(colour, 1)
-    if not plain then write(sgr()) end
-end
-
-function term.setBackgroundColour(colour)
-    backgroundColour = index(colour, 1)
-    if not plain then write(sgr()) end
-end
-
-function term.getTextColour() return 2 ^ textColour end
-function term.getBackgroundColour() return 2 ^ backgroundColour end
-
-function term.getPaletteColour(colour)
-    local rgb = palette[index(colour, 1) + 1]
+local function rgbOf(rgb)
     return bit32.rshift(rgb, 16) / 255, bit32.band(bit32.rshift(rgb, 8), 0xFF) / 255, bit32.band(rgb, 0xFF) / 255
 end
 
-function term.setPaletteColour(colour, r, g, b)
-    local i = index(colour, 1)
-    if g == nil then
-        palette[i + 1] = r
-    else
-        palette[i + 1] = math.floor(r * 255) * 0x10000 + math.floor(g * 255) * 0x100 + math.floor(b * 255)
+--- CC's characters as the TTY reads them: a byte is one glyph (128–255 as U+0080–U+00FF in UTF-8, which the TTY reads),
+--- except ESC, which would end the blit sequence.
+local function glyphs(text)
+    return (text:gsub("[\27\128-\255]", function(c)
+        local b = c:byte()
+        if b == 27 then return "?" end
+        return string.char(0xC0 + bit32.rshift(b, 6), 0x80 + bit32.band(b, 0x3F))
+    end))
+end
+
+--- OSC 4 for CC colour `i`: the TTY's colour index is 15 - i (white is bright white, 15).
+local function paletteSequence(i, rgb)
+    return ESC .. "]4;" .. (15 - i) .. ";#" .. string.format("%06x", rgb) .. ESC .. "\\"
+end
+
+--- A CC native terminal writing with `out` onto `tty` (nil: no TTY, a 51 × 19 screen), and a function that gives the
+--- TTY its palette back as it was before the terminal changed it. `options.plain`: only the text and line breaks (a
+--- pipe or a file); `options.relative`: the real cursor's row is not known, it starts on the bottom row and moves
+--- relatively.
+local function newTerminal(out, tty, options)
+    local plain, relative = options.plain, options.relative
+    local cursorX, cursorY, blink = 1, 1, false
+    local textColour, backgroundColour = 0, 15
+    -- What the TTY shows (a virtual TTY has no colours of its own: CC's defaults), and what it showed before the
+    -- first change.
+    local palette, saved = {}, nil
+    for i, rgb in ipairs(DEFAULT_PALETTE) do
+        palette[i] = (not plain and tty and tty.getPaletteColor(16 - i)) or rgb
     end
+    -- The real cursor's row in relative mode, and whether the real cursor is shown.
+    local realY, shown = 1, false
+
+    local term = {}
+
+    function term.getSize()
+        if tty then
+            local size = tty.getSize()
+            return size.columns, size.rows
+        end
+        return 51, 19
+    end
+
+    local function onScreen(y)
+        local _, rows = term.getSize()
+        return y >= 1 and y <= rows
+    end
+
+    local function moveTo(x, y)
+        if relative then
+            local dy = y - realY
+            local move = dy < 0 and ESC .. "[" .. -dy .. "A" or dy > 0 and ESC .. "[" .. dy .. "B" or ""
+            realY = y
+            return move .. ESC .. "[" .. x .. "G"
+        end
+        return ESC .. "[" .. y .. ";" .. x .. "H"
+    end
+
+    -- The real cursor at the terminal's, shown only when it blinks and is on the screen.
+    local function placeCursor()
+        local columns = term.getSize()
+        local show = blink and onScreen(cursorY) and cursorX >= 1 and cursorX <= columns
+        local sequence = ""
+        if show or relative then
+            if onScreen(cursorY) then sequence = moveTo(math.min(math.max(cursorX, 1), columns), cursorY) end
+        end
+        if show ~= shown then sequence = sequence .. ESC .. (show and "[?25h" or "[?25l") end
+        shown = show
+        if sequence ~= "" then out(sequence) end
+    end
+
+    local function sgr() return ESC .. "[38;6;" .. textColour .. ";48;6;" .. backgroundColour .. "m" end
+
+    --- Draw at the cursor what lies on the screen, and move the cursor behind the whole text.
+    local function draw(text, fg, bg)
+        local x, length = cursorX, #text
+        cursorX = cursorX + length
+        if plain then return out(text) end
+        local columns = term.getSize()
+        local first, last = math.max(1, 2 - x), math.min(length, columns - x + 1)
+        if not onScreen(cursorY) or first > last then return placeCursor() end
+        out(moveTo(x + first - 1, cursorY) .. ESC .. "Pcc-blit;" .. fg:sub(first, last) .. ";" .. bg:sub(first, last)
+            .. ";" .. glyphs(text:sub(first, last)) .. ESC .. "\\")
+        placeCursor()
+    end
+
+    function term.write(text)
+        text = tostring(text)
+        local digit = HEX:sub(textColour + 1, textColour + 1)
+        local back = HEX:sub(backgroundColour + 1, backgroundColour + 1)
+        draw(text, digit:rep(#text), back:rep(#text))
+    end
+
+    function term.blit(text, fg, bg)
+        if type(text) ~= "string" then error("bad argument #1 (string expected, got " .. type(text) .. ")", 2) end
+        if type(fg) ~= "string" then error("bad argument #2 (string expected, got " .. type(fg) .. ")", 2) end
+        if type(bg) ~= "string" then error("bad argument #3 (string expected, got " .. type(bg) .. ")", 2) end
+        if #fg ~= #text or #bg ~= #text then error("Arguments must be the same length", 2) end
+        draw(text, fg:lower(), bg:lower())
+    end
+
+    function term.setCursorPos(x, y)
+        if type(x) ~= "number" then error("bad argument #1 (number expected, got " .. type(x) .. ")", 2) end
+        if type(y) ~= "number" then error("bad argument #2 (number expected, got " .. type(y) .. ")", 2) end
+        x, y = math.floor(x), math.floor(y)
+        if plain then
+            if y > cursorY then out(("\n"):rep(y - cursorY)) end
+            cursorX, cursorY = x, y
+            return
+        end
+        cursorX, cursorY = x, y
+        placeCursor()
+    end
+
+    function term.getCursorPos() return cursorX, cursorY end
+
+    function term.setCursorBlink(on)
+        blink = on and true or false
+        if not plain then placeCursor() end
+    end
+
+    function term.getCursorBlink() return blink end
+
+    function term.clear() if not plain then out(sgr() .. ESC .. "[2J") placeCursor() end end
+
+    function term.clearLine()
+        if plain or not onScreen(cursorY) then return end
+        out(moveTo(1, cursorY) .. sgr() .. ESC .. "[2K")
+        placeCursor()
+    end
+
+    function term.scroll(n)
+        if type(n) ~= "number" then error("bad argument #1 (number expected, got " .. type(n) .. ")", 2) end
+        n = math.floor(n)
+        if plain then
+            if n > 0 then out(("\n"):rep(n)) end
+        elseif relative and n > 0 then
+            -- Line feeds on the bottom row scroll the screen.
+            local _, rows = term.getSize()
+            out(moveTo(1, rows) .. sgr() .. ("\n"):rep(n))
+        elseif n > 0 then
+            out(sgr() .. ESC .. "[" .. n .. "S")
+        elseif n < 0 then
+            out(sgr() .. ESC .. "[" .. -n .. "T")
+        end
+        if not plain then placeCursor() end
+    end
+
+    function term.isColour() return not plain and tty ~= nil and tty.isColor() end
+
+    function term.setTextColour(colour)
+        textColour = index(colour, 1)
+    end
+
+    function term.setBackgroundColour(colour)
+        backgroundColour = index(colour, 1)
+    end
+
+    function term.getTextColour() return 2 ^ textColour end
+    function term.getBackgroundColour() return 2 ^ backgroundColour end
+
+    function term.getPaletteColour(colour)
+        return rgbOf(palette[index(colour, 1) + 1])
+    end
+
+    function term.setPaletteColour(colour, r, g, b)
+        local i = index(colour, 1)
+        if type(r) ~= "number" then error("bad argument #2 (number expected, got " .. type(r) .. ")", 2) end
+        local rgb
+        if g == nil and b == nil then
+            rgb = bit32.band(math.floor(r), 0xFFFFFF)
+        else
+            if type(g) ~= "number" then error("bad argument #3 (number expected, got " .. type(g) .. ")", 2) end
+            if type(b) ~= "number" then error("bad argument #4 (number expected, got " .. type(b) .. ")", 2) end
+            local function channel(v) return math.max(0, math.min(255, math.floor(v * 255))) end
+            rgb = channel(r) * 0x10000 + channel(g) * 0x100 + channel(b)
+        end
+        if plain then
+            palette[i + 1] = rgb
+            return
+        end
+        if saved == nil then
+            saved = {}
+            for k, value in ipairs(palette) do saved[k] = value end
+        end
+        palette[i + 1] = rgb
+        out(paletteSequence(i, rgb))
+    end
+
+    function term.nativePaletteColour(colour)
+        return rgbOf(DEFAULT_PALETTE[index(colour, 1) + 1])
+    end
+
+    if relative then
+        local column = not plain and tty and tty.getCursorColumn()
+        local _, rows = term.getSize()
+        cursorX, cursorY, realY = (column or 0) + 1, rows, rows
+    end
+
+    term.isColor, term.setTextColor, term.setBackgroundColor = term.isColour, term.setTextColour, term.setBackgroundColour
+    term.getTextColor, term.getBackgroundColor = term.getTextColour, term.getBackgroundColour
+    term.getPaletteColor, term.setPaletteColor = term.getPaletteColour, term.setPaletteColour
+    term.nativePaletteColor = term.nativePaletteColour
+
+    local function restorePalette()
+        if saved == nil then return end
+        local sequence = {}
+        for k, value in ipairs(saved) do
+            palette[k] = value
+            sequence[k] = paletteSequence(k - 1, value)
+        end
+        saved = nil
+        out(table.concat(sequence))
+    end
+    return term, restorePalette
 end
 
-term.nativePaletteColour = term.getPaletteColour
-
-if relative then
-    local column = not plain and tty and tty.getCursorColumn()
-    local _, rows = term.getSize()
-    cursorX, cursorY = (column or 0) + 1, rows
-end
-term.isColor, term.setTextColor, term.setBackgroundColor = term.isColour, term.setTextColour, term.setBackgroundColour
-term.getTextColor, term.getBackgroundColor = term.getTextColour, term.getBackgroundColour
-term.getPaletteColor, term.setPaletteColor, term.nativePaletteColor = term.getPaletteColour, term.setPaletteColour,
-    term.getPaletteColour
+local tty = streams.tty
+local plain = streams.stdout.tty == nil
+local term, restoreConsole = newTerminal(write, tty, { plain = plain, relative = script ~= nil or plain })
 
 -- ── os ──────────────────────────────────────────────────────────────────────────
 
@@ -504,7 +654,17 @@ local stdin = streams.stdin.pipe or (streams.stdin.tty and streams.stdin.tty.get
 --- End the process, giving the terminal back as it was.
 local raw = false
 local restoreTerminal
+-- The monitors CraftOS drew on (CC's monitor methods), by device id: their terminals and palette restores.
+local monitors = {}
+
+--- Give every TTY CraftOS changed its palette back.
+local function restorePalette()
+    restoreConsole()
+    for _, monitor in pairs(monitors) do monitor.restore() end
+end
+
 local function finish(code)
+    restorePalette()
     if restoreTerminal then restoreTerminal() end
     if not plain then write(ESC .. "[0m" .. ESC .. "[?25h") end
     exit(code)
@@ -512,21 +672,503 @@ end
 function os.shutdown() finish(exitCode) end
 function os.reboot() finish(exitCode) end
 
--- ── redstone and peripheral (thin: the full APIs are 20.3) ─────────────────────────
+-- ── redstone: CC's API over internal/redstone ──────────────────────────────────────
+-- Sides as CC's enum argument (any case), analog values truncated and checked as CC does, bundled cables as bit masks
+-- (bit i is dye i: white 1 … black 32768) where ours are tables keyed by dye.
 
-local redstone = {}
-for name, f in pairs(native.redstone) do redstone[name] = f end
+local nativeRedstone = native.redstone
+local REDSTONE_SIDES = nativeRedstone.getSides()
+local isSide = {}
+for _, side in ipairs(REDSTONE_SIDES) do isSide[side] = true end
 
-local peripheral = {
-    isPresent = native.peripheral.isPresent,
-    hasType = native.peripheral.hasType,
-    getMethods = native.peripheral.getMethods,
-    call = native.peripheral.call,
+--- A side argument, with CC's errors at the API's caller.
+local function sideArg(value)
+    if type(value) ~= "string" then error("bad argument #1 (string expected, got " .. type(value) .. ")", 3) end
+    local side = value:lower()
+    if not isSide[side] then error("bad argument #1 (unknown option " .. value .. ")", 3) end
+    return side
+end
+
+--- A number argument as CC's getInt reads it: truncated towards zero.
+local function intArg(n, value)
+    if type(value) ~= "number" then error("bad argument #" .. n .. " (number expected, got " .. type(value) .. ")", 3) end
+    return value >= 0 and math.floor(value) or math.ceil(value)
+end
+
+--- Our channel states (keyed by dye) as CC's bit mask.
+local function bundledMask(states)
+    local mask = 0
+    for channel, on in pairs(states) do
+        if on then mask = bit32.bor(mask, bit32.lshift(1, tonumber(channel))) end
+    end
+    return mask
+end
+
+--- CC's redstone methods over `invoke(method, …)`: the computer's own (internal/redstone) or a redstone relay's.
+--- Called directly or as a tail call of peripheral.call, so their errors name the caller.
+local function redstoneMethods(invoke)
+    local api = {}
+    function api.setOutput(side, on) call(2, invoke, "setOutput", sideArg(side), on) end
+    function api.getOutput(side) return call(2, invoke, "getOutput", sideArg(side)) end
+    function api.getInput(side) return call(2, invoke, "getInput", sideArg(side)) end
+    function api.setAnalogOutput(side, value)
+        side, value = sideArg(side), intArg(2, value)
+        if value < 0 or value > 15 then error("Expected number in range 0-15", 2) end
+        call(2, invoke, "setAnalogOutput", side, value)
+    end
+    function api.getAnalogOutput(side) return call(2, invoke, "getAnalogOutput", sideArg(side)) end
+    function api.getAnalogInput(side) return call(2, invoke, "getAnalogInput", sideArg(side)) end
+    function api.setBundledOutput(side, output)
+        side, output = sideArg(side), intArg(2, output)
+        local states = {}
+        for channel = 0, 15 do states[string.format("%d", channel)] = bit32.band(output, bit32.lshift(1, channel)) ~= 0 end
+        call(2, invoke, "setBundledOutput", side, states)
+    end
+    function api.getBundledOutput(side) return bundledMask(call(2, invoke, "getBundledOutput", sideArg(side))) end
+    function api.getBundledInput(side) return bundledMask(call(2, invoke, "getBundledInput", sideArg(side))) end
+    function api.testBundledInput(side, mask)
+        side, mask = sideArg(side), intArg(2, mask)
+        return bit32.band(bundledMask(call(2, invoke, "getBundledInput", side)), mask) == mask
+    end
+    api.setAnalogueOutput, api.getAnalogueOutput = api.setAnalogOutput, api.getAnalogOutput
+    api.getAnalogueInput = api.getAnalogInput
+    return api
+end
+
+local redstone = redstoneMethods(function(method, ...) return nativeRedstone[method](...) end)
+function redstone.getSides()
+    local sides = {}
+    for i, side in ipairs(REDSTONE_SIDES) do sides[i] = side end
+    return sides
+end
+
+-- CC's redstone event says only that some input changed.
+nativeEvents.redstone = function() hostQueue("redstone") end
+
+-- ── peripheral: the native layer under CC's rom/apis/peripheral.lua ─────────────────────────
+-- CC names a device on a side by the side and one reached through a network by its network name (here our id); a
+-- wired modem is also a `peripheral_hub` listing the devices it reaches. A device of a type CC knows has exactly CC's
+-- methods for it, in CC's shapes (ours, like a monitor's getTty, are not there); a device of no type CC knows shows its
+-- methods as another mod's peripheral would.
+
+local SIDES = REDSTONE_SIDES
+
+--- CC's name for an attached device: its side, or for one reached through a network its own name (here its id).
+local function ccName(id)
+    for _, side in ipairs(SIDES) do
+        if native.peripheral.getDeviceOn(side) == id then return side end
+    end
+    return id
+end
+
+--- Our id of the device a CC name names: a side's device, or a network device by its id. Our other names (the id of
+--- a device on a side, a UUID, a /dev path) are not CC's.
+local function deviceOf(name)
+    if type(name) ~= "string" then return nil end
+    if isSide[name] then return native.peripheral.getDeviceOn(name) end
+    if native.peripheral.resolve(name) ~= name or ccName(name) ~= name then return nil end
+    return name
+end
+
+local function nativeTypes(id) return native.peripheral.getType(id) or {} end
+
+--- Whether a device is a wired modem, which CC also shows as a peripheral_hub.
+local function isHub(id)
+    for _, kind in ipairs(nativeTypes(id)) do
+        if kind == "modem" then return native.peripheral.call(id, "isWireless") == false end
+    end
+    return false
+end
+
+--- A device's types as CC shows them.
+local function typesOf(id)
+    local types = nativeTypes(id)
+    if isHub(id) then types[#types + 1] = "peripheral_hub" end
+    return types
+end
+
+--- The devices a hub reaches: every attached device not on a side. The registry does not say which modem reached a
+--- device, so with two networks each hub lists the devices of both.
+local function remoteNames()
+    local names = {}
+    for _, id in ipairs(native.peripheral.getNames()) do
+        if ccName(id) == id then names[#names + 1] = id end
+    end
+    return names
+end
+
+-- A monitor has CC's methods, drawn by a terminal over its TTY.
+local MONITOR_METHODS = {
+    "write", "scroll", "getCursorPos", "setCursorPos", "getCursorBlink", "setCursorBlink", "getSize", "clear",
+    "clearLine", "getTextColour", "getTextColor", "setTextColour", "setTextColor", "getBackgroundColour",
+    "getBackgroundColor", "setBackgroundColour", "setBackgroundColor", "isColour", "isColor", "blit",
+    "setPaletteColour", "setPaletteColor", "getPaletteColour", "getPaletteColor", "setTextScale", "getTextScale",
 }
+local NATIVE_MONITOR_METHODS = { setTextScale = true, getTextScale = true }
+
+local function monitorTerminal(id)
+    local monitor = monitors[id]
+    if monitor == nil then
+        local handle = native.peripheral.call(id, "getTty")
+        local stdout = handle.getStdout()
+        local monitorTerm, restore = newTerminal(function(data) stdout.write(data) end, handle, {})
+        monitor = { term = monitorTerm, restore = restore }
+        monitors[id] = monitor
+    end
+    return monitor.term
+end
+
+local REDSTONE_METHODS = {
+    "setOutput", "getOutput", "getInput", "setAnalogOutput", "setAnalogueOutput", "getAnalogOutput",
+    "getAnalogueOutput", "getAnalogInput", "getAnalogueInput", "setBundledOutput", "getBundledOutput",
+    "getBundledInput", "testBundledInput",
+}
+local HUB_METHODS = {
+    "getNamesRemote", "isPresentRemote", "getTypeRemote", "hasTypeRemote", "getMethodsRemote", "callRemote",
+    "getNameLocal",
+}
+
+-- CC's methods for the types it knows.
+local CC_METHODS = {
+    drive = { "isDiskPresent", "getDiskLabel", "setDiskLabel", "hasData", "getMountPath", "hasAudio", "getAudioTitle",
+        "playAudio", "stopAudio", "ejectDisk", "getDiskID" },
+    printer = { "write", "getCursorPos", "setCursorPos", "getPageSize", "newPage", "endPage", "setPageTitle",
+        "getInkLevel", "getPaperLevel" },
+    speaker = { "playNote", "playSound", "playAudio", "stop" },
+    computer = { "turnOn", "shutdown", "reboot", "getID", "isOn", "getLabel" },
+    command = { "getCommand", "setCommand", "runCommand" },
+    modem = { "open", "isOpen", "close", "closeAll", "transmit", "isWireless" },
+    monitor = MONITOR_METHODS,
+    redstone_relay = REDSTONE_METHODS,
+    workbench = { "craft" },
+    inventory = { "size", "list", "getItemDetail", "getItemLimit", "pushItems", "pullItems" },
+    fluid_storage = { "tanks", "pushFluid", "pullFluid" },
+    energy_storage = { "getEnergy", "getEnergyCapacity" },
+}
+CC_METHODS.turtle = CC_METHODS.computer
+
+local peripheral = {}
+
+--- The methods a device has in CraftOS, as a list and a set.
+local function methodsOf(id)
+    local list, has, known = {}, {}, false
+    local function add(methods)
+        for _, method in ipairs(methods) do
+            if not has[method] then has[method], list[#list + 1] = true, method end
+        end
+    end
+    for _, kind in ipairs(nativeTypes(id)) do
+        if CC_METHODS[kind] then known = true add(CC_METHODS[kind]) end
+    end
+    if isHub(id) then add(HUB_METHODS) end
+    if not known then add(native.peripheral.getMethods(id) or {}) end
+    return list, has
+end
+
+-- Methods whose shape differs from ours, by type: function(id, …). Declared first: the hub's refer to it.
+local ADAPTERS
+ADAPTERS = {
+    printer = {
+        getCursorPos = function(id)
+            local position = native.peripheral.call(id, "getCursorPos")
+            return position.x, position.y
+        end,
+        getPageSize = function(id)
+            local size = native.peripheral.call(id, "getPageSize")
+            return size.width, size.height
+        end,
+    },
+    monitor = {},
+    redstone_relay = {},
+    peripheral_hub = {
+        getNamesRemote = function() return remoteNames() end,
+        isPresentRemote = function(_, name)
+            for _, id in ipairs(remoteNames()) do if id == name then return true end end
+            return false
+        end,
+        getTypeRemote = function(hub, name)
+            if not ADAPTERS.peripheral_hub.isPresentRemote(hub, name) then return nil end
+            return peripheral.getType(name)
+        end,
+        hasTypeRemote = function(hub, name, kind)
+            if not ADAPTERS.peripheral_hub.isPresentRemote(hub, name) then return nil end
+            return peripheral.hasType(name, kind)
+        end,
+        getMethodsRemote = function(hub, name)
+            if not ADAPTERS.peripheral_hub.isPresentRemote(hub, name) then return nil end
+            return peripheral.getMethods(name)
+        end,
+        callRemote = function(hub, name, method, ...)
+            if not ADAPTERS.peripheral_hub.isPresentRemote(hub, name) then error("No peripheral attached", 2) end
+            return peripheral.call(name, method, ...)
+        end,
+    },
+}
+for _, method in ipairs(MONITOR_METHODS) do
+    if not NATIVE_MONITOR_METHODS[method] then
+        ADAPTERS.monitor[method] = function(id, ...) return monitorTerminal(id)[method](...) end
+    end
+end
+for _, method in ipairs(REDSTONE_METHODS) do
+    ADAPTERS.redstone_relay[method] = function(id, ...)
+        return redstoneMethods(function(name, ...) return native.peripheral.call(id, name, ...) end)[method](...)
+    end
+end
+
+function peripheral.isPresent(name) return deviceOf(name) ~= nil end
 function peripheral.getType(name)
-    local types = native.peripheral.getType(name)
-    if types == nil then return nil end
-    return table.unpack(types)
+    local id = deviceOf(name)
+    if id == nil then return nil end
+    return table.unpack(typesOf(id))
+end
+function peripheral.hasType(name, kind)
+    local id = deviceOf(name)
+    if id == nil then return nil end
+    for _, each in ipairs(typesOf(id)) do if each == kind then return true end end
+    return false
+end
+function peripheral.getMethods(name)
+    local id = deviceOf(name)
+    if id == nil then return nil end
+    return (methodsOf(id))
+end
+function peripheral.call(name, method, ...)
+    if type(name) ~= "string" then error("bad argument #1 (string expected, got " .. type(name) .. ")", 2) end
+    if type(method) ~= "string" then error("bad argument #2 (string expected, got " .. type(method) .. ")", 2) end
+    local id = deviceOf(name)
+    if id == nil then error("No peripheral attached", 2) end
+    local _, has = methodsOf(id)
+    if not has[method] then error("No such method " .. method, 2) end
+    for _, kind in ipairs(typesOf(id)) do
+        local adapter = ADAPTERS[kind] and ADAPTERS[kind][method]
+        -- A tail call, so the adapter's errors name the caller.
+        if adapter then return adapter(id, ...) end
+    end
+    return ccResults(call(2, native.peripheral.call, id, method, ...))
+end
+
+-- The names devices had when they were attached, for their detach, when a side no longer says.
+local deviceNames = {}
+for _, id in ipairs(native.peripheral.getNames()) do deviceNames[id] = ccName(id) end
+
+nativeEvents.peripheral = function(id)
+    local name = ccName(id)
+    deviceNames[id] = name
+    hostQueue("peripheral", name)
+end
+nativeEvents.peripheral_detach = function(id)
+    monitors[id] = nil
+    local name = deviceNames[id] or id
+    deviceNames[id] = nil
+    hostQueue("peripheral_detach", name)
+end
+-- CC's device events name the device as CC does; monitor_touch has the cell only.
+for _, event in ipairs({ "disk", "disk_eject", "speaker_audio_empty", "modem_message", "monitor_resize" }) do
+    nativeEvents[event] = function(id, ...) hostQueue(event, ccName(id), ...) end
+end
+nativeEvents.monitor_touch = function(id, x, y) hostQueue("monitor_touch", ccName(id), x, y) end
+-- CC's term_resize is the resize of CraftOS's own terminal; other TTYs (a monitor's has monitor_resize) are not CC's.
+nativeEvents.tty_resize = function(id)
+    if tty and id == tty.getId() then hostQueue("term_resize") end
+end
+
+-- ── http: the native layer under CC's rom/apis/http/http.lua ─────────────────────────────────
+-- CC's native request, checkURL and websocket answer true, or false and a reason, and pair their events by URL: our
+-- events' request ids are dropped. Responses and websockets are CC's handles. Without internal/http (HTTP turned off
+-- on the server) there is no http global, as in CC.
+
+local nativeHttpOk, nativeHttp = pcall(require, "internal/http")
+local http
+if nativeHttpOk and nativeHttp ~= nil then
+    http = {}
+
+    --- The string headers of a table; CC skips others.
+    local function stringHeaders(headers)
+        local result = {}
+        if type(headers) ~= "table" then return result end
+        for name, value in pairs(headers) do
+            if type(name) == "string" and type(value) == "string" then result[name] = value end
+        end
+        return result
+    end
+
+    --- A failure CC raises rather than answers with false.
+    local function raises(text)
+        return text:find("^Too many") ~= nil or text == "Websocket connections are disabled"
+    end
+
+    --- Queue a native request: true, or false and the reason.
+    local function queued(level, f, options)
+        local ok, err = pcall(f, options)
+        if ok then return true end
+        local text = message(err)
+        if raises(text) then error(text, level + 1) end
+        return false, text
+    end
+
+    --- CC's response handle: our read handle's methods, the status as two values, the headers as a table (repeated
+    --- ones joined by commas).
+    local function ccResponse(response)
+        if response == nil then return nil end
+        local handle = ccHandle(response)
+        function handle.getResponseCode()
+            local status = call(2, response.getResponseCode)
+            return status.code, status.message
+        end
+        function handle.getResponseHeaders()
+            local headers = {}
+            for _, pair in ipairs(call(2, response.getResponseHeaders)) do
+                local name, value = pair[1], pair[2]
+                headers[name] = headers[name] and headers[name] .. "," .. value or value
+            end
+            return headers
+        end
+        return handle
+    end
+
+    --- CC's websocket handle: receive waits for this URL's websocket_message in CraftOS's event queue.
+    local function ccWebsocket(url, websocket)
+        local handle, closed = {}, false
+        local function isClosed()
+            if not closed then
+                local ok, status = pcall(websocket.getCloseStatus)
+                closed = ok and status ~= nil
+            end
+            return closed
+        end
+        function handle.receive(timeout)
+            if timeout ~= nil and type(timeout) ~= "number" then
+                error("bad argument #1 (number expected, got " .. type(timeout) .. ")", 2)
+            end
+            if isClosed() then error("attempt to use a closed file", 2) end
+            local timer = timeout and hostStartTimer(timeout)
+            while true do
+                local event, first, second, third = os.pullEvent()
+                if event == "websocket_message" and first == url then
+                    if timer then os.cancelTimer(timer) end
+                    return second, third
+                elseif event == "websocket_closed" and first == url then
+                    closed = true
+                    if timer then os.cancelTimer(timer) end
+                    return nil
+                elseif event == "timer" and first == timer then
+                    return nil
+                end
+            end
+        end
+        function handle.send(text, binary)
+            if type(text) == "number" then text = tostring(text) end
+            if type(text) ~= "string" then error("bad argument #1 (string expected, got " .. type(text) .. ")", 2) end
+            if isClosed() then error("attempt to use a closed file", 2) end
+            call(2, websocket.send, text, binary == true)
+        end
+        function handle.close()
+            closed = true
+            call(2, websocket.close)
+        end
+        return handle
+    end
+
+    function http.request(url, body, headers, binary)
+        local options
+        if type(url) == "table" then
+            options = {
+                url = url.url, body = url.body, headers = stringHeaders(url.headers), binary = url.binary == true,
+                method = type(url.method) == "string" and url.method:upper() or nil, redirect = url.redirect,
+                timeout = url.timeout,
+            }
+        else
+            options = { url = url, body = body, headers = stringHeaders(headers), binary = binary == true }
+        end
+        if options.method == "CONNECT" then error("Unsupported HTTP method", 2) end
+        return queued(2, nativeHttp.request, options)
+    end
+
+    function http.checkURL(url) return queued(2, nativeHttp.checkURL, url) end
+
+    function http.websocket(url, headers)
+        local options
+        if type(url) == "table" then
+            options = { url = url.url, headers = stringHeaders(url.headers), timeout = url.timeout }
+        else
+            options = { url = url, headers = stringHeaders(headers) }
+        end
+        return queued(2, nativeHttp.websocket, options)
+    end
+
+    nativeEvents.http_success = function(_, url, response) hostQueue("http_success", url, ccResponse(response)) end
+    nativeEvents.http_failure = function(_, url, reason, response)
+        hostQueue("http_failure", url, reason, ccResponse(response))
+    end
+    nativeEvents.websocket_success = function(_, url, websocket)
+        hostQueue("websocket_success", url, ccWebsocket(url, websocket))
+    end
+    nativeEvents.websocket_failure = function(_, url, reason) hostQueue("websocket_failure", url, reason) end
+    nativeEvents.websocket_message = function(_, url, text, binary) hostQueue("websocket_message", url, text, binary) end
+    nativeEvents.websocket_closed = function(_, url, reason, code) hostQueue("websocket_closed", url, reason, code) end
+end
+
+-- ── commands: the native layer under CC's rom/apis/command/commands.lua ─────────────────────────
+-- Only on a command computer (internal/commands). exec answers as CC's: success, the command's messages as lines and
+-- the affected count; a failed command or disabled command blocks are false and the messages, not errors. execAsync
+-- runs the command without blocking CraftOS and queues CC's task_complete. Ours (getDimension, getEntities) are not
+-- CC's.
+
+-- Our task_complete events (of loop.call's work; CraftOS's natives otherwise block) carry our ids, not CC's: only
+-- execAsync's own, with CraftOS's ids, reach CC code.
+nativeEvents.task_complete = function() end
+
+local nativeCommandsOk, nativeCommands = pcall(require, "internal/commands")
+local commands
+if nativeCommandsOk and nativeCommands ~= nil then
+    commands = {}
+
+    local function lines(text, into)
+        for line in tostring(text or ""):gmatch("([^\n]*)\n") do into[#into + 1] = line end
+        return into
+    end
+
+    --- Whether a native failure is a command's own outcome rather than an error.
+    local function expected(err)
+        return type(err) == "table" and (err.code == "ERR_COMMAND_FAILED" or err.code == "ERR_COMMANDS_DISABLED")
+    end
+
+    --- CC's results of a command from the native's output or expected failure.
+    local function ccExec(err, output)
+        if err == nil then return true, lines(output.stderr, lines(output.stdout, {})), output.affected end
+        if err.code == "ERR_COMMANDS_DISABLED" then return false, { "Command blocks disabled by server" } end
+        return false, lines(err.stderr, lines(err.stdout, {})), 0
+    end
+
+    function commands.exec(command)
+        local ok, result = pcall(nativeCommands.exec, command)
+        if ok then return ccExec(nil, result) end
+        if expected(result) then return ccExec(result) end
+        error(message(result), 2)
+    end
+
+    local lastTask = 0
+    function commands.execAsync(command)
+        if type(command) ~= "string" then error("bad argument #1 (string expected, got " .. type(command) .. ")", 2) end
+        lastTask = lastTask + 1
+        local id = lastTask
+        loop.call(function(err, output)
+            if err == nil or expected(err) then
+                hostQueue("task_complete", id, true, ccExec(err, output))
+            else
+                hostQueue("task_complete", id, false, message(err))
+            end
+        end, nativeCommands.exec, command)
+        return id
+    end
+
+    function commands.list(...) return call(2, nativeCommands.list, ...) end
+    function commands.getBlockPosition()
+        local position = call(2, nativeCommands.getBlockPosition)
+        return position.x, position.y, position.z
+    end
+    commands.getBlockInfo = ccFunction(nativeCommands.getBlockInfo)
+    commands.getBlockInfos = ccFunction(nativeCommands.getBlockInfos)
 end
 
 -- ── The globals CC's bios expects, then the bios ──────────────────────────────────
@@ -534,7 +1176,10 @@ end
 local globals = _G
 -- The process's streams, which io.write and print write to, are made before their globals go.
 local _ = process.stdout, process.stderr
+-- A palette CraftOS changed goes back also when the process ends some other way (an error, a signal).
+process.on("exit", function() restorePalette() end)
 globals.fs, globals.term, globals.redstone, globals.rs, globals.peripheral = fs, term, redstone, redstone, peripheral
+globals.http, globals.commands = http, commands
 globals._HOST = system.getHost()
 -- Our runtime's helpers that CC has no counterpart of.
 os.exit, os.getenv = nil, nil
@@ -564,7 +1209,7 @@ if not bios then
     exit(1)
 end
 
--- ── Input: the terminal's keys as CC's key, key_up, char and paste events ─────────────────────────────
+-- ── Input: the terminal's keys and mouse as CC's key, key_up, char, paste and mouse events ──────────────────
 
 -- Once raw, CraftOS asks the terminal for the kitty keyboard protocol (presses, repeats and releases of every key,
 -- the modifier keys too, with the text a key types): CC programs see Ctrl or Alt alone (edit's menu). Pasted text
@@ -648,13 +1293,35 @@ local function csiKey(into, params, final)
     end
 end
 
+-- SGR mouse reports (CSI < code ; x ; y M, m on release): the code's low bits are the button (0 left, 1 middle,
+-- 2 right), 32 a drag, 64 / 65 the wheel; 4, 8 and 16 are modifiers, which CC's events do not have.
+local MOUSE_BUTTON = { [0] = 1, [1] = 3, [2] = 2 }
+local MOUSE_MODIFIERS = 4 + 8 + 16
+
+--- A mouse report as CC's mouse_click, mouse_drag, mouse_up or mouse_scroll.
+local function mouseEvent(into, code, x, y, final)
+    code = bit32.band(code, bit32.bnot(MOUSE_MODIFIERS))
+    if code >= 64 then
+        into[#into + 1] = { "mouse_scroll", code == 64 and -1 or 1, x, y }
+        return
+    end
+    local button = MOUSE_BUTTON[bit32.band(code, 3)]
+    if button == nil then return end
+    local name = final == "m" and "mouse_up" or bit32.band(code, 32) ~= 0 and "mouse_drag" or "mouse_click"
+    into[#into + 1] = { name, button, x, y }
+end
+
 --- The events of one piece of input, in `into`.
 local function decode(data, into)
     local i = 1
     while i <= #data do
         local c = data:sub(i, i)
         local byte = c:byte()
-        if c == "\27" then
+        local _, mouseEnd, code, x, y, mouseFinal = data:find("^\27%[<(%d+);(%d+);(%d+)([Mm])", i)
+        if mouseEnd then
+            mouseEvent(into, tonumber(code), tonumber(x), tonumber(y), mouseFinal)
+            i = mouseEnd + 1
+        elseif c == "\27" then
             local params, final = data:match("^%[([%d;:]*)([~A-Za-z])", i + 1)
             local ss3 = data:match("^O([A-Za-z])", i + 1)
             if params == "200" and final == "~" then
@@ -694,13 +1361,18 @@ local function decode(data, into)
     end
 end
 
---- Raw mode, the keyboard protocol and bracketed paste, on or off; finish() turns them off.
+-- The mouse, as on a CC computer only on an advanced (colour) one: presses, drags while a button is held (1002) and
+-- releases, in SGR's form (1006).
+local MOUSE_ON, MOUSE_OFF = ESC .. "[?1002h" .. ESC .. "[?1006h", ESC .. "[?1002l" .. ESC .. "[?1006l"
+
+--- Raw mode, the keyboard protocol, bracketed paste and the mouse, on or off; finish() turns them off.
 local function setRaw(on)
     if on == raw then return end
     pcall(tty.setRaw, on)
     raw = on
     if plain then return end
-    write(on and ESC .. "[>" .. KITTY_FLAGS .. "u" .. ESC .. "[?2004h" or ESC .. "[<u" .. ESC .. "[?2004l")
+    local mouse = tty.isColor() and (on and MOUSE_ON or MOUSE_OFF) or ""
+    write((on and ESC .. "[>" .. KITTY_FLAGS .. "u" .. ESC .. "[?2004h" or ESC .. "[<u" .. ESC .. "[?2004l") .. mouse)
 end
 restoreTerminal = function() setRaw(false) end
 

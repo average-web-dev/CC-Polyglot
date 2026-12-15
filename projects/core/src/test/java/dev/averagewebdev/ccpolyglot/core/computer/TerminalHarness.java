@@ -330,6 +330,17 @@ public final class TerminalHarness implements AutoCloseable {
         return shown().getTextColourLine(y).toString();
     }
 
+    /** The colour a CC colour (its blit digit: {@code 0} = white … {@code 15} = black) shows now, as {@code 0xRRGGBB}. */
+    public int paletteColour(int colour) {
+        // The palette counts from black (as CC's Colour), blit digits from white.
+        var rgb = shown().getPalette().getColour(15 - colour);
+        return channel(rgb[0]) << 16 | channel(rgb[1]) << 8 | channel(rgb[2]);
+    }
+
+    private static int channel(double value) {
+        return Math.clamp(Math.round(value * 255), 0, 255);
+    }
+
     /** The background colours of a row, one blit character per cell. */
     public String backgrounds(int y) {
         return shown().getBackgroundColourLine(y).toString();
