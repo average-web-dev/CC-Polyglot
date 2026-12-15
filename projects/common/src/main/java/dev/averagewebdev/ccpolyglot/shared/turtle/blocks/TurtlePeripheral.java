@@ -45,7 +45,7 @@ import java.util.Optional;
  * its hands, its crafting grid and its burner. Their methods move items to and from another inventory device, as
  * {@code pushItems} and {@code pullItems} do; only what fits goes in (an upgrade for turtles or a module, one per slot;
  * a stack of anything a hand can hold into a hand; anything into the crafting grid; fuel or an item that holds energy
- * into the burner). The turtle's 16 slots are its {@code inventory}.
+ * into the burner). The turtle's slots (9 or 16 by its tier) are its {@code inventory}.
  * <p>
  * A turtle never changes its own upgrades, modules or burner this way: those methods fail with {@code EPERM} when the
  * turtle itself calls them. Its hands and crafting grid it may fill and empty, as it does with {@code turtle.equip}

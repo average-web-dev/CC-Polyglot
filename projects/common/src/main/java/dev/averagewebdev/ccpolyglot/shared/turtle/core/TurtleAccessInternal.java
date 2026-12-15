@@ -4,6 +4,7 @@
 
 package dev.averagewebdev.ccpolyglot.shared.turtle.core;
 
+import dev.averagewebdev.ccpolyglot.shared.upgrade.CarrierTier;
 import dev.averagewebdev.ccpolyglot.api.turtle.ITurtleAccess;
 import dev.averagewebdev.ccpolyglot.core.computer.ComputerSide;
 import dev.averagewebdev.ccpolyglot.shared.computer.core.ComputerFamily;
@@ -181,11 +182,18 @@ public interface TurtleAccessInternal extends ITurtleAccess {
     void setFluidDrainRate(int tank, ComputerSide side, int rate);
 
     /**
-     * The kind of turtle (normal or advanced), which decides its energy limits.
+     * The kind of turtle (normal or advanced): its colour and terminal.
      *
      * @return The turtle's family.
      */
     ComputerFamily getFamily();
+
+    /**
+     * The turtle's tier, which its upgrade slots, inventory and attributes start from.
+     *
+     * @return The turtle's tier.
+     */
+    CarrierTier getTier();
 
     /**
      * The turtle's burner: its energy slot and flame.

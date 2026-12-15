@@ -4,6 +4,7 @@
 
 package dev.averagewebdev.ccpolyglot.shared.turtle.core;
 
+import dev.averagewebdev.ccpolyglot.shared.upgrade.CarrierTier;
 import dev.averagewebdev.ccpolyglot.api.turtle.ITurtleAccess;
 import dev.averagewebdev.ccpolyglot.shared.ModRegistry;
 import dev.averagewebdev.ccpolyglot.shared.computer.core.ComputerFamily;
@@ -28,8 +29,8 @@ public final class TurtleUpgradeSlots extends UpgradeSlots {
     }
 
     @Override
-    protected ComputerFamily family() {
-        return brain.getFamily();
+    protected CarrierTier tier() {
+        return brain.getTier();
     }
 
     @Override

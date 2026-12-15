@@ -8,7 +8,7 @@
 
 import { defineCommand } from 'util';
 import { actionFailed, fail, requireTurtle } from '/rom/lib/internal/program';
-import { SLOTS, turtleErrorCode } from '/rom/lib/internal/turtle_work';
+import { turtleErrorCode } from '/rom/lib/internal/turtle_work';
 
 /** The most crafts, as the turtle crafts at most a stack at once. */
 const MAX_CRAFTS = 64;
@@ -64,7 +64,7 @@ function load(turtle: Turtle): boolean {
         fail('craft', 'the crafting grid is not empty (craft --clear first)');
         return false;
     }
-    let width = Math.round(Math.sqrt(SLOTS));
+    let width = Math.round(Math.sqrt(turtle.getInventorySize()));
     for (let y = 0; y < GRID_WIDTH; y++) {
         for (let x = 0; x < GRID_WIDTH; x++) {
             let slot = x + y * width;
@@ -98,7 +98,7 @@ function craft(turtle: Turtle, pattern: Pattern, count: number, keep: number): n
 /** Top every pattern slot up with matching items from the inventory. */
 function refill(turtle: Turtle, pattern: Pattern): void {
     for (let [gridSlot, wanted] of pattern) {
-        for (let slot = 0; slot < SLOTS; slot++) {
+        for (let slot = 0, size = turtle.getInventorySize(); slot < size; slot++) {
             let item = turtle.getItemDetail(slot);
             if (item === null || !sameItem(item, wanted)) continue;
             turtle.select(slot);

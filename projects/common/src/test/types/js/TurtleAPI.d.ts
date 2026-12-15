@@ -33,6 +33,8 @@ interface TurtleAPI {
     dropDown(count?: number): number;
     /** Change the currently selected slot. */
     select(slot: number): void;
+    /** The number of slots in the turtle's inventory: 9 on a normal turtle, 16 on an advanced one. */
+    getInventorySize(): number;
     /** Get the number of items in the given slot. */
     getItemCount(slot?: number): number;
     /** Get the remaining number of items which may be stored in this stack. */

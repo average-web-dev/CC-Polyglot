@@ -61,7 +61,9 @@ export class World {
     energy = 2000;
     /** The burner's slot; a lit item gives its energy at once here (no ticks pass in these tests). */
     burner: Stack | null = null;
-    slots: (Stack | null)[] = new Array(16).fill(null);
+    /** The turtle's inventory: 9 slots on a normal turtle, 16 on an advanced one. */
+    readonly size: number;
+    slots: (Stack | null)[];
     selected = 0;
     actions = 0;
     crashAt = -1;
@@ -79,6 +81,11 @@ export class World {
      * turtle knows the least about the blocks around it.
      */
     turns: number[] = [];
+
+    constructor(size = 16) {
+        this.size = size;
+        this.slots = new Array(size).fill(null);
+    }
 
     set(x: number, y: number, z: number, name: string | null): void {
         if (name === null) this.blocks.delete(`${x},${y},${z}`);
@@ -104,8 +111,8 @@ export class World {
     }
 
     store(name: string, count = 1): void {
-        for (let i = 0; i < 16 && count > 0; i++) {
-            let slot = (this.selected + i) % 16;
+        for (let i = 0; i < this.size && count > 0; i++) {
+            let slot = (this.selected + i) % this.size;
             let stack = this.slots[slot];
             if (stack === null) {
                 let n = Math.min(count, MAX_STACK(name));
@@ -313,8 +320,8 @@ export class World {
             unequip: (hand: TurtleSide) => w.act(() => {
                 let item = w.hands[hand];
                 if (item === null) return false;
-                for (let i = 0; i < 16; i++) {
-                    let slot = (w.selected + i) % 16;
+                for (let i = 0; i < w.size; i++) {
+                    let slot = (w.selected + i) % w.size;
                     let to = w.slots[slot];
                     if (to === null) w.slots[slot] = item;
                     else if (to.name === item.name && to.count + item.count <= MAX_STACK(item.name)) to.count += item.count;
@@ -330,6 +337,7 @@ export class World {
             attack: () => false, attackUp: () => false, attackDown: () => false,
             select: (slot: number) => { w.selected = slot; },
             getSelectedSlot: () => w.selected,
+            getInventorySize: () => w.size,
             getItemCount: (slot = w.selected) => w.slots[slot]?.count ?? 0,
             getItemSpace: (slot = w.selected) => {
                 let stack = w.slots[slot];
@@ -362,8 +370,8 @@ export class World {
 export const W = (x: number, y: number, z: number): [number, number, number] => [x, y, -z];
 
 /** Solid stone around the job's area, a chest behind the start, bedrock deep down, and a few features. */
-export function makeWorld(): World {
-    let w = new World();
+export function makeWorld(size = 16): World {
+    let w = new World(size);
     for (let x = -3; x <= 10; x++) for (let y = -6; y <= 6; y++) for (let z = 0; z <= 8; z++) w.set(...W(x, y, z), 'minecraft:stone');
     w.set(...W(0, 0, 0), null); // the turtle
     w.set(...W(0, 0, -1), 'minecraft:chest');
@@ -381,7 +389,7 @@ export function makeWorld(): World {
     w.set(...W(4, 1, 3), 'minecraft:iron_ore');
     // Dirt in the first tunnel's path, after some cobblestone: junk beyond the kept stack.
     w.set(...W(0, 0, 4), 'minecraft:dirt');
-    w.slots[15] = { name: 'minecraft:bucket', count: 1 };
+    w.slots[size - 1] = { name: 'minecraft:bucket', count: 1 };
     return w;
 }
 

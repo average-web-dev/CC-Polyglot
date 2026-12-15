@@ -149,6 +149,15 @@ assert(clean.energy > 1000, 'refuelled from the lava');
     }
 }
 
+{
+    // A normal turtle's 9 slots: the same job, with the bucket kept in the last slot.
+    let small = makeWorld(9);
+    let { outcome: nine } = runJob(small);
+    eq(nine.message, 'Done: 3 tunnels, 5 ore blocks', 'on 9 slots');
+    eq(small.slots[8]?.name, 'minecraft:bucket', 'the bucket is kept on 9 slots');
+    eq(`${small.pos.x},${small.pos.y},${small.pos.z}`, '0,0,0', 'back at the start on 9 slots');
+}
+
 // ── Stopping early ────────────────────────────────────────────────────────────────
 
 {

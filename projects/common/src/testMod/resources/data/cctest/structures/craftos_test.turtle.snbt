@@ -27,14 +27,14 @@
         {pos: [4, 0, 2], state: "minecraft:polished_andesite"},
         {pos: [4, 0, 3], state: "minecraft:polished_andesite"},
         {pos: [4, 0, 4], state: "minecraft:polished_andesite"},
-        {pos: [2, 1, 1], state: "cc_polyglot:turtle_normal{facing:south,waterlogged:false}", nbt: {ComputerId: 0, Fuel: 48000, Items: [{Count: 2b, Slot: 0b, id: "minecraft:dirt"}], Label: "craftos_test.turtle", On: 1b, Owner: {LowerId: -6876936588741668278L, Name: "Dev", UpperId: 4039158846114182220L}, Slot: 0, id: "cc_polyglot:turtle_normal", Hands: [{item: {count: 1, id: "minecraft:diamond_pickaxe"}, slot: 0}], Upgrades: [{item: {count: 1, id: "cc_polyglot:mechanical_hand"}, slot: 0}]}},
+        {pos: [2, 1, 1], state: "cc_polyglot:turtle_advanced{facing:south,waterlogged:false}", nbt: {ComputerId: 0, Fuel: 48000, Items: [{Count: 2b, Slot: 0b, id: "minecraft:dirt"}], Label: "craftos_test.turtle", On: 1b, Owner: {LowerId: -6876936588741668278L, Name: "Dev", UpperId: 4039158846114182220L}, Slot: 0, id: "cc_polyglot:turtle_advanced", Hands: [{item: {count: 1, id: "minecraft:diamond_pickaxe"}, slot: 0}], Upgrades: [{item: {count: 1, id: "cc_polyglot:mechanical_hand"}, slot: 0}]}},
         {pos: [2, 1, 2], state: "minecraft:stone"},
         {pos: [2, 1, 3], state: "minecraft:chest{facing:north,type:single,waterlogged:false}", nbt: {Items: [], id: "minecraft:chest"}}
     ],
     entities: [],
     palette: [
         "minecraft:polished_andesite",
-        "cc_polyglot:turtle_normal{facing:south,waterlogged:false}",
+        "cc_polyglot:turtle_advanced{facing:south,waterlogged:false}",
         "minecraft:stone",
         "minecraft:chest{facing:north,type:single,waterlogged:false}"
     ]

@@ -198,6 +198,10 @@ function turtle.compareTo(slot) end
 ---@return string|nil
 function turtle.transferTo(slot, count) end
 
+---The number of slots in the turtle's inventory: 9 on a normal turtle, 16 on an advanced one.
+---@return number
+function turtle.getInventorySize() end
+
 ---Get the currently selected slot.
 ---@return number # Counts from 1.
 function turtle.getSelectedSlot() end

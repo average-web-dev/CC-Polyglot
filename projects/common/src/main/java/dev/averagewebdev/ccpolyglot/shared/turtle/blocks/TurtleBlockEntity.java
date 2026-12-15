@@ -5,6 +5,7 @@
 package dev.averagewebdev.ccpolyglot.shared.turtle.blocks;
 
 import com.mojang.authlib.GameProfile;
+import dev.averagewebdev.ccpolyglot.shared.upgrade.CarrierTier;
 import dev.averagewebdev.ccpolyglot.api.component.ComputerComponents;
 import dev.averagewebdev.ccpolyglot.api.peripheral.IPeripheral;
 import dev.averagewebdev.ccpolyglot.api.turtle.ITurtleAccess;
@@ -48,18 +49,15 @@ import org.jspecify.annotations.Nullable;
 import java.util.Collections;
 
 public class TurtleBlockEntity extends AbstractComputerBlockEntity implements BasicContainer {
-    public static final int INVENTORY_SIZE = 16;
-    public static final int INVENTORY_WIDTH = 4;
-    public static final int INVENTORY_HEIGHT = 4;
-
     enum MoveState {
         NOT_MOVED,
         IN_PROGRESS,
         MOVED
     }
 
-    private final NonNullList<ItemStack> inventory = NonNullList.withSize(INVENTORY_SIZE, ItemStack.EMPTY);
-    private final NonNullList<ItemStack> inventorySnapshot = NonNullList.withSize(INVENTORY_SIZE, ItemStack.EMPTY);
+    // Sized by the tier, which a turtle keeps: it rises only as an item, and breaking a turtle drops its inventory.
+    private final NonNullList<ItemStack> inventory;
+    private final NonNullList<ItemStack> inventorySnapshot;
     private boolean inventoryChanged = false;
 
     private TurtleBrain brain = new TurtleBrain(this);
@@ -68,6 +66,9 @@ public class TurtleBlockEntity extends AbstractComputerBlockEntity implements Ba
 
     public TurtleBlockEntity(BlockEntityType<? extends TurtleBlockEntity> type, BlockPos pos, BlockState state, ComputerFamily family) {
         super(type, pos, state, family);
+        var size = CarrierTier.of(family).inventorySize();
+        inventory = NonNullList.withSize(size, ItemStack.EMPTY);
+        inventorySnapshot = NonNullList.withSize(size, ItemStack.EMPTY);
     }
 
     boolean hasMoved() {
@@ -206,8 +207,16 @@ public class TurtleBlockEntity extends AbstractComputerBlockEntity implements Ba
         tag.remove(TurtleBrain.NBT_CRAFTING);
     }
 
-    @Override
-    public Direction getDirection() {
+    /**
+     * The turtle's tier, which its upgrade slots, inventory and attributes start from.
+     *
+     * @return Its tier.
+     */
+    public CarrierTier getTier() {
+        return CarrierTier.of(getFamily());
+    }
+
+        public Direction getDirection() {
         return getBlockState().getValue(TurtleBlock.FACING);
     }
 

@@ -14,7 +14,7 @@ for _, name in ipairs({
     "absorbEnergy", "attack", "attackDown", "attackUp", "back", "burn", "clearGrid", "compare", "compareDown", "compareTo",
     "compareUp", "craft", "detect", "detectDown", "detectUp", "dig", "digDown", "digUp", "down", "drop", "dropDown",
     "dropUp", "emptyBurner", "equip", "equipModule", "fillBurner", "forward", "fromGrid", "getBurner", "getChargeRate",
-    "getDischargeRate", "getEnergy", "getEnergyCapacity", "getEnergyPerMovement", "getFacing", "getGrid", "getHand", "getItemCount",
+    "getDischargeRate", "getEnergy", "getEnergyCapacity", "getEnergyPerMovement", "getFacing", "getGrid", "getHand", "getInventorySize", "getItemCount",
     "getItemDetail", "getItemSpace", "getMaxChargeRate", "getMaxDischargeRate", "getModules", "getSelectedSlot", "hasCrafting", "hasHands", "inspect", "inspectDown", "inspectEntity", "inspectEntityDown",
     "inspectEntityUp", "inspectUp", "isEnergyNeeded", "isMiningTool", "isTool",
     "select", "setBurnerMode", "setChargeRate",

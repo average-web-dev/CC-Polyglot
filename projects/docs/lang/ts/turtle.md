@@ -208,7 +208,7 @@ turtle.drop(16);   // 16 items into the chest in front
 ```ts
 import turtle from 'turtle';
 
-for (let slot = 0; slot < 16; slot++) {
+for (let slot = 0; slot < turtle.getInventorySize(); slot++) {
     turtle.select(slot);
     turtle.dropUp();
 }
@@ -228,7 +228,7 @@ console.log(`dropped ${turtle.dropDown()} items`);
 ```ts
 import turtle from 'turtle';
 
-turtle.select(15);   // slots count from 0
+turtle.select(8);   // slots count from 0: the last of a normal turtle's 9
 ```
 
 ## getItemCount {#getItemCount}
@@ -237,7 +237,7 @@ turtle.select(15);   // slots count from 0
 import turtle from 'turtle';
 
 let total = 0;
-for (let slot = 0; slot < 16; slot++) total += turtle.getItemCount(slot);
+for (let slot = 0; slot < turtle.getInventorySize(); slot++) total += turtle.getItemCount(slot);
 console.log(`${total} items`);
 ```
 
@@ -383,7 +383,7 @@ system.once('turtle_burnt', (fuel, energy) => console.log(`${fuel} gave ${energy
 ```ts
 import turtle from 'turtle';
 
-for (let slot = 0; slot < 16; slot++) {
+for (let slot = 0; slot < turtle.getInventorySize(); slot++) {
     turtle.select(slot);
     try {
         turtle.fillBurner();   // the whole stack, if it burns
@@ -398,7 +398,7 @@ for (let slot = 0; slot < 16; slot++) {
 ```ts
 import turtle from 'turtle';
 
-turtle.select(15);
+turtle.select(turtle.getInventorySize() - 1);
 const moved = turtle.emptyBurner();   // the empty bucket a lava bucket left, say
 console.log(`Took ${moved} items out of the burner.`);
 ```
@@ -429,7 +429,7 @@ turtle.setBurnerMode('discharge');   // charges the turtle from it, tick by tick
 import turtle from 'turtle';
 
 turtle.select(0);
-for (let slot = 1; slot < 16; slot++) {
+for (let slot = 1; slot < turtle.getInventorySize(); slot++) {
     if (turtle.compareTo(slot)) turtle.transferTo(slot);   // stack equal items together
 }
 ```
@@ -440,7 +440,17 @@ for (let slot = 1; slot < 16; slot++) {
 import turtle from 'turtle';
 
 turtle.select(0);
-turtle.transferTo(15, 8);   // move 8 items to the last slot
+turtle.transferTo(turtle.getInventorySize() - 1, 8);   // move 8 items to the last slot
+```
+
+## getInventorySize {#getInventorySize}
+
+```ts
+import turtle from 'turtle';
+
+let free = 0;
+for (let slot = 0; slot < turtle.getInventorySize(); slot++) if (turtle.getItemCount(slot) === 0) free++;
+console.log(`${free} of ${turtle.getInventorySize()} slots are free`);
 ```
 
 ## getSelectedSlot {#getSelectedSlot}
@@ -583,7 +593,7 @@ console.log(`holding ${torch?.count ?? 0} torches`);
 ```ts
 import turtle from 'turtle';
 
-turtle.select(15);
+turtle.select(turtle.getInventorySize() - 1);
 if (turtle.unequip('right')) console.log('the right hand is empty now');
 ```
 
@@ -665,7 +675,7 @@ turtle.craft();
 import turtle from 'turtle';
 
 const side = turtle.isMiningTool('left') ? 'left' : 'right';
-for (let slot = 0; slot < 16; slot++) if (turtle.isMiningTool(slot)) console.log(`a spare pickaxe in slot ${slot}`);
+for (let slot = 0; slot < turtle.getInventorySize(); slot++) if (turtle.isMiningTool(slot)) console.log(`a spare pickaxe in slot ${slot}`);
 turtle.dig(side);
 ```
 

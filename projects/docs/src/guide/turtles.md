@@ -10,7 +10,7 @@ SPDX-License-Identifier: MPL-2.0
 -->
 
 # Turtles
-A turtle is a computer that moves. It digs and places blocks, attacks, carries 16 slots of items, and does with the
+A turtle is a computer that moves. It digs and places blocks, attacks, carries 9 slots of items (16 on an advanced turtle), and does with the
 items in its hands what a player does with them. It runs the same shell and programs as any computer, plus its own.
 
 ## Hands
@@ -30,7 +30,7 @@ pickaxe.
 ## Modules, upgrades and energy
 A turtle has module slots, two on every tier: a crafting table to craft, a modem to talk to other computers, a speaker,
 a compass, a shulker box, a tank (or a multi-tank for several fluids) or a battery to carry more. Put the item into the
-turtle's inventory and run `equip` (or `equip module 3` for slot 3; slots count from 0 to 15); `unequip` takes a module
+turtle's inventory and run `equip` (or `equip module 3` for slot 3; slots count from 0); `unequip` takes a module
 out again, by its device name or its module slot. Crafting the item next to a turtle plugs it in as well, and so does
 the turtle's screen: its "Modules & Upgrades" page (the tab below the sidebar) has the module slots and the upgrade
 slots, whose items change what the turtle can do (see [upgrades and attributes](../reference/upgrades.md)). A

@@ -4,6 +4,7 @@
 
 package dev.averagewebdev.ccpolyglot.shared.pocket.core;
 
+import dev.averagewebdev.ccpolyglot.shared.upgrade.CarrierTier;
 import dev.averagewebdev.ccpolyglot.api.turtle.ITurtleAccess;
 import dev.averagewebdev.ccpolyglot.shared.computer.core.ComputerFamily;
 import dev.averagewebdev.ccpolyglot.shared.upgrade.CarrierKind;
@@ -32,8 +33,8 @@ public final class PocketUpgradeSlots extends UpgradeSlots {
     }
 
     @Override
-    protected ComputerFamily family() {
-        return brain.computer().getFamily();
+    protected CarrierTier tier() {
+        return CarrierTier.of(brain.computer().getFamily());
     }
 
     @Override

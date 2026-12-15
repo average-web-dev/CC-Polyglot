@@ -4,6 +4,8 @@
 
 package dev.averagewebdev.ccpolyglot.shared.turtle.apis;
 
+import dev.averagewebdev.ccpolyglot.api.scripting.ArgumentError;
+import dev.averagewebdev.ccpolyglot.shared.upgrade.CarrierTier;
 import dev.averagewebdev.ccpolyglot.api.detail.Detail;
 import dev.averagewebdev.ccpolyglot.api.scripting.*;
 import dev.averagewebdev.ccpolyglot.api.scripting.constraint.Index;
@@ -27,7 +29,6 @@ import dev.averagewebdev.ccpolyglot.shared.details.ItemDetails.ItemDetail;
 import dev.averagewebdev.ccpolyglot.shared.peripheral.compass.CompassPeripheral;
 import dev.averagewebdev.ccpolyglot.shared.platform.EnergyHandle;
 import dev.averagewebdev.ccpolyglot.shared.platform.PlatformHelper;
-import dev.averagewebdev.ccpolyglot.shared.turtle.blocks.TurtleBlockEntity;
 import dev.averagewebdev.ccpolyglot.shared.turtle.burner.BurnerMode;
 import dev.averagewebdev.ccpolyglot.shared.turtle.burner.TurtleBurner;
 import dev.averagewebdev.ccpolyglot.shared.turtle.core.TurtleModules;
@@ -55,7 +56,9 @@ import java.util.Optional;
 
 /**
  * Turtles are a robotic device, which can break and place blocks, attack mobs, and move about the world. They have
- * an internal inventory of 16 slots, allowing them to store blocks they have broken or would like to place.
+ * an internal inventory, allowing them to store blocks they have broken or would like to place: 9 slots on a normal
+ * turtle, 16 on an advanced one ({@link #getInventorySize}). A slot past the inventory's end fails as an argument out
+ * of range, naming the turtle's real range.
  * <p>
  * ## Movement
  * Turtles are capable of moving through the world. As turtles are blocks themselves, they are confined to Minecraft's
@@ -114,7 +117,7 @@ public class TurtleAPI implements IComputerAPI {
     private final MetricsObserver metrics;
     private final TurtleAccessInternal turtle;
 
-    private static final int SLOTS = TurtleBlockEntity.INVENTORY_SIZE;
+    private static final int SLOTS = CarrierTier.MAX_INVENTORY_SIZE;
 
     public TurtleAPI(MetricsObserver metrics, TurtleAccessInternal turtle) {
         this.metrics = metrics;
@@ -499,8 +502,30 @@ public class TurtleAPI implements IComputerAPI {
      * @see #getSelectedSlot
      */
     @ScriptFunction(mainThread = true)
-    public final void select(@Index @IntegerValued @Range(min = 0, max = SLOTS - 1) int slot) {
-        turtle.setSelectedSlot(slot);
+    public final void select(@Index @IntegerValued @Range(min = 0, max = SLOTS - 1) int slot) throws ScriptException {
+        turtle.setSelectedSlot(checkSlot(0, slot));
+    }
+
+    /**
+     * The number of slots in the turtle's inventory: 9 on a normal turtle, 16 on an advanced one. Slots count from 0
+     * to one less.
+     *
+     * @return The number of slots.
+     */
+    @ScriptFunction
+    public final int getInventorySize() {
+        return turtle.getInventory().getContainerSize();
+    }
+
+    /** A slot given by a script, checked against the inventory's real size (the declaration allows every tier's). */
+    private int checkSlot(int argument, int slot) throws ScriptException {
+        var size = turtle.getInventory().getContainerSize();
+        if (slot >= size) throw ArgumentError.indexRange(ArgumentError.Position.of(argument, "slot"), 0, size - 1);
+        return slot;
+    }
+
+    private int checkSlot(int argument, Optional<Integer> slot) throws ScriptException {
+        return slot.isPresent() ? checkSlot(argument, slot.get()) : turtle.getSelectedSlot();
     }
 
     /**
@@ -510,8 +535,8 @@ public class TurtleAPI implements IComputerAPI {
      * @return The number of items in this slot.
      */
     @ScriptFunction
-    public final int getItemCount(@Index @IntegerValued @Range(min = 0, max = SLOTS - 1) Optional<Integer> slot) {
-        int actualSlot = slot.orElse(turtle.getSelectedSlot());
+    public final int getItemCount(@Index @IntegerValued @Range(min = 0, max = SLOTS - 1) Optional<Integer> slot) throws ScriptException {
+        int actualSlot = checkSlot(0, slot);
         return turtle.getInventory().getItem(actualSlot).getCount();
     }
 
@@ -524,8 +549,8 @@ public class TurtleAPI implements IComputerAPI {
      * @return The space left in this slot.
      */
     @ScriptFunction
-    public final int getItemSpace(@Index @IntegerValued @Range(min = 0, max = SLOTS - 1) Optional<Integer> slot) {
-        int actualSlot = slot.orElse(turtle.getSelectedSlot());
+    public final int getItemSpace(@Index @IntegerValued @Range(min = 0, max = SLOTS - 1) Optional<Integer> slot) throws ScriptException {
+        int actualSlot = checkSlot(0, slot);
         var stack = turtle.getInventory().getItem(actualSlot);
         return stack.isEmpty() ? 64 : Math.min(stack.getMaxStackSize(), 64) - stack.getCount();
     }
@@ -929,9 +954,9 @@ public class TurtleAPI implements IComputerAPI {
      * @cc.since 1.4
      */
     @ScriptFunction(mainThread = true)
-    public final boolean compareTo(@Index @IntegerValued @Range(min = 0, max = SLOTS - 1) int slot) {
+    public final boolean compareTo(@Index @IntegerValued @Range(min = 0, max = SLOTS - 1) int slot) throws ScriptException {
         metrics.observe(Metrics.TURTLE_OPS);
-        return toBool(new TurtleCompareToCommand(slot).execute(turtle));
+        return toBool(new TurtleCompareToCommand(checkSlot(0, slot)).execute(turtle));
     }
 
     /**
@@ -947,7 +972,7 @@ public class TurtleAPI implements IComputerAPI {
     public final Outcome<Integer> transferTo(
         @Index @IntegerValued @Range(min = 0, max = SLOTS - 1) int slotArg, @IntegerValued @Range(min = 0, max = 64) Optional<Integer> countArg
     ) throws ScriptException {
-        return toOutcome(new TurtleTransferToCommand(slotArg, countArg.orElse(64)).execute(turtle));
+        return toOutcome(new TurtleTransferToCommand(checkSlot(0, slotArg), countArg.orElse(64)).execute(turtle));
     }
 
     /**
@@ -1217,7 +1242,7 @@ public class TurtleAPI implements IComputerAPI {
      * stacks, as a player swaps with their hand. An empty slot takes the hand's item out.
      *
      * @param hand The hand, {@code "left"} or {@code "right"}.
-     * @param slot The inventory slot, 0 to 15; the selected one if left out.
+     * @param slot The inventory slot; the selected one if left out.
      * @return [The details][`item_details`] of the item now in the hand, or {@code null} if it is empty.
      * @throws ScriptException With code {@code ERR_TURTLE_NO_HANDS} if the turtle has no hands (it needs the mechanical
      *                         hand upgrade), {@code ERR_TURTLE_CANNOT_HOLD} for an item a hand cannot hold (a bow, a
@@ -1231,7 +1256,7 @@ public class TurtleAPI implements IComputerAPI {
     public final MethodResult equip(
         TurtleSide hand, @Index @IntegerValued @Range(min = 0, max = SLOTS - 1) Optional<Integer> slot
     ) throws ScriptException {
-        return trackCommand(HandEquipCommand.equip(hand, slot.orElse(turtle.getSelectedSlot())));
+        return trackCommand(HandEquipCommand.equip(hand, checkSlot(1, slot)));
     }
 
     /**
@@ -1389,12 +1414,12 @@ public class TurtleAPI implements IComputerAPI {
      * Whether the item in an inventory slot is a mining tool, as {@code isMiningTool(hand)} would say once it is in a
      * hand.
      *
-     * @param slot The slot, 0 to 15.
+     * @param slot The inventory slot.
      * @return Whether the item there is a mining tool; {@code false} for an empty slot.
      */
     @ScriptFunction(mainThread = true)
-    public final boolean isMiningTool(@Index @IntegerValued @Range(min = 0, max = SLOTS - 1) int slot) {
-        return TurtleHands.isMiningTool(turtle.getInventory().getItem(slot));
+    public final boolean isMiningTool(@Index @IntegerValued @Range(min = 0, max = SLOTS - 1) int slot) throws ScriptException {
+        return TurtleHands.isMiningTool(turtle.getInventory().getItem(checkSlot(0, slot)));
     }
 
     /**
@@ -1412,12 +1437,12 @@ public class TurtleAPI implements IComputerAPI {
     /**
      * Whether the item in an inventory slot is a tool, as {@code isTool(hand)} would say once it is in a hand.
      *
-     * @param slot The slot, 0 to 15.
+     * @param slot The inventory slot.
      * @return Whether the item there is a tool; {@code false} for an empty slot.
      */
     @ScriptFunction(mainThread = true)
-    public final boolean isTool(@Index @IntegerValued @Range(min = 0, max = SLOTS - 1) int slot) {
-        return TurtleHands.isTool(turtle.getInventory().getItem(slot));
+    public final boolean isTool(@Index @IntegerValued @Range(min = 0, max = SLOTS - 1) int slot) throws ScriptException {
+        return TurtleHands.isTool(turtle.getInventory().getItem(checkSlot(0, slot)));
     }
 
     /**
@@ -1547,7 +1572,7 @@ public class TurtleAPI implements IComputerAPI {
     public final MethodResult getItemDetail(
         IContext context, @Index @IntegerValued @Range(min = 0, max = SLOTS - 1) Optional<Integer> slot, Optional<Boolean> detailed
     ) throws ScriptException {
-        int actualSlot = slot.orElse(turtle.getSelectedSlot());
+        int actualSlot = checkSlot(0, slot);
         if (detailed.orElse(false)) {
             return context.executeMainThreadTask(() -> {
                 var stack = turtle.getInventory().getItem(actualSlot);

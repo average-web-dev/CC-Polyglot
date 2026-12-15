@@ -47,7 +47,7 @@ function fluid(tank: Tank): string {
 
 /** The first slot holding `name`. */
 function slotOf(name: string): number {
-    for (let slot = 0; slot < 16; slot++) {
+    for (let slot = 0, size = turtle.getInventorySize(); slot < size; slot++) {
         if (turtle.getItemDetail(slot)?.name === name) return slot;
     }
     throw new Error(`no ${name} in the inventory`);

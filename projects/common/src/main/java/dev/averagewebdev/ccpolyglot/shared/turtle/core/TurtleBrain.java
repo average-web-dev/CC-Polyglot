@@ -5,6 +5,7 @@
 package dev.averagewebdev.ccpolyglot.shared.turtle.core;
 
 import com.mojang.authlib.GameProfile;
+import dev.averagewebdev.ccpolyglot.shared.upgrade.CarrierTier;
 import dev.averagewebdev.ccpolyglot.api.scripting.MethodResult;
 import dev.averagewebdev.ccpolyglot.api.scripting.Outcome;
 import dev.averagewebdev.ccpolyglot.api.scripting.ScriptError;
@@ -157,6 +158,11 @@ public class TurtleBrain implements TurtleAccessInternal {
     }
 
     @Override
+    public CarrierTier getTier() {
+        return owner.getTier();
+    }
+
+    @Override
     public TurtleBurner getBurner() {
         return burner;
     }
@@ -289,7 +295,7 @@ public class TurtleBrain implements TurtleAccessInternal {
         readCommon(nbt, registries);
 
         // Read state
-        selectedSlot = nbt.getInt(NBT_SLOT);
+        selectedSlot = Math.clamp(nbt.getInt(NBT_SLOT), 0, owner.getContainerSize() - 1);
         var burnerContents = NBTUtil.decodeFrom(BurnerContents.CODEC, registries, nbt, NBT_BURNER);
         burner.load(burnerContents == null ? BurnerContents.EMPTY : burnerContents);
         var upgradeContents = NBTUtil.decodeFrom(ItemContainerContents.CODEC, registries, nbt, NBT_UPGRADE_SLOTS);

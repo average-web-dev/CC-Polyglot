@@ -88,6 +88,10 @@ function turtle.dropDown(count) end
 ---@param slot number Counts from 1.
 function turtle.select(slot) end
 
+---The number of slots in the turtle's inventory: 9 on a normal turtle, 16 on an advanced one.
+---@return number
+function turtle.getInventorySize() end
+
 ---Get the number of items in the given slot.
 ---@param slot? number Counts from 1.
 ---@return number

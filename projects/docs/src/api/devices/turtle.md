@@ -12,7 +12,7 @@ SPDX-License-Identifier: MPL-2.0
 # turtle
 
 Another turtle next to this computer or turtle (or behind a wired modem), seen as a device. It is a
-[computer](./computer.md) as well, and its 16 slots are an [inventory](./inventory.md). Besides that it reaches the parts
+[computer](./computer.md) as well, and its slots (9 or 16, by its tier) are an [inventory](./inventory.md). Besides that it reaches the parts
 of the turtle that hoppers and pipes never see: its upgrade slots, its module slots, its [hands](../turtle.md#equip) and
 its burner and its [crafting grid](../turtle.md#craft). Their functions move items to and from another inventory device, as `pushItems` and `pullItems` do; only
 what fits goes in: an upgrade for turtles or a [module](../turtle.md#equipModule), one per slot, a stack of anything a

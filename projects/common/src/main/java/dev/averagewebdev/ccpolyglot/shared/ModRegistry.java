@@ -7,6 +7,7 @@ package dev.averagewebdev.ccpolyglot.shared;
 import com.mojang.brigadier.arguments.ArgumentType;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.MapCodec;
+import dev.averagewebdev.ccpolyglot.shared.upgrade.CarrierTier;
 import dev.averagewebdev.ccpolyglot.api.CCPolyglotAPI;
 import dev.averagewebdev.ccpolyglot.api.component.ComputerComponents;
 import dev.averagewebdev.ccpolyglot.api.detail.DetailProvider;
@@ -652,7 +653,7 @@ public final class ModRegistry {
 
         /** A base for turtles only, per tier; other carriers start from 0. */
         private static CarrierAttribute.Base turtle(IntSupplier normal, IntSupplier advanced) {
-            return (kind, family) -> kind != CarrierKind.TURTLE ? 0 : family == ComputerFamily.ADVANCED ? advanced.getAsInt() : normal.getAsInt();
+            return (kind, tier) -> kind != CarrierKind.TURTLE ? 0 : tier == CarrierTier.ADVANCED ? advanced.getAsInt() : normal.getAsInt();
         }
 
         public static final RegistryEntry<CarrierAttribute> ENERGY_CAPACITY = register("energy_capacity",
@@ -673,7 +674,7 @@ public final class ModRegistry {
             turtle(() -> Config.turtleActionTicks, () -> Config.advancedTurtleActionTicks), 1, MAX_TICKS);
         /** The module slots: two on every tier. */
         public static final RegistryEntry<CarrierAttribute> MODULE_SLOTS = register("module_slots",
-            (kind, family) -> 2, 0, 32);
+            (kind, tier) -> 2, 0, 32);
     }
 
     /** The code upgrades run (#97). */

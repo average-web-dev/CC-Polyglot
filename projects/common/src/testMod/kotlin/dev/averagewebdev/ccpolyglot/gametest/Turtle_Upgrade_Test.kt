@@ -34,6 +34,7 @@ import dev.averagewebdev.ccpolyglot.shared.turtle.core.InteractDirection
 import dev.averagewebdev.ccpolyglot.shared.turtle.core.MoveDirection
 import dev.averagewebdev.ccpolyglot.shared.turtle.core.TurnDirection
 import dev.averagewebdev.ccpolyglot.shared.turtle.core.TurtleAccessInternal
+import dev.averagewebdev.ccpolyglot.shared.upgrade.CarrierTier
 import dev.averagewebdev.ccpolyglot.shared.turtle.core.TurtleBrain
 import dev.averagewebdev.ccpolyglot.shared.turtle.core.TurtleModules
 import dev.averagewebdev.ccpolyglot.shared.turtle.core.TurtleMoveCommand
@@ -724,6 +725,49 @@ class Turtle_Upgrade_Test {
         }
         thenIdle(5)
         thenExecute { assertEquals(TurtleMenu.PAGE_TERMINAL, serverPage()) }
+        thenOnClient { minecraft.screen?.onClose() }
+    }
+
+    /**
+     * A turtle's inventory by its tier: 9 slots (3 × 3) on a normal turtle, 16 (4 × 4) on an advanced one. The menu
+     * has the largest tier's slots either way; a normal turtle's last ones are inactive and take nothing.
+     */
+    @GameTest(template = Structures.DEFAULT)
+    fun Inventory_size(helper: GameTestHelper) = helper.sequence {
+        thenExecute {
+            val player = PlatformHelper.get().createFakePlayer(helper.level, GameProfile(UUID.fromString("3e7c1f5a-2b9d-4c8e-a6f1-7d0b5e9c2a14"), "[CC-Polyglot]"))
+            for ((advanced, width) in listOf(false to 3, true to 4)) {
+                val turtle = helper.placeTurtle(advanced)
+                assertEquals(width * width, turtle.containerSize, "The inventory's size")
+                val menu = TurtleMenu.ofBrain(0, player.inventory, turtle.internal as TurtleBrain)
+                assertEquals(width, menu.inventoryWidth)
+                for (slot in 0 until CarrierTier.MAX_INVENTORY_SIZE) {
+                    val menuSlot = menu.getSlot(slot)
+                    assertEquals(slot < width * width, menuSlot.isActive, "Slot $slot is shown")
+                    assertEquals(slot < width * width, menuSlot.mayPlace(ItemStack(Items.DIRT)), "Slot $slot takes items")
+                }
+                // Shift-clicking from the player's inventory fills only the turtle's real slots.
+                for (i in 0 until 16) player.inventory.setItem(9 + i, ItemStack(Items.DIRT, 64))
+                for (i in 0 until 16) menu.quickMoveStack(player, CarrierTier.MAX_INVENTORY_SIZE + i)
+                assertEquals(width * width, (0 until turtle.containerSize).count { !turtle.getItem(it).isEmpty }, "Every slot is filled")
+                player.inventory.clearContent()
+            }
+        }
+    }
+
+    /** A normal turtle's screen shows its 3 × 3 inventory. Takes a screenshot. */
+    @ClientGameTest(template = Structures.DEFAULT)
+    fun Inventory_renders_normal(helper: GameTestHelper) = helper.sequence {
+        thenExecute {
+            val turtle = helper.placeTurtle()
+            turtle.setItem(0, ItemStack(Items.DIRT, 3))
+            turtle.setItem(8, ItemStack(Items.DIAMOND))
+            helper.positionAt(BlockPos(2, 1, 1))
+            helper.useBlock(pos, helper.level.randomPlayer!!)
+        }
+        thenIdle(5)
+        thenOnClient { assertEquals(9, getOpenMenu(ModRegistry.Menus.TURTLE.get()).inventorySize) }
+        thenScreenshot(showGui = true)
         thenOnClient { minecraft.screen?.onClose() }
     }
 

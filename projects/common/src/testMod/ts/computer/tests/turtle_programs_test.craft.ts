@@ -13,7 +13,7 @@ function craft(...args: string[]): number | null {
 
 function count(name: string): number {
     let total = 0;
-    for (let slot = 0; slot < 16; slot++) {
+    for (let slot = 0, size = turtle.getInventorySize(); slot < size; slot++) {
         if (turtle.getItemDetail(slot)?.name === name) total += turtle.getItemCount(slot);
     }
     return total;

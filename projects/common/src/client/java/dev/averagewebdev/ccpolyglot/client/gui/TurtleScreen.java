@@ -63,8 +63,8 @@ public class TurtleScreen extends AbstractComputerScreen<TurtleMenu> {
     private static final int PANEL_NORMAL = 0xFFC5C5C5;
     private static final int PANEL_ADVANCED = 0xFFC7C86E;
     private static final int LABEL_COLOUR = 0xFF404040;
-    // An empty slot's box in the texture: the turtle inventory's first slot.
-    private static final int SLOT_U = TURTLE_START_X - AbstractComputerMenu.SIDEBAR_WIDTH;
+    // An empty slot's box in the texture: the player inventory's first slot.
+    private static final int SLOT_U = PLAYER_START_X - 1 - AbstractComputerMenu.SIDEBAR_WIDTH;
     private static final int SLOT_V = PLAYER_START_Y;
     private static final int SLOT_SIZE = 18;
 
@@ -154,14 +154,13 @@ public class TurtleScreen extends AbstractComputerScreen<TurtleMenu> {
         var texture = advanced ? BACKGROUND_ADVANCED : BACKGROUND_NORMAL;
         graphics.blit(texture, leftPos + AbstractComputerMenu.SIDEBAR_WIDTH, topPos, 0, 0, 0, TEX_WIDTH, TEX_HEIGHT, FULL_TEX_SIZE, FULL_TEX_SIZE);
 
-        // Render selected slot
+        // The turtle's inventory, as many slots as its tier has, and the selected one
+        for (var slot = 0; slot < menu.getInventorySize(); slot++) renderBox(graphics, texture, menu.inventoryX(slot), menu.inventoryY(slot));
         var slot = getMenu().getSelectedSlot();
-        if (slot >= 0) {
-            var slotX = slot % 4;
-            var slotY = slot / 4;
+        if (slot >= 0 && slot < menu.getInventorySize()) {
             graphics.blitSprite(
                 advanced ? SELECTED_ADVANCED : SELECTED_NORMAL,
-                leftPos + TURTLE_START_X - 2 + slotX * 18, topPos + PLAYER_START_Y - 2 + slotY * 18, 0, 22, 22
+                leftPos + menu.inventoryX(slot) - 2, topPos + menu.inventoryY(slot) - 2, 0, 22, 22
             );
         }
 

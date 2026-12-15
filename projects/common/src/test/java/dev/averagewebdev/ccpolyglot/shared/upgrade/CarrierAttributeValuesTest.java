@@ -4,7 +4,6 @@
 
 package dev.averagewebdev.ccpolyglot.shared.upgrade;
 
-import dev.averagewebdev.ccpolyglot.shared.computer.core.ComputerFamily;
 import net.minecraft.core.Holder;
 import net.minecraft.world.entity.ai.attributes.AttributeModifier.Operation;
 import org.junit.jupiter.api.Test;
@@ -15,23 +14,23 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 
 class CarrierAttributeValuesTest {
     private static final CarrierAttribute CAPACITY = new CarrierAttribute(
-        (kind, family) -> family == ComputerFamily.ADVANCED ? 2000 : 400, 0, 10_000, true
+        (kind, tier) -> tier == CarrierTier.ADVANCED ? 2000 : 400, 0, 10_000, true
     );
-    private static final CarrierAttribute TICKS = new CarrierAttribute((kind, family) -> 8, 1, 100, true);
-    private static final CarrierAttribute RATIO = new CarrierAttribute((kind, family) -> 1, 0, 10, false);
+    private static final CarrierAttribute TICKS = new CarrierAttribute((kind, tier) -> 8, 1, 100, true);
+    private static final CarrierAttribute RATIO = new CarrierAttribute((kind, tier) -> 1, 0, 10, false);
 
     private static UpgradeModifier modifier(CarrierAttribute attribute, Operation operation, double amount) {
         return new UpgradeModifier(Holder.direct(attribute), operation, amount);
     }
 
     private static CarrierAttributeValues values(UpgradeModifier... modifiers) {
-        return new CarrierAttributeValues(CarrierKind.TURTLE, ComputerFamily.NORMAL, List.of(modifiers));
+        return new CarrierAttributeValues(CarrierKind.TURTLE, CarrierTier.BASIC, List.of(modifiers));
     }
 
     @Test
     void baseDependsOnTheTier() {
-        assertEquals(400, CarrierAttributeValues.base(CarrierKind.TURTLE, ComputerFamily.NORMAL).get(CAPACITY));
-        assertEquals(2000, CarrierAttributeValues.base(CarrierKind.TURTLE, ComputerFamily.ADVANCED).get(CAPACITY));
+        assertEquals(400, CarrierAttributeValues.base(CarrierKind.TURTLE, CarrierTier.BASIC).get(CAPACITY));
+        assertEquals(2000, CarrierAttributeValues.base(CarrierKind.TURTLE, CarrierTier.ADVANCED).get(CAPACITY));
     }
 
     @Test
@@ -68,7 +67,7 @@ class CarrierAttributeValuesTest {
 
     @Test
     void getIntSaturates() {
-        var huge = new CarrierAttribute((kind, family) -> 1e12, 0, 1e15, true);
+        var huge = new CarrierAttribute((kind, tier) -> 1e12, 0, 1e15, true);
         assertEquals(Integer.MAX_VALUE, values().getInt(huge));
     }
 }

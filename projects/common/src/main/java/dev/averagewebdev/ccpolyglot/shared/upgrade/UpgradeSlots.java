@@ -5,7 +5,6 @@
 package dev.averagewebdev.ccpolyglot.shared.upgrade;
 
 import dev.averagewebdev.ccpolyglot.shared.ModRegistry;
-import dev.averagewebdev.ccpolyglot.shared.computer.core.ComputerFamily;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.core.NonNullList;
 import net.minecraft.world.item.ItemStack;
@@ -28,13 +27,13 @@ public abstract class UpgradeSlots implements UpgradeCarrier {
     private boolean attached;
 
     /**
-     * The upgrade slots a tier has: 1 / 4 (netherite's 8 come with #97 P3).
+     * The upgrade slots a tier has.
      *
-     * @param family The tier.
+     * @param tier The tier.
      * @return The number of slots.
      */
-    public static int count(ComputerFamily family) {
-        return family == ComputerFamily.ADVANCED ? 4 : 1;
+    public static int count(CarrierTier tier) {
+        return tier.upgradeSlots();
     }
 
     /**
@@ -42,19 +41,19 @@ public abstract class UpgradeSlots implements UpgradeCarrier {
      *
      * @param registries The registries, with the upgrade definitions.
      * @param kind       The kind of carrier.
-     * @param family     Its tier.
+     * @param tier       Its tier.
      * @param upgrades   The items in its upgrade slots.
      * @return Its values.
      */
-    public static CarrierAttributeValues values(HolderLookup.Provider registries, CarrierKind kind, ComputerFamily family, Iterable<ItemStack> upgrades) {
+    public static CarrierAttributeValues values(HolderLookup.Provider registries, CarrierKind kind, CarrierTier tier, Iterable<ItemStack> upgrades) {
         var modifiers = new ArrayList<UpgradeModifier>();
         var slot = 0;
         for (var item : upgrades) {
-            if (slot++ >= count(family)) break;
+            if (slot++ >= count(tier)) break;
             var definition = UpgradeDefinition.find(registries, item, kind);
             if (definition != null) modifiers.addAll(definition.modifiers());
         }
-        return new CarrierAttributeValues(kind, family, modifiers);
+        return new CarrierAttributeValues(kind, tier, modifiers);
     }
 
     /**
@@ -62,7 +61,7 @@ public abstract class UpgradeSlots implements UpgradeCarrier {
      *
      * @return Its tier.
      */
-    protected abstract ComputerFamily family();
+    protected abstract CarrierTier tier();
 
     /**
      * The module slots in use: the highest filled one plus one.
@@ -79,7 +78,7 @@ public abstract class UpgradeSlots implements UpgradeCarrier {
     }
 
     public int size() {
-        return count(family());
+        return count(tier());
     }
 
     public ItemStack get(int slot) {
@@ -147,7 +146,7 @@ public abstract class UpgradeSlots implements UpgradeCarrier {
 
         var used = usedModuleSlots();
         if (used == 0) return true;
-        var slots = values(registries(), kind(), family(), changed).getInt(ModRegistry.CarrierAttributes.MODULE_SLOTS.get());
+        var slots = values(registries(), kind(), tier(), changed).getInt(ModRegistry.CarrierAttributes.MODULE_SLOTS.get());
         return slots >= used;
     }
 
@@ -231,7 +230,7 @@ public abstract class UpgradeSlots implements UpgradeCarrier {
     @Override
     public CarrierAttributeValues attributes() {
         var values = this.values;
-        if (values == null) values = this.values = values(registries(), kind(), family(), items);
+        if (values == null) values = this.values = values(registries(), kind(), tier(), items);
         return values;
     }
 }

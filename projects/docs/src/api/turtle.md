@@ -222,7 +222,7 @@ Drops downwards, as `drop` does.
 
 ## select {#select}
 
-Selects one of the 16 slots: the slot that placing, dropping, refuelling and the other item actions use.
+Selects one of the inventory's slots: the slot that placing, dropping, refuelling and the other item actions use.
 
 ## getItemCount {#getItemCount}
 
@@ -328,9 +328,15 @@ Whether the selected slot holds the same item as another slot.
 Moves items (all, or a number) from the selected slot into another slot. Gives the number moved, 0 for an empty slot.
 Fails with `ERR_TURTLE_NO_SPACE` when the other slot has no room.
 
+## getInventorySize {#getInventorySize}
+
+The number of slots in the turtle's inventory: 9 on a normal turtle (3 × 3), 16 on an advanced one (4 × 4). Slots
+count from 0 to one less (from 1 in Lua); a slot past the end fails as an argument out of range that names the real
+range.
+
 ## getSelectedSlot {#getSelectedSlot}
 
-The selected slot, from 0 to 15 (from 1 to 16 in Lua).
+The selected slot, from 0 to `getInventorySize() - 1` (from 1 in Lua).
 
 ## getEnergyCapacity {#getEnergyCapacity}
 

@@ -48,6 +48,7 @@ export const getEnergyPerMovement = native.getEnergyPerMovement;
 export const getFacing = native.getFacing;
 export const getGrid = native.getGrid;
 export const getHand = native.getHand;
+export const getInventorySize = native.getInventorySize;
 export const getItemCount = native.getItemCount;
 export const getItemDetail = native.getItemDetail;
 export const getItemSpace = native.getItemSpace;

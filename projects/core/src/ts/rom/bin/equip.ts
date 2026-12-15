@@ -13,7 +13,6 @@
 import { currentDevice } from '/rom/lib/internal/equip';
 import { defineCommand } from 'util';
 import { actionFailed, fail } from '/rom/lib/internal/program';
-import { SLOTS } from '/rom/lib/internal/turtle_work';
 
 const PLACES = ['left', 'right', 'module'];
 // The pocket computer's old slots: named, so the message says what it takes.
@@ -28,7 +27,7 @@ export const command = defineCommand({
     // Place and slot may come in either order.
     positionals: [
         { name: 'place', placeholder: 'left | right | module', complete: (partial: string) => PLACES.filter((p) => p.startsWith(partial)) },
-        { name: 'slot', description: 'Turtle: the inventory slot, 0-15; pocket computer: the module slot' },
+        { name: 'slot', description: 'Turtle: the inventory slot, from 0; pocket computer: the module slot' },
     ],
     examples: ['equip right 0', 'equip', 'equip module 3', 'equip module 1'],
 });
@@ -66,7 +65,7 @@ export function main(argv: string[]): void {
     if (place === 'top' || place === 'bottom') return fail('equip', `${place}: A turtle takes modules or items in its hands`);
     let selected = turtle.getSelectedSlot();
     let target = slot ?? selected;
-    if (target >= SLOTS) return fail('equip', `${target}: No such slot`);
+    if (target >= turtle.getInventorySize()) return fail('equip', `${target}: No such slot`);
     let item = turtle.getItemDetail(target);
 
     if (place === 'left' || place === 'right') {

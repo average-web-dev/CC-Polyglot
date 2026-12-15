@@ -21,8 +21,6 @@ export class Stop extends Error {
     }
 }
 
-export const SLOTS = 16;
-
 /**
  * The `code` of an action that failed in the world (`ERR_TURTLE_OBSTRUCTED`, `ERR_TURTLE_NO_FUEL`, …), or `undefined`
  * for any other error.
@@ -113,7 +111,7 @@ export function lightNext(turtle: TurtleModule): boolean {
 
     let selected = turtle.getSelectedSlot();
     try {
-        for (let slot = 0; slot < SLOTS; slot++) {
+        for (let slot = 0, size = turtle.getInventorySize(); slot < size; slot++) {
             if (turtle.getItemCount(slot) === 0) continue;
             turtle.select(slot);
             if (!isFuel(turtle)) continue;
@@ -134,7 +132,7 @@ export function lightNext(turtle: TurtleModule): boolean {
 export function stockBurner(turtle: TurtleModule): void {
     let selected = turtle.getSelectedSlot();
     try {
-        for (let slot = 0; slot < SLOTS; slot++) {
+        for (let slot = 0, size = turtle.getInventorySize(); slot < size; slot++) {
             if (turtle.getItemCount(slot) === 0) continue;
             turtle.select(slot);
             if (!isFuel(turtle)) continue;
@@ -167,13 +165,13 @@ export function refuelFor(turtle: TurtleModule, moves: number, wait: Wait = slee
 
 /** The first empty slot, or -1 if every slot holds something. */
 export function emptySlot(turtle: TurtleModule): number {
-    for (let slot = 0; slot < SLOTS; slot++) if (turtle.getItemCount(slot) === 0) return slot;
+    for (let slot = 0, size = turtle.getInventorySize(); slot < size; slot++) if (turtle.getItemCount(slot) === 0) return slot;
     return -1;
 }
 
 /** The first slot holding `name` (a block / item id), or -1. */
 export function findItem(turtle: TurtleModule, name: string): number {
-    for (let slot = 0; slot < SLOTS; slot++) {
+    for (let slot = 0, size = turtle.getInventorySize(); slot < size; slot++) {
         if (turtle.getItemCount(slot) > 0 && turtle.getItemDetail(slot)?.name === name) return slot;
     }
     return -1;

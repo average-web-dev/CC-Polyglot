@@ -18,7 +18,7 @@
 // - Everything else is recomputed from the position and the phase (routes) or done again (looking around a block,
 //   throwing junk away); vein following keeps its stack of frames in the state.
 
-import { SLOTS, Stop, type Wait, clearBurner, dropAll, findItem, isBurning, move, placeFrom, refuelFor, restoreHand, turtleErrorCode } from '/rom/lib/internal/turtle_work';
+import { Stop, type Wait, clearBurner, dropAll, findItem, isBurning, move, placeFrom, refuelFor, restoreHand, turtleErrorCode } from '/rom/lib/internal/turtle_work';
 import { Stash, type StashOptions, holdsItems } from '/rom/lib/internal/turtle_stash';
 import {
     type Pattern, type Pos, START, bandBase, bandOf, entrance, route, routeLength,
@@ -289,7 +289,7 @@ export class Miner {
         this.goTo(entrance(this.pattern, state.tunnel));
         state.reach = 0;
         state.frames = [];
-        state.slotsAtStart = SLOTS - this.emptySlots();
+        state.slotsAtStart = this.turtle.getInventorySize() - this.emptySlots();
         state.oresAtStart = state.ores;
         this.log(`${this.tunnelName()}…`);
         this.setPhase('dig');
@@ -328,7 +328,7 @@ export class Miner {
         let state = this.state;
         this.goTo(entrance(this.pattern, state.tunnel));
         this.tidy();
-        let used = SLOTS - this.emptySlots() - state.slotsAtStart;
+        let used = this.turtle.getInventorySize() - this.emptySlots() - state.slotsAtStart;
         state.slotsPerTunnel = Math.max(state.slotsPerTunnel, used);
         this.stash?.stow();
         let found = state.ores - state.oresAtStart;
@@ -464,7 +464,7 @@ export class Miner {
 
     private emptySlots(): number {
         let empty = 0;
-        for (let slot = 0; slot < SLOTS; slot++) if (this.turtle.getItemCount(slot) === 0) empty++;
+        for (let slot = 0, size = this.turtle.getInventorySize(); slot < size; slot++) if (this.turtle.getItemCount(slot) === 0) empty++;
         return empty;
     }
 
@@ -493,7 +493,7 @@ export class Miner {
     private tidy(): void {
         let turtle = this.turtle;
         let keep = -1;
-        for (let slot = 0; slot < SLOTS; slot++) {
+        for (let slot = 0, size = this.turtle.getInventorySize(); slot < size; slot++) {
             if (turtle.getItemCount(slot) === 0) continue;
             let name = turtle.getItemDetail(slot)!.name;
             let kind = this.kind(slot, name);
@@ -535,7 +535,7 @@ export class Miner {
         let reserve = 2 * (routeLength(this.pattern, START, next) + state.options.length) + VEIN_RESERVE;
         refuelFor(turtle, reserve, this.wait);
         let sealSlot = state.sealItem === null ? -1 : findItem(turtle, state.sealItem);
-        for (let slot = 0; slot < SLOTS; slot++) {
+        for (let slot = 0, size = this.turtle.getInventorySize(); slot < size; slot++) {
             if (turtle.getItemCount(slot) === 0 || slot === sealSlot) continue;
             let item = turtle.getItemDetail(slot)!;
             if (item.name === BUCKET || item.name === LAVA_BUCKET || holdsItems(item)) continue;

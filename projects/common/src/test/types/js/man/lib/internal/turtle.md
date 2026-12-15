@@ -19,6 +19,7 @@ Generated from the declarations of the native module `internal/turtle`.
 - `dropUp(count?: number): number`: Drop the currently selected stack into the inventory above the turtle, or as an item into the world if there is no inventory.
 - `dropDown(count?: number): number`: Drop the currently selected stack into the inventory below the turtle, or as an item into the world if there is no inventory.
 - `select(slot: number): void`: Change the currently selected slot.
+- `getInventorySize(): number`: The number of slots in the turtle's inventory: 9 on a normal turtle, 16 on an advanced one.
 - `getItemCount(slot?: number): number`: Get the number of items in the given slot.
 - `getItemSpace(slot?: number): number`: Get the remaining number of items which may be stored in this stack.
 - `detect(): boolean`: Check if there is a solid block in front of the turtle.

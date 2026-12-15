@@ -16,7 +16,7 @@
 import { defineCommand } from 'util';
 import { fail, requireTurtle } from '/rom/lib/internal/program';
 import { Stash, holdsItems } from '/rom/lib/internal/turtle_stash';
-import { SLOTS, Stop, canAfford, dropAll, emptySlot, move, refuelFor, requireMiningTool, stockBurner } from '/rom/lib/internal/turtle_work';
+import { Stop, canAfford, dropAll, emptySlot, move, refuelFor, requireMiningTool, stockBurner } from '/rom/lib/internal/turtle_work';
 
 export const command = defineCommand({
     name: 'excavate',
@@ -117,7 +117,7 @@ class Pit {
         burn();
         this.face(2);
         let ok = true;
-        for (let slot = 0; slot < SLOTS && ok; slot++) {
+        for (let slot = 0, size = this.turtle.getInventorySize(); slot < size && ok; slot++) {
             if (this.turtle.getItemCount(slot) === 0 || holdsItems(this.turtle.getItemDetail(slot))) continue;
             this.turtle.select(slot);
             ok = dropAll(this.turtle);

@@ -9,10 +9,10 @@ import dev.averagewebdev.ccpolyglot.shared.computer.core.ComputerFamily;
 import dev.averagewebdev.ccpolyglot.shared.computer.core.ServerComputer;
 import dev.averagewebdev.ccpolyglot.shared.computer.inventory.AbstractComputerMenu;
 import dev.averagewebdev.ccpolyglot.shared.network.container.ComputerContainerData;
-import dev.averagewebdev.ccpolyglot.shared.turtle.blocks.TurtleBlockEntity;
 import dev.averagewebdev.ccpolyglot.shared.turtle.core.TurtleBrain;
 import dev.averagewebdev.ccpolyglot.shared.turtle.core.TurtleModules;
 import dev.averagewebdev.ccpolyglot.shared.upgrade.CarrierKind;
+import dev.averagewebdev.ccpolyglot.shared.upgrade.CarrierTier;
 import dev.averagewebdev.ccpolyglot.shared.upgrade.PartSlot;
 import dev.averagewebdev.ccpolyglot.shared.upgrade.UpgradeDefinition;
 import dev.averagewebdev.ccpolyglot.shared.upgrade.UpgradeSlots;
@@ -84,7 +84,9 @@ public final class TurtleMenu extends AbstractComputerMenu {
     public static final int RESULT_X = ARROW_X + ARROW_WIDTH + 8;
     public static final int RESULT_Y = GRID_Y + 18;
 
-    private static final int TURTLE_SLOTS = 16;
+    // The turtle inventory's slots in the menu: the largest tier's, so that the others' indices stay; a smaller
+    // inventory's are followed by inactive ones.
+    private static final int TURTLE_SLOTS = CarrierTier.MAX_INVENTORY_SIZE;
     private static final int PLAYER_SLOTS_END = TURTLE_SLOTS + 36;
     /** The burner's slot in the menu. */
     public static final int BURNER_SLOT = PLAYER_SLOTS_END;
@@ -101,6 +103,7 @@ public final class TurtleMenu extends AbstractComputerMenu {
 
     private final ContainerData data;
     private final GridResult gridResult;
+    private final int inventoryWidth;
     private int page = PAGE_TERMINAL;
 
     private TurtleMenu(
@@ -113,11 +116,12 @@ public final class TurtleMenu extends AbstractComputerMenu {
         addDataSlots(data);
 
         // Turtle inventory
-        for (var y = 0; y < 4; y++) {
-            for (var x = 0; x < 4; x++) {
-                addSlot(new Slot(inventory, x + y * 4, TURTLE_START_X + 1 + x * 18, PLAYER_START_Y + 1 + y * 18));
-            }
+        inventoryWidth = CarrierTier.of(family).inventoryWidth();
+        for (var slot = 0; slot < inventory.getContainerSize(); slot++) {
+            addSlot(new Slot(inventory, slot, inventoryX(slot) + 1, inventoryY(slot) + 1));
         }
+        var missing = new SimpleContainer(Math.max(1, TURTLE_SLOTS - inventory.getContainerSize()));
+        for (var slot = inventory.getContainerSize(); slot < TURTLE_SLOTS; slot++) addSlot(new MissingSlot(missing));
 
         // Player inventory
         for (var y = 0; y < 3; y++) {
@@ -163,6 +167,46 @@ public final class TurtleMenu extends AbstractComputerMenu {
         gridResult.open();
     }
 
+    /**
+     * The box of a slot of the turtle's inventory: its rows of {@link #getInventoryWidth()} slots, in the middle of a
+     * 4 × 4 beside the player's inventory.
+     *
+     * @param slot The inventory slot.
+     * @return The x of its box (18 × 18; its item one pixel in).
+     */
+    public int inventoryX(int slot) {
+        return TURTLE_START_X + (4 - inventoryWidth) * 9 + slot % inventoryWidth * 18;
+    }
+
+    /**
+     * The box of a slot of the turtle's inventory.
+     *
+     * @param slot The inventory slot.
+     * @return The y of its box.
+     * @see #inventoryX(int)
+     */
+    public int inventoryY(int slot) {
+        return PLAYER_START_Y + slot / inventoryWidth * 18;
+    }
+
+    /**
+     * The slots per row of the turtle's inventory.
+     *
+     * @return The width.
+     */
+    public int getInventoryWidth() {
+        return inventoryWidth;
+    }
+
+    /**
+     * The slots of the turtle's inventory.
+     *
+     * @return The number of slots.
+     */
+    public int getInventorySize() {
+        return inventoryWidth * inventoryWidth;
+    }
+
     /** The x of a slot's item on the modules page. */
     public static int slotX(int slot) {
         return SLOTS_X + 1 + slot % SLOTS_PER_ROW * 18;
@@ -185,7 +229,7 @@ public final class TurtleMenu extends AbstractComputerMenu {
     public static TurtleMenu ofMenuData(int id, Inventory player, ComputerContainerData data) {
         return new TurtleMenu(
             id, x -> true, data.family(), null, data,
-            player, new SimpleContainer(TurtleBlockEntity.INVENTORY_SIZE), new SimpleContainer(1),
+            player, new SimpleContainer(CarrierTier.of(data.family()).inventorySize()), new SimpleContainer(1),
             new SimpleContainer(UpgradeSlots.MAX_SLOTS), new SimpleContainer(TurtleModules.MAX_SLOTS),
             new SimpleContainer(HandsContainer.SIZE), new CraftingGrid(), new SimpleContainerData(TurtleMenuData.COUNT)
         );
@@ -353,5 +397,27 @@ public final class TurtleMenu extends AbstractComputerMenu {
         if (stack.getCount() == original.getCount()) return ItemStack.EMPTY;
         slot.onTake(player, stack);
         return original;
+    }
+
+    /** A slot a smaller turtle inventory does not have: never shown, never filled. */
+    private static final class MissingSlot extends Slot {
+        MissingSlot(Container container) {
+            super(container, 0, 0, 0);
+        }
+
+        @Override
+        public boolean isActive() {
+            return false;
+        }
+
+        @Override
+        public boolean mayPlace(ItemStack stack) {
+            return false;
+        }
+
+        @Override
+        public boolean mayPickup(Player player) {
+            return false;
+        }
     }
 }

@@ -4,6 +4,7 @@
 
 package dev.averagewebdev.ccpolyglot.shared.pocket.items;
 
+import dev.averagewebdev.ccpolyglot.shared.upgrade.CarrierTier;
 import dev.averagewebdev.ccpolyglot.annotations.FabricOverride;
 import dev.averagewebdev.ccpolyglot.annotations.ForgeOverride;
 import dev.averagewebdev.ccpolyglot.api.CCPolyglotAPI;
@@ -341,6 +342,15 @@ public class PocketComputerItem extends Item {
         return family;
     }
 
+    /**
+     * The tier of this pocket computer.
+     *
+     * @return Its tier.
+     */
+    public CarrierTier getTier() {
+        return CarrierTier.of(family);
+    }
+
     // IMedia
 
     private @Nullable String getLabel(ItemStack stack) {
@@ -359,9 +369,9 @@ public class PocketComputerItem extends Item {
      * @return Its values.
      */
     public static CarrierAttributeValues getAttributes(ItemStack stack, HolderLookup.Provider registries) {
-        var family = stack.getItem() instanceof PocketComputerItem pocket ? pocket.getFamily() : ComputerFamily.NORMAL;
+        var tier = stack.getItem() instanceof PocketComputerItem pocket ? pocket.getTier() : CarrierTier.BASIC;
         var upgrades = stack.getOrDefault(ModRegistry.DataComponents.POCKET_UPGRADES.get(), ItemContainerContents.EMPTY);
-        return UpgradeSlots.values(registries, CarrierKind.POCKET, family, upgrades.nonEmptyItems());
+        return UpgradeSlots.values(registries, CarrierKind.POCKET, tier, upgrades.nonEmptyItems());
     }
 
     /**
@@ -391,7 +401,7 @@ public class PocketComputerItem extends Item {
 
         var items = NonNullList.withSize(UpgradeSlots.MAX_SLOTS, ItemStack.EMPTY);
         stack.getOrDefault(ModRegistry.DataComponents.POCKET_UPGRADES.get(), ItemContainerContents.EMPTY).copyInto(items);
-        for (var slot = 0; slot < UpgradeSlots.count(pocket.getFamily()); slot++) {
+        for (var slot = 0; slot < UpgradeSlots.count(pocket.getTier()); slot++) {
             if (!items.get(slot).isEmpty()) continue;
             items.set(slot, upgrade.copyWithCount(1));
             var result = stack.copyWithCount(1);

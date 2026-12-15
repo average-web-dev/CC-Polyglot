@@ -18,7 +18,7 @@ import peripheral from 'peripheral';
 import system from 'system';
 import { defineCommand } from 'util';
 import { fail, parseCount, requireTurtle } from '/rom/lib/internal/program';
-import { SLOTS, clearBurner, isBurning, isFuel, turtleErrorCode } from '/rom/lib/internal/turtle_work';
+import { clearBurner, isBurning, isFuel, turtleErrorCode } from '/rom/lib/internal/turtle_work';
 
 export const command = defineCommand({
     name: 'refuel',
@@ -30,7 +30,7 @@ export const command = defineCommand({
         + '--tank burns from the tanks only (<count> in millibuckets).',
     options: {
         until: { type: 'integer', min: 1, placeholder: 'level', description: 'Refuel from everything until this level' },
-        slot: { short: 's', type: 'integer', min: 0, max: SLOTS - 1, placeholder: 'n', description: 'Take from this slot only (0-15)' },
+        slot: { short: 's', type: 'integer', min: 0, placeholder: 'n', description: 'Take from this slot only (from 0)' },
         tank: { short: 't', description: 'Burn fluid (lava) from the tank modules only' },
         'no-wait': { short: 'n', description: 'Light one item (or one burn of a tank) and return at once' },
         status: { description: 'Print what the burner holds and does' },
@@ -207,6 +207,7 @@ export function main(argv: string[]): void {
     let turtle = requireTurtle('refuel');
     if (turtle === undefined) return;
     if (args.get('status')) return printStatus(turtle);
+    if (slot !== undefined && slot >= turtle.getInventorySize()) return fail('refuel', `${slot}: No such slot`);
     let capacity = turtle.getEnergyCapacity();
     if (until !== undefined && until > capacity) return fail('refuel', `${until}: More than the capacity (${capacity})`);
     let target = until ?? capacity;
@@ -232,12 +233,12 @@ export function main(argv: string[]): void {
 
         if (turtle.getEnergy() >= target) return void console.log(`Energy is ${turtle.getEnergy()} (${until === undefined ? 'full' : 'reached'})`);
         let items = 0;
-        for (let s = 0; s < SLOTS && turtle.getEnergy() < target; s++) {
+        for (let s = 0, size = turtle.getInventorySize(); s < size && turtle.getEnergy() < target; s++) {
             if (turtle.getItemCount(s) === 0 || storedEnergy(turtle, s) !== undefined) continue;
             items += burnItems(turtle, s, undefined, target, false);
         }
         let charged = 0;
-        for (let s = 0; s < SLOTS && turtle.getEnergy() < target; s++) {
+        for (let s = 0, size = turtle.getInventorySize(); s < size && turtle.getEnergy() < target; s++) {
             // A spare energy tool keeps its charge for when it is equipped.
             if (turtle.getItemCount(s) === 0 || turtle.isTool(s)) continue;
             charged += dischargeSlot(turtle, s, undefined, target);

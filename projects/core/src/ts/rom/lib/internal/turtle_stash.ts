@@ -10,7 +10,7 @@
 
 import peripheral from 'peripheral';
 import system from 'system';
-import { SLOTS, type Wait, canAfford, dropAll, emptySlot, isFuel, refuelFor, turtleErrorCode } from '/rom/lib/internal/turtle_work';
+import { type Wait, canAfford, dropAll, emptySlot, isFuel, refuelFor, turtleErrorCode } from '/rom/lib/internal/turtle_work';
 
 /** What the stash needs of a box module's device. */
 export interface StorageDevice {
@@ -71,7 +71,7 @@ export class Stash {
     /** The stash of a turtle with a box module or carrying a box, or undefined. */
     static create(turtle: TurtleModule, options: StashOptions = {}): Stash | undefined {
         let carried = false;
-        for (let slot = 0; slot < SLOTS && !carried; slot++) {
+        for (let slot = 0, size = turtle.getInventorySize(); slot < size && !carried; slot++) {
             carried = turtle.getItemCount(slot) > 0 && holdsItems(turtle.getItemDetail(slot));
         }
         if (!carried && !turtle.getModules().some((module) => holdsItems(module.item))) return undefined;
@@ -138,7 +138,7 @@ export class Stash {
                 if (!this.emptyBox(beforeDrop)) return false;
                 // The next carried box with something in it.
                 let slot = -1;
-                for (let s = 0; s < SLOTS && slot === -1; s++) {
+                for (let s = 0, size = turtle.getInventorySize(); s < size && slot === -1; s++) {
                     let item = turtle.getItemCount(s) > 0 ? turtle.getItemDetail(s) : null;
                     if (item !== null && item.nbt !== undefined && !tried.has(s) && holdsItems(item)) slot = s;
                 }
@@ -154,7 +154,7 @@ export class Stash {
     /** The turtle's slots with something to push. */
     private pushable(): number[] {
         let slots: number[] = [];
-        for (let slot = 0; slot < SLOTS; slot++) {
+        for (let slot = 0, size = this.turtle.getInventorySize(); slot < size; slot++) {
             if (this.turtle.getItemCount(slot) === 0) continue;
             let item = this.turtle.getItemDetail(slot)!;
             if (!this.keep(item.name) && !holdsItems(item)) slots.push(slot);
@@ -259,7 +259,7 @@ export class Stash {
     /** The carried box to fill next: a partly filled one before an empty one, never one known to be full. */
     private choose(): number {
         let empty = -1;
-        for (let slot = 0; slot < SLOTS; slot++) {
+        for (let slot = 0, size = this.turtle.getInventorySize(); slot < size; slot++) {
             if (this.turtle.getItemCount(slot) === 0) continue;
             let item = this.turtle.getItemDetail(slot)!;
             if (!holdsItems(item)) continue;

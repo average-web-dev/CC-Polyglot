@@ -4,6 +4,7 @@
 
 package dev.averagewebdev.ccpolyglot.shared.turtle.items;
 
+import dev.averagewebdev.ccpolyglot.shared.upgrade.CarrierTier;
 import dev.averagewebdev.ccpolyglot.annotations.FabricOverride;
 import dev.averagewebdev.ccpolyglot.annotations.ForgeOverride;
 import dev.averagewebdev.ccpolyglot.api.CCPolyglotAPI;
@@ -236,7 +237,7 @@ public class TurtleItem extends BlockItem {
 
         var items = NonNullList.withSize(UpgradeSlots.MAX_SLOTS, ItemStack.EMPTY);
         stack.getOrDefault(ModRegistry.DataComponents.TURTLE_UPGRADES.get(), ItemContainerContents.EMPTY).copyInto(items);
-        for (var slot = 0; slot < UpgradeSlots.count(turtle.getFamily()); slot++) {
+        for (var slot = 0; slot < UpgradeSlots.count(turtle.getTier()); slot++) {
             if (!items.get(slot).isEmpty()) continue;
             items.set(slot, upgrade.copyWithCount(1));
             var last = items.size();
@@ -313,9 +314,9 @@ public class TurtleItem extends BlockItem {
             if (server != null) registries = server.registryAccess();
         }
         if (upgrades.equals(ItemContainerContents.EMPTY) || registries == null) {
-            return CarrierAttributeValues.base(CarrierKind.TURTLE, getFamily());
+            return CarrierAttributeValues.base(CarrierKind.TURTLE, getTier());
         }
-        return UpgradeSlots.values(registries, CarrierKind.TURTLE, getFamily(), upgrades.stream().toList());
+        return UpgradeSlots.values(registries, CarrierKind.TURTLE, getTier(), upgrades.stream().toList());
     }
 
     /**
@@ -375,6 +376,15 @@ public class TurtleItem extends BlockItem {
      */
     public ComputerFamily getFamily() {
         return getBlock() == ModRegistry.Blocks.TURTLE_ADVANCED.get() ? ComputerFamily.ADVANCED : ComputerFamily.NORMAL;
+    }
+
+    /**
+     * The tier of the turtles this item places.
+     *
+     * @return Their tier.
+     */
+    public CarrierTier getTier() {
+        return CarrierTier.of(getFamily());
     }
 
     @ForgeOverride

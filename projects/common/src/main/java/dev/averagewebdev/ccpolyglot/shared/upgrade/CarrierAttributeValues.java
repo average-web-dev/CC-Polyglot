@@ -4,7 +4,6 @@
 
 package dev.averagewebdev.ccpolyglot.shared.upgrade;
 
-import dev.averagewebdev.ccpolyglot.shared.computer.core.ComputerFamily;
 
 import net.minecraft.world.entity.ai.attributes.AttributeModifier.Operation;
 
@@ -19,10 +18,10 @@ import java.util.List;
  * clamped by the attribute ({@link CarrierAttribute#limit}).
  *
  * @param kind      The kind of carrier.
- * @param family    Its tier.
+ * @param tier      Its tier.
  * @param modifiers The modifiers of its upgrades.
  */
-public record CarrierAttributeValues(CarrierKind kind, ComputerFamily family, List<UpgradeModifier> modifiers) {
+public record CarrierAttributeValues(CarrierKind kind, CarrierTier tier, List<UpgradeModifier> modifiers) {
     public CarrierAttributeValues {
         modifiers = List.copyOf(modifiers);
     }
@@ -31,11 +30,11 @@ public record CarrierAttributeValues(CarrierKind kind, ComputerFamily family, Li
      * A carrier without upgrades.
      *
      * @param kind   The kind of carrier.
-     * @param family Its tier.
+     * @param tier Its tier.
      * @return Its values, the base values.
      */
-    public static CarrierAttributeValues base(CarrierKind kind, ComputerFamily family) {
-        return new CarrierAttributeValues(kind, family, List.of());
+    public static CarrierAttributeValues base(CarrierKind kind, CarrierTier tier) {
+        return new CarrierAttributeValues(kind, tier, List.of());
     }
 
     /**
@@ -45,7 +44,7 @@ public record CarrierAttributeValues(CarrierKind kind, ComputerFamily family, Li
      * @return Its value for this carrier.
      */
     public double get(CarrierAttribute attribute) {
-        return compute(attribute, attribute.base(kind, family), modifiers);
+        return compute(attribute, attribute.base(kind, tier), modifiers);
     }
 
     /**

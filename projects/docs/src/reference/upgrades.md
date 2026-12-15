@@ -12,7 +12,8 @@ SPDX-License-Identifier: MPL-2.0
 # Upgrades and attributes
 A turtle has **attributes**: numbers such as how much energy it holds or how many ticks a move takes. Each starts from
 a base value of the turtle's tier, set in the server config. **Upgrades** change them: items in the turtle's upgrade
-slots, like the cards in a PC. A normal turtle has one upgrade slot, an advanced turtle four.
+slots, like the cards in a PC. A normal turtle has one upgrade slot, an advanced turtle four. The tier also sets the
+size of the turtle's inventory: 9 slots (3 × 3) on a normal turtle, 16 (4 × 4) on an advanced one.
 
 What an item does as an upgrade is data, so a datapack or another mod can make any item an upgrade. A turtle's modules (modems,
 items that hold something) are something else: see [datapacks](datapacks.md#turtle-modules).
