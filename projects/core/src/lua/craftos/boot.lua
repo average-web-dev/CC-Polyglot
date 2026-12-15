@@ -753,10 +753,60 @@ nativeEvents.redstone = function() hostQueue("redstone") end
 
 local SIDES = REDSTONE_SIDES
 
---- CC's name for an attached device: its side, or for one reached through a network its own name (here its id).
+-- Modules are devices on no side (#97); CC's upgrades are on sides. A turtle's first two modules that are devices
+-- appear on "left" and "right" (20.3, Q1), in module slot order, and hide the blocks beside on those sides, as an
+-- upgrade does in CC; a pocket computer's module slot 1 is CC's "back" (Q4). Further modules keep their ids; none is
+-- in a hub's list. getModules waits for the server, so the sides are kept until a device comes or goes.
+local nativeCarrier, sideOf
+do
+    local ok, turtleNative = pcall(require, "internal/turtle")
+    local pocketOk, pocketNative = pcall(require, "internal/pocket")
+    if ok and turtleNative then
+        local TURTLE_SIDES = { "left", "right" }
+        nativeCarrier = turtleNative
+        sideOf = function(_, devices) return TURTLE_SIDES[devices] end
+    elseif pocketOk and pocketNative then
+        nativeCarrier = pocketNative
+        sideOf = function(slot) return slot == 1 and "back" or nil end
+    end
+end
+
+local modules
+local function moduleMap()
+    if modules then return modules end
+    modules = { bySide = {}, side = {}, all = {} }
+    local ok, list = false, nil
+    if nativeCarrier then ok, list = pcall(nativeCarrier.getModules) end
+    if ok then
+        local devices = 0
+        for _, module in ipairs(list) do
+            if module.name ~= nil then
+                modules.all[module.name] = true
+                devices = devices + 1
+                local side = sideOf(module.slot, devices)
+                if side and not modules.bySide[side] then
+                    modules.bySide[side], modules.side[module.name] = module.name, side
+                end
+            end
+        end
+    end
+    return modules
+end
+
+--- The device on a side as CC sees it: a module there, else the block beside.
+local function deviceOn(side) return moduleMap().bySide[side] or native.peripheral.getDeviceOn(side) end
+
+--- CC's name for an attached device: its side, or for one reached through a network its own name (here its id); nil
+--- for a block beside that a module hides.
 local function ccName(id)
+    local map = moduleMap()
+    if map.side[id] then return map.side[id] end
+    if map.all[id] then return id end
     for _, side in ipairs(SIDES) do
-        if native.peripheral.getDeviceOn(side) == id then return side end
+        if native.peripheral.getDeviceOn(side) == id then
+            if map.bySide[side] then return nil end
+            return side
+        end
     end
     return id
 end
@@ -765,7 +815,7 @@ end
 --- a device on a side, a UUID, a /dev path) are not CC's.
 local function deviceOf(name)
     if type(name) ~= "string" then return nil end
-    if isSide[name] then return native.peripheral.getDeviceOn(name) end
+    if isSide[name] then return deviceOn(name) end
     if native.peripheral.resolve(name) ~= name or ccName(name) ~= name then return nil end
     return name
 end
@@ -787,12 +837,13 @@ local function typesOf(id)
     return types
 end
 
---- The devices a hub reaches: every attached device not on a side. The registry does not say which modem reached a
---- device, so with two networks each hub lists the devices of both.
+--- The devices a hub reaches: every attached device not on a side and no module. The registry does not say which
+--- modem reached a device, so with two networks each hub lists the devices of both.
 local function remoteNames()
     local names = {}
+    local map = moduleMap()
     for _, id in ipairs(native.peripheral.getNames()) do
-        if ccName(id) == id then names[#names + 1] = id end
+        if ccName(id) == id and not map.all[id] then names[#names + 1] = id end
     end
     return names
 end
@@ -947,26 +998,41 @@ function peripheral.call(name, method, ...)
     return ccResults(call(2, native.peripheral.call, id, method, ...))
 end
 
--- The names devices had when they were attached, for their detach, when a side no longer says.
+-- The names devices had when they were attached, for their detach, when a side no longer says (false: hidden by a
+-- module).
 local deviceNames = {}
-for _, id in ipairs(native.peripheral.getNames()) do deviceNames[id] = ccName(id) end
+for _, id in ipairs(native.peripheral.getNames()) do deviceNames[id] = ccName(id) or false end
 
 nativeEvents.peripheral = function(id)
+    modules = nil
+    -- Gone again before CraftOS saw it come (a module equipped and taken out at once): neither event.
+    if native.peripheral.getType(id) == nil then
+        deviceNames[id] = false
+        return
+    end
     local name = ccName(id)
-    deviceNames[id] = name
-    hostQueue("peripheral", name)
+    deviceNames[id] = name or false
+    if name then hostQueue("peripheral", name) end
 end
 nativeEvents.peripheral_detach = function(id)
+    modules = nil
     monitors[id] = nil
-    local name = deviceNames[id] or id
+    local name = deviceNames[id]
+    if name == nil then name = id end
     deviceNames[id] = nil
-    hostQueue("peripheral_detach", name)
+    if name then hostQueue("peripheral_detach", name) end
 end
--- CC's device events name the device as CC does; monitor_touch has the cell only.
+-- CC's device events name the device as CC does (none for a hidden one); monitor_touch has the cell only.
 for _, event in ipairs({ "disk", "disk_eject", "speaker_audio_empty", "modem_message", "monitor_resize" }) do
-    nativeEvents[event] = function(id, ...) hostQueue(event, ccName(id), ...) end
+    nativeEvents[event] = function(id, ...)
+        local name = ccName(id)
+        if name then hostQueue(event, name, ...) end
+    end
 end
-nativeEvents.monitor_touch = function(id, x, y) hostQueue("monitor_touch", ccName(id), x, y) end
+nativeEvents.monitor_touch = function(id, x, y)
+    local name = ccName(id)
+    if name then hostQueue("monitor_touch", name, x, y) end
+end
 -- CC's term_resize is the resize of CraftOS's own terminal; other TTYs (a monitor's has monitor_resize) are not CC's.
 nativeEvents.tty_resize = function(id)
     if tty and id == tty.getId() then hostQueue("term_resize") end
@@ -1171,6 +1237,244 @@ if nativeCommandsOk and nativeCommands ~= nil then
     commands.getBlockInfos = ccFunction(nativeCommands.getBlockInfos)
 end
 
+-- ── turtle: the native layer under CC's rom/apis/turtle/turtle.lua ─────────────────────────────
+-- Only on a turtle (internal/turtle). CC's old functions over ours (#97 P2b, Q6): dig, attack and place act with the
+-- hands (place is a use), an action answers true or false and CC's reason (our failures with an ERR_TURTLE_ code
+-- carry CC's message), slots count from 1, fuel is energy per move, equipLeft / equipRight are the hands. None of
+-- ours: modules, the burner, energy rates, facing, entities.
+
+local nativeTurtleOk, nativeTurtle = pcall(require, "internal/turtle")
+local turtle
+if nativeTurtleOk and nativeTurtle ~= nil then
+    turtle = {}
+
+    --- A turtle action as CC's: true, or false and the reason. Our failures (ERR_TURTLE_…) are CC's false and
+    --- message; other errors (arguments) are raised at the caller (the functions below tail-call it).
+    local function action(f, ...)
+        local result = table.pack(pcall(f, ...))
+        if not result[1] then
+            local err = result[2]
+            if type(err) == "table" and type(err.code) == "string" and err.code:find("^ERR_TURTLE_") then
+                return false, message(err)
+            end
+            error(message(err), 2)
+        end
+        local value, reason = result[2], result[3]
+        if value == false or value == 0 or value == nil or reason ~= nil then return false, reason end
+        return true
+    end
+
+    for _, name in ipairs({
+        "forward", "back", "up", "down", "turnLeft", "turnRight", "dig", "digUp", "digDown", "attack", "attackUp",
+        "attackDown", "drop", "dropUp", "dropDown", "suck", "suckUp", "suckDown",
+    }) do
+        local f = nativeTurtle[name]
+        -- dig / attack take CC's side ("left" / "right"), which names our hand.
+        turtle[name] = function(...) return action(f, ...) end
+    end
+    --- Whether CC's place uses the block in front rather than the item on it: only CC's turtle_can_use blocks.
+    local function canUse(inspect)
+        local ok, info = pcall(inspect)
+        if not ok or type(info) ~= "table" then return false end
+        local tags = info.tags or {}
+        return info.name == "minecraft:composter" or tags["minecraft:beehives"] == true
+            or tags["minecraft:cauldrons"] == true
+    end
+
+    -- CC's place puts down the selected item: as the ROM's placeFrom, it goes into the hand without a mining tool for
+    -- the use, and the hand's own item comes back afterwards (what the use leaves stays in the slot). It sneaks, as
+    -- CC uses no block but its turtle_can_use ones (a chest behind the space in front is not opened).
+    for name, native in pairs({ place = "use", placeUp = "useUp", placeDown = "useDown" }) do
+        local f = nativeTurtle[native]
+        local inspect = nativeTurtle[native:gsub("^use", "inspect")]
+        turtle[name] = function(text)
+            if text ~= nil and type(text) ~= "string" then
+                error("bad argument #1 (string expected, got " .. type(text) .. ")", 2)
+            end
+            local slot = call(2, nativeTurtle.getSelectedSlot)
+            if call(2, nativeTurtle.getItemCount, slot) == 0 then return false, "No items to place" end
+            local hand = call(2, nativeTurtle.isMiningTool, "right") and "left" or "right"
+            local held, why = action(nativeTurtle.equip, hand, slot)
+            if not held then return false, why end
+            local result = table.pack(pcall(action, f, hand, { sneak = not canUse(inspect), text = text }))
+            action(nativeTurtle.equip, hand, slot)
+            if not result[1] then error(result[2], 0) end
+            return result[2], result[3]
+        end
+    end
+    function turtle.transferTo(slot, count)
+        if count == nil then return action(nativeTurtle.transferTo, slot) end
+        return action(nativeTurtle.transferTo, slot, count)
+    end
+    for name, native in pairs({ inspect = "inspect", inspectUp = "inspectUp", inspectDown = "inspectDown" }) do
+        local f = nativeTurtle[native]
+        turtle[name] = function()
+            local info, reason = call(2, f)
+            if info == nil or reason ~= nil then return false, reason or "No block to inspect" end
+            return true, info
+        end
+    end
+    function turtle.select(slot)
+        call(2, nativeTurtle.select, slot)
+        return true
+    end
+    for _, name in ipairs({
+        "getSelectedSlot", "getItemCount", "getItemSpace", "getItemDetail", "detect", "detectUp", "detectDown",
+        "compare", "compareUp", "compareDown", "compareTo",
+    }) do
+        turtle[name] = ccFunction(nativeTurtle[name])
+    end
+
+    --- CC's fuel is moves: our energy over the energy a move costs; "unlimited" when moving costs nothing.
+    local function perMove()
+        if not call(3, nativeTurtle.isEnergyNeeded) then return nil end
+        local cost = call(3, nativeTurtle.getEnergyPerMovement)
+        if cost <= 0 then return nil end
+        return cost
+    end
+    function turtle.getFuelLevel()
+        local cost = perMove()
+        if cost == nil then return "unlimited" end
+        return math.floor(call(2, nativeTurtle.getEnergy) / cost)
+    end
+    function turtle.getFuelLimit()
+        local cost = perMove()
+        if cost == nil then return "unlimited" end
+        return math.floor(call(2, nativeTurtle.getEnergyCapacity) / cost)
+    end
+
+    -- CC's refuel turns fuel into fuel level at once; ours burns in the burner over time (no invented rights): an item
+    -- goes from the selected slot into the burner, is lit, and refuel waits until its energy is in or the turtle is
+    -- full, item after item up to count. An energy item (a battery) discharges in the burner instead. What the burner
+    -- keeps (an empty bucket, the battery) comes back into the selected slot once it is empty, else into a free one.
+    local function burning()
+        local burner = call(4, nativeTurtle.getBurner)
+        return burner.burning or burner.feeding
+    end
+    local function full() return call(4, nativeTurtle.getEnergy) >= call(4, nativeTurtle.getEnergyCapacity) end
+    local function wait() call(4, native.system.sleep, 1) end
+    local function storedEnergy(slot)
+        local item = call(4, nativeTurtle.getItemDetail, slot)
+        return item and item.energy and item.energy.stored
+    end
+    local function isFuel()
+        local ok, err = pcall(nativeTurtle.fillBurner, 0)
+        if ok then return true end
+        if type(err) == "table" and err.code == "ERR_TURTLE_NOT_FUEL" then return false end
+        error(message(err), 4)
+    end
+    --- Empty the burner's leftovers into the selected slot if it is empty, else into a free slot; false if none.
+    local function clearBurner(slot)
+        if call(4, nativeTurtle.getBurner).item == nil then return true end
+        local target = call(4, nativeTurtle.getItemCount, slot) == 0 and slot or nil
+        for i = 1, 16 do
+            if target then break end
+            if call(4, nativeTurtle.getItemCount, i) == 0 then target = i end
+        end
+        if not target then return false end
+        call(4, nativeTurtle.select, target)
+        call(4, nativeTurtle.emptyBurner)
+        call(4, nativeTurtle.select, slot)
+        return true
+    end
+
+    function turtle.refuel(count)
+        if count ~= nil and type(count) ~= "number" then
+            error("bad argument #1 (number expected, got " .. type(count) .. ")", 2)
+        end
+        count = count or math.huge
+        if count < 0 then error("Refuel count " .. count .. " out of range", 2) end
+        local slot = call(2, nativeTurtle.getSelectedSlot)
+        if call(2, nativeTurtle.getItemCount, slot) == 0 then return false, "No items to combust" end
+        local battery = (storedEnergy(slot) or 0) > 0
+        if not battery and (storedEnergy(slot) ~= nil or not isFuel()) then return false, "Items not combustible" end
+        if count == 0 then return true end
+
+        while burning() and not full() do wait() end
+        local used = 0
+        while used < count and not full() and call(2, nativeTurtle.getItemCount, slot) > 0 do
+            if burning() or not clearBurner(slot) then break end
+            -- What an item leaves in the slot (a lava bucket's empty bucket, a drained battery) is no fuel.
+            if battery and (storedEnergy(slot) or 0) <= 0 or not battery and not isFuel() then break end
+            call(2, nativeTurtle.fillBurner, 1)
+            used = used + 1
+            if battery then
+                call(2, nativeTurtle.setBurnerMode, "discharge")
+                repeat
+                    wait()
+                    local item = call(2, nativeTurtle.getBurner).item
+                    local left = item and item.energy and item.energy.stored or 0
+                until left <= 0 or full()
+                call(2, nativeTurtle.setBurnerMode, "off")
+            else
+                call(2, nativeTurtle.burn)
+                repeat wait() until not burning() or full()
+            end
+            clearBurner(slot)
+        end
+        return true
+    end
+
+    -- CC's equipLeft / equipRight swap the selected slot with that side's upgrade; here with that hand (20.3, Q3):
+    -- CC's names for ours, nothing new. A turtle without hands has none to swap with.
+    for side, suffix in pairs({ left = "Left", right = "Right" }) do
+        turtle["equip" .. suffix] = function()
+            if not call(2, nativeTurtle.hasHands) then return false, "No hands" end
+            local ok, err = pcall(nativeTurtle.equip, side)
+            if ok then return true end
+            if type(err) == "table" and type(err.code) == "string" and err.code:find("^ERR_TURTLE_") then
+                return false, message(err)
+            end
+            error(message(err), 2)
+        end
+        turtle["getEquipped" .. suffix] = function() return ccResults(call(2, nativeTurtle.getHand, side)) end
+    end
+
+    -- Our turtle events CC has no counterpart of.
+    for _, event in ipairs({ "turtle_burner", "turtle_burnt", "turtle_tool_broken" }) do
+        nativeEvents[event] = function() end
+    end
+end
+
+-- ── pocket: CC's pocket API ──────────────────────────────────────────────────────────────────
+-- Only on a pocket computer (internal/pocket). CC's upgrade on "back" is module slot 1 here (20.3, Q4): equipBack
+-- puts a module from the player's inventory there (one already there comes out), unequipBack takes it out; they
+-- answer as CC's. None of ours (modules by slot, actions, facing, energy, the player module); pocket_action and the
+-- player events are not CC's.
+
+local nativePocketOk, nativePocket = pcall(require, "internal/pocket")
+local pocket
+if nativePocketOk and nativePocket ~= nil and nativeCarrier == nativePocket then
+    pocket = {}
+    local REASONS = {
+        ERR_POCKET_NO_PLAYER = "Cannot find player",
+        ERR_POCKET_NOT_MODULE = "Cannot find a valid upgrade",
+        ERR_POCKET_NO_SPACE = "Cannot find a valid upgrade",
+    }
+    local function back(f, ...)
+        local result = table.pack(pcall(f, ...))
+        -- The module on "back" changed now; its peripheral event comes later.
+        modules = nil
+        if not result[1] then
+            local err = result[2]
+            local reason = type(err) == "table" and REASONS[err.code]
+            if reason then return false, reason end
+            error(message(err), 3)
+        end
+        if result[2] == false or result[3] ~= nil then return false, result[3] end
+        return true
+    end
+    function pocket.equipBack() return back(nativePocket.equipModule, 1) end
+    function pocket.unequipBack() return back(nativePocket.unequipModule, 1) end
+
+    for _, event in ipairs({
+        "pocket_action", "player_use", "player_attack", "player_inventory", "player_damage", "player_burning",
+        "player_effect",
+    }) do
+        nativeEvents[event] = function() end
+    end
+end
+
 -- ── The globals CC's bios expects, then the bios ──────────────────────────────────
 
 local globals = _G
@@ -1179,7 +1483,7 @@ local _ = process.stdout, process.stderr
 -- A palette CraftOS changed goes back also when the process ends some other way (an error, a signal).
 process.on("exit", function() restorePalette() end)
 globals.fs, globals.term, globals.redstone, globals.rs, globals.peripheral = fs, term, redstone, redstone, peripheral
-globals.http, globals.commands = http, commands
+globals.http, globals.commands, globals.turtle, globals.pocket = http, commands, turtle, pocket
 globals._HOST = system.getHost()
 -- Our runtime's helpers that CC has no counterpart of.
 os.exit, os.getenv = nil, nil
