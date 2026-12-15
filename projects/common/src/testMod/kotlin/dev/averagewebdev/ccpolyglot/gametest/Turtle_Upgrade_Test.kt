@@ -4,10 +4,15 @@
 
 package dev.averagewebdev.ccpolyglot.gametest
 
+import dev.averagewebdev.ccpolyglot.gametest.api.ClientGameTest
+import dev.averagewebdev.ccpolyglot.gametest.api.positionAt
 import dev.averagewebdev.ccpolyglot.gametest.api.Structures
 import dev.averagewebdev.ccpolyglot.gametest.api.getBlockEntity
 import dev.averagewebdev.ccpolyglot.gametest.api.sequence
+import dev.averagewebdev.ccpolyglot.gametest.api.thenOnClient
+import dev.averagewebdev.ccpolyglot.gametest.api.thenScreenshot
 import dev.averagewebdev.ccpolyglot.gametest.core.TestUpgradeHook
+import dev.averagewebdev.ccpolyglot.client.gui.TurtleScreen
 import dev.averagewebdev.ccpolyglot.api.filesystem.Mount
 import dev.averagewebdev.ccpolyglot.api.filesystem.WritableMount
 import dev.averagewebdev.ccpolyglot.api.peripheral.IComputerAccess
@@ -31,7 +36,9 @@ import dev.averagewebdev.ccpolyglot.shared.turtle.core.TurtleTurnCommand
 import dev.averagewebdev.ccpolyglot.shared.turtle.inventory.TurtleMenu
 import dev.averagewebdev.ccpolyglot.shared.turtle.items.TurtleItem
 import net.minecraft.core.BlockPos
+import net.minecraft.client.gui.components.AbstractButton
 import net.minecraft.gametest.framework.GameTest
+import net.minecraft.gametest.framework.GameTestAssertException
 import net.minecraft.gametest.framework.GameTestHelper
 import net.minecraft.world.inventory.ClickType
 import net.minecraft.world.level.GameType
@@ -324,6 +331,42 @@ class Turtle_Upgrade_Test {
             menu.clicked(TurtleMenu.MODULE_SLOTS + 2, 0, ClickType.QUICK_MOVE, player)
             assertNotNull(brain.modules.get(2), "A hidden slot cannot be clicked")
         }
+    }
+
+    /**
+     * The turtle's screen draws both pages: opened on the terminal, switched to "Modules & Upgrades" and back by its
+     * tabs, with the server told each time. Takes a screenshot of the modules page.
+     */
+    @ClientGameTest(template = Structures.DEFAULT)
+    fun Modules_page_renders(helper: GameTestHelper) = helper.sequence {
+        fun tab(screen: TurtleScreen, name: String) = screen.children().filterIsInstance<AbstractButton>()
+            .firstOrNull { it.message.string == name } ?: throw GameTestAssertException("No tab $name")
+        fun serverPage() = (helper.level.randomPlayer!!.containerMenu as TurtleMenu).page
+
+        thenExecute {
+            val turtle = helper.placeTurtle(advanced = true)
+            turtle.internal.upgradeSlots.set(0, ItemStack(Items.AMETHYST_SHARD))
+            turtle.internal.modules.set(0, TurtleModules.moduleOf(helper.level.registryAccess(), ItemStack(Items.COMPASS)))
+            helper.positionAt(BlockPos(2, 1, 1))
+            helper.useBlock(pos, helper.level.randomPlayer!!)
+        }
+        thenIdle(5)
+        thenOnClient {
+            val menu = getOpenMenu(ModRegistry.Menus.TURTLE.get())
+            assertEquals(TurtleMenu.PAGE_TERMINAL, menu.page, "The screen opens on the terminal")
+            tab(minecraft.screen as TurtleScreen, "Modules & Upgrades").onPress()
+            assertEquals(TurtleMenu.PAGE_MODULES, menu.page)
+        }
+        thenIdle(5)
+        thenExecute { assertEquals(TurtleMenu.PAGE_MODULES, serverPage(), "The server knows the page") }
+        thenScreenshot(showGui = true)
+        thenOnClient {
+            assertEquals(3, getOpenMenu(ModRegistry.Menus.TURTLE.get()).moduleSlots, "Two module slots and the shard's")
+            tab(minecraft.screen as TurtleScreen, "Terminal").onPress()
+        }
+        thenIdle(5)
+        thenExecute { assertEquals(TurtleMenu.PAGE_TERMINAL, serverPage()) }
+        thenOnClient { minecraft.screen?.onClose() }
     }
 }
 

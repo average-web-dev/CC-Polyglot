@@ -16,7 +16,8 @@ for (let ticks = 0; ticks < 200 && run('unequip').err.includes('Cannot find play
 
 test.eq(2, run('equip', 'sideways').status, 'usage');
 test.eq('equip: a pocket computer takes no slot\n', run('equip', '3').err);
-test.eq('equip: left: A pocket computer has a top and a bottom slot\n', run('equip', 'left').err);
+test.eq(2, run('equip', 'left').status, 'sides are gone: usage');
+test.eq('equip: A pocket computer has a top and a bottom slot\n', run('equip', 'module').err);
 
 let equip = run('equip');
 test.eq(0, equip.status, equip.err);

@@ -269,13 +269,17 @@ public class TurtleScreen extends AbstractComputerScreen<TurtleMenu> {
             var recess = shown ? 0 : TAB_RECESS;
             var shade = shown ? 1.0f : isHovered() ? 0.85f : 0.7f;
 
+            // The sidebar's sprite has no right border, so it scales only at its own width: a recessed tab is drawn
+            // whole, moved right, and cut off where the frame starts.
+            graphics.enableScissor(getX(), getY(), getX() + TAB_WIDTH, getY() + TAB_HEIGHT);
             graphics.setColor(shade, shade, shade, 1.0f);
             graphics.blitSprite(
                 Nullability.assertNonNull(GuiSprites.getComputerTextures(family).sidebar()),
-                getX() + recess, getY(), TAB_WIDTH - recess, TAB_HEIGHT
+                getX() + recess, getY(), TAB_WIDTH, TAB_HEIGHT
             );
             graphics.blitSprite(icon, getX() + recess + (TAB_WIDTH - recess - ICON_SIZE) / 2 + 1, getY() + (TAB_HEIGHT - ICON_SIZE) / 2, ICON_SIZE, ICON_SIZE);
             graphics.setColor(1.0f, 1.0f, 1.0f, 1.0f);
+            graphics.disableScissor();
         }
 
         @Override
