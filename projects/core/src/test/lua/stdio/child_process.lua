@@ -28,6 +28,7 @@ exports.main = function () {
     process.stdin.on('data', function (line) { process.stdout.write('got ' + line); process.exit(0); });
 };]])
 fs.writeFile("/progs/forever.js", "exports.main = function () { require('system').sleep(100000); };")
+fs.writeFile("/progs/flood.lua", 'io.write(string.rep("x", tonumber(arg[1])))')
 fs.writeFile("/progs/upper.lua", 'for line in io.lines() do io.write(line:upper(), "\\n") end')
 fs.writeFile("/progs/hello.lua", [[
 local args = { ... }
@@ -95,6 +96,19 @@ eq(child.stdout:read("L"), "ONE\n")
 child.stdin:write("two\n")
 eq(child.stdin:close(), true, "the child's input ends")
 eq(child.stdout:read("a"), "TWO\n")
+eq(async.await(closing), 0)
+
+-- "close" follows "exit" at once, but nothing the child wrote is lost: what is still in its pipe stays readable.
+local capacity = require("internal/pty").createPipe():getCapacity()
+child = spawn("/progs/flood.lua", { tostring(capacity) })
+eq(waitClose(child), 0, "the child wrote a full pipe and ended")
+eq(#child.stdout:read("a"), capacity, "all of it, after close")
+eq(child.stdout:read(), nil)
+
+-- More than the pipe holds: the child waits for this reader, which reads up to the end while close is awaited.
+child = spawn("/progs/flood.lua", { tostring(capacity * 5) })
+closing = async.run(waitClose, child)
+eq(#child.stdout:read("a"), capacity * 5)
 eq(async.await(closing), 0)
 
 local none, noneErr = spawn("/progs/missing.js")

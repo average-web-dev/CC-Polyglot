@@ -230,6 +230,19 @@ do
     async.await(writer)
     eq(order, { "reading", "written" })
     eq(slow:read(1), "b")
+
+    -- Two tasks over one pipe: a write of more than the pipe holds (beyond its overflow too) waits in its task while
+    -- the other task reads, instead of parking the process or failing.
+    pipe = createPipe()
+    local source, sink = stream.ReadStream.new(pipe), stream.PipeWriteStream.new(pipe)
+    local big = string.rep("0123456789", pipe:getCapacity())
+    local producer = async.run(function()
+        eq(sink:write(big), sink)
+        eq(sink:close(), true)
+    end)
+    local consumer = async.run(function() return source:read("a") end)
+    async.await(producer)
+    eq(async.await(consumer) == big, true, "everything, in order")
 end
 
 print("tty ok")

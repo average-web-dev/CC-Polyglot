@@ -589,15 +589,28 @@ end
 
 function PipeWriteStream:_writeChunk(data)
     local pipe = self.pipe
-    -- A full pipe waits until its reader caught up: in the task, or else the process.
-    while pipe:isFull() and not pipe:isEnded() do
-        if not tasks.inTask() then
-            pipe:waitDrain()
-        elseif pipe:notifyDrain() then
-            waitEvent("pipe_drain", pipe:getId(), true)
+    -- A write larger than the pipe goes in pieces of its capacity, each after the reader caught up, so the pipe never
+    -- has to take more than it may hold beyond its capacity.
+    local capacity = pipe:getCapacity()
+    local from = 1
+    repeat
+        -- A full pipe waits until its reader caught up: in the task, or else the process.
+        while pipe:isFull() and not pipe:isEnded() do
+            if not tasks.inTask() then
+                pipe:waitDrain()
+            elseif pipe:notifyDrain() then
+                waitEvent("pipe_drain", pipe:getId(), true)
+            end
         end
-    end
-    if pipe:write(data) then return true end
+        local piece = string.sub(data, from, from + capacity - 1)
+        if not pipe:write(piece) then return self:_writeFailed() end
+        from = from + capacity
+    until from > #data
+    return true
+end
+
+function PipeWriteStream:_writeFailed()
+    local pipe = self.pipe
     if not pipe:isEnded() then
         return nil, errors.new("Error", "ENOBUFS", "ENOBUFS: the pipe is full and its reader does not read", 2)
     end
