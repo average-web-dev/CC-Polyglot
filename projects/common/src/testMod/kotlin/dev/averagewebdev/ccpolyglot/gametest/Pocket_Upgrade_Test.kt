@@ -5,14 +5,17 @@
 package dev.averagewebdev.ccpolyglot.gametest
 
 import com.mojang.authlib.GameProfile
+import dev.averagewebdev.ccpolyglot.client.pocket.PocketModuleIcons
 import dev.averagewebdev.ccpolyglot.gametest.api.ClientGameTest
 import dev.averagewebdev.ccpolyglot.gametest.api.Structures
+import dev.averagewebdev.ccpolyglot.gametest.api.positionAt
 import dev.averagewebdev.ccpolyglot.gametest.api.sequence
 import dev.averagewebdev.ccpolyglot.gametest.api.thenOnClient
 import dev.averagewebdev.ccpolyglot.gametest.api.thenScreenshot
 import dev.averagewebdev.ccpolyglot.impl.PocketUpgrades
 import dev.averagewebdev.ccpolyglot.shared.ModRegistry
 import dev.averagewebdev.ccpolyglot.shared.integration.UpgradeRecipeGenerator
+import dev.averagewebdev.ccpolyglot.shared.lectern.CustomLecternBlock
 import dev.averagewebdev.ccpolyglot.shared.platform.PlatformHelper
 import dev.averagewebdev.ccpolyglot.shared.pocket.core.PocketHolder
 import dev.averagewebdev.ccpolyglot.shared.pocket.core.PocketModuleContents
@@ -20,6 +23,8 @@ import dev.averagewebdev.ccpolyglot.shared.pocket.inventory.PocketComputerMenu
 import dev.averagewebdev.ccpolyglot.shared.pocket.items.PocketComputerItem
 import dev.averagewebdev.ccpolyglot.shared.pocket.recipes.PocketComputerUpgradeRecipe
 import net.minecraft.client.gui.components.AbstractButton
+import net.minecraft.core.BlockPos
+import net.minecraft.core.Direction
 import net.minecraft.gametest.framework.GameTest
 import net.minecraft.gametest.framework.GameTestHelper
 import net.minecraft.world.InteractionHand
@@ -29,6 +34,9 @@ import net.minecraft.world.item.Items
 import net.minecraft.world.item.component.ItemContainerContents
 import net.minecraft.world.item.crafting.CraftingBookCategory
 import net.minecraft.world.item.crafting.CraftingInput
+import net.minecraft.world.level.GameType
+import net.minecraft.world.level.block.Blocks
+import net.minecraft.world.level.block.LecternBlock
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNotNull
@@ -178,6 +186,50 @@ class Pocket_Upgrade_Test {
         thenIdle(5)
         thenExecute { assertEquals(PocketComputerMenu.PAGE_TERMINAL, serverPage()) }
         thenOnClient { minecraft.screen?.onClose() }
+    }
+
+    /**
+     * A pocket computer's modules as icons in its bottom bar, left of the light (#97 P6): held in both hands, then on a
+     * lectern.
+     */
+    @ClientGameTest(template = Structures.DEFAULT)
+    fun Module_icons(helper: GameTestHelper) = helper.sequence {
+        val lecternPos = BlockPos(2, 2, 2)
+        lateinit var stack: ItemStack
+        thenExecute {
+            val registries = helper.level.registryAccess()
+            stack = ItemStack(ModRegistry.Items.POCKET_COMPUTER_ADVANCED.get())
+            PocketModuleContents.set(stack, 0, PocketUpgrades.instance().get(registries, ItemStack(Items.COMPASS)))
+            PocketModuleContents.set(stack, 1, PocketUpgrades.instance().get(registries, ItemStack(ModRegistry.Items.SPEAKER.get())))
+
+            // Looking down with the offhand empty, the pocket computer is held in both hands.
+            helper.positionAt(BlockPos(2, 2, 0), xRot = 90.0f)
+            val player = helper.level.randomPlayer!!
+            player.inventory.selected = 0
+            player.inventory.setItem(0, stack.copy())
+            player.setItemInHand(InteractionHand.OFF_HAND, ItemStack.EMPTY)
+        }
+        thenIdle(5)
+        thenOnClient {
+            val held = minecraft.player!!.mainHandItem
+            assertEquals(
+                listOf(Items.COMPASS, ModRegistry.Items.SPEAKER.get()), PocketModuleIcons.items(held).map { it.item },
+                "The client draws both modules, in slot order",
+            )
+            // The other tests' chat lines would cover the bottom bar.
+            minecraft.gui.chat.clearMessages(false)
+        }
+        thenScreenshot(showGui = true)
+        thenExecute {
+            helper.level.randomPlayer!!.inventory.setItem(0, ItemStack.EMPTY)
+            helper.setBlock(lecternPos, Blocks.LECTERN.defaultBlockState().setValue(LecternBlock.FACING, Direction.NORTH))
+            CustomLecternBlock.tryPlaceItem(
+                helper.makeMockPlayer(GameType.SURVIVAL), helper.level, helper.absolutePos(lecternPos), helper.getBlockState(lecternPos), stack,
+            )
+            helper.positionAt(BlockPos(2, 2, 0), yRot = 0.0f, xRot = 45.0f)
+        }
+        thenIdle(5)
+        thenScreenshot("lectern")
     }
 
     companion object {

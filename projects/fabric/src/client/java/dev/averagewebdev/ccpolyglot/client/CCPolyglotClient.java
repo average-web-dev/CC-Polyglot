@@ -5,7 +5,6 @@
 package dev.averagewebdev.ccpolyglot.client;
 
 import dev.averagewebdev.ccpolyglot.api.CCPolyglotAPI;
-import dev.averagewebdev.ccpolyglot.api.client.FabricCCPolyglotAPIClient;
 import dev.averagewebdev.ccpolyglot.client.model.CustomModelLoader;
 import dev.averagewebdev.ccpolyglot.client.pocket.PocketActionKeys;
 import dev.averagewebdev.ccpolyglot.core.util.Nullability;
@@ -51,13 +50,12 @@ public class CCPolyglotClient {
         }
 
         ClientRegistry.register();
-        ClientRegistry.registerTurtleModellers(FabricCCPolyglotAPIClient::registerTurtleUpgradeModeller);
         ClientRegistry.registerItemColours(ColorProviderRegistry.ITEM::register);
         ClientRegistry.registerMenuScreens(MenuScreens::register);
         ClientRegistry.registerMainThread(ItemProperties::register);
 
         PreparableModelLoadingPlugin.register(CustomModelLoader::prepare, (state, context) -> {
-            ClientRegistry.registerExtraModels(context::addModels, state.getExtraModels());
+            ClientRegistry.registerExtraModels(context::addModels, state.getExtraModels(), state.getTurtleLooks());
             context.resolveModel().register(ctx -> state.loadModel(ctx.id()));
             context.modifyModelAfterBake().register((model, ctx) -> model == null ? null : state.wrapModel(ctx, model));
         });

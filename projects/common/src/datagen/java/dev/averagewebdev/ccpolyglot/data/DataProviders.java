@@ -14,7 +14,10 @@ import dev.averagewebdev.ccpolyglot.client.gui.GuiSprites;
 import dev.averagewebdev.ccpolyglot.client.gui.TurtleScreen;
 import dev.averagewebdev.ccpolyglot.client.model.LecternPocketModel;
 import dev.averagewebdev.ccpolyglot.client.model.LecternPrintoutModel;
+import dev.averagewebdev.ccpolyglot.client.turtle.look.TurtleLook;
+import dev.averagewebdev.ccpolyglot.client.turtle.look.TurtleLooks;
 import dev.averagewebdev.ccpolyglot.data.client.ExtraModelsProvider;
+import dev.averagewebdev.ccpolyglot.data.client.TurtleLookProvider;
 import dev.averagewebdev.ccpolyglot.shared.turtle.TurtleOverlay;
 import dev.averagewebdev.ccpolyglot.shared.turtle.inventory.BurnerSlot;
 import dev.averagewebdev.ccpolyglot.shared.turtle.inventory.HandSlot;
@@ -108,6 +111,8 @@ public final class DataProviders {
         });
 
         generator.add(ResourceMetadataProvider::new);
+
+        generator.addFromCodec("Turtle looks", PackType.CLIENT_RESOURCES, TurtleLooks.DIRECTORY, TurtleLook.CODEC, TurtleLookProvider::addLooks);
 
         generator.add(pack -> new ExtraModelsProvider(pack, fullRegistries) {
             @Override

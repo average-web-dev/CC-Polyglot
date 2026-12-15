@@ -20,7 +20,10 @@ import org.jetbrains.annotations.ApiStatus;
  * This event is fired during the initial resource load. Registries will be frozen, but mods may not be fully
  * initialised at this point (i.e. {@link FMLCommonSetupEvent} or {@link FMLClientSetupEvent} may not have been
  * dispatched). Subscribers should be careful not to
+ * <p>
+ * Turtles no longer draw upgrade modellers: a turtle's looks (#97 P6) replace them.
  */
+// TODO(#125): replaced by the turtle looks in the mod API (#97 P7); kept until then.
 public class RegisterTurtleModellersEvent extends Event implements IModBusEvent, RegisterTurtleUpgradeModeller {
     private final RegisterTurtleUpgradeModeller dispatch;
 

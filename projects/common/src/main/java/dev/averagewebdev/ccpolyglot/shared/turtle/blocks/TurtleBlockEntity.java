@@ -227,6 +227,36 @@ public class TurtleBlockEntity extends AbstractComputerBlockEntity implements Ba
         return brain.getHands().get(hand);
     }
 
+    /**
+     * The number of module slots, as the client draws them.
+     *
+     * @return The number of module slots.
+     */
+    public int getModuleSlots() {
+        return brain.getModuleSlots();
+    }
+
+    /**
+     * The item of the module in a slot, as the client draws it.
+     *
+     * @param slot The slot.
+     * @return Its item, empty for an empty slot.
+     */
+    public ItemStack getModuleItem(int slot) {
+        var module = brain.getModules().get(slot);
+        return module == null ? ItemStack.EMPTY : module.item();
+    }
+
+    /**
+     * The item of the module worn on the back, as the client draws it.
+     *
+     * @return Its item, empty for none.
+     */
+    public ItemStack getBackModuleItem() {
+        var slot = brain.getBackModule();
+        return slot < 0 ? ItemStack.EMPTY : getModuleItem(slot);
+    }
+
     public int getColour() {
         return brain.getColour();
     }

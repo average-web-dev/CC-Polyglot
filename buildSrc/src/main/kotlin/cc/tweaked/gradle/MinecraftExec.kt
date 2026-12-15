@@ -147,6 +147,8 @@ abstract class ClientJavaExec : JavaExec() {
     override fun exec() {
         Files.createDirectories(workingDir.toPath())
         fsOperations.delete { delete(workingDir.resolve("screenshots")) }
+        // As for the server gametests (the loaders' build files): a kept server config would hide a changed default.
+        fsOperations.delete { delete(workingDir.resolve("config/cc_polyglot-server.toml")) }
 
         if (useFramebuffer) {
             clientRunner.get().wrapClient(this) { super.exec() }

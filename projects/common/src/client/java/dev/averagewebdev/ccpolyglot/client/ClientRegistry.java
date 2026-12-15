@@ -9,8 +9,6 @@ import com.mojang.brigadier.arguments.IntegerArgumentType;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.mojang.brigadier.builder.RequiredArgumentBuilder;
 import dev.averagewebdev.ccpolyglot.api.CCPolyglotAPI;
-import dev.averagewebdev.ccpolyglot.api.client.turtle.RegisterTurtleUpgradeModeller;
-import dev.averagewebdev.ccpolyglot.api.client.turtle.TurtleUpgradeModeller;
 import dev.averagewebdev.ccpolyglot.client.gui.*;
 import dev.averagewebdev.ccpolyglot.client.pocket.ClientPocketComputers;
 import dev.averagewebdev.ccpolyglot.client.render.CustomLecternRenderer;
@@ -18,9 +16,10 @@ import dev.averagewebdev.ccpolyglot.client.render.RenderTypes;
 import dev.averagewebdev.ccpolyglot.client.render.TankBlockEntityRenderer;
 import dev.averagewebdev.ccpolyglot.client.render.TurtleBlockEntityRenderer;
 import dev.averagewebdev.ccpolyglot.client.render.monitor.MonitorBlockEntityRenderer;
-import dev.averagewebdev.ccpolyglot.client.turtle.TurtleModemModeller;
-import dev.averagewebdev.ccpolyglot.client.turtle.TurtleEquipmentModeller;
+import dev.averagewebdev.ccpolyglot.client.turtle.ModuleIcons;
+import dev.averagewebdev.ccpolyglot.client.turtle.TurtleEquipmentModels;
 import dev.averagewebdev.ccpolyglot.client.turtle.TurtleUpgradeModellers;
+import dev.averagewebdev.ccpolyglot.client.turtle.look.TurtleLooks;
 import dev.averagewebdev.ccpolyglot.core.util.Colour;
 import dev.averagewebdev.ccpolyglot.shared.ModRegistry;
 import dev.averagewebdev.ccpolyglot.shared.command.CommandCCPolyglot;
@@ -123,20 +122,6 @@ public final class ClientRegistry {
         <M extends AbstractContainerMenu, U extends Screen & MenuAccess<M>> void register(MenuType<? extends M> type, MenuScreens.ScreenConstructor<M, U> factory);
     }
 
-    public static void registerTurtleModellers(RegisterTurtleUpgradeModeller register) {
-        register.register(ModRegistry.TurtleUpgradeTypes.SPEAKER.get(), TurtleUpgradeModeller.sided(
-            ResourceLocation.fromNamespaceAndPath(CCPolyglotAPI.MOD_ID, "block/turtle_speaker_left"),
-            ResourceLocation.fromNamespaceAndPath(CCPolyglotAPI.MOD_ID, "block/turtle_speaker_right")
-        ));
-        register.register(ModRegistry.TurtleUpgradeTypes.WORKBENCH.get(), TurtleUpgradeModeller.sided(
-            ResourceLocation.fromNamespaceAndPath(CCPolyglotAPI.MOD_ID, "block/turtle_crafting_table_left"),
-            ResourceLocation.fromNamespaceAndPath(CCPolyglotAPI.MOD_ID, "block/turtle_crafting_table_right")
-        ));
-        register.register(ModRegistry.TurtleUpgradeTypes.WIRELESS_MODEM.get(), new TurtleModemModeller());
-        register.register(ModRegistry.TurtleUpgradeTypes.COMPASS.get(), TurtleUpgradeModeller.flatItem());
-        register.register(ModRegistry.TurtleUpgradeTypes.EQUIPMENT.get(), new TurtleEquipmentModeller());
-    }
-
     @SafeVarargs
     private static void registerItemProperty(RegisterItemProperty itemProperties, String name, ClampedItemPropertyFunction getter, Supplier<? extends Item>... items) {
         var id = ResourceLocation.fromNamespaceAndPath(CCPolyglotAPI.MOD_ID, name);
@@ -154,12 +139,17 @@ public final class ClientRegistry {
     private static final ResourceLocation[] EXTRA_MODELS = {
         TurtleOverlay.ELF_MODEL,
         TurtleBlockEntityRenderer.COLOUR_TURTLE_MODEL,
+        ModuleIcons.BUTTON_MODEL,
     };
 
-    public static void registerExtraModels(Consumer<ResourceLocation> register, Collection<ResourceLocation> extraModels) {
+    public static void registerExtraModels(Consumer<ResourceLocation> register, Collection<ResourceLocation> extraModels, TurtleLooks looks) {
         for (var model : EXTRA_MODELS) register.accept(model);
         extraModels.forEach(register);
+        // TODO(#125): addon modellers are still collected, but nothing draws them since the looks replaced them.
         TurtleUpgradeModellers.getDependencies().forEach(register);
+
+        TurtleLooks.install(looks);
+        looks.models().distinct().forEach(register);
     }
 
     public static void registerItemColours(BiConsumer<ItemColor, ItemLike> register) {
