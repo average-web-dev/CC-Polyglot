@@ -26,6 +26,23 @@ the input and output, whether it edits lines as a terminal (by default when the 
 whether repeated lines are kept in it once, the prompt (`> `), how long a line feed after a carriage return still
 belongs to it, and the width of a tab.
 
+## readline {#readline}
+
+In Lua: reads one line from the program's standard input, edited on its standard output as on a terminal (the keys
+above, the history, Tab completion), and gives it without its line ending. The blocking form holds the program until
+the line is entered; `readline/async`'s form waits in the task while the program's other tasks go on. At the end of
+input (Ctrl+D on an empty line) it gives no line and an error with the code `EOF`; Ctrl+C gives the code `ABORT` in a
+program that handles `SIGINT`, and ends any other program as from a terminal.
+
+## addHistory {#addHistory}
+
+In Lua: adds a line to the history `readline` uses when it is given none of its own. An empty line, or the newest
+line again, is not added.
+
+## history {#history}
+
+In Lua: a copy of the history `readline` uses when it is given none of its own, newest first (at most 100 lines).
+
 ## cursorTo {#cursorTo}
 
 Moves the cursor of a terminal stream to a column, or to a column and a row, counted from 0 (from 1 in Lua).
@@ -63,6 +80,17 @@ returns the candidates and the text they complete as two values).
 - `crlfDelay` (number, optional): how long, in milliseconds, a line feed after a carriage return still belongs to the
   same line end.
 - `tabSize` (number, optional): the width of a tab in columns; 8 if not given.
+
+## ReadlineOptions {#ReadlineOptions}
+
+In Lua: how `readline` reads a line.
+
+- `history` (list of strings or string, optional): the history, newest first, which the line read is added to; or the
+  name of a `storage` journal, for a history that lasts across runs (its newest 100 lines). Without it, `readline`'s
+  own history (`history`).
+- `complete` (function, optional): suggests completions when Tab is pressed: it gets the line and returns the
+  candidates, and the part of the line they complete (all of it if not given).
+- `default` (string, optional): the text the line starts with.
 
 ## CursorPos {#CursorPos}
 

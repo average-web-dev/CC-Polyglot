@@ -51,7 +51,11 @@
         "types#InspectOptions.indent": "inspect.lua's option: the text of one level of indentation.",
         "types#InspectOptions.newline": "inspect.lua's option: the text between lines.",
         "types#InspectOptions.process": "inspect.lua's option: a function that changes or drops each item before it is shown.",
-        "dns#gethostname": "LuaSocket's dns.gethostname: the computer's own name, which JS has as os.hostname()."
+        "dns#gethostname": "LuaSocket's dns.gethostname: the computer's own name, which JS has as os.hostname().",
+        "readline#readline": "Lua only (L7 M2): readline.readline after lua-linenoise / lua-readline reads one line blocking, with a history and Tab completion; JS reads lines with an Interface (readline/promises' question).",
+        "readline#addHistory": "Lua only (L7 M2): readline.readline's own history, after lua-linenoise's addhistory; a JS Interface keeps its history in rl.history.",
+        "readline#history": "Lua only (L7 M2): a copy of readline.readline's own history; a JS Interface keeps its history in rl.history.",
+        "types#ReadlineOptions": "Lua only (L7 M2): the options of readline.readline (history, complete, default)."
     },
     "renamed": {
         "types#PipeHandle.end": {

@@ -477,7 +477,10 @@ Lua is the second built-in language (other languages come from addon mods). It r
     (L2), `tty` (L3b: the streams of `internal/stream.lua`; positions from 1, a stream's `end` is `close`; one
     program per process, so no job control of listeners; CraftOS makes the streams before it removes the
     globals), `term` (L3c: `Term.new([tty])`, positions from 1, palette colours as `{ r, g, b, a? }` tables),
-    `readline` (L3d: over the same `LineEditor`; positions from 1, `readline/async`'s `question` waits in the task),
+    `readline` (L3d: over the same `LineEditor`; positions from 1, `readline/async`'s `question` waits in the task;
+    L7 M2: `readline.readline(prompt, options)` after lua-linenoise, a blocking read whose keys come straight from
+    the input through a `Term` while the loop waits, `nil, err` with `EOF` / `ABORT`; the Interface's blocking
+    `question` reads the same way; no callback forms),
     `child_process` (L3e: over `internal/kernel`; children in any language, no job control: one program per process),
     `peripheral` (L4a: a wrapped device's methods take a colon, its positions count from 1, also through `call`;
     `peripheral/async`), `redstone` / `rs` and `screen` (L4b: bundled channels keyed by dye id, consoles from 1),

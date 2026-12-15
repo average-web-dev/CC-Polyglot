@@ -113,15 +113,60 @@ t = open({ completer = function() error("broken") end })
 t.feed("x\t")
 ok(string.find(t.output.out, "Tab completion error", 1, true), "a failing completer is reported")
 
--- question with a callback: answered by the next line, which is not emitted as "line"
+-- question blocks: the keys come straight from the input and the same editor edits them; the answer is not
+-- emitted as "line", but goes into the history.
 t = open()
-local answers = {}
-t.rl:question("Name? ", function(answer) answers[#answers + 1] = answer end)
-eq(t.rl:getPrompt(), "Name? ")
-t.feed("Bob\r")
-eq(answers, { "Bob" })
+t.input:queue("Bobb\127\r")
+eq(t.rl:question("Name? "), "Bob")
 eq(#t.lines, 0)
 eq(t.rl:getPrompt(), "> ")
+eq(t.rl.history[1], "Bob")
+eq(t.input.isRaw, true, "the interface's raw mode stays")
+ok(string.find(t.output.out, "Name? ", 1, true), "the question is shown")
+-- Text typed after a line ending waits for the next question.
+t.input:queue("one\rtwo\r")
+eq(t.rl:question("? "), "one")
+eq(t.rl:question("? "), "two")
+-- Up recalls the history in a blocking read too.
+t.input:queue("\27[A\r")
+eq(t.rl:question("? "), "two")
+-- Ctrl+D on an empty line, and the end of input: nil and EOF.
+t.input:queue("\4")
+local answer, err = t.rl:question("? ")
+eq(answer, nil)
+eq(err.code, "EOF")
+answer, err = t.rl:question("? ")
+eq(err.code, "EOF")
+-- Ctrl+C in a program that handles SIGINT: nil and ABORT.
+local function onSigint() end
+process.on("SIGINT", onSigint)
+t.input:queue("half\3")
+answer, err = t.rl:question("? ")
+process.off("SIGINT", onSigint)
+eq(answer, nil)
+eq(err.code, "ABORT")
+eq(t.rl.line, "", "the interrupted line is dropped")
+-- A non-terminal interface reads a line as it is.
+local piped = source()
+local plainRl = readline.createInterface({ input = piped, output = sink(), terminal = false })
+piped:queue("plain line\nnext")
+eq(plainRl:question("> "), "plain line")
+eq(plainRl:question("> "), "next")
+eq(select(2, plainRl:question("> ")).code, "EOF")
+throws(function() t.rl:question("?", function() end) end, "ERR_INVALID_ARG_TYPE")
+
+-- readline.readline's arguments and its own history.
+throws(function() readline.readline(1) end, "ERR_INVALID_ARG_TYPE")
+throws(function() readline.readline("> ", { history = 1 }) end, "ERR_INVALID_ARG_TYPE")
+throws(function() readline.readline("> ", { complete = "x" }) end, "ERR_INVALID_ARG_TYPE")
+readline.addHistory("first")
+readline.addHistory("second")
+readline.addHistory("second")
+readline.addHistory("")
+eq(readline.history(), { "second", "first" })
+local copy = readline.history()
+copy[1] = "changed"
+eq(readline.history()[1], "second", "history() gives a copy")
 
 -- Ctrl+C: SIGINT if anyone listens, otherwise close
 local sigints = 0
