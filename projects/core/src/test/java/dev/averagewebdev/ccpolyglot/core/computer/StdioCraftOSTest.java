@@ -260,6 +260,38 @@ class StdioCraftOSTest {
         }
     }
 
+    /**
+     * With {@code console.shell} set to craftos (20.8), the first console's session of a boot is CraftOS: a reboot
+     * comes into it, CC's {@code reboot} there reboots the computer back into it, {@code exit} returns to bash until
+     * the next boot, and unsetting the key brings bash back.
+     */
+    @Test
+    void the_console_starts_craftos_when_chosen() {
+        try (var h = TerminalHarness.boot(files(), 51, 19)) {
+            waitForPrompt(h);
+            h.enter("config set console.shell craftos; reboot");
+            waitForCraftOS(h);
+            h.enter("echo.lua y");
+            h.waitForText("xy");
+            h.enter("reboot");
+            h.waitFor("the screen cleared by the reboot", x -> !x.screen().contains("xy"));
+            waitForCraftOS(h);
+            h.enter("exit");
+            waitForPrompt(h);
+            h.enter("config get console.shell");
+            h.waitForText("craftos");
+            waitForPrompt(h);
+            h.enter("config unset console.shell; reboot");
+            h.waitFor("the screen cleared by the reboot", x -> !x.screen().contains("config unset"));
+            waitForPrompt(h);
+        }
+    }
+
+    private static void waitForCraftOS(TerminalHarness h) {
+        h.waitForText("CraftOS");
+        h.waitFor("the CraftOS prompt", x -> x.line(x.cursorY()).equals(">"));
+    }
+
     /** CC's native terminal clips: nothing outside the screen is drawn, though the cursor moves on. */
     @Test
     void the_terminal_clips_as_cc_does() {

@@ -304,10 +304,11 @@ by the user:
 - **D5 — ROM per language:** `/rom/lang/<id>/{lib,bin,os,games}` (see Namespaces). This replaces the earlier
   "program directories on `PATH` stay shared". **Revised 2026-12-10 (user, 19.0c):** the ROM is flat again
   (`/rom/{lib,bin,os,games,man}`); the layout for more languages is left to Phase 20.
-- **D6 — Boot target: the mechanism in 19.6, the controls in 20.8.** 19.6 adds the key `os` to `computers.json`
+- **D6 — Boot target: the mechanism in 19.6.** 19.6 adds the key `os` to `computers.json`
   (`ComputerSettings`), the server default `default_os` (`cc_polyglot-server.toml`) and the firmware
-  that picks the init through it. The server command (`/ccpolyglot os`) and the program (`bootos`) come with CraftOS in
-  20.8, when there is a second value.
+  that picks the init through it. **Revised 2026-12-15 (user, 20.8):** CraftOS is no boot target; the JS OS starts it
+  on the first console instead of bash (`console.shell`). The mechanism stays with the JS OS as its only target; real
+  OS targets (a command, a program to switch) come later, when mods bring other languages.
 - **D7 — Program resolution order:** an explicit registration, then the shebang line, then the file extension, then
   the main language (a file with neither). Shebang forms: `#!/usr/bin/env <name>` and `#!<name>` (the form
   `#!/rom/lang/<id>/bin/<name>` went with 19.0c), where `<name>` is a language id or an interpreter name a provider declares (JS and Lua
@@ -315,8 +316,8 @@ by the user:
   runs as Lua.
 - **D8 — Java firmware with the boot menu.** The firmware is language-free Java: it reads the boot target, offers
   the boot menu over the TTY when there are alternatives (`/boot.*` on disks or the computer, later other OSes), and
-  starts the chosen init through the registry. The menu is also the way back in 20.8 when an OS does not boot. The
-  JS bios keeps only the JS part of today's `bios.ts` (globals, module paths) as the JS OS's init.
+  starts the chosen init through the registry. (The menu as the way back from another OS went with D6's revision:
+  CraftOS's way back is `exit`.) The JS bios keeps only the JS part of today's `bios.ts` (globals, module paths) as the JS OS's init.
 - **D9 — Outcomes of world actions (2026-12-09).** `Result` / `success: false` leave the JS API; how an outcome
   reaches a program depends on what it means. Java keeps one definition (`Result`, `InspectResult`, `@Nullable`), and
   each binding renders it:
@@ -896,8 +897,8 @@ of #48 (the CLI, the Babel preset and `deploy` stay there).
   (Phase 20 decides; its text so far assumes a host of its own).
 - `ScriptValue` with `Int` vs `Float` and `ListValue` vs `MapValue`: the Lua binding maps lists to 1-based tables,
   `Result` records to `true` / `false, reason`, errors to CC-style messages; canonical names are camelCase, as in CC.
-- The boot target (`os`, `default_os`) and the Java firmware with its menu: 20.8 adds `craftos` as a value, the
-  server command and `bootos`, and uses the menu as the way back.
+- The boot target (`os`, `default_os`) and the Java firmware with its menu stay as 19.6 made them (D6, revised in
+  20.8: CraftOS is the first console's session, no boot target).
 - The ROM layout (open since 19.0c made the ROM flat again): where CraftOS's ROM lives (a directory of its own shown
   to the CraftOS process as `/rom`, or a path of its own), which programs are language-independent and shared, and
   how the languages' trees merge (`PATH`, `man`) are Phase 20's to decide.
@@ -924,7 +925,7 @@ This does not change the rule in AGENTS.md that the *core runtime* is not compat
 guest environment beside it.
 
 **Changed on 2026-12-11 (user):** Lua is a language of our OS too, with the same modules and methods as JS (20.L,
-before 20.3). A `.lua` runs in our Lua; CraftOS is only compatibility for old CC code, as a program or boot target.
+before 20.3). A `.lua` runs in our Lua; CraftOS is only compatibility for old CC code, as a program or the first console's session (20.8).
 
 **Usage.**
 - `craftos` starts an interactive CraftOS shell on the current TTY.
@@ -1001,8 +1002,8 @@ Decided (2026-12-11, recommendations taken):
   entry: `defineCommand` brings completion and `man`.
 - **Q17, the machine layer:** what CC's `bios.lua` expects from Java (`fs`, a minimal `term`, the `os` natives) is
   Lua over our natives. It invents no rights: what was native in CC (shutdown, reboot, the label) goes through our
-  natives, so the checks in Java apply to the calling process. Shutdown ends the process until CraftOS is a boot
-  target (20.8). The full APIs are 20.3 and 20.5.
+  natives, so the checks in Java apply to the calling process. Shutdown ends the process (also as the first
+  console's session, 20.8, where CC's exit is a shutdown); there reboot reboots the computer. The full APIs are 20.3 and 20.5.
 - **Q7, follow-up:** CraftOS's `require` falls back to a native module when no Lua module has the name (CC's module
   names are never `internal/…`). A lone `.lua` keeps `runtime.lua` (since 2026-12-11 for good: see below).
 
@@ -1024,7 +1025,7 @@ Decided (2026-12-11, recommendations taken):
 - [x] ~~A lone `.lua` runs in CraftOS~~: decided otherwise by the user (2026-12-11), replacing Q7's plan and Q18. A
   `.lua` always runs in our Lua, with or without a shebang; our Lua gets the same modules and methods as JS (a stage
   of its own, planned next). CraftOS is only compatibility for old CC: Tweaked code, an OS / program of its own,
-  started as `craftos` / `craftos -s` or booted (20.8), like Wine on Linux. Kept for `craftos -s`: plain text into
+  started as `craftos` / `craftos -s` or as the first console's session (20.8), like Wine on Linux. Kept for `craftos -s`: plain text into
   a pipe or a file, the TTY raw only once CraftOS waits for an event (Ctrl+C still interrupts a busy script), the
   working directory as `shell.dir()` (`StdioCraftOSTest`). The gametest `graaljs_test.lua` runs a Lua program and a
   CC program through `craftos -s`.
@@ -1039,7 +1040,8 @@ Decided (2026-12-11, recommendations taken):
 ### 20.L — Our Lua: the same modules and methods as JS (L1–L6, before 20.3)
 Decided by the user on 2026-12-11. A `.lua` runs in our Lua, with or without a shebang. Our Lua gets the same module
 and method tree as JS, as far as Lua can express it (there are no promises). CraftOS is only compatibility for old
-CC: Tweaked code: an OS / program of its own, run as `craftos` or booted (20.8), like Wine on Linux. The plan is
+CC: Tweaked code: an OS / program of its own, run as `craftos` or as the first console's session (20.8), like Wine
+on Linux. The plan is
 `p20-lua-stdlib-plan.md` of the coordinating session; its design questions Q19–Q31 were answered as below.
 
 **Decisions.**
@@ -1550,52 +1552,25 @@ CC: Tweaked code: an OS / program of its own, run as `craftos` or booted (20.8),
 - [ ] `rednet` / `gps` in CC's format, over modems.
 - [ ] Optional, decided later: interop with our `dgram`-based `rednet`.
 
-### 20.8 — CraftOS as a boot target
-Besides the program `craftos`, a computer can boot straight into CraftOS. Then no JS OS and no JS runtime start;
-CraftOS takes over the whole computer.
+### 20.8 — CraftOS on the first console
 
-How it fits the firmware of 19.6 (checked with the merge of 19.6 into 20.2): `Firmware` starts a `BootTarget`'s
-init as pid 0 in the language `kernel.languages()` resolves for it and makes that the main language, so a target
-`craftos` → `/rom/craftos/boot.lua` starts Lua as the root without the JS runtime. Still to do there: `boot.lua` as a
-root (no parent to pass the exit code to: shutdown / reboot become the computer's, through the natives that already
-check the caller), `term` on console 0's TTY without the alternate screen, and `_CC_DEFAULT_SETTINGS`.
+Decided by the user on 2026-12-15, replacing the boot target of the first plan: no boot target `craftos` and no Java
+changes. The JS OS starts CraftOS on the first console in place of bash when its config says so; CraftOS stays a
+process under the JS OS (the kernel, signals, the watchdog and the limits apply unchanged), with its ROM at
+`/rom/craftos/rom`. JS programs do not run in CraftOS: it is a compatibility layer. Real OS targets come later, when
+mods bring other languages (D6).
 
-**Where the setting comes from** (the first one that applies wins):
-1. **Per computer.**
-   - It is stored in the computer's state on the server, not in a file on the computer. If the chosen OS does not
-     boot, you can still switch back.
-   - Ways to set it:
-     - a server command, e.g. `/ccpolyglot os <computer> craftos|default`;
-     - a program in the running OS, e.g. `bootos craftos`, which takes effect at the next reboot;
-     - its counterpart in CraftOS, to switch back.
-2. **Server-wide.** A default in `cc_polyglot-server.toml`, e.g. `defaultOs = "js" | "craftos"`. A second option says
-   whether computers may switch at all.
-3. **Fallback.** The JS OS.
-
-**Boot chain.**
-- The firmware reads the setting and starts the chosen OS's init through the registry.
-- In CraftOS mode that init is the Lua BIOS itself, as the root process, with no JS context.
-- The kernel stays the same language-free kernel in CraftOS mode. CraftOS runs as a process under it. Signals,
-  watchdog, CPU budget and limits apply unchanged.
-
-**What is different in CraftOS mode:**
-- `/rom` is the CraftOS ROM.
-- CraftOS owns the screen console directly, and the monitors through their TTYs.
-- Ctrl+C becomes `terminate`.
-- Reboot and shutdown work as in CC: Ctrl+R / Ctrl+S.
-- The computer's file system (its drive, floppy disks) is the same, so data is kept when switching.
-
-**To decide during the work:**
-- Who may switch: the computer's owner, or only an operator?
-- Where does the program `craftos` in the JS OS see the CraftOS ROM: through its own view of `/rom` per process, or
-  under a path of its own?
-- How can you tell from outside which OS a computer boots: the tooltip, a command?
-- Can JS programs be started in CraftOS mode? Optional; otherwise later.
-
-- [ ] The per-computer setting in the server state, the server command, `bootos` and its CraftOS counterpart.
-- [ ] `defaultOs` and the switch permission in `cc_polyglot-server.toml` (`ConfigSpec`, `CoreConfig`).
-- [ ] The firmware picks the init by the setting, through the registry.
-- [ ] CraftOS mode: the CraftOS ROM on `/rom`, the consoles and monitors to CraftOS, Ctrl+C / Ctrl+R / Ctrl+S.
+- [x] The config key `console.shell` (`/etc/console.json`, `bash` | `craftos`, default `bash`; defined in
+  `internal/shell/settings.ts`), switchable from inside at any time (`config set console.shell craftos`); no server
+  option forbids it.
+- [x] The OS starts `craftos --console` as the first console's first session of a boot (`rom/os/index.ts`,
+  `sessionFor`); the other consoles and the monitors get bash, as before.
+- [x] The way back: `exit` (or `shutdown`, which CC's bios calls when its shell exits) ends CraftOS, and bash takes
+  over the first console until the next boot. As the console's session, CraftOS's `reboot` reboots the computer,
+  which comes back into CraftOS (`craftos --console`, `boot.lua`).
+- [x] Ctrl+C stays CC's `terminate` (as Ctrl+T held): it ends a CC program, not CraftOS.
+- [x] Test: `StdioCraftOSTest.the_console_starts_craftos_when_chosen` (switch, reboot into CraftOS, its `reboot`,
+  `exit` to bash, switch back). Docs: `man craftos`, `dev/runtime.md`.
 
 ### 20.9 — Tests
 - [x] The Phase 19 conformance suite runs over Lua (`LuaConformance`; programs in the test resources next to it).
@@ -1608,7 +1583,9 @@ check the caller), `term` on console 0's TTY without the alternate screen, and `
   - [x] `craftos -s` with an exit code and its arguments (`Craftos_Test.Exit_code`);
   - [x] turtle: CC's turtle API (`Craftos_Test.Turtle`, `Refuel`, `Modules`), CC's `refuel`, `tunnel` and `go`
     (`Craftos_Test.Turtle_programs`).
-- [ ] Gametests for both boot targets and for switching between them.
+- [x] Switching the first console to CraftOS and back, a reboot into it, `exit` to bash
+  (`StdioCraftOSTest.the_console_starts_craftos_when_chosen`; the boot targets of the first plan went with 20.8's
+  revision).
 
 Accept:
 - Typical CC scripts run unchanged under `craftos` and `craftos -s`: turtle, monitor and redstone scripts, and the

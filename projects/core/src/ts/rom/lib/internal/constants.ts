@@ -43,3 +43,6 @@ export const Dir = Object.freeze({
 
 /** The shell, as programs (child_process.exec, the OS's getty) run it. */
 export const BASH = '/rom/bin/bash';
+
+/** CraftOS, CC: Tweaked's OS (20.2; the first console's session with `console.shell` craftos, 20.8). */
+export const CRAFTOS = '/rom/bin/craftos';
