@@ -13,6 +13,7 @@ import dev.averagewebdev.ccpolyglot.mixin.gametest.GameTestSequenceAccessor
 import dev.averagewebdev.ccpolyglot.shared.platform.PlatformHelper
 import dev.averagewebdev.ccpolyglot.shared.util.RegistryHelper
 import dev.averagewebdev.ccpolyglot.test.core.computer.ScriptTaskContext
+import dev.averagewebdev.ccpolyglot.test.shared.ConfigOverrides
 import dev.averagewebdev.ccpolyglot.test.shared.ItemStackMatcher.isStack
 import net.minecraft.commands.arguments.blocks.BlockInput
 import net.minecraft.core.BlockPos
@@ -154,23 +155,25 @@ fun GameTestHelper.sequence(run: GameTestSequence.() -> Unit) {
     sequence.thenSucceed()
 }
 
+private val configOverrides = ConfigOverrides()
+
 /**
  * Set a config option (such as a field of [dev.averagewebdev.ccpolyglot.shared.config.Config]) for the duration of this test,
  * restoring its original value once the test passes or fails.
  *
  * Config options are global, so tests which change them should run in their own [GameTest.batch]: tests within a
- * batch run concurrently, while batches run one after another.
+ * batch run concurrently, while batches run one after another. Tests of one batch may set an option to the same value;
+ * it is restored once the last of them ends ([ConfigOverrides]).
  */
 fun <T> GameTestHelper.overrideConfig(option: KMutableProperty0<T>, value: T) {
-    val original = option.get()
-    option.set(value)
+    val restore = configOverrides.override(option, { option.get() }, { option.set(it) }, value)
     (this as GameTestHelperAccessor).testInfo.addListener(
         object : GameTestListener {
             override fun testStructureLoaded(info: GameTestInfo) {}
 
-            override fun testPassed(info: GameTestInfo, runner: GameTestRunner) = option.set(original)
+            override fun testPassed(info: GameTestInfo, runner: GameTestRunner) = restore.run()
 
-            override fun testFailed(info: GameTestInfo, runner: GameTestRunner) = option.set(original)
+            override fun testFailed(info: GameTestInfo, runner: GameTestRunner) = restore.run()
 
             override fun testAddedForRerun(oldInfo: GameTestInfo, newInfo: GameTestInfo, runner: GameTestRunner) {}
         },
