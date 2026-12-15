@@ -40,7 +40,11 @@ The URL connected to.
 
 ## WebSocketConnection.headers {#WebSocketConnection.headers}
 
-The handshake response's headers, names lower case.
+The handshake response's headers, names lower case, the values of a repeated name joined with `, `.
+
+## WebSocketConnection.rawheaders {#WebSocketConnection.rawheaders}
+
+Every header of the handshake response on its own, as a name (lower case) and a value, in the order they came.
 
 ## WebSocketConnection.send {#WebSocketConnection.send}
 

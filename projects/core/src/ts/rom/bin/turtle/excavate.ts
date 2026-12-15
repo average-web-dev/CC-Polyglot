@@ -16,7 +16,7 @@
 import { defineCommand } from 'util';
 import { fail, requireTurtle } from '/rom/lib/internal/program';
 import { Stash, holdsItems } from '/rom/lib/internal/turtle_stash';
-import { SLOTS, Stop, canAfford, dropAll, emptySlot, move, refuelFor, stockBurner } from '/rom/lib/internal/turtle_work';
+import { SLOTS, Stop, canAfford, dropAll, emptySlot, move, refuelFor, requireMiningTool, stockBurner } from '/rom/lib/internal/turtle_work';
 
 export const command = defineCommand({
     name: 'excavate',
@@ -134,7 +134,7 @@ export function main(argv: string[]): void {
     let diameter = args.positionals.diameter;
     let maxDepth = args.get('depth') ?? Infinity;
     let turtle = requireTurtle('excavate');
-    if (turtle === undefined) return;
+    if (turtle === undefined || !requireMiningTool(turtle, 'excavate')) return;
     run(turtle, diameter, maxDepth);
 }
 

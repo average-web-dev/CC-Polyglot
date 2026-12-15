@@ -13,6 +13,10 @@ function TurtlePeripheral:getUpgrades() end
 ---@return TurtleSlots
 function TurtlePeripheral:getModules() end
 
+---Get what the turtle's hands hold, with the wear of a tool, as the turtle's own turtle.getHand(hand) reports it.
+---@return HandItems|nil
+function TurtlePeripheral:getHands() end
+
 ---Get what the turtle's burner holds and does, as the turtle's own turtle.getBurner() reports it.
 ---@return BurnerState
 function TurtlePeripheral:getBurner() end
@@ -44,6 +48,22 @@ function TurtlePeripheral:pushModule(slot, toName, toSlot) end
 ---@param slot? number Counts from 1.
 ---@return number
 function TurtlePeripheral:pullModule(fromName, fromSlot, slot) end
+
+---Move items out of one of the turtle's hands to another inventory.
+---@param hand TurtleSide
+---@param toName string
+---@param limit? number
+---@param toSlot? number Counts from 1.
+---@return number
+function TurtlePeripheral:pushHand(hand, toName, limit, toSlot) end
+
+---Move items from another inventory into one of the turtle's hands, which holds a stack of anything but items that need aiming (a bow, a crossbow, a trident, anything thrown).
+---@param fromName string
+---@param fromSlot number Counts from 1.
+---@param hand TurtleSide
+---@param limit? number
+---@return number
+function TurtlePeripheral:pullHand(fromName, fromSlot, hand, limit) end
 
 ---Move items out of the burner to another inventory.
 ---@param toName string

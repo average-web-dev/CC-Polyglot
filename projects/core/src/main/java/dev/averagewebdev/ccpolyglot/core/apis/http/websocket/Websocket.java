@@ -34,8 +34,8 @@ import org.slf4j.LoggerFactory;
 import java.net.URI;
 import java.nio.ByteBuffer;
 import java.util.ArrayDeque;
-import java.util.HashMap;
-import java.util.Map;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.concurrent.Future;
 import java.util.concurrent.ScheduledFuture;
 import java.util.concurrent.TimeUnit;
@@ -184,11 +184,8 @@ public class Websocket extends Resource<Websocket> implements WebsocketClient {
         if (isClosed()) return;
         this.channel = channel;
 
-        Map<String, String> headers = new HashMap<>();
-        for (var header : responseHeaders) {
-            headers.compute(header.getKey(), (k, existing) -> existing == null ? header.getValue() : existing + "," + header.getValue());
-        }
-
+        List<String[]> headers = new ArrayList<>();
+        for (var header : responseHeaders) headers.add(new String[]{ header.getKey(), header.getValue() });
 
         var handle = new WebsocketHandle(environment, id, this, headers, options);
         connectOutcome = new WebsocketRequestHandle.WebsocketConnectOutcome(handle, null);

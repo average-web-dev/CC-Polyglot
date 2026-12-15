@@ -4,14 +4,8 @@
 
 package dev.averagewebdev.ccpolyglot.api.turtle;
 
-import net.minecraft.core.Direction;
-
 /**
- * An enum representing the different actions that an {@link ITurtleUpgrade} of type Tool may be called on to perform by
- * a turtle.
- *
- * @see ITurtleUpgrade#getType()
- * @see ITurtleUpgrade#useTool(ITurtleAccess, TurtleSide, TurtleVerb, Direction)
+ * The actions a turtle's hands perform with the items they hold: digging and attacking.
  */
 public enum TurtleVerb {
     /**

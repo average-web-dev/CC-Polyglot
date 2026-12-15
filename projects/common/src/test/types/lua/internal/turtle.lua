@@ -33,56 +33,41 @@ function turtle.turnRight() end
 ---@return DirectionVector
 function turtle.getFacing() end
 
----Attempt to break the block in front of the turtle.
----@param side? TurtleSide
+---Break the block in front of the turtle with the item in a hand, as a player's left click does.
+---@param hand? TurtleSide
 ---@param options? DigOptions
 ---@return boolean
-function turtle.dig(side, options) end
+function turtle.dig(hand, options) end
 
 ---Attempt to break the block above the turtle.
----@param side? TurtleSide
+---@param hand? TurtleSide
 ---@param options? DigOptions
 ---@return boolean
-function turtle.digUp(side, options) end
+function turtle.digUp(hand, options) end
 
 ---Attempt to break the block below the turtle.
----@param side? TurtleSide
+---@param hand? TurtleSide
 ---@param options? DigOptions
 ---@return boolean
-function turtle.digDown(side, options) end
+function turtle.digDown(hand, options) end
 
----Right-click the block in front of the turtle, as a player does.
----@param side? TurtleSide
+---Right-click in front of the turtle with the item in a hand, as a player does.
+---@param hand? TurtleSide
 ---@param options? UseOptions
 ---@return boolean
-function turtle.use(side, options) end
+function turtle.use(hand, options) end
 
 ---Right-click the block above the turtle.
----@param side? TurtleSide
+---@param hand? TurtleSide
 ---@param options? UseOptions
 ---@return boolean
-function turtle.useUp(side, options) end
+function turtle.useUp(hand, options) end
 
 ---Right-click the block below the turtle.
----@param side? TurtleSide
+---@param hand? TurtleSide
 ---@param options? UseOptions
 ---@return boolean
-function turtle.useDown(side, options) end
-
----Place a block or item into the world in front of the turtle.
----@param options? PlaceOptions
----@return boolean
-function turtle.place(options) end
-
----Place a block or item into the world above the turtle.
----@param options? PlaceOptions
----@return boolean
-function turtle.placeUp(options) end
-
----Place a block or item into the world below the turtle.
----@param options? PlaceOptions
----@return boolean
-function turtle.placeDown(options) end
+function turtle.useDown(hand, options) end
 
 ---Drop the currently selected stack into the inventory in front of the turtle, or as an item into the world if there is no inventory.
 ---@param count? number
@@ -137,20 +122,20 @@ function turtle.compareUp() end
 ---@return boolean
 function turtle.compareDown() end
 
----Attack the entity in front of the turtle.
----@param side? TurtleSide
+---Attack the entity in front of the turtle with the item in a hand, as a player's left click does: with the item's attack damage and enchantments (Sharpness, Fire Aspect, Looting), and the item wears as the server's tool_durability says.
+---@param hand? TurtleSide
 ---@return boolean
-function turtle.attack(side) end
+function turtle.attack(hand) end
 
 ---Attack the entity above the turtle.
----@param side? TurtleSide
+---@param hand? TurtleSide
 ---@return boolean
-function turtle.attackUp(side) end
+function turtle.attackUp(hand) end
 
 ---Attack the entity below the turtle.
----@param side? TurtleSide
+---@param hand? TurtleSide
 ---@return boolean
-function turtle.attackDown(side) end
+function turtle.attackDown(hand) end
 
 ---Suck an item from the inventory in front of the turtle, or from an item floating in the world.
 ---@param count? number
@@ -280,22 +265,42 @@ function turtle.unequipModule(slot) end
 ---@return ModuleInfo[]
 function turtle.getModules() end
 
----Whether the tool equipped on a side digs what a pickaxe digs: a pickaxe (minecraft:pickaxes), a mining tool (c:tools/mining_tool), or another tool that harvests stone (another mod's drill).
----@param side TurtleSide
----@return boolean
-function turtle.isMiningTool(side) end
+---Put an item from the inventory into a hand: the selected (or given) slot and the hand swap their items, whole stacks, as a player swaps with their hand.
+---@param hand TurtleSide
+---@param slot? number Counts from 1.
+---@return ItemDetail|nil
+function turtle.equip(hand, slot) end
 
----Whether the item in an inventory slot is a mining tool, as isMiningTool(side) would say once it is equipped.
+---Take the item out of a hand into the selected slot (or the next one with room; dropped if the inventory is full).
+---@param hand TurtleSide
+---@return boolean
+function turtle.unequip(hand) end
+
+---The details of the item in a hand, with its wear for a tool.
+---@param hand TurtleSide
+---@return ItemDetail|nil
+function turtle.getHand(hand) end
+
+---Whether the turtle has hands: whether one of its upgrades is the mechanical hand.
+---@return boolean
+function turtle.hasHands() end
+
+---Whether the item in a hand digs what a pickaxe digs: a pickaxe (minecraft:pickaxes), a mining tool (c:tools/mining_tool), or another tool that harvests stone (another mod's drill).
+---@param hand TurtleSide
+---@return boolean
+function turtle.isMiningTool(hand) end
+
+---Whether the item in an inventory slot is a mining tool, as isMiningTool(hand) would say once it is in a hand.
 ---@param slot number Counts from 1.
 ---@return boolean
 function turtle.isMiningTool(slot) end
 
----Whether the upgrade equipped on a side is a tool (a pickaxe, a sword, shears, another mod's drill), not equipment such as a battery or a peripheral such as a modem.
----@param side TurtleSide
+---Whether the item in a hand is a tool (a pickaxe, a sword, shears, another mod's drill).
+---@param hand TurtleSide
 ---@return boolean
-function turtle.isTool(side) end
+function turtle.isTool(hand) end
 
----Whether the item in an inventory slot is a tool, as isTool(side) would say once it is equipped.
+---Whether the item in an inventory slot is a tool, as isTool(hand) would say once it is in a hand.
 ---@param slot number Counts from 1.
 ---@return boolean
 function turtle.isTool(slot) end

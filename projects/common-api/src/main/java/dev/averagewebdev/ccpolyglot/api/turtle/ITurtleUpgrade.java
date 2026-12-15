@@ -8,7 +8,6 @@ import dev.averagewebdev.ccpolyglot.api.CCPolyglotAPI;
 import dev.averagewebdev.ccpolyglot.api.upgrades.UpgradeBase;
 import dev.averagewebdev.ccpolyglot.api.upgrades.UpgradeType;
 import dev.averagewebdev.ccpolyglot.impl.CCPolyglotAPIService;
-import net.minecraft.core.Direction;
 import net.minecraft.core.Registry;
 import net.minecraft.core.RegistrySetBuilder.PatchedRegistries;
 import net.minecraft.core.component.DataComponentPatch;
@@ -128,29 +127,6 @@ public interface ITurtleUpgrade extends UpgradeBase {
      * @see TurtleUpgradeType for the differences between them.
      */
     TurtleUpgradeType getUpgradeType();
-
-    /**
-     * Will only be called for Tool turtle. Called when turtle.dig() or turtle.attack() is called
-     * by the turtle, and the tool is required to do some work.
-     * <p>
-     * Conforming implementations should fire loader-specific events when using the tool, for instance Forge's
-     * {@code AttackEntityEvent}.
-     *
-     * @param turtle    Access to the turtle that the tool resides on.
-     * @param side      Which side of the turtle (left or right) the tool resides on.
-     * @param verb      Which action (dig, attack or use) the turtle is being called on to perform.
-     * @param direction Which world direction the action should be performed in, relative to the turtles
-     *                  position. This will either be up, down, or the direction the turtle is facing, depending on
-     *                  whether dig, digUp or digDown was called.
-     * @return {@link TurtleCommandResult#success()} if the action was done ({@code turtle.dig()} returns
-     * {@code true}, and the tool performs a swinging animation), {@link TurtleCommandResult#nothing(String)} if there
-     * was nothing to do ({@code false}), {@link TurtleCommandResult#failure(String, String)} if it failed in the world
-     * (an error with a code, such as {@code ERR_TURTLE_TOOL}), or {@link TurtleCommandResult#failure()} if this upgrade
-     * does not do {@code verb}.
-     */
-    default TurtleCommandResult useTool(ITurtleAccess turtle, TurtleSide side, TurtleVerb verb, Direction direction) {
-        return TurtleCommandResult.failure();
-    }
 
     /**
      * Called once per tick for each turtle which has the upgrade equipped.

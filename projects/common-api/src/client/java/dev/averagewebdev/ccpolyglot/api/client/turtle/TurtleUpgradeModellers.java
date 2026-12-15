@@ -38,8 +38,7 @@ final class TurtleUpgradeModellers {
     private static final class UpgradeItemModeller implements TurtleUpgradeModeller<ITurtleUpgrade> {
         @Override
         public TransformedModel getModel(ITurtleUpgrade upgrade, @Nullable ITurtleAccess turtle, TurtleSide side, DataComponentPatch data) {
-            var handle = turtle == null ? null : turtle.getUpgradeHandle(side);
-            return itemModel(handle == null ? upgrade.getUpgradeItem(data) : handle.getItem(), side);
+            return itemModel(upgrade.getUpgradeItem(data), side);
         }
 
         @Override

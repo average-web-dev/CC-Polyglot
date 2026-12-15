@@ -22,7 +22,8 @@ code of a failed program) and the number of objects it affected. When the server
 runs and the error is `ERR_COMMANDS_DISABLED`.
 
 Lua has no event form of a command (`spawn`): `exec` blocks the program, and `commands/async`'s `exec` waits in the
-calling task while the program's other tasks go on.
+calling task while the program's other tasks go on. A failed command, and a server that disabled command blocks, give
+nil and the error in Lua, which a program checks instead of catching it.
 
 ## exec {#exec}
 
@@ -154,3 +155,4 @@ The error of a command that failed: `ERR_COMMAND_FAILED` when it ran and failed,
 - `message` (string): a message for people.
 - `stack` (string, optional): where the error was made (JavaScript's name).
 - `cause` (any, optional): the error that caused this one, if any.
+- `traceback` (string): where the error was raised, as a stack traceback (Lua's name).

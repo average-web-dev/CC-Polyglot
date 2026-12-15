@@ -7,7 +7,7 @@
 ---@class CommandsModule
 local commands = {}
 
----The error `exec` raises: "ERR_COMMAND_FAILED" when the command ran and failed (with its output),
+---The error `exec` gives (after nil): "ERR_COMMAND_FAILED" when the command ran and failed (with its output),
 ---"ERR_COMMANDS_DISABLED" when the server disabled command computers.
 ---@class CommandError
 ---@field name string "Error".
@@ -29,9 +29,11 @@ local commands = {}
 ---@field mapColour? number The same as mapColor.
 ---@field nbt? table<string, any> The block entity's NBT, if the block has one.
 
----Execute a specific command and return what it printed.
+---Execute a specific command and return what it printed, or nil and the error when it failed or command computers
+---are disabled.
 ---@param command string
----@return CommandOutput
+---@return CommandOutput|nil
+---@return CommandError|nil
 function commands.exec(command) end
 
 ---List all available commands which the computer has permission to execute.

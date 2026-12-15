@@ -1063,6 +1063,9 @@ io = setmetatable({
         return defaultFile("input", "stdin"):lines(...)
     end,
     open = function(filename, mode) return files().open(filename, mode) end,
+    --- Run a command line through bash with its output ("r") or input ("w") as a file; closing it waits for the
+    --- command: true, or nil, then "exit" and the status or "signal" and its number.
+    popen = function(command, mode) return requireTable("internal/popen").popen(command, mode) end,
     --- Close `file`, or the default output.
     close = function(file)
         if file == nil then file = defaultFile("output", "stdout") end
@@ -1097,6 +1100,9 @@ os = {
         expect(2, newname, "string", "rename")
         return require("fs").rename(oldname, newname)
     end,
+    --- Run a command line through bash and wait for it: true, or nil, then "exit" and the status or "signal" and its
+    --- number. Without a command: true (there is a shell).
+    execute = function(command) return requireTable("internal/popen").execute(command) end,
     getenv = function(name)
         expect(1, name, "string", "getenv")
         return env[name]

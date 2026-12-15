@@ -78,6 +78,17 @@ print(response.headers['content-type'])
 response:close()
 ```
 
+## HttpResponse.rawheaders {#HttpResponse.rawheaders}
+
+```lua
+local http = require('http')
+
+local body, status, headers, statusText, rawheaders = http.request('https://example.com/login')
+for _, header in ipairs(rawheaders or {}) do
+    if header[1] == 'set-cookie' then print('cookie: ' .. header[2]) end   -- each cookie on its own
+end
+```
+
 ## HttpResponse.read {#HttpResponse.read}
 
 ```lua

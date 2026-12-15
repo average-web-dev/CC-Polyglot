@@ -22,10 +22,12 @@ import dev.averagewebdev.ccpolyglot.api.scripting.ScriptException
 import dev.averagewebdev.ccpolyglot.api.turtle.TurtleErrorCodes
 import dev.averagewebdev.ccpolyglot.api.turtle.TurtleAnimation
 import dev.averagewebdev.ccpolyglot.api.turtle.TurtleCommandResult
+import dev.averagewebdev.ccpolyglot.api.turtle.TurtleSide
 import dev.averagewebdev.ccpolyglot.shared.ModRegistry
 import dev.averagewebdev.ccpolyglot.shared.config.Config
 import dev.averagewebdev.ccpolyglot.shared.turtle.blocks.TurtleBlockEntity
 import dev.averagewebdev.ccpolyglot.shared.turtle.blocks.TurtlePeripheral
+import dev.averagewebdev.ccpolyglot.shared.turtle.core.InteractDirection
 import dev.averagewebdev.ccpolyglot.shared.turtle.core.MoveDirection
 import dev.averagewebdev.ccpolyglot.shared.turtle.core.TurnDirection
 import dev.averagewebdev.ccpolyglot.shared.turtle.core.TurtleAccessInternal
@@ -33,9 +35,13 @@ import dev.averagewebdev.ccpolyglot.shared.turtle.core.TurtleBrain
 import dev.averagewebdev.ccpolyglot.shared.turtle.core.TurtleModules
 import dev.averagewebdev.ccpolyglot.shared.turtle.core.TurtleMoveCommand
 import dev.averagewebdev.ccpolyglot.shared.turtle.core.TurtleTurnCommand
+import dev.averagewebdev.ccpolyglot.shared.turtle.hands.HandAction
+import dev.averagewebdev.ccpolyglot.shared.turtle.hands.HandCommand
+import dev.averagewebdev.ccpolyglot.shared.turtle.inventory.HandsContainer
 import dev.averagewebdev.ccpolyglot.shared.turtle.inventory.TurtleMenu
 import dev.averagewebdev.ccpolyglot.shared.turtle.items.TurtleItem
 import net.minecraft.core.BlockPos
+import net.minecraft.core.Direction
 import net.minecraft.client.gui.components.AbstractButton
 import net.minecraft.gametest.framework.GameTest
 import net.minecraft.gametest.framework.GameTestHelper
@@ -358,6 +364,198 @@ class Turtle_Upgrade_Test {
             assertTrue(menu.clickMenuButton(player, TurtleMenu.PAGE_TERMINAL))
             menu.clicked(TurtleMenu.MODULE_SLOTS + 2, 0, ClickType.QUICK_MOVE, player)
             assertNotNull(brain.modules.get(2), "A hidden slot cannot be clicked")
+        }
+    }
+
+    /**
+     * Another computer, and the turtle itself, reach a turtle's hands through its `turtle` device: a stack goes in and
+     * out, an item that needs aiming is refused, and so is a turtle without hands. The hand upgrade stays in while a
+     * hand holds something.
+     */
+    @GameTest(template = Structures.DEFAULT)
+    fun Hands_outside_access(helper: GameTestHelper) = helper.sequence {
+        thenExecute {
+            val turtle = helper.placeTurtle()
+            val chestPos = BlockPos(1, 1, 2)
+            helper.setBlock(chestPos, Blocks.CHEST)
+            val chest = helper.getBlockEntity(chestPos, BlockEntityType.CHEST)
+            chest.setItem(0, ItemStack(Items.TORCH, 20))
+            chest.setItem(1, ItemStack(Items.BOW))
+            chest.setItem(2, ItemStack(Items.IRON_PICKAXE))
+
+            val device = TurtlePeripheral(turtle)
+            val other = NeighbourAccess(99, mapOf("chest" to BlockTargetPeripheral(chest)))
+
+            assertNull(device.getHands(), "No hands without the hand upgrade")
+            val noHands = assertThrows(ScriptException::class.java) { device.pullHand(other, "chest", 0, TurtleSide.LEFT, Optional.empty()) }
+            assertEquals(TurtleErrorCodes.NO_HANDS, noHands.error.code())
+
+            turtle.internal.upgradeSlots.set(0, ItemStack(ModRegistry.Items.MECHANICAL_HAND.get()))
+            val empty = device.getHands()!!
+            assertNull(empty.left())
+            assertNull(empty.right())
+
+            assertEquals(16, device.pullHand(other, "chest", 0, TurtleSide.LEFT, Optional.of(16)))
+            assertEquals(16, turtle.internal.hands.get(TurtleSide.LEFT).count, "A hand holds a stack")
+            assertEquals(4, chest.getItem(0).count)
+            val cannotHold = assertThrows(ScriptException::class.java) { device.pullHand(other, "chest", 1, TurtleSide.RIGHT, Optional.empty()) }
+            assertEquals(TurtleErrorCodes.CANNOT_HOLD, cannotHold.error.code())
+            assertEquals(0, device.pullHand(other, "chest", 2, TurtleSide.LEFT, Optional.empty()), "The left hand holds torches")
+
+            val own = NeighbourAccess(turtle.createServerComputer().id, mapOf("chest" to BlockTargetPeripheral(chest)))
+            assertEquals(1, device.pullHand(own, "chest", 2, TurtleSide.RIGHT, Optional.empty()), "The turtle fills its own hands")
+            assertEquals("minecraft:iron_pickaxe", device.getHands()!!.right()!!.fields().name())
+
+            val inUse = assertThrows(ScriptException::class.java) { device.pushUpgrade(other, 0, "chest", Optional.empty()) }
+            assertEquals(TurtleErrorCodes.SLOTS_IN_USE, inUse.error.code(), "The hands hold items")
+
+            assertEquals(1, device.pushHand(own, TurtleSide.RIGHT, "chest", Optional.empty(), Optional.of(2)))
+            assertEquals(Items.IRON_PICKAXE, chest.getItem(2).item)
+            assertEquals(10, device.pushHand(other, TurtleSide.LEFT, "chest", Optional.of(10), Optional.empty()))
+            assertEquals(6, turtle.internal.hands.get(TurtleSide.LEFT).count)
+            assertEquals(6, device.pushHand(other, TurtleSide.LEFT, "chest", Optional.empty(), Optional.empty()))
+            assertTrue(turtle.internal.hands.isEmpty)
+            assertEquals(1, device.pushUpgrade(other, 0, "chest", Optional.empty()), "Empty hands may go")
+        }
+    }
+
+    /**
+     * A turtle loaded from its saved data (its chunk loading, a structure) has its hands at once, before its first tick:
+     * a program may dig straight away.
+     */
+    @GameTest(template = Structures.DEFAULT)
+    fun Hands_after_reload(helper: GameTestHelper) = helper.sequence {
+        val at = BlockPos(2, 2, 2)
+        fun turtleAt() = helper.getBlockEntity(at, ModRegistry.BlockEntities.TURTLE_NORMAL.get())
+        thenExecute {
+            helper.setBlock(at, ModRegistry.Blocks.TURTLE_NORMAL.get())
+            turtleAt().internal.upgradeSlots.set(0, ItemStack(ModRegistry.Items.MECHANICAL_HAND.get()))
+            turtleAt().internal.hands.set(TurtleSide.LEFT, ItemStack(Items.DIAMOND_PICKAXE))
+        }
+        thenIdle(2)
+        thenExecute {
+            val saved = turtleAt().saveWithFullMetadata(helper.level.registryAccess())
+            helper.setBlock(at, Blocks.AIR)
+            helper.setBlock(at, ModRegistry.Blocks.TURTLE_NORMAL.get())
+            val turtle = turtleAt()
+            turtle.loadWithComponents(saved, helper.level.registryAccess())
+
+            assertTrue(turtle.internal.hands.present(), "The hands are there before the first tick")
+            assertEquals(Items.DIAMOND_PICKAXE, turtle.internal.hands.get(TurtleSide.LEFT).item, "The left hand's pickaxe")
+            helper.setBlock(at.north(), Blocks.STONE)
+            assertTrue(HandAction.digScore(turtle.internal, TurtleSide.LEFT, Direction.NORTH) > 0, "The pickaxe digs stone")
+        }
+    }
+
+    /**
+     * `use` places a block from a hand into the empty space in front, where a player could not (nothing behind it to
+     * click): against the block below that space, and with nothing below against the turtle itself.
+     */
+    @GameTest(template = Structures.DEFAULT)
+    fun Hands_place_into_empty_space(helper: GameTestHelper) = helper.sequence {
+        // Both stand on the floor (y = 1) and face north; the second floats, with nothing below the space in front.
+        val ground = BlockPos(2, 2, 2)
+        val high = BlockPos(2, 4, 4)
+        fun placeHolding(at: BlockPos, count: Int): TurtleBlockEntity {
+            helper.setBlock(at, ModRegistry.Blocks.TURTLE_NORMAL.get())
+            val turtle = helper.getBlockEntity(at, ModRegistry.BlockEntities.TURTLE_NORMAL.get())
+            turtle.internal.upgradeSlots.set(0, ItemStack(ModRegistry.Items.MECHANICAL_HAND.get()))
+            turtle.internal.hands.set(TurtleSide.RIGHT, ItemStack(Items.COBBLESTONE, count))
+            return turtle
+        }
+        fun TurtleBlockEntity.use(name: String) {
+            val result = HandCommand.use(InteractDirection.FORWARD, TurtleSide.RIGHT, HandAction.Options.DEFAULT).execute(access)
+            assertTrue(result.isSuccess, "$name: ${result.errorMessage}")
+        }
+
+        lateinit var low: TurtleBlockEntity
+        lateinit var floating: TurtleBlockEntity
+        thenExecute {
+            low = placeHolding(ground, 2)
+            floating = placeHolding(high, 1)
+        }
+        thenIdle(1)
+        thenExecute {
+            low.use("On the ground")
+            helper.assertBlockPresent(Blocks.COBBLESTONE, ground.north())
+            assertEquals(1, low.internal.hands.get(TurtleSide.RIGHT).count)
+
+            floating.use("Floating")
+            helper.assertBlockPresent(Blocks.COBBLESTONE, high.north())
+            assertTrue(floating.internal.hands.get(TurtleSide.RIGHT).isEmpty)
+        }
+    }
+
+    /**
+     * The turtle screen's hand slots, at the top of the side tab: there only while the turtle has hands, they take a
+     * stack of anything a hand can hold, and an item that needs aiming is refused.
+     */
+    @GameTest(template = Structures.DEFAULT)
+    fun Hands_screen(helper: GameTestHelper) = helper.sequence {
+        thenExecute {
+            val turtle = helper.placeTurtle()
+            val brain = turtle.internal as TurtleBrain
+            val player = helper.makeMockPlayer(GameType.SURVIVAL)
+            val menu = TurtleMenu.ofBrain(0, player.inventory, brain)
+            val left = menu.getSlot(TurtleMenu.HAND_SLOTS)
+            val right = menu.getSlot(TurtleMenu.HAND_SLOTS + 1)
+
+            assertFalse(menu.hasHands())
+            assertFalse(left.isActive, "No hand slots without hands")
+            assertFalse(left.mayPlace(ItemStack(Items.TORCH)))
+
+            brain.upgradeSlots.set(0, ItemStack(ModRegistry.Items.MECHANICAL_HAND.get()))
+            assertTrue(menu.hasHands())
+            assertTrue(left.isActive)
+            assertTrue(right.isActive)
+            assertTrue(left.mayPlace(ItemStack(Items.TORCH, 64)))
+            assertFalse(right.mayPlace(ItemStack(Items.CROSSBOW)), "A crossbow needs aiming")
+
+            left.set(ItemStack(Items.TORCH, 64))
+            assertEquals(64, brain.hands.get(TurtleSide.LEFT).count, "A stack goes into a hand")
+            menu.quickMoveStack(player, TurtleMenu.HAND_SLOTS)
+            assertTrue(brain.hands.get(TurtleSide.LEFT).isEmpty, "Shift-clicking a hand empties it")
+            assertEquals(64, player.inventory.countItem(Items.TORCH))
+        }
+    }
+
+    /**
+     * The hand slots show on the client once the turtle has the hand upgrade, with what the hands hold, and are hidden
+     * without it.
+     */
+    @ClientGameTest(template = Structures.DEFAULT)
+    fun Hand_slots_render(helper: GameTestHelper) = helper.sequence {
+        lateinit var turtle: TurtleBlockEntity
+        thenExecute {
+            turtle = helper.placeTurtle(advanced = true)
+            turtle.internal.upgradeSlots.set(0, ItemStack(ModRegistry.Items.MECHANICAL_HAND.get()))
+            turtle.internal.hands.set(TurtleSide.LEFT, ItemStack(Items.DIAMOND_PICKAXE))
+            turtle.internal.hands.set(TurtleSide.RIGHT, ItemStack(Items.TORCH, 16))
+            helper.positionAt(BlockPos(2, 1, 1))
+            helper.useBlock(pos, helper.level.randomPlayer!!)
+        }
+        thenIdle(5)
+        thenOnClient {
+            val menu = getOpenMenu(ModRegistry.Menus.TURTLE.get())
+            assertTrue(menu.hasHands(), "The client knows the turtle has hands")
+            val left = menu.getSlot(TurtleMenu.HAND_SLOTS + HandsContainer.LEFT)
+            val right = menu.getSlot(TurtleMenu.HAND_SLOTS + HandsContainer.RIGHT)
+            assertTrue(left.isActive && right.isActive, "The hand slots are shown")
+            assertEquals(Items.DIAMOND_PICKAXE, left.item.item, "The left hand")
+            assertEquals(16, right.item.count, "The right hand's torches")
+        }
+        thenScreenshot(showGui = true)
+        thenExecute {
+            turtle.internal.hands.set(TurtleSide.LEFT, ItemStack.EMPTY)
+            turtle.internal.hands.set(TurtleSide.RIGHT, ItemStack.EMPTY)
+            turtle.internal.upgradeSlots.set(0, ItemStack.EMPTY)
+        }
+        thenIdle(5)
+        thenOnClient {
+            val menu = getOpenMenu(ModRegistry.Menus.TURTLE.get())
+            assertFalse(menu.hasHands(), "No hands without the upgrade")
+            assertFalse(menu.getSlot(TurtleMenu.HAND_SLOTS).isActive, "The hand slots are hidden")
+            minecraft.screen?.onClose()
         }
     }
 

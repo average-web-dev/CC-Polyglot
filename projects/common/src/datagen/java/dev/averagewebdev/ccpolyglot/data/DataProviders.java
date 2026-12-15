@@ -16,7 +16,9 @@ import dev.averagewebdev.ccpolyglot.client.model.LecternPocketModel;
 import dev.averagewebdev.ccpolyglot.client.model.LecternPrintoutModel;
 import dev.averagewebdev.ccpolyglot.data.client.ExtraModelsProvider;
 import dev.averagewebdev.ccpolyglot.shared.turtle.TurtleOverlay;
+import dev.averagewebdev.ccpolyglot.shared.upgrade.UpgradeDefinition;
 import dev.averagewebdev.ccpolyglot.shared.turtle.inventory.BurnerSlot;
+import dev.averagewebdev.ccpolyglot.shared.turtle.inventory.HandSlot;
 import dev.averagewebdev.ccpolyglot.shared.turtle.inventory.TurtlePartSlot;
 import dev.averagewebdev.ccpolyglot.shared.upgrade.UpgradeDefinition;
 import net.minecraft.Util;
@@ -63,7 +65,7 @@ public final class DataProviders {
                 builder.add(ITurtleUpgrade.REGISTRY, TurtleUpgradeProvider::addUpgrades);
                 builder.add(IPocketUpgrade.REGISTRY, PocketUpgradeProvider::addUpgrades);
                 builder.add(TurtleOverlay.REGISTRY, TurtleOverlays::register);
-                builder.add(UpgradeDefinition.REGISTRY, UpgradeDefinitions::register);
+                builder.add(UpgradeDefinition.REGISTRY, UpgradeDefinitionProvider::register);
             }));
         var fullRegistries = fullRegistryPatch.thenApply(RegistrySetBuilder.PatchedRegistries::full);
 
@@ -88,6 +90,7 @@ public final class DataProviders {
             out.accept(ResourceLocation.withDefaultNamespace("blocks"), makeSprites(Stream.of(
                 TurtlePartSlot.MODULE_ICON,
                 TurtlePartSlot.UPGRADE_ICON,
+                HandSlot.LEFT_ICON, HandSlot.RIGHT_ICON,
                 BurnerSlot.EMPTY_ICON,
                 LecternPrintoutModel.TEXTURE,
                 LecternPocketModel.TEXTURE_NORMAL, LecternPocketModel.TEXTURE_ADVANCED,

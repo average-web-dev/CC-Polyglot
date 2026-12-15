@@ -8,6 +8,7 @@ import dev.averagewebdev.ccpolyglot.api.turtle.ITurtleAccess;
 import dev.averagewebdev.ccpolyglot.core.computer.ComputerSide;
 import dev.averagewebdev.ccpolyglot.shared.computer.core.ComputerFamily;
 import dev.averagewebdev.ccpolyglot.shared.turtle.burner.TurtleBurner;
+import dev.averagewebdev.ccpolyglot.shared.turtle.hands.TurtleHands;
 import dev.averagewebdev.ccpolyglot.shared.upgrade.CarrierAttributeValues;
 import net.minecraft.world.item.ItemStack;
 
@@ -84,6 +85,13 @@ public interface TurtleAccessInternal extends ITurtleAccess {
      * @return The module slots.
      */
     TurtleModules getModules();
+
+    /**
+     * The turtle's hands.
+     *
+     * @return Its hands.
+     */
+    TurtleHands getHands();
 
     /**
      * The turtle's attribute values, with its upgrades (#97).

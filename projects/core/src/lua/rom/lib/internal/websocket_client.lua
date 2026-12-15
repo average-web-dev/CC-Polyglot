@@ -53,10 +53,18 @@ local function optionsOf(url, options)
     return { url = url, headers = headers, timeout = options.timeout, queue = true }
 end
 
+--- The headers as LuaSocket gives them (lower-case name → the values joined with ", "), and every header on its own
+--- as lua-http's `headers:each()` does (`{ name, value }` in the order received), for one sent several times
+--- (Set-Cookie).
 local function headersOf(handle)
-    local headers = {}
-    for _, pair in ipairs(handle:getResponseHeaders()) do headers[string.lower(pair[1])] = pair[2] end
-    return headers
+    local headers, raw = {}, {}
+    for _, pair in ipairs(handle:getResponseHeaders()) do
+        local name = string.lower(pair[1])
+        local existing = headers[name]
+        headers[name] = existing == nil and pair[2] or existing .. ", " .. pair[2]
+        raw[#raw + 1] = { name, pair[2] }
+    end
+    return headers, raw
 end
 
 local function messageOf(result)
@@ -68,8 +76,9 @@ WebSocket.__index = WebSocket
 WebSocket.__name = "WebSocketConnection"
 
 local function wrap(handle, url, isAsync)
+    local headers, rawheaders = headersOf(handle)
     local ws = setmetatable({
-        url = url, headers = headersOf(handle), _handle = handle, _async = isAsync,
+        url = url, headers = headers, rawheaders = rawheaders, _handle = handle, _async = isAsync,
         _keepAlive = loop.handle(),
     }, WebSocket)
     local onClosed

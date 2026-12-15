@@ -1162,7 +1162,7 @@ CC: Tweaked code: an OS / program of its own, run as `craftos` or booted (20.8),
   - New runtime cases go into the conformance suite.
 
 **Stages.**
-- [ ] **L1, runtime:**
+- [x] **L1, runtime:**
   - [x] `LuaGuest` calls entry points of `runtime.lua`, which run listeners and timer callbacks as tasks, with
     keep-alive and the end without ref'd work (`process.exitCode`, `'exit'` listeners). Blocking natives park;
     `internal/loop.call` starts one without waiting (`LuaBridge.callAsync`).
@@ -1404,7 +1404,7 @@ CC: Tweaked code: an OS / program of its own, run as `craftos` or booted (20.8),
     `events.EventEmitter`, AbortController → closing a task, `Audio` → `newSource`) or excused on its own
     (`require`, `module`, `exports`, `console`, `process`, `DOMException`; `check-parity` now takes member
     exceptions for a module Lua has no counterpart of). Tests `AudioTrackTest`, `audio.lua`, `audio.ts` unchanged.
-- [ ] **L7, after L6 (the coordinator's decision, 2026-12-14):** L1–L5 in Lua's form, after the review
+- [x] **L7, after L6 (the coordinator's decision, 2026-12-14):** L1–L5 in Lua's form, after the review
   `p20-lua-form-review.md` of the coordinating session. First the error style of Q1 in `fs`, `storage`, `dns`,
   `child_process`; then the small items (callbacks out, `events` trimmed, `arg`, `dns`, `rednet`, `path`, `util`, the
   callbacks of `commands`); then the middle ones (timers, `readline`, `dgram`); last the big ones (`fs` with `io.open`
@@ -1473,14 +1473,23 @@ CC: Tweaked code: an OS / program of its own, run as `craftos` or booted (20.8),
     go; `io.input` / `io.output` switch the default files of `io.read` / `io.write` / `io.lines()`, `io.close()`
     closes the default output. `child_process`'s `"close"` follows `"exit"` (the output stays readable); a
     non-terminal `readline.Interface` reads its lines in a task, a paused one leaves the input.
-  - [ ] B3 (`io.popen` / `os.execute`).
+  - [x] B3: `io.popen(cmd, "r" | "w")` and `os.execute(cmd)` run the command line through `bash -c`
+    (`internal/popen` over `child_process`): `os.execute` waits with the program's streams (`os.execute()` is true),
+    `io.popen` gives the child's stdout or stdin as a B2 file whose `close` waits for the command (in the task, else
+    blocking). Both give Lua 5.2's `true | nil, "exit" | "signal", code`; a signal that ended a command bash ran is
+    bash's status 128 + its number. The escape conformance case no longer lists `io.popen` and `os.execute`.
 
 ### 20.3 — Translating the APIs onto our native APIs
-- [ ] `fs` with CC handles.
-- [ ] `os`: id, label, timers, `epoch` / `time` / `day`.
+- [x] `fs` with CC handles (`boot.lua`; `StdioCraftOSTest.a_cc_script_runs_in_craftos`).
+- [x] `os`: id, label, timers, alarms, `epoch` / `time` / `day` (`boot.lua` over `internal/system`; tested in
+  `a_cc_script_runs_in_craftos`).
 - [ ] `redstone` / `rs`.
 - [ ] `peripheral`, also with side names.
 - [ ] `turtle`, `pocket`, `commands`, `http`.
+  - `turtle` (decided in #97 P2b, Q6): only CC's old functions over our natives, CC-style. `dig` / `attack` /
+    `place` act with the hands as ours do (`place` is a `use`). No functions for hands or modules
+    (`equipLeft` / `equipRight` & co. stay out): a CraftOS program gets a turtle whose hands and modules are
+    already set up.
 - [ ] Errors CC programs get from the CraftOS APIs are strings, not the error objects of Q12: `pcall` with
   `err:match` must work. Needs a test.
 - [ ] Return values in CC style:
@@ -1490,9 +1499,9 @@ CC: Tweaked code: an OS / program of its own, run as `craftos` or booted (20.8),
   - tables start at 1.
 
 ### 20.4 — Event loop
-- [ ] `os.pullEvent` / `pullEventRaw` / `queueEvent`, and `parallel` as a coroutine scheduler. `pullEvent`,
-  `pullEventRaw` and a minimal `parallel` are in `runtime.lua` already (Q13, 20.1); still to do: `queueEvent`,
-  `terminate`, CraftOS's own `parallel`.
+- [x] `os.pullEvent` / `pullEventRaw` / `queueEvent`, and `parallel` as a coroutine scheduler: CC's event queue in
+  `boot.lua` over our loop, `terminate` from Ctrl+T held and Ctrl+C, `parallel` CC's own from the CraftOS ROM
+  (`StdioCraftOSTest`).
 - [x] Blocking calls yield the coroutine, as in CC (Q13, 20.1).
 
 ### 20.5 — Terminal

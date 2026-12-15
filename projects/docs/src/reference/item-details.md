@@ -217,7 +217,10 @@ import turtle from 'turtle';
 
 // Build a pillar only from blocks that stay where they are put.
 let block = turtle.getItemDetail()?.block;
-if (block !== undefined && !block.falls) turtle.placeUp();
+if (block !== undefined && !block.falls) {
+    turtle.equip('right');
+    turtle.useUp();
+}
 ```
 
 ### Example

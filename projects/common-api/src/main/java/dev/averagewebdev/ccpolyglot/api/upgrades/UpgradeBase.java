@@ -6,9 +6,7 @@ package dev.averagewebdev.ccpolyglot.api.upgrades;
 
 import dev.averagewebdev.ccpolyglot.api.pocket.IPocketAccess;
 import dev.averagewebdev.ccpolyglot.api.pocket.IPocketUpgrade;
-import dev.averagewebdev.ccpolyglot.api.turtle.ITurtleAccess;
 import dev.averagewebdev.ccpolyglot.api.turtle.ITurtleUpgrade;
-import dev.averagewebdev.ccpolyglot.api.turtle.TurtleSide;
 import net.minecraft.Util;
 import net.minecraft.core.component.DataComponentPatch;
 import net.minecraft.network.chat.Component;
@@ -96,7 +94,7 @@ public interface UpgradeBase {
      * <p>
      * Upgrades now store the item they were originally equipped with. This function is
      * used to reconstruct the item from older saves, or if the upgrade still uses the legacy
-     * {@link ITurtleAccess#setUpgradeData(TurtleSide, DataComponentPatch)}/{@link IPocketAccess#setUpgradeData(DataComponentPatch)} API.
+     * {@link IPocketAccess#setUpgradeData(DataComponentPatch)} API.
      *
      * @param upgradeData The current upgrade data. This should <strong>NOT</strong> be mutated.
      * @return The item stack returned when unequipping.

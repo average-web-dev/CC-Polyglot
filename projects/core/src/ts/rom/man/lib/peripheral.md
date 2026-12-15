@@ -136,11 +136,13 @@ turtle's rates, between batteries at theirs. A pocket computer's energy is the s
 
 A turtle next to a computer (or on its wired network) is a `turtle` device, and a `computer` and an `inventory` (its
 16 slots) as well. It reaches what hoppers and pipes never see: `getUpgrades()` and `getModules()` (`{ size, items }`,
-items a `Map` by slot), `getBurner()`, and `pushUpgrade` / `pullUpgrade`, `pushModule` / `pullModule`, `pushBurner` /
-`pullBurner`, which move items to and from another inventory device as `pushItems` / `pullItems` do. Only what fits
-goes in (an upgrade for turtles or a module, one per slot; fuel or an item that holds energy into the burner). A turtle
-never changes its own upgrades (`EPERM` when it calls these on itself), and an upgrade whose module slots hold modules
-stays in (`ERR_TURTLE_SLOTS_IN_USE`).
+items a `Map` by slot), `getHands()` (`{ left, right }`, item details or `null`; `null` without hands), `getBurner()`,
+and `pushUpgrade` / `pullUpgrade`, `pushModule` / `pullModule`, `pushHand` / `pullHand`, `pushBurner` / `pullBurner`,
+which move items to and from another inventory device as `pushItems` / `pullItems` do. Only what fits goes in (an
+upgrade for turtles or a module, one per slot; a stack of anything a hand can hold into a hand, else
+`ERR_TURTLE_CANNOT_HOLD`; fuel or an item that holds energy into the burner). A turtle never changes its own upgrades,
+modules or burner (`EPERM` when it calls these on itself), but may fill and empty its own hands; an upgrade whose module
+slots hold modules or whose hands hold items stays in (`ERR_TURTLE_SLOTS_IN_USE`).
 
 ```ts
 import peripheral from 'peripheral';

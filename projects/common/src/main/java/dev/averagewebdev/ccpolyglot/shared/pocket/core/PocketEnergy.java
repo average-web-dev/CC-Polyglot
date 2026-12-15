@@ -9,7 +9,7 @@ import dev.averagewebdev.ccpolyglot.shared.energy.EnergyPool;
 import dev.averagewebdev.ccpolyglot.shared.platform.EnergyHandle;
 import dev.averagewebdev.ccpolyglot.shared.platform.PlatformHelper;
 import dev.averagewebdev.ccpolyglot.shared.pocket.peripherals.PocketEquipment;
-import dev.averagewebdev.ccpolyglot.shared.turtle.upgrades.GenericTurtleTool;
+import dev.averagewebdev.ccpolyglot.shared.turtle.hands.TurtleHands;
 import net.minecraft.world.item.ItemStack;
 import org.jspecify.annotations.Nullable;
 
@@ -34,7 +34,7 @@ public final class PocketEnergy {
      * @return Whether it may be a battery.
      */
     public static boolean mayBeBattery(ItemStack item) {
-        return !item.isEmpty() && !GenericTurtleTool.isTool(item);
+        return !item.isEmpty() && !TurtleHands.isTool(item);
     }
 
     /**

@@ -2,8 +2,9 @@
 //
 // SPDX-License-Identifier: MPL-2.0
 
-// unequip — take a module out of a turtle or a pocket computer, back into the inventory:
+// unequip — empty a turtle's hand, or take a module out of a turtle or a pocket computer, back into the inventory:
 //
+//   unequip left|right            turtle: what that hand holds
 //   unequip <device | slot>       the module of that device name or module slot
 
 import { currentDevice } from '/rom/lib/internal/equip';
@@ -12,10 +13,10 @@ import { actionFailed, fail } from '/rom/lib/internal/program';
 
 export const command = defineCommand({
     name: 'unequip',
-    description: 'Take a module out of a turtle or a pocket computer, by its device name or module slot; it goes '
-        + 'back into the inventory.',
-    positionals: [{ name: 'device', placeholder: 'device | slot', complete: 'device' }],
-    examples: ['unequip modem_0', 'unequip 1'],
+    description: 'Empty a turtle\'s left or right hand, or take a module out of a turtle or a pocket computer (by its '
+        + 'device name or module slot); it goes back into the inventory.',
+    positionals: [{ name: 'device', placeholder: 'left | right | device | slot', complete: 'device' }],
+    examples: ['unequip left', 'unequip modem_0', 'unequip 1'],
 });
 
 export function main(argv: string[]): void {
@@ -23,6 +24,18 @@ export function main(argv: string[]): void {
 
     let device = currentDevice();
     if (device === undefined) return fail('unequip', 'requires a turtle or a pocket computer');
+
+    if (device.kind === 'turtle' && (which === 'left' || which === 'right')) {
+        let turtle = device.turtle;
+        let held = turtle.getHand(which);
+        try {
+            if (!turtle.unequip(which)) return fail('unequip', `The ${which} hand is empty`);
+        } catch (e) {
+            return actionFailed('unequip', e);
+        }
+        if (held !== null) console.log(`Took ${held.displayName} out of the ${which} hand`);
+        return;
+    }
 
     let carrier = device.kind === 'pocket' ? device.pocket : device.turtle;
     let modules = carrier.getModules();

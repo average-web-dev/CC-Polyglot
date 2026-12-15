@@ -26,9 +26,9 @@ import java.net.URI;
 import java.net.URISyntaxException;
 import java.nio.ByteBuffer;
 import java.nio.channels.SeekableByteChannel;
-import java.util.HashMap;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Locale;
-import java.util.Map;
 
 /**
  * Replaces {@link HttpRequest} with a version which uses AJAX/{@link XMLHttpRequest}.
@@ -121,7 +121,7 @@ public class THttpRequest extends Resource<THttpRequest> {
         SeekableByteChannel contents = new ArrayByteChannel(new Int8Array(buffer).copyToJavaArray());
         var reader = new ReadHandle(contents, binary);
 
-        Map<String, String> responseHeaders = new HashMap<>();
+        List<String[]> responseHeaders = new ArrayList<>();
         for (var header : request.getAllResponseHeaders().split("\r\n")) {
             var index = header.indexOf(':');
             if (index < 0) continue;
@@ -134,7 +134,7 @@ public class THttpRequest extends Resource<THttpRequest> {
                 headerBuilder.append(upcase ? Character.toUpperCase(c) : c);
                 upcase = c == '-';
             }
-            responseHeaders.put(headerBuilder.toString(), header.substring(index + 1).trim());
+            responseHeaders.add(new String[]{ headerBuilder.toString(), header.substring(index + 1).trim() });
         }
         var stream = new HttpResponseHandle(reader, request.getStatus(), request.getStatusText(), responseHeaders);
 

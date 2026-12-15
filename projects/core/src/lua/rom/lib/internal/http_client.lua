@@ -50,14 +50,18 @@ local function optionsOf(request)
     }, request.stream == true
 end
 
+--- The headers as LuaSocket gives them (lower-case name → the values joined with ", "), and every header on its own
+--- as lua-http's `headers:each()` does (`{ name, value }` in the order received), for one sent several times
+--- (Set-Cookie).
 local function headersOf(handle)
-    local headers = {}
+    local headers, raw = {}, {}
     for _, pair in ipairs(handle:getResponseHeaders()) do
         local name = string.lower(pair[1])
         local existing = headers[name]
         headers[name] = existing == nil and pair[2] or existing .. ", " .. pair[2]
+        raw[#raw + 1] = { name, pair[2] }
     end
-    return headers
+    return headers, raw
 end
 
 -- A response read as a stream: io-file-like reads over the native response.
@@ -98,15 +102,16 @@ end
 local function settle(response, reason, stream)
     if response == nil then return nil, errors.new("Error", "ERR_HTTP_REQUEST", reason or "Request failed", 4) end
     local status = response:getResponseCode()
-    local headers = headersOf(response)
+    local headers, rawheaders = headersOf(response)
     if stream then
         return setmetatable({
-            status = status.code, statusText = status.message, headers = headers, _handle = response, _closed = false,
+            status = status.code, statusText = status.message, headers = headers, rawheaders = rawheaders,
+            _handle = response, _closed = false,
         }, Response)
     end
     local body = response:readAll() or ""
     response:close()
-    return body, status.code, headers, status.message
+    return body, status.code, headers, status.message, rawheaders
 end
 
 function M.request(request)

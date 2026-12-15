@@ -8,9 +8,7 @@ import com.mojang.authlib.GameProfile;
 import dev.averagewebdev.ccpolyglot.api.component.ComputerComponents;
 import dev.averagewebdev.ccpolyglot.api.peripheral.IPeripheral;
 import dev.averagewebdev.ccpolyglot.api.turtle.ITurtleAccess;
-import dev.averagewebdev.ccpolyglot.api.turtle.ITurtleUpgrade;
 import dev.averagewebdev.ccpolyglot.api.turtle.TurtleSide;
-import dev.averagewebdev.ccpolyglot.api.upgrades.UpgradeData;
 import dev.averagewebdev.ccpolyglot.shared.ModRegistry;
 import dev.averagewebdev.ccpolyglot.shared.computer.blocks.AbstractComputerBlockEntity;
 import dev.averagewebdev.ccpolyglot.shared.computer.core.ComputerFamily;
@@ -171,8 +169,7 @@ public class TurtleBlockEntity extends AbstractComputerBlockEntity implements Ba
         brain.getUpgradeSlots().load(component.getOrDefault(ModRegistry.DataComponents.TURTLE_UPGRADES.get(), ItemContainerContents.EMPTY));
         brain.getModules().load(component.getOrDefault(ModRegistry.DataComponents.TURTLE_MODULES.get(), TurtleModuleContents.EMPTY));
         brain.setOverlay(component.get(ModRegistry.DataComponents.OVERLAY.get()));
-        brain.setUpgrade(TurtleSide.LEFT, component.get(ModRegistry.DataComponents.LEFT_TURTLE_UPGRADE.get()));
-        brain.setUpgrade(TurtleSide.RIGHT, component.get(ModRegistry.DataComponents.RIGHT_TURTLE_UPGRADE.get()));
+        brain.getHands().load(component.getOrDefault(ModRegistry.DataComponents.TURTLE_HANDS.get(), ItemContainerContents.EMPTY));
     }
 
     @Override
@@ -188,12 +185,8 @@ public class TurtleBlockEntity extends AbstractComputerBlockEntity implements Ba
         builder.set(ModRegistry.DataComponents.TURTLE_UPGRADES.get(), upgrades.equals(ItemContainerContents.EMPTY) ? null : upgrades);
         var modules = brain.getModules().contents();
         builder.set(ModRegistry.DataComponents.TURTLE_MODULES.get(), modules.isEmpty() ? null : modules);
-        builder.set(ModRegistry.DataComponents.LEFT_TURTLE_UPGRADE.get(), withPersistedData(brain.getUpgradeWithData(TurtleSide.LEFT)));
-        builder.set(ModRegistry.DataComponents.RIGHT_TURTLE_UPGRADE.get(), withPersistedData(brain.getUpgradeWithData(TurtleSide.RIGHT)));
-    }
-
-    private static @Nullable UpgradeData<ITurtleUpgrade> withPersistedData(@Nullable UpgradeData<ITurtleUpgrade> upgrade) {
-        return upgrade == null ? null : UpgradeData.of(upgrade.holder(), upgrade.getUpgradeItem(), upgrade.upgrade().getPersistedData(upgrade.data()));
+        var hands = brain.getHands().contents();
+        builder.set(ModRegistry.DataComponents.TURTLE_HANDS.get(), hands.equals(ItemContainerContents.EMPTY) ? null : hands);
     }
 
     @Override
@@ -206,8 +199,7 @@ public class TurtleBlockEntity extends AbstractComputerBlockEntity implements Ba
         tag.remove(TurtleBrain.NBT_UPGRADE_SLOTS);
         tag.remove(TurtleBrain.NBT_MODULES);
         tag.remove(TurtleBrain.NBT_OVERLAY);
-        tag.remove(TurtleBrain.NBT_LEFT_UPGRADE);
-        tag.remove(TurtleBrain.NBT_RIGHT_UPGRADE);
+        tag.remove(TurtleBrain.NBT_HANDS);
     }
 
     @Override
@@ -225,8 +217,14 @@ public class TurtleBlockEntity extends AbstractComputerBlockEntity implements Ba
         onTileEntityChange();
     }
 
-    public @Nullable ITurtleUpgrade getUpgrade(TurtleSide side) {
-        return brain.getUpgrade(side);
+    /**
+     * The item in one of the turtle's hands, as the client draws it.
+     *
+     * @param hand The hand.
+     * @return Its item.
+     */
+    public ItemStack getHandItem(TurtleSide hand) {
+        return brain.getHands().get(hand);
     }
 
     public int getColour() {

@@ -133,10 +133,7 @@ public final class ClientRegistry {
             ResourceLocation.fromNamespaceAndPath(CCPolyglotAPI.MOD_ID, "block/turtle_crafting_table_right")
         ));
         register.register(ModRegistry.TurtleUpgradeTypes.WIRELESS_MODEM.get(), new TurtleModemModeller());
-        register.register(ModRegistry.TurtleUpgradeTypes.TOOL.get(), TurtleUpgradeModeller.flatItem());
-        register.register(ModRegistry.TurtleUpgradeTypes.GENERIC_TOOL.get(), TurtleUpgradeModeller.flatItem());
         register.register(ModRegistry.TurtleUpgradeTypes.COMPASS.get(), TurtleUpgradeModeller.flatItem());
-        register.register(ModRegistry.TurtleUpgradeTypes.HAND.get(), TurtleUpgradeModeller.flatItem());
         register.register(ModRegistry.TurtleUpgradeTypes.EQUIPMENT.get(), new TurtleEquipmentModeller());
     }
 

@@ -200,8 +200,6 @@ public class ComponentizationFixers {
      * @param schema The current schema.
      * @return The new component type definition.
      * @see UpgradeManager#upgradeDataCodec()
-     * @see ModRegistry.DataComponents#LEFT_TURTLE_UPGRADE
-     * @see ModRegistry.DataComponents#RIGHT_TURTLE_UPGRADE
      */
     public static TypeTemplate addExtraTypes(TypeTemplate type, Schema schema) {
         // Create a codec for UpgradeData

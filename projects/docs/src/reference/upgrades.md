@@ -15,11 +15,11 @@ a base value of the turtle's tier, set in the server config. **Upgrades** change
 slots, like the cards in a PC. A normal turtle has one upgrade slot, an advanced turtle four.
 
 What an item does as an upgrade is data, so a datapack or another mod can make any item an upgrade. A turtle's modules (modems,
-items that hold something) and its tools are something else: see [datapacks](datapacks.md#turtle-upgrades).
+items that hold something) are something else: see [datapacks](datapacks.md#turtle-modules).
 
 Players put upgrades in and take them out on the "Modules & Upgrades" page of the turtle's screen; another computer
 does it through the [`turtle`](../api/devices/turtle.md) device. A turtle never changes its own upgrades, and an
-upgrade whose module slots still hold modules cannot be taken out.
+upgrade whose module slots still hold modules, or whose hands still hold items, cannot be taken out.
 
 Pocket computers have upgrade slots as well, one on a normal pocket computer and four on an advanced one. Players
 change them on the modules page of the pocket computer's screen or by crafting; nothing else reaches them. Of the
@@ -90,6 +90,7 @@ upgrades it carries. When the capacity drops (an upgrade comes out), the energy 
 ## Hooks {#hooks}
 Some upgrades do more than change numbers: a hook is code, registered by a mod under an id, that the upgrade names with
 `hook`. It is told when the upgrade is fitted (or the turtle loaded with it), when it is removed (or the turtle
-unloaded), and is called every tick in between. CC: Polyglot's own are `cc_polyglot:player` and `cc_polyglot:charger`
-(pocket computers only), what its pocket upgrades of those names do; a datapack may make another item one of them.
-Mods register theirs through the mod's API once it is public.
+unloaded), and is called every tick in between. CC: Polyglot's own are `cc_polyglot:hands`, whose upgrade gives the
+turtle [hands](../api/turtle.md#equip) (the mechanical hand, `cc_polyglot:mechanical_hand`), and, for pocket computers
+only, `cc_polyglot:player` and `cc_polyglot:charger`, what its pocket upgrades of those names do; a datapack may make
+another item one of them. Mods register their own through the mod's API once it is public.

@@ -29,6 +29,7 @@ local stream = require("internal/stream")
 local bus = require("internal/events")
 local loop = require("internal/loop")
 local kernel = require("internal/kernel")
+local tasks = require("internal/async")
 local pty = require("internal/pty")
 local fs = require("fs")
 local path = require("path")
@@ -255,6 +256,19 @@ function ChildProcess:_exited(status)
     self:emit("exit", self.exitCode, self.signalCode)
     -- Its piped output stays readable: the pipes ended, so a read gets the rest and then the end.
     self:emit("close", self.exitCode, self.signalCode)
+end
+
+--- Wait until the child exited (internal: io.popen's close): in the calling task, or else by blocking the process.
+function ChildProcess:_waitExit()
+    if self._ended then return end
+    if tasks.inTask() then
+        tasks.await(1, function(callback) self:once("exit", callback) end)
+        return
+    end
+    while not self._ended do
+        local statuses = kernel.waitChild({})
+        if statuses ~= nil then applyStatuses(statuses) end
+    end
 end
 
 --- A failed start: nil and the error when a program must expect it (ENOENT, a start the system refused), else raised.

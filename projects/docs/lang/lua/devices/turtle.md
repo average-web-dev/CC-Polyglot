@@ -25,6 +25,20 @@ local other = peripheral.find('turtle')[1]
 for slot, item in pairs(other:getModules().items) do print('module ' .. slot .. ': ' .. item.name) end
 ```
 
+## getHands {#getHands}
+
+```lua
+local peripheral = require('peripheral')
+
+local other = peripheral.find('turtle')[1]
+local hands = other:getHands()
+if hands == nil then
+    print('no hands')
+else
+    print('right: ' .. (hands.right and hands.right.name or 'empty') .. ', left: ' .. (hands.left and hands.left.name or 'empty'))
+end
+```
+
 ## getBurner {#getBurner}
 
 ```lua
@@ -73,6 +87,26 @@ local peripheral = require('peripheral')
 local other = peripheral.find('turtle')[1]
 local chest = peripheral.find('minecraft:chest')[1]
 other:pullModule(chest.id, 4, 1)   -- a modem from the chest's slot 4 into module slot 1
+```
+
+## pushHand {#pushHand}
+
+```lua
+local peripheral = require('peripheral')
+
+local other = peripheral.find('turtle')[1]
+local chest = peripheral.find('minecraft:chest')[1]
+other:pushHand('left', chest.id)   -- the worn pickaxe into the chest
+```
+
+## pullHand {#pullHand}
+
+```lua
+local peripheral = require('peripheral')
+
+local other = peripheral.find('turtle')[1]
+local chest = peripheral.find('minecraft:chest')[1]
+other:pullHand(chest.id, 1, 'right', 32)   -- 32 torches from the chest's slot 1 into the right hand
 ```
 
 ## pushBurner {#pushBurner}

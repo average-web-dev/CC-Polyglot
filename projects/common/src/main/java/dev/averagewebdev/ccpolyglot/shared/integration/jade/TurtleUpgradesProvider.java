@@ -5,6 +5,7 @@
 package dev.averagewebdev.ccpolyglot.shared.integration.jade;
 
 import dev.averagewebdev.ccpolyglot.api.CCPolyglotAPI;
+import dev.averagewebdev.ccpolyglot.api.turtle.TurtleSide;
 import dev.averagewebdev.ccpolyglot.shared.turtle.blocks.TurtleBlockEntity;
 import dev.averagewebdev.ccpolyglot.shared.turtle.core.TurtleAccessInternal;
 import dev.averagewebdev.ccpolyglot.shared.turtle.core.TurtleModules;
@@ -21,8 +22,8 @@ import snownee.jade.api.ITooltip;
 import snownee.jade.api.config.IPluginConfig;
 
 /**
- * A turtle's upgrades and modules, named after their items. The client has the modules in the turtle's description;
- * the upgrades are not sent to it, so they come from the server.
+ * A turtle's upgrades, modules and what its hands hold, named after their items. The client has the modules and the
+ * hands in the turtle's description; the upgrades are not sent to it, so they come from the server.
  */
 enum TurtleUpgradesProvider implements IBlockComponentProvider, IServerDataProvider<BlockAccessor> {
     INSTANCE;
@@ -30,6 +31,8 @@ enum TurtleUpgradesProvider implements IBlockComponentProvider, IServerDataProvi
     static final ResourceLocation UID = ResourceLocation.fromNamespaceAndPath(CCPolyglotAPI.MOD_ID, "turtle_upgrades");
     static final String UPGRADE = "gui.cc_polyglot.jade.upgrade";
     static final String MODULE = "gui.cc_polyglot.jade.module";
+    static final String LEFT_HAND = "gui.cc_polyglot.jade.left_hand";
+    static final String RIGHT_HAND = "gui.cc_polyglot.jade.right_hand";
     private static final String TAG_UPGRADES = "cc_polyglot:upgrades";
 
     @Override
@@ -61,6 +64,16 @@ enum TurtleUpgradesProvider implements IBlockComponentProvider, IServerDataProvi
             var module = modules.get(slot);
             if (module != null) tooltip.add(Component.translatable(MODULE, module.item().getHoverName()));
         }
+
+        var hands = ((TurtleAccessInternal) turtle.getAccess()).getHands();
+        addHand(tooltip, LEFT_HAND, hands.get(TurtleSide.LEFT));
+        addHand(tooltip, RIGHT_HAND, hands.get(TurtleSide.RIGHT));
+    }
+
+    private static void addHand(ITooltip tooltip, String key, ItemStack item) {
+        if (item.isEmpty()) return;
+        var name = item.getCount() > 1 ? Component.literal(item.getCount() + " × ").append(item.getHoverName()) : item.getHoverName();
+        tooltip.add(Component.translatable(key, name));
     }
 
     @Override
