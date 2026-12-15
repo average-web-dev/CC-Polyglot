@@ -37,7 +37,8 @@ eq(64, detail.maxCount, "maxCount")
 eq(list[3].nbt, detail.nbt, "the same hash in both forms")
 eq(true, detail.tags["minecraft:planks"] == nil and type(detail.tags) == "table", "tags as a table")
 eq(nil, barrel.getItemDetail(1), "an empty slot")
-eq(64, barrel.getItemLimit(2), "item limit")
+-- The loader decides the limit (64 on Fabric, the container's 99 on NeoForge), as in CC.
+eq(true, barrel.getItemLimit(2) >= 64, "item limit")
 
 local tank = peripheral.find("fluid_storage")
 local tanks = tank.tanks()
