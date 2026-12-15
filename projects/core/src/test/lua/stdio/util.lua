@@ -26,7 +26,8 @@ local cyclic = { name = "c" }
 cyclic.self = cyclic
 eq(util.inspect(cyclic), '{ name = "c", self = <cycle> }')
 eq(util.inspect({ a = { b = { c = { d = 1 } } } }), "{ a = { b = { c = {...} } } }")
-eq(util.inspect({ a = { b = { c = { d = 1 } } } }, { depth = math.huge }), "{ a = { b = { c = { d = 1 } } } }")
+-- Four levels of tables: compact (3, as Node's default) keeps the innermost three on one line.
+eq(util.inspect({ a = { b = { c = { d = 1 } } } }, { depth = math.huge }), "{\n  a = { b = { c = { d = 1 } } }\n}")
 eq(util.inspect(setmetatable({}, { __tostring = function() return "custom" end })), "custom")
 local long = {}
 for i = 1, 30 do long[i] = "item" .. i end
@@ -64,6 +65,16 @@ eq(util.inspect({ 1, "x" }, { colors = true }), "{ \27[33m1\27[39m, \27[32m\"x\"
 eq(util.stripVTControlCharacters(util.inspect({ true, print }, { colors = true })), "{ true, <function> }")
 eq(util.inspect({ 1, 2, 3 }, { maxArrayLength = 2 }), "{ 1, 2, ... 1 more item }")
 eq(util.inspect("abcdef", { maxStringLength = 2 }), '"ab"... 4 more characters')
+local nested = { a = { b = { c = { d = 1 } } } }
+eq(util.inspect(nested, { depth = math.huge, compact = true }), "{ a = { b = { c = { d = 1 } } } }", "compact true")
+eq(util.inspect({ x = 1 }, { compact = false }), "{\n  x = 1\n}", "compact false")
+eq(util.inspect(nested, { depth = math.huge, compact = 1 }), "{\n  a = {\n    b = {\n      c = { d = 1 }\n    }\n  }\n}",
+    "compact 1")
+eq(util.inspect({ 1, 2 }, { compact = 1 }), "{ 1, 2 }", "a table of plain values is one level")
+throws(util.inspect, "ERR_INVALID_ARG_TYPE", {}, { compact = "yes" })
+local custom = setmetatable({ n = 1 }, { __tostring = function() return "custom" end })
+eq(util.inspect(custom, { customInspect = false }), "{ n = 1 }", "customInspect false shows the entries")
+eq(util.inspect({ custom }), "{ custom }")
 
 -- styleText
 eq(util.styleText("red", "error"), "\27[31merror\27[39m")
