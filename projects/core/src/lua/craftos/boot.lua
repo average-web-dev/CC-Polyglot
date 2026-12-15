@@ -80,6 +80,10 @@ local function hostStartTimer(seconds)
     return id
 end
 
+-- The computer's own timer events (Environment's, started by other processes) are not CraftOS's: its timers are
+-- the process's own (loop.schedule), and the computer's ids would match theirs (a sleep ending early).
+nativeEvents.timer = function() end
+
 local function hostCancelTimer(id)
     if type(id) ~= "number" then error("bad argument #1 (number expected, got " .. type(id) .. ")", 2) end
     loop.cancel(id)
@@ -861,8 +865,9 @@ local function methodsOf(id)
     return list, has
 end
 
--- Methods whose shape differs from ours, by type: function(id, …).
-local ADAPTERS = {
+-- Methods whose shape differs from ours, by type: function(id, …). Declared first: the hub's refer to it.
+local ADAPTERS
+ADAPTERS = {
     printer = {
         getCursorPos = function(id)
             local position = native.peripheral.call(id, "getCursorPos")

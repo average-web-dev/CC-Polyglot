@@ -559,7 +559,9 @@ Lua is the second built-in language (other languages come from addon mods). It r
     console's colours. With `-s` the script's row is unknown, so it moves relatively from the bottom row; into a
     pipe or a file only the text and its line breaks are written. `term.redirect` and `window` are CC's own, over
     it. A resize of CraftOS's TTY is CC's `term_resize` (the `tty_resize` of other TTYs is not CC's);
-  - `os` (id, label, alarms, clock, time) over `internal/system`; `shutdown` / `reboot` end the process until
+  - `os` (id, label, alarms, clock, time) over `internal/system`; `os.startTimer` is a timer of the process
+    (`loop.schedule`), so the computer's own `timer` events (other processes') never reach CC code, whose ids
+    would match CraftOS's; `shutdown` / `reboot` end the process until
     CraftOS is a boot target (20.8); `redstone` / `rs` as CC's (20.3 B: sides in any case with CC's
     `unknown option` error, analog values truncated and checked, bundled cables as bit masks over our tables keyed
     by dye, `testBundledInput`, the `redstone` event without arguments);
