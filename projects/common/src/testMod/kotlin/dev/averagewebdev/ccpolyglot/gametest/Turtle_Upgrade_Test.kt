@@ -41,6 +41,7 @@ import dev.averagewebdev.ccpolyglot.shared.turtle.inventory.HandsContainer
 import dev.averagewebdev.ccpolyglot.shared.turtle.inventory.TurtleMenu
 import dev.averagewebdev.ccpolyglot.shared.turtle.items.TurtleItem
 import net.minecraft.core.BlockPos
+import net.minecraft.core.Direction
 import net.minecraft.client.gui.components.AbstractButton
 import net.minecraft.gametest.framework.GameTest
 import net.minecraft.gametest.framework.GameTestHelper
@@ -415,6 +416,34 @@ class Turtle_Upgrade_Test {
             assertEquals(6, device.pushHand(other, TurtleSide.LEFT, "chest", Optional.empty(), Optional.empty()))
             assertTrue(turtle.internal.hands.isEmpty)
             assertEquals(1, device.pushUpgrade(other, 0, "chest", Optional.empty()), "Empty hands may go")
+        }
+    }
+
+    /**
+     * A turtle loaded from its saved data (its chunk loading, a structure) has its hands at once, before its first tick:
+     * a program may dig straight away.
+     */
+    @GameTest(template = Structures.DEFAULT)
+    fun Hands_after_reload(helper: GameTestHelper) = helper.sequence {
+        val at = BlockPos(2, 2, 2)
+        fun turtleAt() = helper.getBlockEntity(at, ModRegistry.BlockEntities.TURTLE_NORMAL.get())
+        thenExecute {
+            helper.setBlock(at, ModRegistry.Blocks.TURTLE_NORMAL.get())
+            turtleAt().internal.upgradeSlots.set(0, ItemStack(ModRegistry.Items.MECHANICAL_HAND.get()))
+            turtleAt().internal.hands.set(TurtleSide.LEFT, ItemStack(Items.DIAMOND_PICKAXE))
+        }
+        thenIdle(2)
+        thenExecute {
+            val saved = turtleAt().saveWithFullMetadata(helper.level.registryAccess())
+            helper.setBlock(at, Blocks.AIR)
+            helper.setBlock(at, ModRegistry.Blocks.TURTLE_NORMAL.get())
+            val turtle = turtleAt()
+            turtle.loadWithComponents(saved, helper.level.registryAccess())
+
+            assertTrue(turtle.internal.hands.present(), "The hands are there before the first tick")
+            assertEquals(Items.DIAMOND_PICKAXE, turtle.internal.hands.get(TurtleSide.LEFT).item, "The left hand's pickaxe")
+            helper.setBlock(at.north(), Blocks.STONE)
+            assertTrue(HandAction.digScore(turtle.internal, TurtleSide.LEFT, Direction.NORTH) > 0, "The pickaxe digs stone")
         }
     }
 
