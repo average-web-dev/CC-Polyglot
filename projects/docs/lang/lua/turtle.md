@@ -16,12 +16,12 @@ if not ok then
     if err.code ~= 'ERR_TURTLE_OBSTRUCTED' then error(err, 0) end
     turtle.attack()
 end
-turtle.select(1)                         -- a bucket (slots count from 1 in Lua)
+turtle.equip('right', 1)                 -- a bucket into the right hand (slots count from 1 in Lua)
 turtle.use()                             -- fill it from the water in front
-turtle.select(2)                         -- a block
-turtle.use('left', { sneak = true })     -- place it against the chest behind the empty space in front
-turtle.select(4)                         -- empty
-turtle.dig(nil, { force = true })        -- break the glass in front by hand, without drops
+turtle.equip('right', 2)                 -- a block (the water bucket goes into slot 2)
+turtle.use('right', { sneak = true })    -- place it against the chest behind the empty space in front
+turtle.unequip('left')
+turtle.dig('left', { force = true })     -- break the glass in front by hand, without drops
 
 -- turtle/async waits in a task: the process's other tasks go on while the turtle works.
 local async = require('async')
@@ -155,7 +155,7 @@ while turtle.digUp() do end   -- gravel keeps falling
 ```lua
 local turtle = require('turtle')
 
-turtle.digDown('right')   -- with the tool on the right
+turtle.digDown('right')   -- with the item in the right hand
 ```
 
 ## use {#use}
@@ -163,8 +163,8 @@ turtle.digDown('right')   -- with the tool on the right
 ```lua
 local turtle = require('turtle')
 
-turtle.select(1)   -- seeds
-turtle.use()       -- plant them on the farmland in front
+turtle.equip('right', 1)   -- seeds
+turtle.use()               -- plant them on the farmland in front
 ```
 
 ## useUp {#useUp}
@@ -181,33 +181,6 @@ turtle.useUp()   -- flip the lever above
 local turtle = require('turtle')
 
 turtle.useDown('left', { ticks = 40 })   -- hold the item for two seconds
-```
-
-## place {#place}
-
-```lua
-local turtle = require('turtle')
-
-turtle.select(2)
-turtle.place({ text = 'Mine entrance' })   -- a sign
-```
-
-## placeUp {#placeUp}
-
-```lua
-local turtle = require('turtle')
-
-turtle.select(4)   -- torches
-turtle.placeUp()
-```
-
-## placeDown {#placeDown}
-
-```lua
-local turtle = require('turtle')
-
-turtle.select(5)   -- cobblestone
-if not turtle.detectDown() then turtle.placeDown() end   -- bridge the gap
 ```
 
 ## drop {#drop}
@@ -465,7 +438,7 @@ local turtle = require('turtle')
 
 local before = turtle.getSelectedSlot()
 turtle.select(4)
-turtle.placeUp()
+turtle.drop()
 turtle.select(before)
 ```
 
@@ -580,6 +553,44 @@ for _, module in ipairs(turtle.getModules()) do
 end
 ```
 
+## equip {#equip}
+
+```lua
+local turtle = require('turtle')
+
+turtle.equip('left', 1)                  -- a pickaxe from slot 1 into the left hand
+local torch = turtle.equip('right', 2)   -- torches into the right hand
+print('holding ' .. (torch and torch.count or 0) .. ' torches')
+```
+
+## unequip {#unequip}
+
+```lua
+local turtle = require('turtle')
+
+turtle.select(16)
+if turtle.unequip('right') then print('the right hand is empty now') end
+```
+
+## getHand {#getHand}
+
+```lua
+local turtle = require('turtle')
+
+local tool = turtle.getHand('left')
+if tool and tool.damage and tool.maxDamage and tool.damage > tool.maxDamage - 10 then
+    print('the ' .. tool.displayName .. ' is nearly worn out')
+end
+```
+
+## hasHands {#hasHands}
+
+```lua
+local turtle = require('turtle')
+
+if not turtle.hasHands() then io.stderr:write('this turtle needs the mechanical hand upgrade\n') end
+```
+
 ## isMiningTool {#isMiningTool}
 
 ```lua
@@ -597,7 +608,7 @@ turtle.dig(side)
 ```lua
 local turtle = require('turtle')
 
-if not turtle.isTool('left') and not turtle.isTool('right') then io.stderr:write('equip a tool first\n') end
+if not turtle.isTool('left') and not turtle.isTool('right') then io.stderr:write('put a tool into a hand first\n') end
 ```
 
 ## inspect {#inspect}

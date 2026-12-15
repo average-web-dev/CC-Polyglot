@@ -1335,6 +1335,10 @@ CC: Tweaked code: an OS / program of its own, run as `craftos` or booted (20.8),
 - [ ] `redstone` / `rs`.
 - [ ] `peripheral`, also with side names.
 - [ ] `turtle`, `pocket`, `commands`, `http`.
+  - `turtle` (decided in #97 P2b, Q6): only CC's old functions over our natives, CC-style. `dig` / `attack` /
+    `place` act with the hands as ours do (`place` is a `use`). No functions for hands or modules
+    (`equipLeft` / `equipRight` & co. stay out): a CraftOS program gets a turtle whose hands and modules are
+    already set up.
 - [ ] Errors CC programs get from the CraftOS APIs are strings, not the error objects of Q12: `pcall` with
   `err:match` must work. Needs a test.
 - [ ] Return values in CC style:

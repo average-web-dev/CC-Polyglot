@@ -10,8 +10,22 @@ SPDX-License-Identifier: MPL-2.0
 -->
 
 # Turtles
-A turtle is a computer that moves. It digs and places blocks, attacks, carries 16 slots of items, and does with its
-tools what a player does with them. It runs the same shell and programs as any computer, plus its own.
+A turtle is a computer that moves. It digs and places blocks, attacks, carries 16 slots of items, and does with the
+items in its hands what a player does with them. It runs the same shell and programs as any computer, plus its own.
+
+## Hands
+A turtle gets two hands from the mechanical hand, an upgrade: craft it next to a turtle, or put it into an upgrade
+slot on the turtle's screen. A hand holds a stack of anything one does not aim with: a pickaxe to dig, a sword to
+fight, shears, a hoe, a bucket, seeds, torches, blocks to place. `equip right 0` puts the stack of slot 0 into the
+right hand (whatever the hand held goes into that slot), `unequip right` takes it out again; the screen has a slot
+for each hand too, and crafting a tool next to a turtle with hands puts it into a free hand (the left one first). The right hand is the
+main hand, the left one the other hand, as a player's. The turtle is named after its tool: a "Mining Turtle" holds a
+pickaxe.
+
+`turtle.dig()` breaks the block in front with the hand that digs it best, `turtle.use()` right-clicks with the right
+hand and then the left (till dirt, place a block, fill a bucket, flip a lever), `turtle.attack()` hits; each takes a
+hand to use instead (`turtle.use('left')`). A turtle digs only what its item harvests, as a player: stone needs a
+pickaxe.
 
 ## Modules, upgrades and energy
 A turtle has module slots, two on every tier: a crafting table to craft, a modem to talk to other computers, a speaker,

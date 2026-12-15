@@ -25,6 +25,16 @@ const [other] = peripheral.find('turtle');
 for (const [slot, item] of other.getModules().items) console.log(`module ${slot}: ${item.name}`);
 ```
 
+## getHands {#getHands}
+
+```ts
+import peripheral from 'peripheral';
+
+const [other] = peripheral.find('turtle');
+const hands = other.getHands();
+console.log(hands === null ? 'no hands' : `right: ${hands.right?.name ?? 'empty'}, left: ${hands.left?.name ?? 'empty'}`);
+```
+
 ## getBurner {#getBurner}
 
 ```ts
@@ -72,6 +82,26 @@ import peripheral from 'peripheral';
 const [other] = peripheral.find('turtle');
 const [chest] = peripheral.find('minecraft:chest');
 other.pullModule(chest.id, 3, 0);   // a modem from the chest's slot 3 into module slot 0
+```
+
+## pushHand {#pushHand}
+
+```ts
+import peripheral from 'peripheral';
+
+const [other] = peripheral.find('turtle');
+const [chest] = peripheral.find('minecraft:chest');
+other.pushHand('left', chest.id);   // the worn pickaxe into the chest
+```
+
+## pullHand {#pullHand}
+
+```ts
+import peripheral from 'peripheral';
+
+const [other] = peripheral.find('turtle');
+const [chest] = peripheral.find('minecraft:chest');
+other.pullHand(chest.id, 0, 'right', 32);   // 32 torches from the chest's slot 0 into the right hand
 ```
 
 ## pushBurner {#pushBurner}

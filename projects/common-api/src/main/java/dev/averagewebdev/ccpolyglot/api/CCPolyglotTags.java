@@ -90,7 +90,7 @@ public class CCPolyglotTags {
 
         /**
          * Blocks a turtle's mechanical hand does not interact with when calling {@code turtle.use()} (a bed, a respawn
-         * anchor): it still uses the selected item against them.
+         * anchor): it uses the item in the hand against them.
          */
         public static final TagKey<Block> TURTLE_HAND_CANNOT_USE = make("turtle_hand_cannot_use");
 
