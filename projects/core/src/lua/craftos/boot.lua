@@ -754,7 +754,7 @@ if not bios then
     exit(1)
 end
 
--- ── Input: the terminal's keys as CC's key, key_up, char and paste events ─────────────────────────────
+-- ── Input: the terminal's keys and mouse as CC's key, key_up, char, paste and mouse events ──────────────────
 
 -- Once raw, CraftOS asks the terminal for the kitty keyboard protocol (presses, repeats and releases of every key,
 -- the modifier keys too, with the text a key types): CC programs see Ctrl or Alt alone (edit's menu). Pasted text
@@ -838,13 +838,35 @@ local function csiKey(into, params, final)
     end
 end
 
+-- SGR mouse reports (CSI < code ; x ; y M, m on release): the code's low bits are the button (0 left, 1 middle,
+-- 2 right), 32 a drag, 64 / 65 the wheel; 4, 8 and 16 are modifiers, which CC's events do not have.
+local MOUSE_BUTTON = { [0] = 1, [1] = 3, [2] = 2 }
+local MOUSE_MODIFIERS = 4 + 8 + 16
+
+--- A mouse report as CC's mouse_click, mouse_drag, mouse_up or mouse_scroll.
+local function mouseEvent(into, code, x, y, final)
+    code = bit32.band(code, bit32.bnot(MOUSE_MODIFIERS))
+    if code >= 64 then
+        into[#into + 1] = { "mouse_scroll", code == 64 and -1 or 1, x, y }
+        return
+    end
+    local button = MOUSE_BUTTON[bit32.band(code, 3)]
+    if button == nil then return end
+    local name = final == "m" and "mouse_up" or bit32.band(code, 32) ~= 0 and "mouse_drag" or "mouse_click"
+    into[#into + 1] = { name, button, x, y }
+end
+
 --- The events of one piece of input, in `into`.
 local function decode(data, into)
     local i = 1
     while i <= #data do
         local c = data:sub(i, i)
         local byte = c:byte()
-        if c == "\27" then
+        local _, mouseEnd, code, x, y, mouseFinal = data:find("^\27%[<(%d+);(%d+);(%d+)([Mm])", i)
+        if mouseEnd then
+            mouseEvent(into, tonumber(code), tonumber(x), tonumber(y), mouseFinal)
+            i = mouseEnd + 1
+        elseif c == "\27" then
             local params, final = data:match("^%[([%d;:]*)([~A-Za-z])", i + 1)
             local ss3 = data:match("^O([A-Za-z])", i + 1)
             if params == "200" and final == "~" then
@@ -884,13 +906,18 @@ local function decode(data, into)
     end
 end
 
---- Raw mode, the keyboard protocol and bracketed paste, on or off; finish() turns them off.
+-- The mouse, as on a CC computer only on an advanced (colour) one: presses, drags while a button is held (1002) and
+-- releases, in SGR's form (1006).
+local MOUSE_ON, MOUSE_OFF = ESC .. "[?1002h" .. ESC .. "[?1006h", ESC .. "[?1002l" .. ESC .. "[?1006l"
+
+--- Raw mode, the keyboard protocol, bracketed paste and the mouse, on or off; finish() turns them off.
 local function setRaw(on)
     if on == raw then return end
     pcall(tty.setRaw, on)
     raw = on
     if plain then return end
-    write(on and ESC .. "[>" .. KITTY_FLAGS .. "u" .. ESC .. "[?2004h" or ESC .. "[<u" .. ESC .. "[?2004l")
+    local mouse = tty.isColor() and (on and MOUSE_ON or MOUSE_OFF) or ""
+    write((on and ESC .. "[>" .. KITTY_FLAGS .. "u" .. ESC .. "[?2004h" or ESC .. "[<u" .. ESC .. "[?2004l") .. mouse)
 end
 restoreTerminal = function() setRaw(false) end
 

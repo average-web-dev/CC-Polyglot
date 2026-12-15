@@ -564,7 +564,10 @@ Lua is the second built-in language (other languages come from addon mods). It r
     or its id through a network), `monitor_touch` with the cell only;
   - input: stdin flowing. Once raw, CraftOS asks the terminal for the kitty keyboard protocol and bracketed paste,
     so its keys become CC's `key` (repeats with `isHeld`), `key_up`, `char` and `paste` events, a modifier key alone
-    too (edit's menu opens with Ctrl). Ctrl+C and Ctrl+T held for a second are `terminate`;
+    too (edit's menu opens with Ctrl). On an advanced (colour) terminal it also asks for the mouse (presses, drags
+    while a button is held and releases, in SGR's form, `CSI ? 1002 h` and `1006 h`): CC's `mouse_click`,
+    `mouse_drag`, `mouse_up` and `mouse_scroll`, the cell from 1, without the modifiers. Ctrl+C and Ctrl+T held for
+    a second are `terminate`;
     Ctrl+R / Ctrl+S held reboot or shut down the computer, in the client. Plain bytes (a pipe, typed text) are
     decoded as a terminal sends them. The TTY turns raw only once CraftOS waits for an event, so Ctrl+C still
     sends SIGINT to a busy script; killed, `craftos` gives the keyboard protocol back. The bios runs as a coroutine

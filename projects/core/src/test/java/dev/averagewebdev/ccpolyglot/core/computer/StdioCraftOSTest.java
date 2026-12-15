@@ -8,6 +8,9 @@ import dev.averagewebdev.ccpolyglot.core.filesystem.MemoryMount;
 import dev.averagewebdev.ccpolyglot.core.tty.GlfwKeys;
 import org.junit.jupiter.api.Test;
 
+import java.util.List;
+import java.util.stream.IntStream;
+
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 
@@ -97,6 +100,15 @@ class StdioCraftOSTest {
                 local back = term.redirect(old)
                 term.setCursorPos(1, 6)
                 print("window [" .. win.getLine(1) .. "] " .. tostring(back == win) .. " " .. tostring(term.current() == native))
+                """)
+            .addFile("mouse.lua", """
+                print("ready")
+                local seen = {}
+                while #seen < 6 do
+                    local event = table.pack(os.pullEvent())
+                    if event[1]:sub(1, 6) == "mouse_" then seen[#seen + 1] = table.concat(event, " ", 1, event.n) end
+                end
+                print(table.concat(seen, "\\n"))
                 """)
             .addFile("resize.lua", """
                 local columns, rows = term.getSize()
@@ -229,6 +241,33 @@ class StdioCraftOSTest {
             assertEquals("    in window", h.line(2));
             assertEquals("eeeeeeeee", h.colours(2).substring(4, 13));
             assertEquals("    cut at the", h.line(3), "clipped at the window's edge");
+            h.enter("exit");
+            waitForPrompt(h);
+        }
+    }
+
+    /** The mouse reaches CraftOS as CC's events: the cell from 1, CC's button numbers, the wheel's direction. */
+    @Test
+    void the_mouse_reaches_craftos_programs() {
+        try (var h = TerminalHarness.boot(files(), 51, 19)) {
+            waitForPrompt(h);
+            h.enter("craftos");
+            h.waitFor("the CraftOS prompt", x -> x.line(x.cursorY()).equals(">"));
+            h.enter("mouse.lua");
+            h.waitForText("ready");
+            // CraftOS's message of the day takes one line or two.
+            var ready = IntStream.range(0, 19).filter(i -> h.line(i).strip().equals("ready")).findFirst().orElseThrow();
+            h.mouseDown(1, 3, 4);
+            h.mouseDrag(1, 5, 4);
+            h.mouseUp(1, 5, 4);
+            h.mouseDown(3, 7, 8);
+            h.mouseUp(3, 7, 8);
+            h.mouseScroll(1, 2, 2);
+            h.waitFor("the CraftOS prompt", x -> x.line(x.cursorY()).equals(">"));
+            assertEquals(
+                List.of("mouse_click 1 3 4", "mouse_drag 1 5 4", "mouse_up 1 5 4", "mouse_click 3 7 8", "mouse_up 3 7 8",
+                    "mouse_scroll 1 2 2"),
+                IntStream.range(1, 7).mapToObj(i -> h.line(ready + i).strip()).toList());
             h.enter("exit");
             waitForPrompt(h);
         }

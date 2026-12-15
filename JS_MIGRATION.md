@@ -1518,8 +1518,11 @@ CC: Tweaked code: an OS / program of its own, run as `craftos` or booted (20.8),
 - [x] In raw mode with the kitty protocol, recover `key` / `key_up` / `char` / `paste` from the TTY's input (a fix
   pulled forward: edit's menu needs Ctrl alone; `StdioCraftOSTest.keys_reach_craftos_programs`). Ctrl+T held for a
   second terminates, as in CC; Ctrl+R / Ctrl+S held reboot or shut down the computer (the client does that).
-- [ ] `mouse_*` from the TTY's input. (`monitor_touch` done in 20.5 C: native, named by CC's side and trimmed to x,
-  y; `term_resize` in 20.5 D: the `tty_resize` of CraftOS's own TTY, `StdioCraftOSTest.a_resize_is_term_resize`.)
+- [x] `mouse_*` from the TTY's input: on an advanced terminal CraftOS asks for SGR mouse reports (1002, 1006) and
+  turns them into `mouse_click` / `mouse_drag` / `mouse_up` / `mouse_scroll`
+  (`StdioCraftOSTest.the_mouse_reaches_craftos_programs`). `monitor_touch` in 20.5 C: native, named by CC's side and
+  trimmed to x, y; `term_resize` in 20.5 D: the `tty_resize` of CraftOS's own TTY
+  (`StdioCraftOSTest.a_resize_is_term_resize`).
 - [x] Ctrl+C (SIGINT, or the key in raw mode) becomes `terminate`.
 
 ### 20.7 — Network
