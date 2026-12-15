@@ -34,6 +34,18 @@ interface EventMap {
     pipe_drain: [pipe: number];
     /** A TTY pipe that a program is waiting on became readable (data, end of input or closed). */
     pipe_readable: [pipe: number];
+    /** The player left-clicked: started to dig a block, attacked an entity, or swung into the air. */
+    player_attack: [slot: number, item: string | null, sneaking: boolean, target?: PlayerTarget | null];
+    /** The player started or stopped burning. */
+    player_burning: [burning: boolean];
+    /** The player took damage. */
+    player_damage: [amount: number, source: string, attacker: string | null, health: number];
+    /** An effect of the player was added, removed (also when it ran out) or changed (a stronger level, more time). */
+    player_effect: [name: string, change: "added" | "removed" | "changed", amplifier: number, duration: number];
+    /** Items in the player's inventory changed: moved, dropped, picked up, used up or changed in any other way. */
+    player_inventory: [slots: number[]];
+    /** The player right-clicked: a block, an entity, or the air with the item in their hand. */
+    player_use: [hand: "main" | "off", slot: number, item: string | null, sneaking: boolean, target?: PlayerTarget | null];
     /** The player holding the pocket computer pressed one of the "Pocket Action" keys, and a process registered that action (pocket.registerAction). */
     pocket_action: [action: number, label: string];
     /** Fired when the redstone state on one of the computer's sides changes. */

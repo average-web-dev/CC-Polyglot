@@ -35,10 +35,10 @@ local function message(fn, ...)
     return type(err) == "table" and err.message or tostring(err)
 end
 
-fs.mkdirSync("/srv", { recursive = true })
+fs.mkdir("/srv", { recursive = true })
 
 -- A Lua service that logs, answers reload and saves on stop (waiting in its stop listener).
-fs.writeFileSync("/srv/beacon.lua", [[
+fs.writeFile("/srv/beacon.lua", [[
 local service = require("service")
 local fs = require("fs")
 local async = require("internal/async")
@@ -47,13 +47,13 @@ process.stderr:write("to stderr\n")
 service.on("reload", function() print("reloaded") end)
 service.on("stop", function()
     async.sleep(50)
-    fs.writeFileSync("/srv/saved", "yes")
+    fs.writeFile("/srv/saved", "yes")
 end)
-setInterval(function() end, 1000)
+require("timer").every(1000, function() end)
 ]])
 
 eq(service.register({ name = "beacon", exec = { "/srv/beacon.lua" }, description = "A beacon" }), "beacon")
-local unit = json.decode(fs.readFileSync("/etc/services/beacon.json", "utf8"))
+local unit = json.decode(fs.readFile("/etc/services/beacon.json"))
 eq(unit.enabled, true, "registered units are enabled")
 eq(unit.exec[1], "/srv/beacon.lua")
 
@@ -78,8 +78,8 @@ local pid = status.pid
 serviceAsync.restart("beacon")
 eq(service.status("beacon").state, "running")
 ok(service.status("beacon").pid ~= pid, "restart starts a new process")
-eq(fs.readFileSync("/srv/saved", "utf8"), "yes", "the stop listeners ran, waiting")
-fs.rmSync("/srv/saved")
+eq(fs.readFile("/srv/saved"), "yes", "the stop listeners ran, waiting")
+fs.remove("/srv/saved")
 local function ups()
     local n = 0
     for _, line in ipairs(service.logs("beacon")) do
@@ -100,10 +100,10 @@ async.await(task)
 eq(table.concat(order, ","), "meanwhile,stopped")
 eq(service.status("beacon").state, "inactive")
 eq(service.status("beacon").pid, nil)
-eq(fs.readFileSync("/srv/saved", "utf8"), "yes", "stop ran the stop listeners before the end")
+eq(fs.readFile("/srv/saved"), "yes", "stop ran the stop listeners before the end")
 
 -- reload needs a SIGHUP listener; a JS service from Lua.
-fs.writeFileSync("/srv/plain.js", "setInterval(() => {}, 1000);")
+fs.writeFile("/srv/plain.js", "setInterval(() => {}, 1000);")
 service.register({ name = "plain", exec = "/srv/plain.js", enabled = false })
 eq(service.status("plain").enabled, false)
 service.start("plain")
@@ -111,16 +111,16 @@ eq(message(service.reload, "plain"), "plain does not support reload")
 service.stop("plain")
 
 -- type 'notify': start returns once the Lua service called ready().
-fs.writeFileSync("/srv/slow.lua", [[
-setTimeout(function()
-    require("fs").writeFileSync("/srv/ready", "yes")
+fs.writeFile("/srv/slow.lua", [[
+require("timer").after(100, function()
+    require("fs").writeFile("/srv/ready", "yes")
     require("service").ready()
-end, 100)
-setInterval(function() end, 1000)
+end)
+require("timer").every(1000, function() end)
 ]])
 service.register({ name = "slow", exec = { "/srv/slow.lua" }, type = "notify" })
 service.start("slow")
-eq(fs.existsSync("/srv/ready"), true, "start waited for ready()")
+eq(fs.exists("/srv/ready"), true, "start waited for ready()")
 eq(service.status("slow").state, "running")
 service.stop("slow")
 
@@ -138,21 +138,21 @@ eq(names.beacon, "inactive")
 local err = throws(function() service.status("nope") end, "ENOENT")
 eq(err.message, "Unit nope not found")
 throws(function() service.enable("nope") end, "ENOENT")
-fs.writeFileSync("/etc/services/broken.json", '{ "exec": 3 }')
+fs.writeFile("/etc/services/broken.json", '{ "exec": 3 }')
 eq(message(serviceAsync.start, "broken"), "unit broken: exec must be an array of strings")
-fs.rmSync("/etc/services/broken.json")
+fs.remove("/etc/services/broken.json")
 eq(message(service.register, { name = "bad name", exec = "/x" }), "unit bad name: invalid name (letters, digits, _ . @ - only)")
 eq(message(service.register, { name = "bad", exec = {} }), "unit bad: exec must name a program")
 eq(message(service.register, { name = "bad", exec = "/x", restart = "sometimes" }),
     "unit bad: restart must be 'no', 'on-failure' or 'always'")
 eq(message(service.register, { name = "bad", exec = "/x", devices = { "oven" } }),
     "unit bad: devices: unknown kind oven (standard, turtle, pocket, command)")
-eq(fs.existsSync("/etc/services/bad.json"), false, "an invalid unit is not written")
+eq(fs.exists("/etc/services/bad.json"), false, "an invalid unit is not written")
 throws(function() service.register({ exec = "/x" }) end, "ERR_INVALID_ARG_TYPE")
 
 -- unregister
 for _, name in ipairs({ "beacon", "plain", "slow" }) do service.unregister(name) end
-eq(fs.existsSync("/etc/services/beacon.json"), false, "unregister deletes the unit")
+eq(fs.exists("/etc/services/beacon.json"), false, "unregister deletes the unit")
 throws(function() service.unregister("beacon") end, "ENOENT")
 
 eq(service.current(), nil, "a program that is no service")

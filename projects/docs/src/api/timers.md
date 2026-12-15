@@ -13,7 +13,7 @@ SPDX-License-Identifier: MPL-2.0
 
 Running code later: after a delay, repeatedly, or as soon as the program is idle. The module follows Node.js's
 `timers`; its functions are also global values. The promise flavour (`timers/promises`) waits instead of calling a
-function.
+function. JavaScript only: Lua's timers are the module [`timer`](./timer.md), with a handle per timer and no globals.
 
 ### Delays and ticks
 A computer runs in the game's ticks of 50 milliseconds, so a delay is rounded up to whole ticks and is at least one:
@@ -55,8 +55,7 @@ Cancels a function of `setImmediate` before it runs.
 
 ## promises {#promises}
 
-The flavour of the module that waits: with promises in JavaScript (also available as `timers/promises`), in the
-current task in Lua (`timers.async`, also available as `timers/async`).
+The flavour of the module that waits, with promises (also available as `timers/promises`).
 
 ## scheduler {#scheduler}
 
@@ -110,13 +109,3 @@ Only changes what `hasRef` says: a pending immediate always runs before the prog
 ## Immediate.hasRef {#Immediate.hasRef}
 
 Whether the immediate counts as keeping the program running.
-
-## IntervalIterator {#IntervalIterator}
-
-The ticks of an interval as a `for` loop goes through them, as the waiting flavour of `setInterval` gives them in Lua
-(JavaScript's is an async iterator). Each step waits for the next tick and gives its count, from 1, and the value.
-Leaving the loop early leaves the interval running until the iterator is closed.
-
-## IntervalIterator.close {#IntervalIterator.close}
-
-Stops the interval; the loop ends.

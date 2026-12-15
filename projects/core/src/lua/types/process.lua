@@ -14,8 +14,8 @@
 ---@field env table<string, string> The environment.
 ---@field platform "computercraft"
 ---@field exitCode integer|nil The code the process ends with (0 if nil).
----@field stdin tty.ReadStream Standard input: a TTY's input stream, or a pipe's (the same methods, `isTTY` false).
----@field stdout tty.WriteStream Standard output: a TTY's output stream, or a pipe's or file's (`write`, `close`).
+---@field stdin tty.ReadStream Standard input, a Lua file (`io.stdin`): a TTY's input or a pipe's (`isTTY` false).
+---@field stdout tty.WriteStream Standard output, a Lua file (`io.stdout`): a TTY's output, a pipe's or a file's.
 ---@field stderr tty.WriteStream Standard error.
 local process = {}
 
@@ -43,12 +43,6 @@ function process.kill(pid, signal) end
 ---@return ProcessModule
 function process.on(event, listener) end
 
----As `on`.
----@param event string
----@param listener fun(...: any)
----@return ProcessModule
-function process.addListener(event, listener) end
-
 ---Listen to the next such event only.
 ---@param event string
 ---@param listener fun(...: any)
@@ -60,12 +54,6 @@ function process.once(event, listener) end
 ---@param listener fun(...: any)
 ---@return ProcessModule
 function process.off(event, listener) end
-
----As `off`.
----@param event string
----@param listener fun(...: any)
----@return ProcessModule
-function process.removeListener(event, listener) end
 
 ---The number of listeners of an event.
 ---@param event string

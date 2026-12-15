@@ -1126,8 +1126,8 @@ CC: Tweaked code: an OS / program of its own, run as `craftos` or booted (20.8),
   - `fs` handle positions are byte offsets, not indices: no `@Index`, 0 in Lua too (Lua's own `file:seek` and CC
     count from 0). Positions in a string (`snbt`'s error position, `readline`'s cursor, `util`) count from 1 in Lua,
     as `string.find` / `string.sub`: they get `@Index` when their module comes to Lua (L3 / L4).
-- **Q26, errors:**
-  - Always thrown, never `nil, msg` (that stays in CraftOS).
+- **Q26, errors** (overruled on 2026-12-14, see L6 Q1 below: `nil, err` for failures a program must expect):
+  - ~~Always thrown, never `nil, msg` (that stays in CraftOS).~~
   - Error objects as in Q12: `code`, `name`, `message`, fields, and a `traceback`.
   - The ROM's errors have the same codes and messages as in JS. `tostring` gives `name: message`.
 - **Q27, objects:**
@@ -1162,7 +1162,7 @@ CC: Tweaked code: an OS / program of its own, run as `craftos` or booted (20.8),
   - New runtime cases go into the conformance suite.
 
 **Stages.**
-- [ ] **L1, runtime:**
+- [x] **L1, runtime:**
   - [x] `LuaGuest` calls entry points of `runtime.lua`, which run listeners and timer callbacks as tasks, with
     keep-alive and the end without ref'd work (`process.exitCode`, `'exit'` listeners). Blocking natives park;
     `internal/loop.call` starts one without waiting (`LuaBridge.callAsync`).
@@ -1222,7 +1222,8 @@ CC: Tweaked code: an OS / program of its own, run as `craftos` or booted (20.8),
     (`src/test/lua/stdio/tty.lua`), `StdioLuaTest.lua_programs_read_standard_input`.
   - [x] **L3c, `term`:** `term.lua`, `Term.new([tty])` over a `tty.TTY` or the process's streams; positions from 1
     (`setCursorPos({ x = 1, y = 1 })` is the top left, mouse input from 1), colours the indices 0–15 as in JS, palette
-    colours as tables `{ r, g, b, a? }` until `color` comes to Lua (L6). On a pipe or a file `getPaletteColor` is nil
+    colours as tables `{ r, g, b, a? }` until `color` comes to Lua (L6; since L6f `color`s, set from anything
+    `color.from` takes). On a pipe or a file `getPaletteColor` is nil
     and the size a screen's (51 × 19). A twin of the Term part of `stdio/tty.ts` (`src/test/lua/stdio/term.lua`).
   - [x] **L3d, `readline`:** the line editor moved to Java (Q21): `core/tty/LineEditor` behind the native
     `internal/lineeditor` (the line and cursor, the editing keys, history browsing and what enters the history, Tab
@@ -1327,11 +1328,161 @@ CC: Tweaked code: an OS / program of its own, run as `craftos` or booted (20.8),
     public class (`events.EventEmitter`) as the TS extractor does, so they need no section of their own. Found on the
     way: `runGametest` did not have the compiled test programs as an input (a changed one did not run again after a
     green run); it has now.
-- [ ] **L6, later:** `canvas`, `image`, `audio`, `color`, `geometry`, `snbt`; Lua's answer to the web globals.
+- [x] **L6:** Lua's answer to the web globals, then `color`, `geometry`, `snbt`, `image`, `canvas`, `audio`. The plan
+  is `p20-L6-plan.md` of the coordinating session.
+  - **Guideline (user, 2026-12-14): the same capabilities as JS, in Lua's form.** Functions, names and results follow
+    the common Lua libraries, not JS / Node, as `json` follows lua-cjson. Shared logic stays in Java; only the shell is
+    Lua. The parity check compares capabilities through mapping entries (`mapped` in `parity-exceptions.json`), not
+    equal names. The models: LuaSocket and lua-http (`http`), lua-http and lua-websockets (`websocket`), `socket.url`
+    and net-url (`url`), lbase64 / basexx (`base64`, `hex`), lua-iconv (`iconv`), `vim.deepcopy` / Penlight
+    (`util.deepcopy`), LÖVE and CC (`color`, `geometry` after CC's `vector`, `image` after `paintutils` / `nft`,
+    `canvas` after `love.graphics`, `audio` after `love.audio`, `audio/dfpwm` after `cc.audio.dfpwm`), lua-cjson
+    (`snbt`).
+  - **Decisions (user, 2026-12-14, as recommended):**
+    - **Q1, errors (overrules Q26):** `nil, err` for failures a program must expect (network, invalid input such as
+      `url.parse` or `base64.decode`), `error()` for misuse (wrong argument types). `err` is our error object (`code`,
+      `name`, `message`; `tostring` gives `name: message`), so `assert(http.request(u))` raises it whole. The modules
+      of L1–L5 follow in L7.
+    - **Q2, names:** camelCase for names of our own; the model's spelling where a known API is copied whole
+      (`cc.audio.dfpwm`'s `make_encoder`, as `json` kept cjson's `array_mt`).
+    - **Q3, URL:** the WHATWG parser moves to Java; JS's `URL` / `URLSearchParams` become wrappers over it, Lua's
+      `url` a table-shaped shell, so both languages agree on every input.
+    - **Q4, `MIMEType`:** its parser moves to Java with the URL parser; Lua gets `http.parseContentType`.
+    - **Q5, parity by capability:** `mapped` entries (a JS member → Lua members and a sentence); the check fails when
+      a target does not exist. The `globals` module exception goes once the web globals are mapped.
+    - **Q6, waiting:** blocking in the module, yielding in `/async`; no callbacks.
+    - **Q7, `websocket`:** no events; a receive loop in a task.
+    - No `AbortController` in Lua: timeouts and closing the task (`task:close()`, `async.timeout`).
+  - Order, one commit each: L6a parity mapping + `util.deepcopy`, L6b `base64` / `hex` / `iconv`, L6c `url`, L6d
+    `http`, L6e `websocket`, a merge candidate; L6f `color` / `geometry`, L6g `snbt`, L6h `image` / `canvas`, L6i
+    `audio`, a merge candidate.
+  - [x] L6a: parity by capability (`mapped` entries), `util.deepcopy` (`internal/clone`), AbortSignal's uses
+    mapped to closing a task.
+  - [x] L6b: `base64` (lbase64 / basexx), `hex`, `iconv` (lua-iconv: UTF-8, ISO-8859-1, windows-1252, a streaming
+    converter) over `internal/codec`; `atob` / `btoa` / `TextDecoder` / `TextEncoder` mapped. Test `encoding.lua`.
+  - [x] L6c: the WHATWG URL parser in Java (`core/url/WhatwgUrl`, native `internal/url`, types `internal_url.d.ts`);
+    JS's `URL` keeps the native's parts and sets through `href`, `URLSearchParams` stays JS over the native form
+    functions; Lua's `url` after `socket.url` (`parse`, `build`, `absolute`, `escape`, `unescape`, `parseQuery`,
+    `buildQuery`). Tests `WhatwgUrlTest`, `url.lua`, `url.ts`.
+  - [x] L6d: `http` / `http/async` (LuaSocket's results, lua-http's streams), the blocking native
+    `HttpRequestHandle.await()` (the request keeps its outcome, so an early end is not missed), the MIME parser in
+    Java (`core/url/MimeType`, `internal/url.parseMimeType`; `util.MIMEType` wraps it), `http.parseContentType`. Not
+    done: `checkURL` (JS has none); `response:saveTo` comes with L7 (`io.open`).
+  - [x] L6e: `websocket` / `websocket/async` (lua-websockets, lua-http): `connect`, `send`, `receive`, `close`, no
+    events. Native: the `queue` option keeps a connection's last 256 messages (`receive` takes them first,
+    `tryReceive` without waiting), `getCloseStatus()`, `WebsocketRequestHandle.await()`. Test `websocket.lua`.
+  - [ ] **Open: `Set-Cookie`** (JS and Lua, to be solved in Java): the HTTP client joins repeated response headers
+    with `, `, which breaks `Set-Cookie` (a cookie's `Expires` has a comma). Keep them apart in Java (a list per
+    name, or `Set-Cookie` alone), then `Headers.getSetCookie()` and Lua's headers can give them one by one.
+  - [x] L6f: `color` (LÖVE's colours with CC's names: `color.new` / `from` / `isColor`, the colour a table of its
+    channels with JS's methods, `toHex` for `toString`, `==` / `+` / `tostring`; `color.dye.lightBlue` …, Minecraft's
+    ids) and `geometry` (CC's `vector` with cpml's operators: `geometry.vector` / `point` / `between`, the directions
+    and `ORIGIN` as module constants, CC's `unm` / `tostring` beside JS's names, `p + v`, `b - a`, `2 * v`, `-v`).
+    `term`'s palette colours are `color`s, `gps.locate` gives a `geometry` point. Tests `color.lua`, `geometry.lua`.
+  - [x] L6g: `snbt` (lua-cjson's form, as `json`: `decode`, `encode`, `byteArray` / `intArray` / `longArray` for the
+    arrays). The parser moved to Java (Q21; `core/snbt/SnbtParser`, native `internal/snbt`, the value as JSON text);
+    JS's `parse` wraps it, `stringify` stays JS (bigints, typed arrays). Nesting is limited to 512. Tests `snbt.lua`,
+    `snbt.ts` unchanged, `SnbtParserTest`.
+  - [x] L6h: `image` (`paintutils` / `nft`: `parseImage` / `loadImage`, `parseNft` / `loadNft` with CC's rows
+    `{ text, foreground, background }`, `drawPixel(term, x, y, c)` & co., positions from 1, a transparent pixel
+    `false`; the loaders give `nil, err`) and `canvas` (`love.graphics` + `ImageData`: `canvas.new()` gives `nil, err`
+    without a display, `setColor` / `setLineWidth` / `setBackgroundColor`, `rectangle` / `circle` with `"fill"` /
+    `"line"`, `line` as a polyline, `points`, `print`, `draw`, `mapPixel`, `present`; the pixels a Lua table, sent as
+    bytes). Drawing stays in Lua (no shared Java part yet): a full frame of 306 × 171 pixels set and shown takes about
+    115 ms in Lua, 135 ms in JS with `setPixel`. Tests `image.lua`, `canvas.lua`.
+  - [ ] **Open: the drawing primitives twice** (the coordinator, 2026-12-14): lines, circles, rectangles, text,
+    flood fill, dithering and the palette's median cut are in `canvas.ts` and in Lua's `canvas.lua`. Move them to
+    Java for both languages (a pixel buffer behind a native) when an occasion comes.
+  - [x] L6i: `audio` / `audio/async` (CC's speaker calls with the options as arguments: `playNote(instrument,
+    volume, pitch, speakers)`, `playSound`, `stop`, `speakers`; a sound is a source after LÖVE's `love.audio`:
+    `audio.newSource(src, options)` gives `nil, err` or a source with `play` / `pause` / `stop` / `seek` / `tell`,
+    volume, looping, speakers and the events `play`, `pause`, `ended`, `error`; it streams in a detached task with
+    the keep-alive and the owner-dead stop of JS's player) and `audio/dfpwm` (CC's `cc.audio.dfpwm` whole:
+    `make_encoder` / `make_decoder` functions, `encode` / `decode`, PCM as tables). The reading of the data moved to
+    Java (`core/audio/AudioTrack`, native `internal/audio`: format detection, PCM WAV, DFPWM chunks); JS's
+    `internal/audio_track` wraps it. The `globals` exception is gone: every web global is mapped (timers, events →
+    `events.EventEmitter`, AbortController → closing a task, `Audio` → `newSource`) or excused on its own
+    (`require`, `module`, `exports`, `console`, `process`, `DOMException`; `check-parity` now takes member
+    exceptions for a module Lua has no counterpart of). Tests `AudioTrackTest`, `audio.lua`, `audio.ts` unchanged.
+- [x] **L7, after L6 (the coordinator's decision, 2026-12-14):** L1–L5 in Lua's form, after the review
+  `p20-lua-form-review.md` of the coordinating session. First the error style of Q1 in `fs`, `storage`, `dns`,
+  `child_process`; then the small items (callbacks out, `events` trimmed, `arg`, `dns`, `rednet`, `path`, `util`, the
+  callbacks of `commands`); then the middle ones (timers, `readline`, `dgram`); last the big ones (`fs` with `io.open`
+  / lfs names, stdio as files, `io.popen` / `os.execute`). The middle and big ones get a plan each before they are
+  built.
+  - The error style goes with each module's Lua form (the coordinator, 2026-12-15): `storage` and `child_process`
+    first, `dns` with `toip`, `fs` with its plan, so no file is changed twice.
+  - [x] Q1 in `storage` and `child_process`. `storage`: every operation gives nil and the error for what a program
+    must expect (`ERR_STORAGE_INVALID`, `ERR_STORAGE_LOCKED`, a file system error), `set` / `delete` / the journal's
+    writes give true; a misuse and the errors of the caller's own `fn` are raised (`internal/errors.isSystemError`
+    tells a system error). `child_process`: `spawn`, `spawnSync`, `execSync` and `run` give nil and the error for
+    ENOENT, a refused start and maxBuffer; `execSync` and `run` also for a status other than 0 (`err.code` /
+    `err.status` the exit status, `err.signal`), and `run` gives true otherwise, as Lua's `os.execute`. `spawnSync`'s
+    result has no `error` field (a `mapped` entry). JS is unchanged.
+  - [x] The small items (L7b): `dns` after LuaSocket (`toip` → id and `{ name, ids }` or nil and the error,
+    `gethostname`; `lookup` / `resolve` go); `rednet` in CC's form (`receive(protocol, timeout, from)` and the
+    listeners give `sender, message, protocol, distance`, `lookup` without a name several ids; `send`, `broadcast`,
+    `receive` and `lookup` also in `rednet`); `path` with Penlight's names (`normpath`, `isabs`, `abspath`,
+    `relpath`, `extension`, `splitext`, `splitpath`, `dirsep`; `join` restarts at an absolute part); `util` without
+    `format`, `formatWithOptions`, `callbackify`, `deprecate`, `debuglog` (Lua formats with `string.format`),
+    `inspect` with inspect.lua's `newline`, `indent`, `process`; `events` trimmed to `on`, `once`, `off`, `emit`,
+    `listenerCount`, `removeAllListeners` (no limits, no error monitor, no prepend), `events.once` / `events.on` with a
+    `timeout`; the callback forms `child_process.exec` and `commands.spawn` go. `arg` / `...` already held the
+    arguments; the docs use them. All JS differences are `mapped` entries (or member exceptions for Node's listener
+    limit, `deprecate` and `debuglog`).
+  - The plans of the middle and big items are approved (the coordinator, 2026-12-15, `p20-L7-plans.md`): M1 without
+    timer globals or aliases (nothing to migrate before a release), M2 keeps readline's `Interface` beside
+    `readline.readline`, B1 gives `io.open` our error object and `fs.attributes` lfs's names (times in seconds), B2
+    raises for a blocking `read` once `on("key")` put the stream in event mode; order B1, B2, B3.
+  - [x] M1: `timer` (after luv's timers and hump.timer) replaces `timers` and the timer globals: `after(ms, fn, ...)`,
+    `every`, `immediate` give a `Timer` (`cancel`, `reset`, `isActive`, `ref` / `unref` / `hasRef`); `timer/async`
+    (`timer.async`) has `after`, `immediate` and `every` (an iterator). The ROM's Lua libraries use
+    `internal/timer`; CraftOS no longer needs to hide the globals.
+  - [x] M2: `readline.readline(prompt, { history, complete, default })` (after lua-linenoise) reads a line blocking,
+    with the shared editor; the keys come from the input through a `Term`, as the loop waits. It gives `nil, err`
+    with `EOF` (Ctrl+D, end of input) or `ABORT` (Ctrl+C in a program that handles SIGINT; any other gets the
+    signal). `history` is a list or a `storage` journal's name; `readline.addHistory` / `history()` are its own
+    history. `readline/async.readline` waits in the task. The `Interface` stays; its `question(q)` blocks the same
+    way (`nil, err`), the callback forms of `question` and the cursor helpers go.
+  - [x] M3: `dgram` after LuaSocket's UDP: `dgram.udp()` gives a socket without events (`setsockname`, `sendto`,
+    `receivefrom(timeout?)` → `data, address, port, info`, `settimeout`, `setoption("broadcast" | "ttl" |
+    "reuseaddr")`, `getsockname`, `close`); received datagrams wait in a queue (256), failures give `nil, err`
+    (`EADDRINUSE`, `ENOBUFS`, `ENOTFOUND`, `EACCES`, `ETIMEDOUT`, `ECLOSED`). Waiting is in the calling task, as
+    datagrams arrive through the loop, so there is no `dgram/async` (the plan's) beside it. Node's event socket is
+    `internal/dgram_socket`, which `rednet`, `gps` and the hostname queries keep using; the wire is unchanged.
+  - [x] B1: `fs` after LuaFileSystem (`attributes(path, field?)` with lfs's fields, times in seconds; `dir(path,
+    { recursive? })` an iterator of name and mode, raising as lfs's; `mkdir`, `rmdir`, `touch`, `currentdir`, `chdir`)
+    with Penlight's helpers (`readFile`, `writeFile`, `appendFile`, `exists`, `isFile`, `isDir`), `remove` (`os.remove`'s,
+    `recursive` / `force`), `rename`, `copy`, `realpath` and the CC extensions; no `Sync` forms, no callbacks, no
+    encodings (strings are bytes). Failures a program must expect give `nil, err` (Q1), a misuse raises; relative paths
+    start at the working directory. `fs` and `fs/async` share `internal/fs_core` (a flavour: block or wait in the
+    task). Lua's `io.open` (modes `r w a r+ w+ a+`, `b` ignored), `io.lines(name)`, `io.close`, `io.type`, files with
+    `read` / `lines` / `write` / `seek` / `flush` / `setvbuf` / `close` (`internal/file`, over `fs`'s natives: the
+    contents held while open, written back on flush, close and at the process's end through `internal/loop.atExit`;
+    what was only added at the end is appended with the natives' append, a change before it writes the file anew; a
+    writing mode fails at the open on a read-only mount, a failed close gives `nil, err`), `os.remove`, `os.rename`.
+    The escape conformance case no longer lists `io.open`, `os.remove`, `os.rename` and checks that a path cannot climb
+    out of the computer's root.
+  - [x] B2: the standard streams are Lua files (`internal/stream`): `process.stdin` / `stdout` / `stderr` are
+    `io.stdin` / `io.stdout` / `io.stderr`, a child's pipes and a TTY object's streams the same classes. A reader has
+    `read` (Lua's formats) / `lines` / `seek` / `close`, a writer `write` (the stream, or `nil, err`: `EPIPE`) /
+    `flush` / `setvbuf` (`"no"` by default) / `seek` / `close`. A read, and a write to a full pipe, waits in the
+    calling task (blocks outside one). A TTY's input keeps its key, mouse and paste events: while one has a listener
+    the stream is in event mode and `read` raises `ERR_INVALID_STATE`. `data` / `end` / `drain` / `finish` / `error`
+    events, `pause` / `resume` / `setEncoding` / `cork` / `uncork`, `readSync` / `readRawSync` and write callbacks
+    go; `io.input` / `io.output` switch the default files of `io.read` / `io.write` / `io.lines()`, `io.close()`
+    closes the default output. `child_process`'s `"close"` follows `"exit"` (the output stays readable); a
+    non-terminal `readline.Interface` reads its lines in a task, a paused one leaves the input.
+  - [x] B3: `io.popen(cmd, "r" | "w")` and `os.execute(cmd)` run the command line through `bash -c`
+    (`internal/popen` over `child_process`): `os.execute` waits with the program's streams (`os.execute()` is true),
+    `io.popen` gives the child's stdout or stdin as a B2 file whose `close` waits for the command (in the task, else
+    blocking). Both give Lua 5.2's `true | nil, "exit" | "signal", code`; a signal that ended a command bash ran is
+    bash's status 128 + its number. The escape conformance case no longer lists `io.popen` and `os.execute`.
 
 ### 20.3 — Translating the APIs onto our native APIs
-- [ ] `fs` with CC handles.
-- [ ] `os`: id, label, timers, `epoch` / `time` / `day`.
+- [x] `fs` with CC handles (`boot.lua`; `StdioCraftOSTest.a_cc_script_runs_in_craftos`).
+- [x] `os`: id, label, timers, alarms, `epoch` / `time` / `day` (`boot.lua` over `internal/system`; tested in
+  `a_cc_script_runs_in_craftos`).
 - [ ] `redstone` / `rs`.
 - [ ] `peripheral`, also with side names.
 - [ ] `turtle`, `pocket`, `commands`, `http`.
@@ -1348,9 +1499,9 @@ CC: Tweaked code: an OS / program of its own, run as `craftos` or booted (20.8),
   - tables start at 1.
 
 ### 20.4 — Event loop
-- [ ] `os.pullEvent` / `pullEventRaw` / `queueEvent`, and `parallel` as a coroutine scheduler. `pullEvent`,
-  `pullEventRaw` and a minimal `parallel` are in `runtime.lua` already (Q13, 20.1); still to do: `queueEvent`,
-  `terminate`, CraftOS's own `parallel`.
+- [x] `os.pullEvent` / `pullEventRaw` / `queueEvent`, and `parallel` as a coroutine scheduler: CC's event queue in
+  `boot.lua` over our loop, `terminate` from Ctrl+T held and Ctrl+C, `parallel` CC's own from the CraftOS ROM
+  (`StdioCraftOSTest`).
 - [x] Blocking calls yield the coroutine, as in CC (Q13, 20.1).
 
 ### 20.5 — Terminal

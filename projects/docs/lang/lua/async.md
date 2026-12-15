@@ -104,13 +104,14 @@ end
 
 ```lua
 local async = require('async')
+local timer = require('timer')
 
 local worker = async.run(function()
     for i = 1, 1000000 do
         if i % 1000 == 0 then async.checkpoint() end   -- stops here once the task is closed
     end
 end)
-setTimeout(function() worker:close() end, 100)
+timer.after(100, function() worker:close() end)
 ```
 
 ## isClosing {#isClosing}
@@ -162,11 +163,12 @@ end)
 
 ```lua
 local async = require('async')
+local timer = require('timer')
 
 local blinker = async.run(function()
     while true do io.write('*'); async.sleep(500) end
 end)
-setTimeout(function() blinker:close(function() print(' stopped') end) end, 3000)
+timer.after(3000, function() blinker:close(function() print(' stopped') end) end)
 ```
 
 ## Task.completed {#Task.completed}

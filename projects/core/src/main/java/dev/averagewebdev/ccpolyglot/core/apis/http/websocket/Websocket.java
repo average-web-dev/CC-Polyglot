@@ -33,8 +33,9 @@ import org.slf4j.LoggerFactory;
 
 import java.net.URI;
 import java.nio.ByteBuffer;
-import java.util.HashMap;
-import java.util.Map;
+import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.concurrent.Future;
 import java.util.concurrent.ScheduledFuture;
 import java.util.concurrent.TimeUnit;
@@ -92,11 +93,25 @@ public class Websocket extends Resource<Websocket> implements WebsocketClient {
     private final HttpHeaders headers;
     private final int timeout;
 
+    private final boolean queueMessages;
+    /** Received messages kept for {@code receive()} / {@code tryReceive()} when {@link #queueMessages} (guarded by itself). */
+    private final ArrayDeque<WebsocketReceiveResult> inbox = new ArrayDeque<>();
+    private static final int MAX_QUEUED = 256;
+
+    /** How the connection attempt ended (set before its event is queued), or null while it runs. */
+    private volatile WebsocketRequestHandle.@Nullable WebsocketConnectOutcome connectOutcome;
+    /** How the connection ended (set before {@code websocket_closed} is queued), or null while it is open. */
+    private volatile WebsocketHandle.@Nullable WebsocketCloseStatus closeStatus;
+
     private final AtomicInteger inFlight = new AtomicInteger(0);
     private final GenericFutureListener<? extends io.netty.util.concurrent.Future<? super Void>> onSend = f -> inFlight.decrementAndGet();
 
-    public Websocket(ResourceGroup<Websocket> limiter, IAPIEnvironment environment, int id, URI uri, String address, HttpHeaders headers, int timeout) {
+    public Websocket(
+        ResourceGroup<Websocket> limiter, IAPIEnvironment environment, int id, URI uri, String address, HttpHeaders headers,
+        int timeout, boolean queueMessages
+    ) {
         super(limiter);
+        this.queueMessages = queueMessages;
         this.environment = environment;
         this.id = id;
         this.uri = uri;
@@ -169,13 +184,11 @@ public class Websocket extends Resource<Websocket> implements WebsocketClient {
         if (isClosed()) return;
         this.channel = channel;
 
-        Map<String, String> headers = new HashMap<>();
-        for (var header : responseHeaders) {
-            headers.compute(header.getKey(), (k, existing) -> existing == null ? header.getValue() : existing + "," + header.getValue());
-        }
-
+        List<String[]> headers = new ArrayList<>();
+        for (var header : responseHeaders) headers.add(new String[]{ header.getKey(), header.getValue() });
 
         var handle = new WebsocketHandle(environment, id, this, headers, options);
+        connectOutcome = new WebsocketRequestHandle.WebsocketConnectOutcome(handle, null);
         environment().queueEvent(new CoreEvents.WebsocketSuccess(id, address, handle));
         createOwnerReference(handle);
 
@@ -183,7 +196,39 @@ public class Websocket extends Resource<Websocket> implements WebsocketClient {
     }
 
     void failure(String message) {
-        if (tryClose()) environment.queueEvent(new CoreEvents.WebsocketFailure(id, address, message));
+        if (!tryClose()) return;
+        connectOutcome = new WebsocketRequestHandle.WebsocketConnectOutcome(null, message);
+        environment.queueEvent(new CoreEvents.WebsocketFailure(id, address, message));
+    }
+
+    /** A message arrived: kept for {@code receive()} if this connection queues them (its event is queued as well). */
+    void received(WebsocketReceiveResult message) {
+        if (!queueMessages) return;
+        synchronized (inbox) {
+            if (inbox.size() >= MAX_QUEUED) inbox.poll();
+            inbox.add(message);
+        }
+    }
+
+    @Override
+    public boolean queuesMessages() {
+        return queueMessages;
+    }
+
+    @Override
+    public @Nullable WebsocketReceiveResult poll() {
+        synchronized (inbox) {
+            return inbox.poll();
+        }
+    }
+
+    WebsocketRequestHandle.@Nullable WebsocketConnectOutcome connectOutcome() {
+        return connectOutcome;
+    }
+
+    @Override
+    public WebsocketHandle.@Nullable WebsocketCloseStatus closeStatus() {
+        return closeStatus;
     }
 
     /**
@@ -195,6 +240,7 @@ public class Websocket extends Resource<Websocket> implements WebsocketClient {
      */
     void serverClose(int status, String reason) {
         if (tryClose()) {
+            closeStatus = new WebsocketHandle.WebsocketCloseStatus(status < 0 ? null : status, Strings.isNullOrEmpty(reason) ? null : reason);
             environment.queueEvent(new CoreEvents.WebsocketClosed(id, address,
                 Strings.isNullOrEmpty(reason) ? null : reason,
                 status < 0 ? null : status));

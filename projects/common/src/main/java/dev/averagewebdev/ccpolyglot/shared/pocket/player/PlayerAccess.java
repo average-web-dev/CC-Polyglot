@@ -106,14 +106,27 @@ public final class PlayerAccess {
 
     public PlayerAPI.@Nullable PlayerTarget inspect() throws ScriptException {
         var player = reader();
+        return target(player, PocketTarget.crosshair(player));
+    }
+
+    /**
+     * The target a hit describes, as the player sees it.
+     *
+     * @param player The player.
+     * @param hit    What they hit or look at.
+     * @return The target, or {@code null} for a miss.
+     */
+    public static PlayerAPI.@Nullable PlayerTarget target(ServerPlayer player, HitResult hit) {
         var eye = player.getEyePosition();
-        return switch (PocketTarget.crosshair(player)) {
-            case BlockHitResult hit when hit.getType() == HitResult.Type.BLOCK -> new PlayerAPI.PlayerTarget(
-                BLOCK, hit.getLocation().distanceTo(eye), hit.getDirection().getSerializedName(),
-                BlockDetails.details(new BlockReference(player.level(), hit.getBlockPos())), null
+        var way = hit.getLocation().subtract(eye);
+        var vector = new PlayerAPI.LookVector(way.x, way.y, way.z);
+        return switch (hit) {
+            case BlockHitResult block when block.getType() == HitResult.Type.BLOCK -> new PlayerAPI.PlayerTarget(
+                BLOCK, way.length(), vector, block.getDirection().getSerializedName(),
+                BlockDetails.details(new BlockReference(player.level(), block.getBlockPos())), null
             );
-            case EntityHitResult hit -> new PlayerAPI.PlayerTarget(
-                ENTITY, hit.getLocation().distanceTo(eye), null, null, EntityDetails.details(hit.getEntity())
+            case EntityHitResult entity -> new PlayerAPI.PlayerTarget(
+                ENTITY, way.length(), vector, null, null, EntityDetails.details(entity.getEntity())
             );
             default -> null;
         };
@@ -294,7 +307,8 @@ public final class PlayerAccess {
             }
 
             player.setShiftKeyDown(sneak);
-            var used = act(player);
+            // The program knows what it did: the player's hooks report nothing meanwhile.
+            var used = PlayerEventHooks.silenced(player, () -> act(player));
             if (used) player.swing(InteractionHand.MAIN_HAND, true);
             return used ? Outcome.done(true) : Outcome.nothing(false, "Nothing to use the item on");
         } finally {
@@ -376,9 +390,18 @@ public final class PlayerAccess {
     }
 
     private void checkUpgrade() throws ScriptException {
-        var hasUpgrade = PocketTarget.brain(pocket).slots().stream().map(PocketBrain.Slot::getUpgrade)
+        if (!hasUpgrade(PocketTarget.brain(pocket))) throw error(NO_UPGRADE, "The pocket computer has no player upgrade");
+    }
+
+    /**
+     * Whether a pocket computer has the player upgrade in one of its slots.
+     *
+     * @param brain The pocket computer.
+     * @return Whether it has the upgrade.
+     */
+    public static boolean hasUpgrade(PocketBrain brain) {
+        return brain.slots().stream().map(PocketBrain.Slot::getUpgrade)
             .anyMatch(upgrade -> upgrade != null && upgrade.upgrade() instanceof PocketPlayerUpgrade);
-        if (!hasUpgrade) throw error(NO_UPGRADE, "The pocket computer has no player upgrade");
     }
 
     /**

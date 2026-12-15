@@ -11,7 +11,6 @@ import dev.averagewebdev.ccpolyglot.core.apis.handles.ReadHandle;
 import dev.averagewebdev.ccpolyglot.core.methods.ObjectSource;
 
 import java.util.List;
-import java.util.Map;
 
 /**
  * A http response. This provides the same methods as a {@link ReadHandle file}, though provides several request
@@ -25,13 +24,16 @@ public class HttpResponseHandle implements ObjectSource {
     private final Object reader;
     private final int responseCode;
     private final String responseStatus;
-    private final Map<String, String> responseHeaders;
+    private final List<String[]> responseHeaders;
 
-    public HttpResponseHandle(AbstractHandle reader, int responseCode, String responseStatus, Map<String, String> responseHeaders) {
+    /**
+     * @param responseHeaders The headers as {@code [name, value]} pairs, a repeated header as several.
+     */
+    public HttpResponseHandle(AbstractHandle reader, int responseCode, String responseStatus, List<String[]> responseHeaders) {
         this.reader = reader;
         this.responseCode = responseCode;
         this.responseStatus = responseStatus;
-        this.responseHeaders = responseHeaders;
+        this.responseHeaders = List.copyOf(responseHeaders);
     }
 
     /**
@@ -55,8 +57,8 @@ public class HttpResponseHandle implements ObjectSource {
     }
 
     /**
-     * Get an object containing the response's headers, in a format similar to that required by {@link HTTPAPI#request}.
-     * If multiple headers are sent with the same name, they will be combined with a comma.
+     * Get the response's headers, in a format similar to that required by {@link HTTPAPI#request}. A header sent several
+     * times is several pairs (as {@code Set-Cookie}, whose values cannot be joined with a comma), in the order received.
      *
      * @return The response's headers, as [name, value] pairs (what {@code new Headers()} takes).
      * @cc-r.return [string, string][]
@@ -64,8 +66,7 @@ public class HttpResponseHandle implements ObjectSource {
     @ScriptFunction
     public final String[][] getResponseHeaders() {
         var pairs = new String[responseHeaders.size()][];
-        var i = 0;
-        for (var entry : responseHeaders.entrySet()) pairs[i++] = new String[]{ entry.getKey(), entry.getValue() };
+        for (var i = 0; i < pairs.length; i++) pairs[i] = responseHeaders.get(i).clone();
         return pairs;
     }
 

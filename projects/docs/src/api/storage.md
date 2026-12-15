@@ -41,6 +41,13 @@ The directory relative names are stored under: `/var/lib`.
 ## StorageError {#StorageError}
 
 The error of a storage that cannot be read (`ERR_STORAGE_INVALID`) or whose lock stays taken (`ERR_STORAGE_LOCKED`).
+In Lua it is the error table a failed call gives with `nil`:
+
+- `name` (string): `StorageError`.
+- `code` (string): what went wrong (see `StorageError.code`), or a file system error's code.
+- `message` (string): a message for people.
+- `path` (string): the file concerned.
+- `traceback` (string): where the error was made, as a stack traceback.
 
 ## StorageError.code {#StorageError.code}
 

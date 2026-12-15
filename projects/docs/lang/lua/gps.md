@@ -12,8 +12,8 @@ SPDX-License-Identifier: MPL-2.0
 local dgram = require('dgram')
 local gps = require('gps')
 
-local socket = dgram.createSocket('udp4')
-socket:bind(gps.GPS_PORT)   -- what a GPS host listens on
+local udp = dgram.udp()
+udp:setsockname(gps.GPS_PORT)   -- what a GPS host listens on
 ```
 
 ## locate {#locate}
@@ -21,7 +21,7 @@ socket:bind(gps.GPS_PORT)   -- what a GPS host listens on
 ```lua
 local gps = require('gps/async')
 
-local position = gps.locate({ timeout = 2 })
+local position = gps.locate({ timeout = 2 })   -- a geometry point
 if position == nil then
     io.stderr:write('No GPS fix: are four hosts in range?\n')
 else

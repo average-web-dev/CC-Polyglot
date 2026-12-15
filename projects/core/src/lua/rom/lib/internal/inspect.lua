@@ -2,9 +2,8 @@
 --
 -- SPDX-License-Identifier: MPL-2.0
 
---- `inspect` and `format` in Lua (internal/util/inspect.ts in Lua's words): values are shown as Lua writes them,
---- `{ 1, 2, 3 }`, `{ a = 1, b = "x" }`, `<function>`, `<cycle>` (the user's decision for 20.L, L2b); `format` reads
---- Node's placeholders. What `util` prints (Lua has no console: it prints with print / io.write).
+--- `inspect` in Lua (internal/util/inspect.ts in Lua's words, with inspect.lua's options since L7): values are shown as
+--- Lua writes them, `{ 1, 2, 3 }`, `{ a = 1, b = "x" }`, `<function>`, `<cycle>` (the user's decision for 20.L, L2b).
 
 local M = {}
 
@@ -110,10 +109,11 @@ local function inspectTable(value, depth, options, seen, level)
     seen[value] = nil
 
     local line = "{ " .. table.concat(parts, ", ") .. " }"
-    local width = #(options.colors and M.stripVTControlCharacters(line) or line) + #INDENT * level
+    local width = #(options.colors and M.stripVTControlCharacters(line) or line) + #options.indent * level
     if width <= options.breakLength and not string.find(line, "\n", 1, true) then return line end
-    local inner = string.rep(INDENT, level + 1)
-    return "{\n" .. inner .. table.concat(parts, ",\n" .. inner) .. "\n" .. string.rep(INDENT, level) .. "}"
+    local newline = options.newline
+    local inner = newline .. string.rep(options.indent, level + 1)
+    return "{" .. inner .. table.concat(parts, "," .. inner) .. newline .. string.rep(options.indent, level) .. "}"
 end
 
 inspectValue = function(value, depth, options, seen, level)
@@ -131,135 +131,56 @@ inspectValue = function(value, depth, options, seen, level)
     return stylize(options, "<" .. kind .. ">", "special")
 end
 
---- A value as Lua writes it. `options`: `depth` (levels of nested tables shown, default 2; `math.huge` for all),
---- `breakLength` (a table longer than this is written over several lines, default 80), `colors` (ANSI colours as
---- Node's inspect.styles, default false), `maxArrayLength` (list entries shown, default 100), `maxStringLength`
---- (characters of a string shown, default 10000).
+--- inspect.lua's `process`: `fn(item, path)` for every value (the root's path is `{}`), whose result is shown instead;
+--- nil leaves a table entry out. Works on copies (metatables kept), so the value itself is unchanged.
+local function applyProcess(value, fn, path, copies)
+    value = fn(value, path)
+    if type(value) ~= "table" then return value end
+    if copies[value] ~= nil then return copies[value] end
+    local copy = {}
+    copies[value] = copy
+    for key, item in pairs(value) do
+        local childPath = { table.unpack(path, 1, #path) }
+        childPath[#childPath + 1] = key
+        local result = applyProcess(item, fn, childPath, copies)
+        if result ~= nil then copy[key] = result end
+    end
+    return setmetatable(copy, getmetatable(value))
+end
+
+--- A value as Lua writes it. `options` (inspect.lua's, and Node's extras): `depth` (levels of nested tables shown,
+--- default 2; `math.huge` for all), `newline` and `indent` (what a table written over several lines puts between its
+--- entries, default "\n" and two spaces), `process(item, path)` (see applyProcess), `breakLength` (a table longer than
+--- this is written over several lines, default 80), `colors` (ANSI colours as Node's inspect.styles, default false),
+--- `maxArrayLength` (list entries shown, default 100), `maxStringLength` (characters of a string shown, default 10000).
 function M.inspect(value, options)
+    local errors = require("internal/errors")
     if options ~= nil and type(options) ~= "table" then
-        local errors = require("internal/errors")
         errors.raise(errors.invalidArgType("options", "table", options, 2))
     end
     options = options or {}
     local resolved = {
         depth = options.depth == nil and DEFAULT_DEPTH or options.depth,
+        newline = options.newline or "\n",
+        indent = options.indent or INDENT,
         breakLength = options.breakLength or BREAK_LENGTH,
         colors = options.colors == true,
         maxArrayLength = math.max(0, options.maxArrayLength or MAX_ARRAY_LENGTH),
         maxStringLength = math.max(0, options.maxStringLength or MAX_STRING_LENGTH),
     }
+    for _, key in ipairs({ "newline", "indent" }) do
+        if type(resolved[key]) ~= "string" then
+            errors.raise(errors.invalidArgType("options." .. key, "string", options[key], 2))
+        end
+    end
     if resolved.depth == math.huge then resolved.depth = nil end
+    if options.process ~= nil then
+        if type(options.process) ~= "function" then
+            errors.raise(errors.invalidArgType("options.process", "function", options.process, 2))
+        end
+        value = applyProcess(value, options.process, {}, {})
+    end
     return inspectValue(value, 0, resolved, {}, 0)
-end
-
--- ── JSON for %j ──────────────────────────────────────────────────────────────────
-
-local function json(value, seen)
-    local kind = type(value)
-    if kind == "nil" then return "null" end
-    if kind == "boolean" then return tostring(value) end
-    if kind == "number" then
-        if value ~= value or value == math.huge or value == -math.huge then return "null" end
-        return number(value)
-    end
-    if kind == "string" then
-        return '"' .. string.gsub(value, '[%c"\\]', function(c)
-            local short = ({ ["\n"] = "\\n", ["\r"] = "\\r", ["\t"] = "\\t", ['"'] = '\\"', ["\\"] = "\\\\" })[c]
-            return short or string.format("\\u%04x", string.byte(c))
-        end) .. '"'
-    end
-    if kind ~= "table" then return nil end
-    if seen[value] then error("cycle", 0) end
-    seen[value] = true
-    local parts = {}
-    local n, isList = listLength(value)
-    if isList and n > 0 then
-        for i = 1, n do parts[i] = json(value[i], seen) or "null" end
-        seen[value] = nil
-        return "[" .. table.concat(parts, ",") .. "]"
-    end
-    local keys = {}
-    for key in pairs(value) do keys[#keys + 1] = key end
-    table.sort(keys, keyOrder)
-    for _, key in ipairs(keys) do
-        local item = json(value[key], seen)
-        if item ~= nil then parts[#parts + 1] = json(tostring(key), seen) .. ":" .. item end
-    end
-    seen[value] = nil
-    return "{" .. table.concat(parts, ",") .. "}"
-end
-
--- ── format ──────────────────────────────────────────────────────────────────────
-
-local function plain(value, options)
-    if type(value) == "string" then return value end
-    return M.inspect(value, options)
-end
-
---- A value for %s: strings and numbers as they are, tables inspected one level deep.
-local function asString(value, options)
-    local kind = type(value)
-    if kind == "string" then return value end
-    if kind == "number" then return number(value) end
-    if kind == "table" then
-        local meta = getmetatable(value)
-        if type(meta) == "table" and rawget(meta, "__tostring") ~= nil then return tostring(value) end
-        return M.inspect(value, { depth = 0, breakLength = options.breakLength })
-    end
-    return M.inspect(value, options)
-end
-
-local function toInteger(value)
-    local n = tonumber(value)
-    if n == nil or n ~= n then return "nan" end
-    if n == math.huge or n == -math.huge then return number(n) end
-    return number(n >= 0 and math.floor(n) or math.ceil(n))
-end
-
---- Node's util.format with inspect options: `%s` (text), `%d` (a number), `%i` (an integer), `%f` (a float), `%j`
---- (JSON), `%o` / `%O` (inspected), `%c` (CSS, dropped), `%%`. The arguments left over are appended, separated by
---- spaces: strings as they are, everything else inspected.
-function M.formatWithOptions(options, ...)
-    options = options or {}
-    local args = table.pack(...)
-    local first = args[1]
-    local out, used = {}, 1
-    if type(first) == "string" and args.n > 1 then
-        local text = string.gsub(first, "%%([%%sdifjoOc])", function(spec)
-            if spec == "%" then return "%" end
-            if used >= args.n then return "%" .. spec end
-            used = used + 1
-            local value = args[used]
-            if spec == "s" then return asString(value, options) end
-            if spec == "d" then
-                local n = tonumber(value)
-                return n == nil and "nan" or number(n)
-            end
-            if spec == "i" then return toInteger(value) end
-            if spec == "f" then
-                local n = tonumber(value)
-                return n == nil and "nan" or number(n)
-            end
-            if spec == "j" then
-                local ok, text = pcall(json, value, {})
-                if not ok then return "[Circular]" end
-                return text or "undefined"
-            end
-            if spec == "o" then return M.inspect(value, { depth = 4, breakLength = options.breakLength }) end
-            if spec == "O" then return M.inspect(value, options) end
-            return ""
-        end)
-        out[1] = text
-    elseif args.n >= 1 then
-        out[1] = plain(first, options)
-    end
-    for i = used + 1, args.n do out[#out + 1] = plain(args[i], options) end
-    return table.concat(out, " ")
-end
-
---- Node's util.format.
-function M.format(...)
-    return M.formatWithOptions(nil, ...)
 end
 
 --- The text without its escape sequences (CSI and OSC).

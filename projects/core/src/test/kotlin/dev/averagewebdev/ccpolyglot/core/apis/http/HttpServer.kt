@@ -109,7 +109,7 @@ class HttpServer(
 
 /**
  * A HTTP handler which hosts `/` (a simple static page), `/seq` (the number of the request), `/echo` (keeps the request body in [ServerStats.lastBody]), `/hang` (never answers),
- * `/info` (the method, headers and body of the request as JSON), `/json`, `/redirect` (to `/`), `/status/201`, `/status/404`, `/status/500`
+ * `/info` (the method, headers and body of the request as JSON), `/json`, `/cookies` (two `Set-Cookie` headers), `/redirect` (to `/`), `/status/201`, `/status/404`, `/status/500`
  * and `/ws` (see [WebSocketFrameHandler])
  */
 private class HttpServerHandler(private val stats: ServerStats) : SimpleChannelInboundHandler<FullHttpRequest>() {
@@ -165,6 +165,13 @@ private class HttpServerHandler(private val stats: ServerStats) : SimpleChannelI
             "/redirect" -> {
                 val response = DefaultFullHttpResponse(request.protocolVersion(), HttpResponseStatus.FOUND)
                 response.headers().set(HttpHeaderNames.LOCATION, "/")
+                HttpUtil.setContentLength(response, 0)
+                sendHttpResponse(ctx, request, response, true)
+            }
+            "/cookies" -> {
+                val response = DefaultFullHttpResponse(request.protocolVersion(), HttpResponseStatus.OK)
+                response.headers().add(HttpHeaderNames.SET_COOKIE, "a=1; Expires=Wed, 21 Oct 2026 07:28:00 GMT")
+                response.headers().add(HttpHeaderNames.SET_COOKIE, "b=2")
                 HttpUtil.setContentLength(response, 0)
                 sendHttpResponse(ctx, request, response, true)
             }

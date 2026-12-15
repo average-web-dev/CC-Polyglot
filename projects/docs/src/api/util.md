@@ -15,6 +15,10 @@ Helpers for programs, as in Node.js's `util`: formatting and inspecting values, 
 that take a callback into functions that give a promise and back, deprecation and debug messages, MIME types, and the
 description of a program's command line.
 
+Lua's `util` has the part that means something in Lua: `inspect` (in Lua's syntax), `styleText`, `isDeepStrictEqual`,
+`deepcopy`, `parseEnv`, the system errors and the command line. Lua formats with `string.format`; it has no callback
+forms (`callbackify`), and deprecation and debug messages are JavaScript's conventions.
+
 ### Command lines
 `defineCommand` describes a program's command line once: its options, its positional arguments, its subcommands and
 examples. From that description the program parses its arguments (typed, with `--help` and a usage error with exit code
@@ -46,6 +50,10 @@ A readable description of any value, for debugging: objects and lists with their
 circular references marked, broken into lines at a width, optionally coloured. A value may describe itself with a
 custom inspection function.
 
+In Lua it takes inspect.lua's options too: `newline` and `indent` (what a table broken over lines puts before each entry,
+and one level's indentation) and `process(item, path)`, which is called for every value and whose result is shown
+instead (nil leaves a table entry out).
+
 ## inherits {#inherits}
 
 Makes the objects of one constructor inherit from those of another, in the style before classes. Deprecated, as in
@@ -67,6 +75,12 @@ Text wrapped in the escape sequences of one or more styles (a colour, bold, unde
 
 Whether two values are deeply and strictly equal: the same types, prototypes and contents, all the way down.
 
+## deepcopy {#deepcopy}
+
+A deep copy of a value, in Lua: tables are copied with their keys, values and metatables, a table reached twice (also
+through a cycle) is copied once, and functions are kept as they are. It is Lua's form of JavaScript's global
+`structuredClone`, after Neovim's `vim.deepcopy` and Penlight's `tablex.deepcopy`.
+
 ## types {#types}
 
 Checks of a value's built-in type: whether it is a promise, a date, a regular expression, a typed array, a map, a
@@ -85,12 +99,6 @@ all functions with that code.
 
 A function that prints debug messages for a section (`SECTION pid: message`, to the error output) while the
 environment variable `NODE_DEBUG` names that section (with `*` as a wildcard), and does nothing otherwise.
-
-## DebugLogger {#DebugLogger}
-
-The function `debuglog` gives: called with a format and values, it prints a debug message.
-
-- `enabled` (boolean): whether `NODE_DEBUG` names the logger's section, so that it prints.
 
 ## debug {#debug}
 
@@ -263,6 +271,10 @@ How `inspect` shows a value.
 - `sorted` (boolean or function, optional): sort the keys of objects, sets and maps, by a given comparison or by
   default order.
 - `getters` (boolean, optional): show the values of getters instead of `[Getter]`.
+- `newline` (string, optional, Lua): the text between lines; a newline if not given (inspect.lua's option).
+- `indent` (string, optional, Lua): the text of one level of indentation; two spaces if not given.
+- `process` (function, optional, Lua): called with each item and its path, gives what to show instead, or nothing to
+  leave it out.
 
 ## ParsedResults {#ParsedResults}
 

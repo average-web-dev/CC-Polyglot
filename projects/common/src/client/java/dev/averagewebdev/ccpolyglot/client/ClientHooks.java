@@ -7,6 +7,7 @@ package dev.averagewebdev.ccpolyglot.client;
 import com.mojang.blaze3d.audio.Channel;
 import com.mojang.blaze3d.vertex.PoseStack;
 import dev.averagewebdev.ccpolyglot.api.turtle.TurtleSide;
+import dev.averagewebdev.ccpolyglot.client.network.ClientNetworking;
 import dev.averagewebdev.ccpolyglot.client.pocket.ClientPocketComputers;
 import dev.averagewebdev.ccpolyglot.client.pocket.PocketActionKeys;
 import dev.averagewebdev.ccpolyglot.client.render.CableHighlightRenderer;
@@ -19,6 +20,7 @@ import dev.averagewebdev.ccpolyglot.client.sound.SpeakerManager;
 import dev.averagewebdev.ccpolyglot.shared.CommonHooks;
 import dev.averagewebdev.ccpolyglot.shared.ModRegistry;
 import dev.averagewebdev.ccpolyglot.shared.media.items.PrintoutItem;
+import dev.averagewebdev.ccpolyglot.shared.network.server.PlayerAttackAirServerMessage;
 import dev.averagewebdev.ccpolyglot.shared.peripheral.modem.wired.CableBlock;
 import dev.averagewebdev.ccpolyglot.shared.peripheral.modem.wired.CableModemVariant;
 import dev.averagewebdev.ccpolyglot.shared.peripheral.monitor.MonitorBlockEntity;
@@ -55,6 +57,22 @@ public final class ClientHooks {
     public static void onTick() {
         FrameInfo.onTick();
         PocketActionKeys.tick();
+    }
+
+    /**
+     * The player left-clicked into the air (#104 P6): tell the server, when they carry a pocket computer that could
+     * report it as {@code player_attack}.
+     */
+    public static void onEmptyLeftClick() {
+        var player = Minecraft.getInstance().player;
+        if (player == null) return;
+        var inventory = player.getInventory();
+        for (var slot = 0; slot < inventory.getContainerSize(); slot++) {
+            if (inventory.getItem(slot).getItem() instanceof PocketComputerItem) {
+                ClientNetworking.sendToServer(new PlayerAttackAirServerMessage());
+                return;
+            }
+        }
     }
 
     public static void onRenderTick() {

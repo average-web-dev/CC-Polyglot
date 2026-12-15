@@ -6,23 +6,24 @@ SPDX-License-Identifier: MPL-2.0
 
 # dns
 
-## lookup {#lookup}
+## toip {#toip}
 
 ```lua
 local dns = require('dns')
 
-dns.lookup('gate', function(err, address)
-    if err then print(err.message) else print('gate is computer ' .. address) end
-end)
+local id, err = dns.toip('gate')   -- waits for the network, if it must ask
+if id == nil then print(err.message) else print('gate is computer ' .. id) end
+
+local _, info = dns.toip('mill', { all = true, timeout = 2 })   -- every computer named mill
+if info.ids then print(table.concat(info.ids, ', ')) end
 ```
 
-## resolve {#resolve}
+## gethostname {#gethostname}
 
 ```lua
 local dns = require('dns')
 
-local ids = dns.resolve('mill', { all = true, timeout = 2 })   -- waits in the task
-print(table.concat(ids, ', '))
+print(dns.gethostname())   -- /etc/hostname, else the label or computer-<id>
 ```
 
 ## promises {#promises}
@@ -30,5 +31,5 @@ print(table.concat(ids, ', '))
 ```lua
 local dns = require('dns')
 
-print(dns.async.lookup('gate').address)   -- the same module as require('dns/async')
+print(dns.async.toip('gate'))   -- the same module as require('dns/async')
 ```

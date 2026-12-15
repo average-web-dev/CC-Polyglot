@@ -238,7 +238,7 @@ local Term = require('term').Term
 local term = Term.new()   -- on process.stdin / process.stdout
 local fs = require('fs')
 
-term:page(fs.readFileSync('/rom/motd.txt', 'utf8'))
+term:page(assert(fs.readFile('/rom/motd.txt')))
 ```
 
 ## Term.readInput {#Term.readInput}

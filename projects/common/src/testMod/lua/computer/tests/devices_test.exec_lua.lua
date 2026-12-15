@@ -2,7 +2,8 @@
 --
 -- SPDX-License-Identifier: MPL-2.0
 
--- The Lua twin of devices_test.exec.ts: commands, commands/async and spawn on a command computer.
+-- The Lua twin of devices_test.exec.ts: commands and commands/async on a command computer. Lua has no spawn (L7):
+-- commands/async's exec in a task is its form, so the process's other tasks go on while a command runs.
 
 local commands = require("commands")
 local commandsAsync = require("commands/async")
@@ -19,12 +20,12 @@ local function check(value, message)
 end
 
 local function failure(fn, ...)
-    local ok, err = pcall(fn, ...)
-    check(not ok, "expected an error")
+    local result, err = fn(...)
+    check(result == nil and err ~= nil, "expected nil and an error")
     return err
 end
 
--- exec: the output, or an error object with the command's messages.
+-- exec: the output, or nil and an error object with the command's messages.
 local query = commands.exec("time query daytime")
 check(query.stdout:match("^The time is %d+\n$"), "stdout: " .. query.stdout)
 eq("", query.stderr)
@@ -48,28 +49,20 @@ local promised = commandsAsync.exec("time query daytime")
 check(promised.stdout:find("^The time is"), "async: " .. promised.stdout)
 local rejected = failure(commandsAsync.exec, "nosuchcommand")
 eq("ERR_COMMAND_FAILED", rejected.code)
+eq("nosuchcommand", rejected.command)
+check(rejected.stderr:find("^Unknown or incomplete command"), "async stderr: " .. rejected.stderr)
+eq(1, rejected.status)
+eq(0, rejected.affected)
 
--- spawn: the output as events, then exit and close.
-local function spawned(command)
-    local child = commands.spawn(command)
-    local events, out, errText = {}, "", ""
-    child.stdout:on("data", function(chunk) out = out .. chunk end)
-    child.stdout:on("end", function() events[#events + 1] = "stdout end" end)
-    child.stderr:on("data", function(chunk) errText = errText .. chunk end)
-    child.stderr:on("end", function() events[#events + 1] = "stderr end" end)
-    child:on("exit", function(code) events[#events + 1] = "exit " .. code end)
-    async.await(1, function(done) child:on("close", done) end)
-    events[#events + 1] = "close " .. child.exitCode
-    return table.concat(events, ","), out, errText, child
-end
-
-local events, out, _, child = spawned("time query daytime")
-eq("stdout end,stderr end,exit 0,close 0", events)
-check(out:find("^The time is"), "spawn stdout: " .. out)
-eq(0, child.exitCode)
-eq(1, child.affected)
-
-local failedEvents, _, failedErr, failedChild = spawned("nosuchcommand")
-eq("stdout end,stderr end,exit 1,close 1", failedEvents)
-check(failedErr:find("^Unknown or incomplete command"), "spawn stderr: " .. failedErr)
-eq(0, failedChild.affected)
+-- What spawn gives JS: another task runs while a command waits for the server's main thread.
+local order = {}
+local command = async.run(function()
+    local result = commandsAsync.exec("time query daytime")
+    order[#order + 1] = "command"
+    return result
+end)
+local other = async.run(function() order[#order + 1] = "other" end)
+local result = async.await(command)
+async.await(other)
+eq("other,command", table.concat(order, ","))
+eq(1, result.affected)

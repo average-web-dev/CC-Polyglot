@@ -90,6 +90,40 @@ A full pipe has room again (or ended): its writers may go on. Gives the pipe.
 
 A pipe a program waits on can be read: it has data, its input ended or it was closed. Gives the pipe.
 
+## player_attack {#player_attack}
+
+The player carrying the pocket computer left-clicked: started to dig a block, attacked an entity, or swung into the air.
+Gives the main hand's slot, the item's id (`null` for an empty hand), whether they sneak and the
+[target](./player.md#PlayerTarget) (`null` for the air). Needs the player upgrade ([player events](./player.md#events)).
+
+## player_burning {#player_burning}
+
+The player carrying the pocket computer started or stopped burning. Gives whether they burn now. Needs the player
+upgrade.
+
+## player_damage {#player_damage}
+
+The player carrying the pocket computer took damage. Gives the damage after armour in half hearts, the damage type
+(`"minecraft:on_fire"`, …), the attacker's entity type (`null` without one; never a name) and the health left. Needs
+the player upgrade.
+
+## player_effect {#player_effect}
+
+An effect of the player carrying the pocket computer was `"added"`, `"removed"` (also when it ran out) or `"changed"`
+(another level, more time). Gives the effect, the change, its level from 0 and the ticks left (`-1` for ever, 0 when
+removed). Needs the player upgrade.
+
+## player_inventory {#player_inventory}
+
+Items in the inventory of the player carrying the pocket computer changed: moved, dropped, picked up, used up. At most
+once per tick, with the slots that changed. Needs the player upgrade.
+
+## player_use {#player_use}
+
+The player carrying the pocket computer right-clicked: a block, an entity, or the air with the item in their hand.
+Gives the hand (`"main"` or `"off"`), its slot, the item's id (`null` for an empty hand), whether they sneak and the
+[target](./player.md#PlayerTarget) (`null` for the air). One click gives one event. Needs the player upgrade.
+
 ## pocket_action {#pocket_action}
 
 The player holding the pocket computer pressed an action key that a process registered
@@ -245,6 +279,13 @@ The status of an HTTP response.
 - `code` (number): the status code, such as 200.
 - `message` (string): the reason phrase, such as `OK`.
 
+## WebsocketCloseStatus {#WebsocketCloseStatus}
+
+How a websocket connection ended, as `getCloseStatus` gives it.
+
+- `code` (number, optional): the close code; none if the connection was lost without one.
+- `reason` (string, optional): the close reason, or why the connection was lost.
+
 ## WebsocketHandle {#WebsocketHandle}
 
 An open websocket connection, as the `websocket_success` event carries it.
@@ -270,3 +311,13 @@ Closes the connection: sends a close frame, with a code and reason if given, and
 ## WebsocketHandle.getResponseHeaders {#WebsocketHandle.getResponseHeaders}
 
 The headers of the server's handshake response, by name.
+
+## WebsocketHandle.tryReceive {#WebsocketHandle.tryReceive}
+
+The oldest received message kept for the connection, without waiting, or nothing. Messages are kept only for a
+connection opened with the `queue` option (Lua's `websocket` does that); `receive` takes kept messages first too.
+
+## WebsocketHandle.getCloseStatus {#WebsocketHandle.getCloseStatus}
+
+How the connection ended, as its `websocket_closed` event says: the close code (none if the connection was lost)
+and the reason. Nothing while the connection is open.

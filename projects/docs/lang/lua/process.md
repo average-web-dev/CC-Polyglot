@@ -9,14 +9,16 @@ SPDX-License-Identifier: MPL-2.0
 ## stdin {#stdin}
 
 ```lua
-process.stdin:on('data', function(line) io.write('you typed: ' .. line) end)
-process.stdin:on('end', function() print('bye') end)
+for line in process.stdin:lines() do   -- io.stdin; io.lines() reads it too
+    print('you typed: ' .. line)
+end
+print('bye')   -- Ctrl+D ended the input
 ```
 
 ## stdout {#stdout}
 
 ```lua
-process.stdout:write('Loading')
+process.stdout:write('Loading')   -- io.stdout; io.write writes to it too
 for _ = 1, 3 do process.stdout:write('.') end
 process.stdout:write('\n')
 ```
@@ -31,8 +33,10 @@ process.exitCode = 1
 ## argv {#argv}
 
 ```lua
--- greet Steve Alex: [1] the interpreter, [2] the program's path, [3] 'Steve', [4] 'Alex'
-for i = 3, #process.argv do print('Hello, ' .. process.argv[i] .. '!') end
+-- greet Steve Alex: Lua's own arg (and the chunk's ...) hold the arguments, arg[0] the program's path.
+for _, name in ipairs(arg) do print('Hello, ' .. name .. '!') end
+-- process.argv has them too: [1] the interpreter, [2] the program's path, [3] 'Steve', [4] 'Alex'.
+print(process.argv[3] == arg[1])   -- true
 ```
 
 ## argv0 {#argv0}
@@ -66,7 +70,7 @@ print(process.platform)   -- "computercraft"
 ```lua
 local fs = require('fs')
 
-fs.writeFileSync('/var/run/miner.pid', tostring(process.pid))
+fs.writeFile('/var/run/miner.pid', tostring(process.pid))
 ```
 
 ## ppid {#ppid}
@@ -80,7 +84,7 @@ print('Started by process ' .. process.ppid)
 ```lua
 local fs = require('fs')
 
-if not fs.existsSync('/etc/miner.cfg') then
+if not fs.exists('/etc/miner.cfg') then
     process.stderr:write('No configuration.\n')
     process.exitCode = 1   -- the program ends normally, with code 1
 end
@@ -98,7 +102,7 @@ print('Working in ' .. process.cwd())
 local fs = require('fs')
 
 process.chdir('/home/projects')
-for _, name in ipairs(fs.readdirSync('.')) do print(name) end
+for name in fs.dir('.') do print(name) end
 ```
 
 ## exit {#exit}
@@ -106,7 +110,7 @@ for _, name in ipairs(fs.readdirSync('.')) do print(name) end
 ```lua
 local fs = require('fs')
 
-if not fs.existsSync('/disk') then
+if not fs.exists('/disk') then
     process.stderr:write('Insert a disk first.\n')
     process.exit(2)
 end
@@ -117,7 +121,7 @@ end
 ```lua
 local fs = require('fs')
 
-local pid = tonumber(fs.readFileSync('/var/run/miner.pid', 'utf8'))
+local pid = tonumber(assert(fs.readFile('/var/run/miner.pid')))
 process.kill(pid, 'SIGTERM')
 ```
 
@@ -133,17 +137,13 @@ end)
 saved = saved + 1
 ```
 
-## addListener {#addListener}
-
-```lua
-process.addListener('exit', function() print('Bye!') end)
-```
-
 ## once {#once}
 
 ```lua
+local timer = require('timer')
+
 process.once('SIGINT', function() print('Press Ctrl+C again to quit.') end)
-setTimeout(function() end, 10000)
+timer.after(10000, function() end)
 ```
 
 ## off {#off}
@@ -153,14 +153,6 @@ local function confirm() print('Not now: the turtle is moving.') end
 process.on('SIGINT', confirm)
 -- … the risky part …
 process.off('SIGINT', confirm)
-```
-
-## removeListener {#removeListener}
-
-```lua
-local function onExit() print('Done.') end
-process.on('exit', onExit)
-process.removeListener('exit', onExit)
 ```
 
 ## listenerCount {#listenerCount}

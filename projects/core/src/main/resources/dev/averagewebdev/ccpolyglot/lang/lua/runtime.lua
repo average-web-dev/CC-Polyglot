@@ -41,13 +41,19 @@ local function makeError(name, code, message, level)
     return setmetatable(e, errorMeta)
 end
 
---- `ERR_INVALID_ARG_TYPE` for a callback that is not a function (level: of the function it was passed to).
-local function invalidCallback(value, level)
+--- `ERR_INVALID_ARG_TYPE` for an argument of the wrong type (level: of the function it was passed to).
+local function invalidArg(name, expected, value, level)
     local kind = type(value)
     local shown = (kind == "number" or kind == "boolean") and "type " .. kind .. " (" .. tostring(value) .. ")"
         or kind == "string" and "type string ('" .. value .. "')" or kind == "nil" and "nil" or "type " .. kind
     return makeError("TypeError", "ERR_INVALID_ARG_TYPE",
-        'The "callback" argument must be of type function. Received ' .. shown, level + 1)
+        'The "' .. name .. '" argument must be of type ' .. expected .. '. Received ' .. shown, level + 1)
+end
+
+--- `ERR_INVALID_ARG_TYPE` for a callback that is not a function.
+local function invalidCallback(value, level)
+    local e = invalidArg("callback", "function", value, level + 1)
+    return e
 end
 
 --- The text of an error value, for a report.
@@ -404,6 +410,8 @@ local immediates = {}
 local operations = {}
 --- What a keep-alive handle asks to be done when its process ends before it was closed.
 local ownerDead = {}
+--- What runs once the 'exit' listeners ran (open files are written back).
+local exitHooks = {}
 
 local function runOwnerDead()
     local pending = ownerDead
@@ -423,7 +431,7 @@ local function ticksOf(ms)
 end
 
 local function setImmediateCallback(fn, args)
-    expect(1, fn, "function", "setImmediate")
+    expect(1, fn, "function", "immediate")
     local id = host.immediate()
     immediates[id] = { fn = fn, args = args }
     return id
@@ -462,6 +470,11 @@ local loop = {
     end,
     immediate = function(fn, ...) return setImmediateCallback(fn, pack(...)) end,
     clearImmediate = clearImmediateCallback,
+    --- Run `fn` when the process ends, after its 'exit' listeners.
+    atExit = function(fn)
+        expect(1, fn, "function", "atExit")
+        exitHooks[#exitHooks + 1] = fn
+    end,
     --- Call a native function without blocking: `callback(nil, results…)` or `callback(err)` later, as a task.
     --- Start the native `fn(…)` without waiting: `callback(nil, results…)` or `callback(err)`, always later, also
     --- for a failure the call raises at once (a bad argument), as the callback forms of JS's modules do.
@@ -610,6 +623,8 @@ local asyncModule = {
     isClosing = function() return current ~= nil and current._closing ~= nil end,
     --- The running task, or nil.
     current = function() return current end,
+    --- Whether the caller runs in a task's own coroutine, where await may wait (internal/stream's reads).
+    inTask = function() return current ~= nil and running() == current._co end,
     isTask = function(value) return getmetatable(value) == Task end,
 }
 
@@ -750,6 +765,10 @@ end
 local function runExit(code)
     if code ~= nil then process.exitCode = code end
     runExitListeners(exitCode())
+    for _, fn in ipairs(exitHooks) do
+        local ok, err = pcall(fn)
+        if not ok then write(2, describe(err) .. "\n") end
+    end
     local final = exitCode()
     runOwnerDead()
     return final
@@ -886,7 +905,6 @@ process = {
         return list and #list or 0
     end,
 }
-process.addListener, process.removeListener = process.on, process.off
 _G.process = process
 
 local internalProcess = {
@@ -897,8 +915,9 @@ local internalProcess = {
     natives = function() return host.natives() end,
 }
 
--- ── Timers (globals) ──────────────────────────────────────────────────────────────
--- Node's timers (timers.ts in Lua); `require("timers")` has the same functions.
+-- ── Timers (timer) ────────────────────────────────────────────────────────────────
+-- Lua's timers (20.L L7, after luv's timers and hump.timer; JS's are the globals of timers.ts): `require("timer")`.
+-- `timer.after(ms, fn, ...)` / `timer.every(ms, fn, ...)` / `timer.immediate(fn, ...)` give a Timer handle.
 
 --- A delay in ms: 1 unless it is between 1 and 2³¹ - 1, as in Node.
 local function toDelay(ms)
@@ -907,102 +926,75 @@ local function toDelay(ms)
     return delay
 end
 
-local Timeout = { __name = "Timeout" }
-Timeout.__index = Timeout
-local pendingTimeouts = {}
+local Timer = { __name = "Timer" }
+Timer.__index = Timer
 
-local function arm(timeout, reuse)
-    timeout.id = loop.schedule(timeout._fire, timeout._ticks, timeout._repeat, timeout._ref, reuse)
-    timeout._destroyed = false
-    pendingTimeouts[timeout.id] = timeout
+local function arm(t, reuse)
+    t.id = loop.schedule(t._fire, t._ticks, t._repeat, t._ref, reuse)
+    t._active = true
 end
 
-local function newTimeout(fn, ms, args, repeating)
+local function newTimer(ms, fn, args, repeating)
+    if type(ms) ~= "number" then error(invalidArg("ms", "number", ms, 3), 0) end
     if type(fn) ~= "function" then error(invalidCallback(fn, 3), 0) end
-    local timeout = setmetatable({ _ref = true, _repeat = repeating, _cleared = false,
-        _ticks = ticksOf(toDelay(ms)) }, Timeout)
-    timeout._fire = function()
-        if not repeating then
-            timeout._destroyed = true
-            pendingTimeouts[timeout.id] = nil
-        end
+    local t = setmetatable({ _ref = true, _repeat = repeating, _active = false, _ticks = ticksOf(toDelay(ms)) }, Timer)
+    t._fire = function()
+        if not repeating then t._active = false end
         fn(unpack(args, 1, args.n))
     end
-    arm(timeout, 0)
-    return timeout
+    arm(t, 0)
+    return t
 end
 
-function Timeout:ref()
+--- Stop it; nothing happens for a timer that already ran or was cancelled.
+function Timer:cancel()
+    if not self._active then return self end
+    self._active = false
+    if self._immediate then clearImmediateCallback(self.id) else loop.cancel(self.id) end
+    return self
+end
+
+--- Keep the process alive while it is pending (the default). An immediate keeps it alive anyway (only the flag).
+function Timer:ref()
     self._ref = true
-    if not self._destroyed then loop.ref(self.id, true) end
+    if self._active and not self._immediate then loop.ref(self.id, true) end
     return self
 end
 
-function Timeout:unref()
+--- Let the process end while it is pending.
+function Timer:unref()
     self._ref = false
-    if not self._destroyed then loop.ref(self.id, false) end
+    if self._active and not self._immediate then loop.ref(self.id, false) end
     return self
 end
 
-function Timeout:hasRef() return self._ref end
+function Timer:hasRef() return self._ref end
 
-function Timeout:refresh()
-    if self._cleared then return self end
-    if not host.timerRefresh(self.id) then arm(self, self.id) end
+--- Whether it is still pending (an `every` until it is cancelled).
+function Timer:isActive() return self._active end
+
+--- Start its countdown again, also after it ran or was cancelled (an immediate: nothing).
+function Timer:reset()
+    if self._immediate then return self end
+    if not (self._active and host.timerRefresh(self.id)) then arm(self, self._active and self.id or 0) end
     return self
 end
 
-function Timeout:close()
-    clearTimeout(self)
-    return self
-end
-
-local Immediate = { __name = "Immediate" }
-Immediate.__index = Immediate
-
---- An immediate keeps the process alive until it runs, whatever its ref (as in Node's ROM: the flag only).
-function Immediate:ref()
-    self._ref = true
-    return self
-end
-
-function Immediate:unref()
-    self._ref = false
-    return self
-end
-
-function Immediate:hasRef() return self._ref end
-
-function setTimeout(fn, ms, ...) return newTimeout(fn, ms, pack(...), false) end
-function setInterval(fn, ms, ...) return newTimeout(fn, ms, pack(...), true) end
-
---- Clear a timeout or interval (or its id).
-function clearTimeout(timer)
-    local timeout = getmetatable(timer) == Timeout and timer or pendingTimeouts[tonumber(timer) or -1]
-    if timeout == nil or timeout._cleared then return end
-    timeout._cleared = true
-    timeout._destroyed = true
-    pendingTimeouts[timeout.id] = nil
-    loop.cancel(timeout.id)
-end
-clearInterval = clearTimeout
-
-function setImmediate(fn, ...)
-    if type(fn) ~= "function" then error(invalidCallback(fn, 2), 0) end
-    local args = pack(...)
-    local immediate = setmetatable({ _ref = true, _destroyed = false }, Immediate)
-    immediate.id = setImmediateCallback(function()
-        immediate._destroyed = true
-        fn(unpack(args, 1, args.n))
-    end, pack())
-    return immediate
-end
-
-function clearImmediate(immediate)
-    if getmetatable(immediate) ~= Immediate or immediate._destroyed then return end
-    immediate._destroyed = true
-    clearImmediateCallback(immediate.id)
-end
+local timerModule = {
+    Timer = Timer,
+    after = function(ms, fn, ...) return newTimer(ms, fn, pack(...), false) end,
+    every = function(ms, fn, ...) return newTimer(ms, fn, pack(...), true) end,
+    immediate = function(fn, ...)
+        if type(fn) ~= "function" then error(invalidCallback(fn, 2), 0) end
+        local args = pack(...)
+        local t = setmetatable({ _ref = true, _immediate = true, _active = true }, Timer)
+        t.id = setImmediateCallback(function()
+            t._active = false
+            fn(unpack(args, 1, args.n))
+        end, pack())
+        return t
+    end,
+}
 
 -- ── Output: print, io ─────────────────────────────────────────────────────────────
 
@@ -1011,139 +1003,106 @@ function print(...)
     process.stdout:write(joined("\t", ...) .. "\n")
 end
 
-local function writer(fd)
-    return function(...)
-        for i = 1, select("#", ...) do
-            local value = select(i, ...)
-            local kind = type(value)
-            if kind ~= "string" and kind ~= "number" then
-                error("bad argument #" .. i .. " to 'write' (string expected, got " .. kind .. ")", 2)
-            end
-            process[fd == 2 and "stderr" or "stdout"]:write(tostring(value))
+-- ── io ──────────────────────────────────────────────────────────────────────────
+-- Lua's io over the ROM libraries internal/file (io.open & co.) and internal/stream (the standard streams as files),
+-- loaded with their first use. io.read / io.write / io.lines() use the default files io.input() / io.output(),
+-- standard input and output unless switched.
+
+-- Not the global require: CraftOS removes it, and its programs still print through process.stdout.
+local requireTable
+local function files() return requireTable("internal/file") end
+local function streams() return requireTable("internal/stream") end
+
+local defaultFiles = {}
+
+--- "file", "closed file" or nil. A stream first: internal/stream is loaded already where the default files are
+--- streams (CraftOS's programs, whose require is CC's), internal/file only once a file was opened.
+local function fileType(value)
+    local kind = streams().type(value)
+    if kind ~= nil or type(value) ~= "table" or getmetatable(value) == nil then return kind end
+    return files().type(value)
+end
+
+--- io.input / io.output: the default file, switched to `file` (a file, or a name opened in `mode`) if given.
+local function switchDefault(which, stream, mode, file)
+    if file ~= nil then
+        if type(file) == "string" then
+            local opened, err = files().open(file, mode)
+            if opened == nil then error(tostring(err), 3) end
+            defaultFiles[which] = opened
+        elseif fileType(file) ~= nil then
+            defaultFiles[which] = file
+        else
+            error("bad argument #1 to '" .. which .. "' (FILE* expected, got " .. type(file) .. ")", 3)
         end
     end
+    return defaultFiles[which] or process[stream]
 end
 
-local function file(fd)
-    local put = writer(fd)
-    local handle = {}
-    handle.write = function(self, ...)
-        put(...)
-        return self
+local function defaultFile(which, stream)
+    local file = defaultFiles[which] or process[stream]
+    if fileType(file) == "closed file" then
+        error("default " .. which .. " file is closed", 3)
     end
-    return handle
+    return file
 end
 
--- ── Input: io.read, io.lines ────────────────────────────────────────────────────
-
--- What standard input delivered and no read took yet: a read takes chunks (a line in cooked mode, what a pipe
--- buffered) until its format is satisfied.
-local pending, inputEnded = "", false
-
-local function fill()
-    if inputEnded then return false end
-    local chunk = process.stdin:readSync()
-    if chunk == nil then
-        inputEnded = true
-        return false
-    end
-    pending = pending .. chunk
-    return true
-end
-
-local function take(count)
-    local taken = pending:sub(1, count)
-    pending = pending:sub(count + 1)
-    return taken
-end
-
-local function readLine(keepNewline)
-    while true do
-        local newline = pending:find("\n", 1, true)
-        if newline ~= nil then
-            local line = take(newline)
-            return keepNewline and line or line:sub(1, -2)
-        end
-        if not fill() then
-            if pending == "" then return nil end
-            return take(#pending)
-        end
-    end
-end
-
-local function readNumber()
-    while true do
-        pending = pending:gsub("^%s+", "")
-        if pending ~= "" or not fill() then break end
-    end
-    local numeral = pending:match("^[%+%-]?[%w%.]+") or pending:match("^[%+%-]?") or ""
-    take(#numeral)
-    return tonumber(numeral)
-end
-
-local function readFormat(format, i)
-    if type(format) == "number" then
-        while #pending < format and fill() do end
-        if format > 0 and pending == "" then return nil end
-        return take(math.floor(format))
-    end
-    if type(format) ~= "string" then
-        error("bad argument #" .. i .. " to 'read' (invalid format)", 3)
-    end
-    local kind = format:gsub("^%*", ""):sub(1, 1)
-    if kind == "l" then return readLine(false) end
-    if kind == "L" then return readLine(true) end
-    if kind == "n" then return readNumber() end
-    if kind == "a" then
-        while fill() do end
-        return take(#pending)
-    end
-    error("bad argument #" .. i .. " to 'read' (invalid format)", 3)
-end
-
---- Read standard input in the formats ("l" a line, "L" with its newline, "n" a number, "a" all, a count of
---- characters; "l" by default); nil for the first one that finds nothing, and none after it. Blocks the process.
-local function read(...)
-    local count = select("#", ...)
-    if count == 0 then return readLine(false) end
-    local results = {}
-    for i = 1, count do
-        local value = readFormat((select(i, ...)), i)
-        results[i] = value
-        if value == nil then return unpack(results, 1, i) end
-    end
-    return unpack(results, 1, count)
-end
-
-local function lines(...)
-    local formats = pack(...)
-    return function() return read(unpack(formats, 1, formats.n)) end
-end
-
-io = {
-    --- Write strings and numbers to standard output.
-    write = writer(1),
-    read = read,
-    --- An iterator over standard input: each call reads in the formats ("l" by default).
+io = setmetatable({
+    input = function(file) return switchDefault("input", "stdin", "r", file) end,
+    output = function(file) return switchDefault("output", "stdout", "w", file) end,
+    --- Read the default input in the formats ("l" a line, "L" with its newline, "n" a number, "a" all, a count of
+    --- bytes; "l" by default).
+    read = function(...) return defaultFile("input", "stdin"):read(...) end,
+    --- Write strings and numbers to the default output: the file, or nil and the error.
+    write = function(...) return defaultFile("output", "stdout"):write(...) end,
+    --- An iterator over the file `filename` (closed at its end), or the default input without one: each call reads
+    --- in the formats ("l" by default).
     lines = function(filename, ...)
-        if filename ~= nil then
-            error("bad argument #1 to 'lines' (io.lines reads standard input; use fs for files)", 2)
-        end
-        return lines(...)
+        -- Tail calls, so that an error's level names the caller.
+        if filename ~= nil then return files().lines(filename, ...) end
+        return defaultFile("input", "stdin"):lines(...)
     end,
-    stdin = {
-        read = function(_, ...) return read(...) end,
-        lines = function(_, ...) return lines(...) end,
-    },
-    stdout = file(1),
-    stderr = file(2),
-}
+    open = function(filename, mode) return files().open(filename, mode) end,
+    --- Run a command line through bash with its output ("r") or input ("w") as a file; closing it waits for the
+    --- command: true, or nil, then "exit" and the status or "signal" and its number.
+    popen = function(command, mode) return requireTable("internal/popen").popen(command, mode) end,
+    --- Close `file`, or the default output.
+    close = function(file)
+        if file == nil then file = defaultFile("output", "stdout") end
+        if fileType(file) == nil then
+            error("bad argument #1 to 'close' (FILE* expected, got " .. type(file) .. ")", 2)
+        end
+        return file:close()
+    end,
+    --- "file", "closed file", or nil for anything that is not a file.
+    type = fileType,
+}, {
+    -- io.stdin, io.stdout, io.stderr: the process's streams (made on first use).
+    __index = function(_, key)
+        if key == "stdin" or key == "stdout" or key == "stderr" then return process[key] end
+        return nil
+    end,
+})
 
 -- ── os ─────────────────────────────────────────────────────────────────────────
 
 os = {
     --- End the process with an exit code (`process.exitCode`, else 0, by default; true is 0, false 1).
     exit = function(code) exitNow(code) end,
+    --- Remove a file or an empty directory: true, or `nil, err`.
+    remove = function(filename)
+        expect(1, filename, "string", "remove")
+        return require("fs").remove(filename)
+    end,
+    --- Rename a file or directory: true, or `nil, err`.
+    rename = function(oldname, newname)
+        expect(1, oldname, "string", "rename")
+        expect(2, newname, "string", "rename")
+        return require("fs").rename(oldname, newname)
+    end,
+    --- Run a command line through bash and wait for it: true, or nil, then "exit" and the status or "signal" and its
+    --- number. Without a command: true (there is a shell).
+    execute = function(command) return requireTable("internal/popen").execute(command) end,
     getenv = function(name)
         expect(1, name, "string", "getenv")
         return env[name]
@@ -1201,6 +1160,7 @@ end
 local engineModules = {
     ["internal/events"] = events,
     ["internal/loop"] = loop,
+    ["internal/timer"] = timerModule,
     ["internal/process"] = internalProcess,
     ["internal/async"] = asyncModule,
     -- Lua's JSON (lang.lua.LuaJson), wrapped by /rom/lib/json.lua; JS has its built-in JSON.
@@ -1208,7 +1168,6 @@ local engineModules = {
 }
 local cache = {}
 local LOADING = {}
-local requireTable
 
 --- The directory of the chunk that called require (level: of the caller), or "".
 local function callerDir(level)

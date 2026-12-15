@@ -4,76 +4,64 @@
 
 ---@meta path
 
----Node's POSIX path functions.
+---POSIX path functions with Penlight's names (`pl.path`).
 ---@class PathModule
 ---@field sep "/" The path separator.
----@field delimiter ":" The separator of PATH-like lists.
----@field posix PathModule The POSIX flavour: this module itself.
+---@field dirsep ":" The separator of PATH-like lists.
 local path = {}
-
----The parts of a path, as `parse` returns them and `format` takes them.
----@class PathParts
----@field root string `/` for an absolute path, else "".
----@field dir string The directory.
----@field base string The last segment.
----@field ext string Its extension, with the dot ("" if none).
----@field name string The last segment without the extension.
 
 ---The path with `.` and `..` resolved and repeated slashes merged.
 ---@param path string
 ---@return string
-function path.normalize(path) end
+function path.normpath(path) end
 
 ---Whether the path starts with `/`.
 ---@param path string
 ---@return boolean
-function path.isAbsolute(path) end
+function path.isabs(path) end
 
----The paths joined with `/`, then normalized.
+---The paths joined with `/` and normalized; an absolute path starts again from there.
 ---@param ... string
 ---@return string
 function path.join(...) end
 
----An absolute path: the paths from right to left until one is absolute, else against `process.cwd()`.
----@param ... string
+---The absolute form of the path, against `pwd` (default: the working directory).
+---@param path string
+---@param pwd? string
 ---@return string
-function path.resolve(...) end
+function path.abspath(path, pwd) end
 
----The relative path from `from` to `to` (both resolved first).
----@param from string
----@param to string
+---The path relative to `start` (default: the working directory).
+---@param path string
+---@param start? string
 ---@return string
-function path.relative(from, to) end
+function path.relpath(path, start) end
 
----The directory of a path.
+---The directory part of the path.
 ---@param path string
 ---@return string
 function path.dirname(path) end
 
----The last segment of a path, without `suffix` if it ends with it.
+---The last segment of the path.
 ---@param path string
----@param suffix? string
 ---@return string
-function path.basename(path, suffix) end
+function path.basename(path) end
 
 ---The extension of the last segment, with the dot ("" if none).
 ---@param path string
 ---@return string
-function path.extname(path) end
+function path.extension(path) end
 
----The parts of a path.
+---The path without its extension, and the extension.
 ---@param path string
----@return PathParts
-function path.parse(path) end
+---@return string root
+---@return string ext
+function path.splitext(path) end
 
----A path from its parts (`dir` or `root`, then `base` or `name` and `ext`).
----@param parts PathParts|table
----@return string
-function path.format(parts) end
-
----Node's Windows helper; on POSIX the path unchanged.
+---The directory part and the last segment.
 ---@param path string
----@return string
-function path.toNamespacedPath(path) end
+---@return string dir
+---@return string base
+function path.splitpath(path) end
 
 return path

@@ -150,8 +150,8 @@ public class PlayerAPI implements IComputerAPI {
      * players are looked through. The pocket computer may be anywhere in the player's inventory.
      * <p>
      * The target has no coordinates: {@code face} is the side of the block looked at, {@code distance} how far it is
-     * from the player's eyes, in blocks (with {@code pocket.getFacing()} and a GPS position a program can work out where
-     * it is). {@link #use} and an equipped tank's {@code pump} / {@code pour} act on the same target.
+     * from the player's eyes, in blocks, and {@code vector} the way there (with a GPS position a program can work out
+     * where it is). {@link #use} and an equipped tank's {@code pump} / {@code pour} act on the same target.
      *
      * <pre>{@code
      * const target = player.inspect();
@@ -173,15 +173,27 @@ public class PlayerAPI implements IComputerAPI {
      *
      * @param kind     {@code "block"} or {@code "entity"}.
      * @param distance How far the point looked at is from the player's eyes, in blocks.
+     * @param vector   From the player's eyes to the point looked at, in blocks: its length is {@code distance}.
      * @param face     The side of the block looked at ({@code "north"}, {@code "up"}, …); only for a block.
      * @param block    The block's details; only for a block.
      * @param entity   The entity's details; only for an entity.
      * @cc-r.interface
      */
     public record PlayerTarget(
-        @OneOf({ BLOCK, ENTITY }) String kind, double distance, @Nullable String face,
+        @OneOf({ BLOCK, ENTITY }) String kind, double distance, LookVector vector, @Nullable String face,
         @Nullable Detail<BlockDetail> block, @Nullable Detail<EntityDetail> entity
     ) {
+    }
+
+    /**
+     * A way from the player's eyes, in blocks: east is {@code x}, up {@code y}, south {@code z}.
+     *
+     * @param x The blocks to the east (west when negative).
+     * @param y The blocks up (down when negative).
+     * @param z The blocks to the south (north when negative).
+     * @cc-r.interface
+     */
+    public record LookVector(double x, double y, double z) {
     }
 
     /**

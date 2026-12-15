@@ -4,9 +4,12 @@
 
 package dev.averagewebdev.ccpolyglot.core.apis.http.request;
 
+import dev.averagewebdev.ccpolyglot.api.scripting.ICallback;
+import dev.averagewebdev.ccpolyglot.api.scripting.MethodResult;
 import dev.averagewebdev.ccpolyglot.api.scripting.ScriptFunction;
 import dev.averagewebdev.ccpolyglot.core.apis.HTTPAPI;
 import dev.averagewebdev.ccpolyglot.core.methods.ObjectProperties;
+import org.jspecify.annotations.Nullable;
 
 import java.util.Map;
 
@@ -50,5 +53,43 @@ public class HttpRequestHandle implements ObjectProperties {
     @ScriptFunction
     public final boolean abort() {
         return request.abort();
+    }
+
+    /**
+     * How a request ended, as {@link #await()} gives it: a response (a success, or the server's error status), or
+     * why there is none.
+     *
+     * @param response The response, if the server answered.
+     * @param error    Why the request failed, absent for a success: the reason phrase of an error status, or what
+     *                 went wrong (a network error, a timeout, a blocked address).
+     * @cc-r.interface
+     */
+    public record HttpOutcome(@Nullable HttpResponseHandle response, @Nullable String error) {
+    }
+
+    /**
+     * Wait until the request has finished, blocking the calling process: for languages whose programs wait without
+     * events (Lua's {@code http.request}). The request's event is queued as well.
+     * <p>
+     * A request aborted with {@link #abort()} never finishes: do not wait for one.
+     *
+     * @return How the request ended.
+     * @cc-r.return HttpOutcome
+     */
+    @ScriptFunction
+    public final MethodResult await() {
+        var done = request.outcome();
+        return done != null ? MethodResult.of(done) : new AwaitCallback().pull;
+    }
+
+    private final class AwaitCallback implements ICallback {
+        final MethodResult pull = MethodResult.pullEvent(null, this);
+
+        @Override
+        public MethodResult resume(@Nullable Object[] event) {
+            // The outcome is set before its event is queued: any event after it finds it.
+            var done = request.outcome();
+            return done != null ? MethodResult.of(done) : pull;
+        }
     }
 }

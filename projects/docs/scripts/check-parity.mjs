@@ -19,8 +19,15 @@
 //
 // The exceptions (`{ "modules": { "<module>": "<reason>" }, "members": { "<module>#<member>": "<reason>" } }`, a
 // type's as `types#<Type>` or `types#<Type>.<member>`) may only shrink: an exception for a module or member that is
-// no difference any more fails too. `renamed` (`{ "<key>": { "lua": "<name>", "reason": "…" } }`, keys as for
+// no difference any more fails too; a module Lua has no counterpart of (`globals`) needs a member exception or a
+// mapping for each of its members. `renamed` (`{ "<key>": { "lua": "<name>", "reason": "…" } }`, keys as for
 // members) names a member Lua has under another name (`end` is a keyword there); a stale one fails as well.
+//
+// `mapped` (`{ "<key>": { "lua": ["<module>#<member>", "types#<Type>.<member>", …], "reason": "…" } }`, 20.L L6 Q5)
+// says which Lua members give a JS member's capability in Lua's form (`globals#fetch` → `http#request`): the JS member
+// counts as present, the Lua members as JS's. A key or target naming a class or type (`globals#URL`, `types#Task`)
+// covers its members too. A Lua module whose members are all targets needs no exception of its own. Every target
+// must exist, so the capability stays checked; an entry whose JS member or a target is gone is stale.
 
 import fs from 'node:fs';
 import process from 'node:process';
@@ -32,6 +39,7 @@ const exceptions = JSON.parse(fs.readFileSync(exceptionsFile, 'utf8'));
 const moduleExceptions = exceptions.modules ?? {};
 const memberExceptions = exceptions.members ?? {};
 const renamed = exceptions.renamed ?? {};
+const mapped = exceptions.mapped ?? {};
 
 /**
  * Split a model's members: the data shapes and objects (`kind` shape / object, with their `<Type>.<member>`s, by type
@@ -90,26 +98,67 @@ for (const [key, { lua: luaName }] of Object.entries(renamed)) {
     set.add(jsName);
 }
 
+// Capabilities Lua has in its own form: the JS members they cover and the Lua members that give them.
+const coveredTs = new Set();
+const coveredLua = new Set();
+/** Whether `module#member` (or `types#Type.member`) of a model exists: as a member, a type or a type's member. */
+function exists(modules, types, key) {
+    const [where, member] = key.split('#');
+    if (where === 'types') {
+        const [type, ...rest] = member.split('.');
+        const found = types.get(type);
+        return found !== undefined && (rest.length === 0 || found.members.has(rest.join('.')));
+    }
+    const module = where.endsWith('/async') ? where.slice(0, -'/async'.length) : where;
+    return modules.get(module)?.has(member) === true || (types.get(member.split('.')[0])?.module === module);
+}
+for (const [key, { lua: targets }] of Object.entries(mapped)) {
+    const missing = [key, ...targets].filter((k, i) => !exists(i === 0 ? tsModules : luaModules, i === 0 ? tsTypes : luaTypes, k));
+    if (missing.length > 0) {
+        errors.push(`The mapping of \`${key}\` is stale (${missing.map((k) => `\`${k}\``).join(', ')} not found): fix or remove it.`);
+        continue;
+    }
+    coveredTs.add(key);
+    for (const target of targets) {
+        const [where, member] = target.split('#');
+        coveredLua.add(`${where.endsWith('/async') ? where.slice(0, -'/async'.length) : where}#${member}`);
+    }
+}
+/** Whether a set of mapping keys covers `module#member`, itself or through its class / type. */
+const covers = (set, module, member) => set.has(`${module}#${member}`) || set.has(`${module}#${member.split('.')[0]}`);
+
+/** The exception that excuses `module#member`: its own, or its class's (`util#MIMEType` excuses `MIMEType.toString`). */
+const exceptionFor = (module, member) => [`${module}#${member}`, `${module}#${member.split('.')[0]}`]
+    .find((key) => memberExceptions[key] !== undefined);
+
 const allModules = new Set([...tsModules.keys(), ...luaModules.keys()]);
 for (const module of [...allModules].sort()) {
     const tsMembers = tsModules.get(module) ?? new Set();
     const luaMembers = luaModules.get(module);
     const differences = [];
-    if (!tsModules.has(module)) differences.push(`\`${module}\` is a module of Lua only`);
-    else if (luaMembers === undefined) differences.push(`\`${module}\` has no Lua module`);
-    else {
-        // An exception for a class (`util#MIMEType`) also excuses its members (`MIMEType.toString`).
-        const exceptionFor = (member) => [`${module}#${member}`, `${module}#${member.split('.')[0]}`]
-            .find((key) => memberExceptions[key] !== undefined);
+    if (!tsModules.has(module)) {
+        if ([...luaMembers].some((member) => !covers(coveredLua, module, member))) {
+            differences.push(`\`${module}\` is a module of Lua only`);
+        }
+    } else if (luaMembers === undefined) {
+        // A module Lua has no counterpart of (`globals`): each member mapped or excused on its own.
         for (const member of [...tsMembers].sort()) {
-            if (luaMembers.has(member)) continue;
-            const key = exceptionFor(member);
+            if (covers(coveredTs, module, member)) continue;
+            const key = exceptionFor(module, member);
+            if (key !== undefined) usedMembers.add(key);
+            else differences.push(`\`${module}.${member}\` has no Lua counterpart`);
+        }
+    }
+    else {
+        for (const member of [...tsMembers].sort()) {
+            if (luaMembers.has(member) || covers(coveredTs, module, member)) continue;
+            const key = exceptionFor(module, member);
             if (key !== undefined) usedMembers.add(key);
             else differences.push(`\`${module}.${member}\` is missing in Lua`);
         }
         for (const member of [...luaMembers].sort()) {
-            if (tsMembers.has(member)) continue;
-            const key = exceptionFor(member);
+            if (tsMembers.has(member) || covers(coveredLua, module, member)) continue;
+            const key = exceptionFor(module, member);
             if (key !== undefined) usedMembers.add(key);
             else differences.push(`\`${module}.${member}\` is in Lua only`);
         }
@@ -132,6 +181,7 @@ for (const name of [...new Set([...tsTypes.keys(), ...luaTypes.keys()])].sort())
         return true;
     };
     if (tsType === undefined || luaType === undefined) {
+        if (tsType === undefined ? coveredLua.has(`types#${name}`) : coveredTs.has(`types#${name}`)) continue;
         const module = (tsType ?? luaType).module;
         if (moduleExceptions[module] !== undefined) {
             usedModules.add(module);
@@ -144,6 +194,8 @@ for (const name of [...new Set([...tsTypes.keys(), ...luaTypes.keys()])].sort())
     }
     for (const member of [...new Set([...tsType.members, ...luaType.members])].sort()) {
         if (tsType.members.has(member) && luaType.members.has(member)) continue;
+        const covering = tsType.members.has(member) ? coveredTs : coveredLua;
+        if (covering.has(`types#${name}`) || covering.has(`types#${name}.${member}`)) continue;
         if (!excused(`types#${name}.${member}`)) {
             errors.push(`\`${name}.${member}\` is ${tsType.members.has(member) ? 'missing in Lua' : 'in Lua only'}`);
         }

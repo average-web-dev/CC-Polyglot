@@ -82,10 +82,10 @@ local util = require('util')
 local FILE = path.join(nodeOs.homedir(), '.todo')
 
 local function load()
-    local ok, text = pcall(fs.readFileSync, FILE, 'utf8')
-    if not ok then
-        if text.code == 'ENOENT' then return {} end   -- the first run: no list yet
-        error(text)
+    local text, err = fs.readFile(FILE)
+    if text == nil then
+        if err.code == 'ENOENT' then return {} end   -- the first run: no list yet
+        error(err)
     end
     local tasks = {}
     for line in text:gmatch('[^\n]+') do
@@ -99,7 +99,7 @@ local function save(tasks)
     for i, task in ipairs(tasks) do
         lines[i] = (task.done and '[x] ' or '[ ] ') .. task.text .. '\n'
     end
-    fs.writeFileSync(FILE, table.concat(lines))
+    assert(fs.writeFile(FILE, table.concat(lines)))
 end
 
 local function main(args)
@@ -142,7 +142,8 @@ cat ~/.todo
 ## Reading and writing
 `fs.readFileSync(file, 'utf8')` reads a whole file as text, `fs.writeFileSync(file, text)` replaces it. Both work as in
 Node.js and wait until they are done; [`fs`](../../api/fs) has the rest (`appendFileSync`, `readdirSync`, `mkdirSync`,
-…) and forms that do not wait.
+…) and forms that do not wait. In Lua they are `fs.readFile(file)` and `fs.writeFile(file, text)`, after Penlight;
+Lua's own `io.open` reads and writes a file piece by piece.
 
 `os.homedir()` is the home directory (the variable `HOME`, `/` if it is not set), and `path.join` puts a path together
 without doubled slashes.
@@ -150,8 +151,8 @@ without doubled slashes.
 ## When a file is not there
 On the first run there is no list yet, and `readFileSync` fails. The error says why in its `code`: `ENOENT` means
 "no such file". The program catches exactly that case and starts with an empty list; any other error (a full disk, a
-directory where the file should be) it throws again, and the shell prints it. In Lua, `pcall` catches the error and
-gives it back as a table with the same `code`. [Errors](../../reference/errors) lists the codes.
+directory where the file should be) it throws again, and the shell prints it. In Lua, `fs.readFile` gives nil and the
+error, a table with the same `code`, as `io.open` does; `error(err)` raises it, and `assert` raises a failed write's. [Errors](../../reference/errors) lists the codes.
 
 ## Counting
 The list shows numbers from 1, as people count. Arrays in JavaScript count from 0, so task `n` is `tasks[n - 1]`;
@@ -160,7 +161,8 @@ tables in Lua count from 1, so it is `tasks[n]`.
 `util.styleText('gray', line)` greys out the tasks that are done: it wraps the text in the escape sequences of a colour.
 
 ## What you learnt
-- [`fs.readFileSync`](../../api/fs#readFile) and [`fs.writeFileSync`](../../api/fs#writeFile) read and write files.
+- [`fs.readFileSync`](../../api/fs#readFile) and [`fs.writeFileSync`](../../api/fs#writeFile) read and write files
+  (`fs.readFile` and `fs.writeFile` in Lua).
 - An error carries a `code` (`ENOENT`, `EACCES`, …): catch the ones you expect, let the others through.
 - [`util.styleText`](../../api/util#styleText) colours text.
 

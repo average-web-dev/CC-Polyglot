@@ -9,8 +9,10 @@
 --- their plane).
 
 local config = require("config")
-local dgram = require("dgram")
+local dgram = require("internal/dgram_socket")
 local async = require("internal/async")
+local geometry = require("geometry")
+local timers = require("internal/timer")
 
 local M = {}
 
@@ -123,7 +125,7 @@ function M.locate(timeout)
         local function finish()
             if finished then return end
             finished = true
-            if timer ~= nil then clearTimeout(timer) end
+            if timer ~= nil then timer:cancel() end
             socket:close()
             local candidates = M.solve(fixes)
             if candidates == nil then
@@ -134,7 +136,7 @@ function M.locate(timeout)
                 settle({ point = nil, reason = "ambiguous", hosts = #fixes })
             else
                 local p = candidates[1]
-                settle({ point = { x = p[1], y = p[2], z = p[3] }, hosts = #fixes })
+                settle({ point = geometry.point(p[1], p[2], p[3]), hosts = #fixes })
             end
         end
         socket:on("error", finish)
@@ -157,7 +159,7 @@ function M.locate(timeout)
                 if err ~= nil then finish() end
             end)
         end)
-        timer = setTimeout(finish, seconds * 1000)
+        timer = timers.after(seconds * 1000, finish)
     end)
 end
 

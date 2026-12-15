@@ -34,7 +34,7 @@ interface Form {
 }
 interface Member { forms: Form[] }
 /** Why a language lacks a module or member, and whether it is planned for a later stage. */
-interface Missing { note: string; planned: boolean }
+interface Missing { note: string; planned: boolean; mapped?: string[] }
 interface Model {
     language: string;
     label?: string;
@@ -294,6 +294,8 @@ function languageBlock(language: Language, module: string, id: string): string {
             ?? language.model.missing?.members[`${module}#${id.split('.')[0]}`];
         body = missingModule !== undefined
             ? `*${missingModule.planned ? `Not in ${language.label} yet` : `Not available in ${language.label}`}.*\n\n`
+            : why?.mapped !== undefined
+                ? `*In ${language.label}:* ${why.mapped.map((name: string) => `\`${name}\``).join(', ')}. ${why.note}\n\n`
             : why !== undefined ? `*Not available in ${language.label}:* ${why.note}\n\n`
             : `*Not available in ${language.label}.*\n\n`;
     } else {

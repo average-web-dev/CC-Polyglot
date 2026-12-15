@@ -7,7 +7,7 @@
 ---@class CommandsModule
 local commands = {}
 
----The error `exec` raises: "ERR_COMMAND_FAILED" when the command ran and failed (with its output),
+---The error `exec` gives (after nil): "ERR_COMMAND_FAILED" when the command ran and failed (with its output),
 ---"ERR_COMMANDS_DISABLED" when the server disabled command computers.
 ---@class CommandError
 ---@field name string "Error".
@@ -29,9 +29,11 @@ local commands = {}
 ---@field mapColour? number The same as mapColor.
 ---@field nbt? table<string, any> The block entity's NBT, if the block has one.
 
----Execute a specific command and return what it printed.
+---Execute a specific command and return what it printed, or nil and the error when it failed or command computers
+---are disabled.
 ---@param command string
----@return CommandOutput
+---@return CommandOutput|nil
+---@return CommandError|nil
 function commands.exec(command) end
 
 ---List all available commands which the computer has permission to execute.
@@ -70,67 +72,5 @@ function commands.getBlockInfo(x, y, z, dimension) end
 ---@param selector string
 ---@return EntityDetail[]
 function commands.getEntities(selector) end
-
----Run a command without waiting for it, like child_process's `spawn`: its output and end come as events.
----@param command string
----@return commands.CommandProcess
-function commands.spawn(command) end
-
----What a spawned command printed on one stream: its whole text as one "data" chunk, then "end".
----@class commands.CommandOutputStream
-local CommandOutputStream = {}
-
----Add a listener: "data" (chunk) or "end".
----@param event string
----@param listener fun(...: any)
----@return commands.CommandOutputStream self
-function CommandOutputStream:on(event, listener) end
-
----Add a listener for the next event only.
----@param event string
----@param listener fun(...: any)
----@return commands.CommandOutputStream self
-function CommandOutputStream:once(event, listener) end
-
----Remove a listener.
----@param event string
----@param listener fun(...: any)
----@return commands.CommandOutputStream self
-function CommandOutputStream:off(event, listener) end
-
----A command started with `spawn`, shaped like child_process's ChildProcess. A command runs completely within one
----server tick, so its output arrives at once, followed by "exit" and "close" (code 0, or 1 when it failed). "error"
----when it could not run at all (`ERR_COMMANDS_DISABLED`).
----@class commands.CommandProcess
----@field command string
----@field stdout commands.CommandOutputStream
----@field stderr commands.CommandOutputStream
----@field exitCode integer|nil
----@field affected integer|nil The number of objects the command affected, once it exited.
-local CommandProcess = {}
-
----Add a listener: "exit" / "close" (code, signal), "error" (error).
----@param event string
----@param listener fun(code: integer, signal: nil)|fun(error: CommandError)
----@return commands.CommandProcess self
-function CommandProcess:on(event, listener) end
-
----Add a listener for the next event only.
----@param event string
----@param listener fun(code: integer, signal: nil)|fun(error: CommandError)
----@return commands.CommandProcess self
-function CommandProcess:once(event, listener) end
-
----Remove a listener.
----@param event string
----@param listener fun(...: any)
----@return commands.CommandProcess self
-function CommandProcess:off(event, listener) end
-
----Call the listeners of `event` directly.
----@param event string
----@param ... any
----@return boolean
-function CommandProcess:emit(event, ...) end
 
 return commands

@@ -29,6 +29,17 @@ class StdioCraftOSTest {
                 h.writeLine("written")
                 h.close()
                 print("read " .. fs.open("note.txt", "r").readLine())
+                os.setComputerLabel("box")
+                print("label " .. os.getComputerLabel())
+                local timer = os.startTimer(0.05)
+                local _, fired = os.pullEvent("timer")
+                print("timer " .. tostring(fired == timer))
+                print("clock " .. type(os.epoch("utc")) .. " " .. type(os.time()) .. " " .. type(os.day()))
+                local order = {}
+                parallel.waitForAll(
+                    function() os.sleep(0.05) order[#order + 1] = "slow" end,
+                    function() order[#order + 1] = "fast" end)
+                print("parallel " .. table.concat(order, ","))
                 """)
             .addFile("bad.lua", "error(\"boom\")")
             .addFile("echo.lua", "print(\"x\" .. (...))")
@@ -52,6 +63,10 @@ class StdioCraftOSTest {
             h.waitForText("error string /nothing: Not a directory");
             h.waitForText("event 7");
             h.waitForText("read written");
+            h.waitForText("label box");
+            h.waitForText("timer true");
+            h.waitForText("clock number number number");
+            h.waitForText("parallel fast,slow");
             h.waitForText("status 0");
             waitForPrompt(h);
             h.enter("craftos -s bad.lua; echo status $?");

@@ -2,19 +2,26 @@
 --
 -- SPDX-License-Identifier: MPL-2.0
 
---- `rednet`: message-style networking over `dgram` (rednet.ts in Lua; JS's wire messages, not CC: Tweaked's rednet).
+--- `rednet`: message-style networking over `dgram` (rednet.ts in Lua; JS's wire messages, not CC: Tweaked's rednet, in
+--- CC's form).
 ---
----   rednet.on("message", function(m) … end)   every message that nobody `receive`s: { sender, message, protocol, distance }
----   rednet.host("chat", "lobby")              answer lookups for a protocol
+---   local sender, message, protocol = rednet.receive("chat", 5)     -- nil after 5 seconds
+---   rednet.send(12, "hello", "chat")
+---   rednet.on("message", function(sender, message, protocol, distance) … end)   what nobody `receive`s
+---   rednet.host("chat", "lobby")                                    answer lookups for a protocol
 ---
---- Sending, receiving and lookups wait for the network: they are in `rednet/async` (`send`, `broadcast`, `receive`,
---- `lookup`). Messages that arrive before the first rednet call of a program are not kept.
+--- Sending, receiving and lookups wait for the network in the calling task (the process's other tasks run meanwhile);
+--- `rednet/async` has the same functions. Messages that arrive before the first rednet call of a program are not kept.
 
 local core = require("internal/rednet")
 local validators = require("internal/validators")
 
 local rednet = {}
 
+rednet.send = core.send
+rednet.broadcast = core.broadcast
+rednet.receive = core.receive
+rednet.lookup = core.lookup
 rednet.host = core.host
 rednet.unhost = core.unhost
 

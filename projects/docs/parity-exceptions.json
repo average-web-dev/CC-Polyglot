@@ -2,35 +2,37 @@
     "modules": {
         "async": "Language-specific (Q23 of 20.L): Lua's async is after Neovim's vim.async, JS keeps run(generatorFn) and has async / await, Promise.all and AbortSignal.",
         "console": "JS-specific: Lua prints with print / io.write (io.stderr:write for errors); util.format and util.inspect write values in Lua's syntax.",
-        "globals": "L2 (Q20): Lua's globals are its standard library plus process, require and the timers; the web globals wait for L6.",
-        "canvas": "L6: not written in Lua yet.",
-        "image": "L6: not written in Lua yet.",
-        "audio": "L6: not written in Lua yet.",
-        "audio/dfpwm": "L6: not written in Lua yet.",
-        "color": "L6: not written in Lua yet.",
-        "geometry": "L6: not written in Lua yet.",
-        "snbt": "L6: not written in Lua yet.",
-        "json": "Lua only: JavaScript has its built-in JSON (JSON.parse, JSON.stringify); Lua's json follows lua-cjson."
+        "json": "Lua only: JavaScript has its built-in JSON (JSON.parse, JSON.stringify); Lua's json follows lua-cjson.",
+        "hex": "Lua only: JavaScript has Uint8Array's toHex and fromHex (ES2026), built into the language, which the type model places under no module; Lua's hex follows basexx.",
+        "url": "Lua only beyond URL and URLSearchParams: escape and unescape are JavaScript's encodeURIComponent and decodeURIComponent, built into the language, which the type model places under no module."
     },
     "members": {
+        "globals#require": "Lua's require is its own (package.loaded, package.path), resolving on require.paths as JS's does (L2).",
+        "globals#module": "CommonJS's module object: a Lua module returns its table.",
+        "globals#exports": "CommonJS's exports: a Lua module returns its table.",
+        "globals#console": "JS-specific (as the module console): Lua prints with print / io.write.",
+        "globals#process": "A global in Lua too; its members are compared as the module process.",
+        "globals#DOMException": "Lua's errors are tables with name, code and message (Q26 of 20.L), with no class of their own.",
         "types#FsError.cause": "Lua's error objects have no cause (Q26 of 20.L): an error raised while handling another one is raised as it is.",
         "events#prototype": "JS's module is the EventEmitter class itself (with its prototype); Lua's is a table holding the class, as the class's methods (emitter:once) and the helpers (events.once) would share one table.",
-        "types#AbortSignalLike": "L6: AbortSignal comes with Lua's answer to the web globals; until then the helpers take no signal.",
-        "types#StaticEventEmitterOptions": "L6: its only option is the AbortSignal (see AbortSignalLike).",
-        "types#TimerOptions.signal": "L6: AbortSignal comes with Lua's answer to the web globals.",
-        "types#SocketOptions.signal": "L6: AbortSignal comes with Lua's answer to the web globals; until then a socket is closed with close().",
         "types#EventIterator": "Lua's form of events.on: an iterator for a for loop (with close), where JS returns an async iterator (for await).",
-        "types#IntervalIterator": "Lua's form of timers.async.setInterval: an iterator for a for loop (with close), where JS returns an async iterator (for await).",
+        "types#IntervalIterator": "Lua's form of timer.async.every: an iterator for a for loop (with close), where JS returns an async iterator (for await).",
         "util#inherits": "JS's prototypes: a Lua class inherits with setmetatable(Sub, { __index = Base }).",
         "util#promisify": "Lua has no promises (Q22 of 20.L): async.await(argc, fn, ...) waits for an error-first callback function.",
         "util#types": "Checks of JS's built-in types (Date, Promise, typed arrays, Map, ...), which Lua does not have; type() tells a Lua value's type.",
         "util#toUSVString": "Lua's strings are bytes: JS's lone UTF-16 surrogates have no counterpart.",
-        "util#aborted": "L6: AbortSignal comes with Lua's answer to the web globals.",
-        "util#TextEncoder": "L6: the web globals; Lua's strings are bytes already.",
-        "util#TextDecoder": "L6: the web globals; Lua's strings are bytes already.",
-        "util#MIMEType": "L6: with the web globals (fetch's companions).",
-        "util#MIMEParams": "L6: with the web globals (fetch's companions).",
-        "types#DebugLogger": "TS declares it as a callable interface, which its type model lists as no type; Lua's stub names the callable table.",
+        "events#EventEmitter.getMaxListeners": "Node's leak warning for many listeners; Lua's emitter has no listener limit (L7).",
+        "events#EventEmitter.setMaxListeners": "Node's leak warning for many listeners; Lua's emitter has no listener limit (L7).",
+        "events#defaultMaxListeners": "Node's leak warning for many listeners; Lua's emitter has no listener limit (L7).",
+        "events#errorMonitor": "Node's error monitor; Lua's emitter trimmed to on / once / off / emit (L7) has none: an \"error\" listener sees every error.",
+        "events#getMaxListeners": "Node's leak warning for many listeners; Lua's emitter has no listener limit (L7).",
+        "events#setMaxListeners": "Node's leak warning for many listeners; Lua's emitter has no listener limit (L7).",
+        "readline#Interface.getMaxListeners": "Node's leak warning for many listeners; Lua's emitter has no listener limit (L7).",
+        "readline#Interface.setMaxListeners": "Node's leak warning for many listeners; Lua's emitter has no listener limit (L7).",
+        "util#deprecate": "JS's deprecation convention (DEP codes, --no-deprecation); a Lua program warns with process.emitWarning itself (L7).",
+        "util#debuglog": "JS's NODE_DEBUG convention; a Lua program writes its debug output with io.stderr:write itself (L7).",
+        "util#debug": "Alias of util.debuglog, JS's NODE_DEBUG convention (L7).",
+        "util#callbackify": "Lua has no callback forms (Q6 of 20.L): a task function runs on its own with async.run (L7).",
         "types#ParseArgsToken": "TS declares it as a union alias, which its type model lists as no type; Lua's stub names the token table.",
         "types#InspectOptions.compact": "Lua's tables break over lines by breakLength alone.",
         "types#InspectOptions.sorted": "Lua's keys are always sorted (a table has no order of its own).",
@@ -40,9 +42,38 @@
         "types#InspectOptions.customInspect": "JS's util.inspect.custom; in Lua a table's __tostring is what inspect shows.",
         "tty#ReadStream.removeListenersOf": "Job control's: a JS process holds the shell's jobs, whose listeners it removes per owner; a Lua process runs one program, whose listeners removeAllListeners removes.",
         "types#TtyReadStreamOptions.owner": "Job control's (see tty#ReadStream.removeListenersOf): a Lua process runs one program, the owner of every listener.",
-        "types#CommandError.cause": "Lua's error objects have no cause (Q26 of 20.L): an error raised while handling another one is raised as it is.",
         "storage#StorageError": "Lua's errors are tables with a name (Q26 of 20.L), not instances of a class: a StorageError has name \"StorageError\" and its code",
-        "config#ConfigError": "Lua's errors are tables with a name (Q26 of 20.L), not instances of a class: a ConfigError has name \"ConfigError\" and its code"
+        "config#ConfigError": "Lua's errors are tables with a name (Q26 of 20.L), not instances of a class: a ConfigError has name \"ConfigError\" and its code",
+        "types#StorageError": "The fields of the error table storage gives with nil (Q1 of 20.L), documented as a shape; JS's StorageError is a class (see storage#StorageError).",
+        "types#InspectOptions.indent": "inspect.lua's option: the text of one level of indentation.",
+        "types#InspectOptions.newline": "inspect.lua's option: the text between lines.",
+        "types#InspectOptions.process": "inspect.lua's option: a function that changes or drops each item before it is shown.",
+        "dns#gethostname": "LuaSocket's dns.gethostname: the computer's own name, which JS has as os.hostname().",
+        "readline#readline": "Lua only (L7 M2): readline.readline after lua-linenoise / lua-readline reads one line blocking, with a history and Tab completion; JS reads lines with an Interface (readline/promises' question).",
+        "readline#addHistory": "Lua only (L7 M2): readline.readline's own history, after lua-linenoise's addhistory; a JS Interface keeps its history in rl.history.",
+        "readline#history": "Lua only (L7 M2): a copy of readline.readline's own history; a JS Interface keeps its history in rl.history.",
+        "types#ReadlineOptions": "Lua only (L7 M2): the options of readline.readline (history, complete, default).",
+        "types#RemoteInfo.family": "Every address is a computer id (Node's \"computer\" family), so Lua's receivefrom gives no family (L7 M3).",
+        "fs#touch": "LuaFileSystem's touch (L7 B1): JS has no touch in fs (its touch is a program); without utimes it rewrites the file, as the program does.",
+        "fs#currentdir": "LuaFileSystem's currentdir (L7 B1); JS has it as process.cwd, which Lua has too.",
+        "fs#chdir": "LuaFileSystem's chdir with nil, err (L7 B1); JS has it as process.chdir, which Lua has too.",
+        "types#FsMkdirOptions.mode": "A computer's files have no modes: JS takes mode for Node's sake and ignores it; Lua leaves it out (L7 B1).",
+        "tty#ReadStream.readable": "Lua's files tell whether they are open with io.type (L7 B2); a read gives nil at the end.",
+        "types#PipeReadable.readable": "Lua's files tell whether they are open with io.type (L7 B2); a read gives nil at the end.",
+        "types#PipeReadable.readableEnded": "Lua's files tell whether they are open with io.type (L7 B2); a read gives nil at the end.",
+        "tty#WriteStream.writable": "Lua's files tell whether they are open with io.type (L7 B2); a read gives nil at the end.",
+        "types#PipeWritable.writable": "Lua's files tell whether they are open with io.type (L7 B2); a read gives nil at the end.",
+        "types#PipeWritable.writableEnded": "Lua's files tell whether they are open with io.type (L7 B2); a read gives nil at the end.",
+        "tty#ReadStream.setEncoding": "Lua's strings are bytes: a stream's input needs no encoding (L7 B2).",
+        "types#PipeReadable.setEncoding": "Lua's strings are bytes: a stream's input needs no encoding (L7 B2).",
+        "tty#ReadStream.seek": "Lua only (L7 B2): Lua's file:seek; a stream has no position, so it gives nil and ESPIPE, as Lua's standard files on a pipe do.",
+        "tty#WriteStream.seek": "Lua only (L7 B2): Lua's file:seek; a stream has no position, so it gives nil and ESPIPE, as Lua's standard files on a pipe do.",
+        "types#PipeReadable.seek": "Lua only (L7 B2): Lua's file:seek; a stream has no position, so it gives nil and ESPIPE, as Lua's standard files on a pipe do.",
+        "types#PipeWritable.seek": "Lua only (L7 B2): Lua's file:seek; a stream has no position, so it gives nil and ESPIPE, as Lua's standard files on a pipe do.",
+        "tty#ReadStream.close": "Lua only (L7 B2): Lua's file:close; a TTY's input stays the TTY's, only this process's listeners go.",
+        "types#PipeWritable.flush": "Lua only (L7 B2): Lua's file:flush / setvbuf; JS sends each write at once.",
+        "types#PipeWritable.setvbuf": "Lua only (L7 B2): Lua's file:flush / setvbuf; JS sends each write at once.",
+        "types#CommandError.cause": "Lua's error objects have no cause (Q26 of 20.L): an error raised while handling another one is raised as it is."
     },
     "renamed": {
         "types#PipeHandle.end": {
@@ -52,10 +83,6 @@
         "types#FsError.stack": {
             "lua": "traceback",
             "reason": "Lua's error objects carry Lua's stack traceback as traceback (Q26 of 20.L); stack is JS's name for it."
-        },
-        "timers#promises": {
-            "lua": "async",
-            "reason": "A JS module's /promises flavour is /async in Lua (Q22 of 20.L): timers.async is timers/async."
         },
         "dns#promises": {
             "lua": "async",
@@ -76,6 +103,1173 @@
         "types#CommandError.stack": {
             "lua": "traceback",
             "reason": "Lua's error objects carry Lua's stack traceback as traceback (Q26 of 20.L); stack is JS's name for it."
+        }
+    },
+    "mapped": {
+        "commands#spawn": {
+            "lua": [
+                "commands#exec"
+            ],
+            "reason": "Lua has no event form of a command (L7): commands.exec blocks, commands/async's exec waits in a task while the process's other tasks go on."
+        },
+        "types#CommandProcess": {
+            "lua": [
+                "commands#exec"
+            ],
+            "reason": "What commands.spawn gives; Lua's exec gives the output (L7)."
+        },
+        "types#CommandOutputStream": {
+            "lua": [
+                "commands#exec"
+            ],
+            "reason": "What commands.spawn gives; Lua's exec gives the output (L7)."
+        },
+        "canvas#Canvas.addListener": {
+            "lua": [
+                "canvas#Canvas.on"
+            ],
+            "reason": "The emitter trimmed to Lua's form (L7, as luvit's Emitter): on is the one way to add a listener."
+        },
+        "canvas#Canvas.eventNames": {
+            "lua": [
+                "canvas#Canvas.listenerCount"
+            ],
+            "reason": "The emitter trimmed to Lua's form (L7): listenerCount tells whether an event has listeners."
+        },
+        "canvas#Canvas.listeners": {
+            "lua": [
+                "canvas#Canvas.listenerCount"
+            ],
+            "reason": "The emitter trimmed to Lua's form (L7): listenerCount tells whether there are listeners; a program keeps its own functions."
+        },
+        "canvas#Canvas.prependListener": {
+            "lua": [
+                "canvas#Canvas.on"
+            ],
+            "reason": "The emitter trimmed to Lua's form (L7): listeners run in the order they were added; a program that needs one first adds it first."
+        },
+        "canvas#Canvas.prependOnceListener": {
+            "lua": [
+                "canvas#Canvas.once"
+            ],
+            "reason": "The emitter trimmed to Lua's form (L7): listeners run in the order they were added; a program that needs one first adds it first."
+        },
+        "canvas#Canvas.removeListener": {
+            "lua": [
+                "canvas#Canvas.off"
+            ],
+            "reason": "The emitter trimmed to Lua's form (L7, as luvit's Emitter): off is the one way to remove a listener."
+        },
+        "types#PipeReadable.removeListener": {
+            "lua": [
+                "types#PipeReadable.off"
+            ],
+            "reason": "The emitter trimmed to Lua's form (L7, as luvit's Emitter): off is the one way to remove a listener."
+        },
+        "types#PipeWritable.removeListener": {
+            "lua": [
+                "types#PipeWritable.write"
+            ],
+            "reason": "A pipe's writer has no events in Lua (L7 B2): write gives nil and the error (EPIPE) instead of 'error', and a full pipe waits in the task instead of 'drain'."
+        },
+        "events#EventEmitter.addListener": {
+            "lua": [
+                "events#EventEmitter.on"
+            ],
+            "reason": "The emitter trimmed to Lua's form (L7, as luvit's Emitter): on is the one way to add a listener."
+        },
+        "events#EventEmitter.eventNames": {
+            "lua": [
+                "events#EventEmitter.listenerCount"
+            ],
+            "reason": "The emitter trimmed to Lua's form (L7): listenerCount tells whether an event has listeners."
+        },
+        "events#EventEmitter.listeners": {
+            "lua": [
+                "events#EventEmitter.listenerCount"
+            ],
+            "reason": "The emitter trimmed to Lua's form (L7): listenerCount tells whether there are listeners; a program keeps its own functions."
+        },
+        "events#EventEmitter.prependListener": {
+            "lua": [
+                "events#EventEmitter.on"
+            ],
+            "reason": "The emitter trimmed to Lua's form (L7): listeners run in the order they were added; a program that needs one first adds it first."
+        },
+        "events#EventEmitter.prependOnceListener": {
+            "lua": [
+                "events#EventEmitter.once"
+            ],
+            "reason": "The emitter trimmed to Lua's form (L7): listeners run in the order they were added; a program that needs one first adds it first."
+        },
+        "events#EventEmitter.removeListener": {
+            "lua": [
+                "events#EventEmitter.off"
+            ],
+            "reason": "The emitter trimmed to Lua's form (L7, as luvit's Emitter): off is the one way to remove a listener."
+        },
+        "events#getEventListeners": {
+            "lua": [
+                "events#EventEmitter.listenerCount"
+            ],
+            "reason": "The emitter trimmed to Lua's form (L7): listenerCount tells whether there are listeners."
+        },
+        "events#listenerCount": {
+            "lua": [
+                "events#EventEmitter.listenerCount"
+            ],
+            "reason": "Node's deprecated helper; Lua asks the emitter (L7)."
+        },
+        "process#addListener": {
+            "lua": [
+                "process#on"
+            ],
+            "reason": "The emitter trimmed to Lua's form (L7): on is the one way to add a listener."
+        },
+        "process#removeListener": {
+            "lua": [
+                "process#off"
+            ],
+            "reason": "The emitter trimmed to Lua's form (L7): off is the one way to remove a listener."
+        },
+        "readline#Interface.addListener": {
+            "lua": [
+                "readline#Interface.on"
+            ],
+            "reason": "The emitter trimmed to Lua's form (L7, as luvit's Emitter): on is the one way to add a listener."
+        },
+        "readline#Interface.eventNames": {
+            "lua": [
+                "readline#Interface.listenerCount"
+            ],
+            "reason": "The emitter trimmed to Lua's form (L7): listenerCount tells whether an event has listeners."
+        },
+        "readline#Interface.listeners": {
+            "lua": [
+                "readline#Interface.listenerCount"
+            ],
+            "reason": "The emitter trimmed to Lua's form (L7): listenerCount tells whether there are listeners; a program keeps its own functions."
+        },
+        "readline#Interface.prependListener": {
+            "lua": [
+                "readline#Interface.on"
+            ],
+            "reason": "The emitter trimmed to Lua's form (L7): listeners run in the order they were added; a program that needs one first adds it first."
+        },
+        "readline#Interface.prependOnceListener": {
+            "lua": [
+                "readline#Interface.once"
+            ],
+            "reason": "The emitter trimmed to Lua's form (L7): listeners run in the order they were added; a program that needs one first adds it first."
+        },
+        "readline#Interface.removeListener": {
+            "lua": [
+                "readline#Interface.off"
+            ],
+            "reason": "The emitter trimmed to Lua's form (L7, as luvit's Emitter): off is the one way to remove a listener."
+        },
+        "tty#ReadStream.addListener": {
+            "lua": [
+                "tty#ReadStream.on"
+            ],
+            "reason": "The emitter trimmed to Lua's form (L7, as luvit's Emitter): on is the one way to add a listener."
+        },
+        "tty#ReadStream.removeListener": {
+            "lua": [
+                "tty#ReadStream.off"
+            ],
+            "reason": "The emitter trimmed to Lua's form (L7, as luvit's Emitter): off is the one way to remove a listener."
+        },
+        "tty#WriteStream.addListener": {
+            "lua": [
+                "tty#WriteStream.on"
+            ],
+            "reason": "The emitter trimmed to Lua's form (L7, as luvit's Emitter): on is the one way to add a listener."
+        },
+        "tty#WriteStream.removeListener": {
+            "lua": [
+                "tty#WriteStream.off"
+            ],
+            "reason": "The emitter trimmed to Lua's form (L7, as luvit's Emitter): off is the one way to remove a listener."
+        },
+        "types#EmitterLike.removeListener": {
+            "lua": [
+                "types#EmitterLike.off"
+            ],
+            "reason": "The helpers need on and off of an emitter (L7)."
+        },
+        "util#format": {
+            "lua": [
+                "util#inspect"
+            ],
+            "reason": "Lua formats with string.format (L7); util.inspect writes a value for its %s."
+        },
+        "util#formatWithOptions": {
+            "lua": [
+                "util#inspect"
+            ],
+            "reason": "Lua formats with string.format (L7); util.inspect takes the options."
+        },
+        "path#delimiter": {
+            "lua": [
+                "path#dirsep"
+            ],
+            "reason": "Penlight's name (pl.path.dirsep, L7)."
+        },
+        "path#posix": {
+            "lua": [
+                "path#join"
+            ],
+            "reason": "Every path is POSIX: Lua's path has no flavours (L7)."
+        },
+        "path#normalize": {
+            "lua": [
+                "path#normpath"
+            ],
+            "reason": "Penlight's name (pl.path.normpath, L7)."
+        },
+        "path#isAbsolute": {
+            "lua": [
+                "path#isabs"
+            ],
+            "reason": "Penlight's name (pl.path.isabs, L7)."
+        },
+        "path#resolve": {
+            "lua": [
+                "path#abspath",
+                "path#join"
+            ],
+            "reason": "Penlight's abspath(p, pwd) (L7); several parts are joined first."
+        },
+        "path#relative": {
+            "lua": [
+                "path#relpath"
+            ],
+            "reason": "Penlight's relpath(p, start) (L7), the arguments the other way round."
+        },
+        "path#extname": {
+            "lua": [
+                "path#extension"
+            ],
+            "reason": "Penlight's name (pl.path.extension, L7)."
+        },
+        "path#parse": {
+            "lua": [
+                "path#splitpath",
+                "path#splitext"
+            ],
+            "reason": "Penlight's splitpath / splitext give the parts as several results (L7)."
+        },
+        "path#format": {
+            "lua": [
+                "path#join"
+            ],
+            "reason": "Lua builds a path with join and string concatenation (Penlight has no format, L7)."
+        },
+        "path#toNamespacedPath": {
+            "lua": [
+                "path#normpath"
+            ],
+            "reason": "Only Windows has namespaced paths; Penlight has no such function (L7)."
+        },
+        "types#PathParts": {
+            "lua": [
+                "path#splitpath",
+                "path#splitext"
+            ],
+            "reason": "Lua's parts are several results (L7)."
+        },
+        "types#Message": {
+            "lua": [
+                "rednet#receive",
+                "rednet#on"
+            ],
+            "reason": "CC's rednet form (L7): a message is several results (sender, message, protocol, distance), not a table."
+        },
+        "types#ReceiveOptions": {
+            "lua": [
+                "rednet#receive"
+            ],
+            "reason": "CC's rednet form (L7): receive(protocol, timeout, from) takes its filter as arguments."
+        },
+        "dns#lookup": {
+            "lua": [
+                "dns#toip"
+            ],
+            "reason": "LuaSocket's socket.dns.toip (L7): the id, or nil and the error; no callback (Q6)."
+        },
+        "dns#resolve": {
+            "lua": [
+                "dns#toip",
+                "types#DnsInfo"
+            ],
+            "reason": "LuaSocket's socket.dns.toip (L7): every id of a name is its info's ids (with all)."
+        },
+        "types#LookupAddress": {
+            "lua": [
+                "dns#toip",
+                "types#DnsInfo"
+            ],
+            "reason": "Lua's toip gives the id as a number and the info, not an address object with a family."
+        },
+        "types#SpawnSyncResult.error": {
+            "lua": [
+                "child_process#spawn"
+            ],
+            "reason": "Lua's error style (Q1 of 20.L L6): spawnSync gives nil and the error (ENOENT, a refused start, maxBuffer) instead of a result with an error field."
+        },
+        "globals#setTimeout": {
+            "lua": [
+                "timer#after"
+            ],
+            "reason": "Lua has no timer globals (L7): require(\"timer\") after luv's timers and hump.timer."
+        },
+        "globals#clearTimeout": {
+            "lua": [
+                "timer#Timer.cancel"
+            ],
+            "reason": "Lua has no timer globals (L7): require(\"timer\") after luv's timers and hump.timer."
+        },
+        "globals#setInterval": {
+            "lua": [
+                "timer#every"
+            ],
+            "reason": "Lua has no timer globals (L7): require(\"timer\") after luv's timers and hump.timer."
+        },
+        "globals#clearInterval": {
+            "lua": [
+                "timer#Timer.cancel"
+            ],
+            "reason": "Lua has no timer globals (L7): require(\"timer\") after luv's timers and hump.timer."
+        },
+        "globals#setImmediate": {
+            "lua": [
+                "timer#immediate"
+            ],
+            "reason": "Lua has no timer globals (L7): require(\"timer\") after luv's timers and hump.timer."
+        },
+        "globals#clearImmediate": {
+            "lua": [
+                "timer#Timer.cancel"
+            ],
+            "reason": "Lua has no timer globals (L7): require(\"timer\") after luv's timers and hump.timer."
+        },
+        "globals#queueMicrotask": {
+            "lua": [
+                "timer#immediate"
+            ],
+            "reason": "Lua has no microtask queue: timer.immediate runs a function on the loop's next turn."
+        },
+        "globals#Event": {
+            "lua": [
+                "events#EventEmitter"
+            ],
+            "reason": "Lua's events are emitters (events.EventEmitter, after Node's), with no DOM event objects: a listener gets the event's values as arguments."
+        },
+        "globals#CustomEvent": {
+            "lua": [
+                "events#EventEmitter"
+            ],
+            "reason": "Lua's events are emitters: emitter:emit(name, ...) carries the values a CustomEvent's detail would."
+        },
+        "globals#EventTarget": {
+            "lua": [
+                "events#EventEmitter"
+            ],
+            "reason": "Lua's form of an event target is an emitter (on, once, off, emit)."
+        },
+        "types#AddEventListenerOptions": {
+            "lua": [
+                "events#EventEmitter"
+            ],
+            "reason": "once is emitter:once; a signal is a task's close (as for AbortSignal)."
+        },
+        "types#EventListenerObject": {
+            "lua": [
+                "events#EventEmitter"
+            ],
+            "reason": "A Lua listener is a function (a closure for an object's state)."
+        },
+        "types#EventInit": {
+            "lua": [
+                "events#EventEmitter"
+            ],
+            "reason": "Lua's events are emitters, with no DOM event objects to initialize."
+        },
+        "types#CustomEventInit": {
+            "lua": [
+                "events#EventEmitter"
+            ],
+            "reason": "Lua's events are emitters, with no DOM event objects to initialize."
+        },
+        "globals#AbortController": {
+            "lua": [
+                "types#Task.close",
+                "async#timeout"
+            ],
+            "reason": "Lua has no AbortSignal: a wait ends when its task is closed (task:close() closes the operation it waits in) or with async.timeout(ms, task)."
+        },
+        "globals#AbortSignal": {
+            "lua": [
+                "types#Task.close",
+                "types#Task.isClosing",
+                "async#timeout"
+            ],
+            "reason": "Lua has no AbortSignal: a task's close is the abort, task:isClosing() its aborted, async.timeout(ms, task) AbortSignal.timeout."
+        },
+        "globals#Headers": {
+            "lua": [
+                "types#HttpOptions",
+                "types#HttpResponse"
+            ],
+            "reason": "Headers are a table of names and values (lower-case names in a response), as LuaSocket's."
+        },
+        "globals#Request": {
+            "lua": [
+                "http#request",
+                "types#HttpOptions"
+            ],
+            "reason": "A request is http.request's arguments: the URL and the options."
+        },
+        "types#RequestInit": {
+            "lua": [
+                "types#HttpOptions"
+            ],
+            "reason": "Lua's form of fetch's options: http.request's options."
+        },
+        "types#ResponseInit": {
+            "lua": [
+                "types#HttpResponse"
+            ],
+            "reason": "A response is http.request's results, or an HttpResponse with stream = true."
+        },
+        "globals#MessageEvent": {
+            "lua": [
+                "types#WebSocketConnection.receive"
+            ],
+            "reason": "A message is what connection:receive() returns (the message and its opcode), with no events."
+        },
+        "globals#CloseEvent": {
+            "lua": [
+                "types#WebSocketConnection.receive",
+                "types#WebSocketConnection.close"
+            ],
+            "reason": "A close is receive's error (closeCode, reason) or close's results, with no events."
+        },
+        "types#MessageEventInit": {
+            "lua": [
+                "types#WebSocketConnection.receive"
+            ],
+            "reason": "A message is what connection:receive() returns, with no event objects."
+        },
+        "types#CloseEventInit": {
+            "lua": [
+                "types#WebSocketConnection.close"
+            ],
+            "reason": "A close is close's results (clean, code, reason), with no event objects."
+        },
+        "types#WebSocketInit": {
+            "lua": [
+                "types#WebSocketOptions"
+            ],
+            "reason": "Lua's form of the connection's options: websocket.connect's options."
+        },
+        "types#TextDecoderOptions": {
+            "lua": [
+                "types#IconvOptions"
+            ],
+            "reason": "Lua's form of the decoder's options (fatal or replacing): iconv's options."
+        },
+        "types#TextDecodeOptions": {
+            "lua": [
+                "types#IconvConverter"
+            ],
+            "reason": "Streaming is the converter's: converter:convert(chunk) keeps an incomplete sequence for the next chunk."
+        },
+        "types#StructuredSerializeOptions": {
+            "lua": [
+                "util#deepcopy"
+            ],
+            "reason": "util.deepcopy copies a table whole; Lua has no transferable buffers."
+        },
+        "globals#Audio": {
+            "lua": [
+                "audio#newSource",
+                "audio/async#newSource",
+                "types#AudioSource",
+                "types#AudioSourceOptions"
+            ],
+            "reason": "Lua's form after LÖVE's love.audio: audio.newSource(src, options) gives a source (an emitter) with play, pause, stop, seek, tell, volume, looping and speakers, and the events play, pause, ended and error; the data are read as in JS (Java's internal/audio)."
+        },
+        "globals#MediaError": {
+            "lua": [
+                "audio#newSource",
+                "types#AudioSource.play"
+            ],
+            "reason": "Lua's errors are tables with code and message (Q26 of 20.L): newSource and play give nil and the error (ERR_AUDIO_FORMAT, ERR_NO_SPEAKER, a download's); a playing source's failure is its error event."
+        },
+        "audio#Audio": {
+            "lua": [
+                "audio#newSource",
+                "audio/async#newSource",
+                "types#AudioSource",
+                "types#AudioSourceOptions"
+            ],
+            "reason": "As globals#Audio: Lua's form after LÖVE's love.audio, audio.newSource."
+        },
+        "audio#MediaError": {
+            "lua": [
+                "audio#newSource",
+                "types#AudioSource.play"
+            ],
+            "reason": "As globals#MediaError: nil and the error, or a source's error event."
+        },
+        "types#AudioInit": {
+            "lua": [
+                "types#AudioSourceOptions"
+            ],
+            "reason": "Lua's form of Audio's options: newSource's options (speakers, volume, looping)."
+        },
+        "types#PlayNoteOptions": {
+            "lua": [
+                "audio#playNote"
+            ],
+            "reason": "Lua takes the options as arguments, as CC's speaker does: playNote(instrument, volume, pitch, speakers)."
+        },
+        "types#PlaySoundOptions": {
+            "lua": [
+                "audio#playSound"
+            ],
+            "reason": "Lua takes the options as arguments, as CC's speaker does: playSound(name, volume, pitch, speakers)."
+        },
+        "types#AudioTargetOptions": {
+            "lua": [
+                "audio#stop",
+                "audio#speakers"
+            ],
+            "reason": "Lua takes the speakers as an argument: stop(speakers), speakers(speakers)."
+        },
+        "audio/dfpwm#Encoder": {
+            "lua": [
+                "audio/dfpwm#make_encoder"
+            ],
+            "reason": "CC's cc.audio.dfpwm taken whole (Q2): make_encoder() gives a function that keeps the stream's state; it pads a last partial group on each call, so there is no flush."
+        },
+        "audio/dfpwm#Decoder": {
+            "lua": [
+                "audio/dfpwm#make_decoder"
+            ],
+            "reason": "CC's cc.audio.dfpwm taken whole (Q2): make_decoder() gives a function that keeps the stream's state."
+        },
+        "types#AbortSignalLike": {
+            "lua": [
+                "types#Task.close",
+                "async#timeout"
+            ],
+            "reason": "Lua has no AbortSignal: a wait ends when its task is closed (task:close() closes the operation it waits in) or with async.timeout(ms, task)."
+        },
+        "types#StaticEventEmitterOptions": {
+            "lua": [
+                "types#EventWaitOptions",
+                "types#Task.close"
+            ],
+            "reason": "Its only option is the AbortSignal: events.once and events.on take a timeout instead (L7), and end when their task is closed."
+        },
+        "types#TimerOptions.signal": {
+            "lua": [
+                "types#Task.close",
+                "async#timeout"
+            ],
+            "reason": "A wait of timer.async runs in a task: closing the task (task:close()) ends it, async.timeout(ms, task) bounds it."
+        },
+        "util#aborted": {
+            "lua": [
+                "types#Task.onComplete"
+            ],
+            "reason": "What util.aborted waits for in JS (a signal's abort) is a task's end in Lua: task:onComplete(fn)."
+        },
+        "globals#structuredClone": {
+            "lua": [
+                "util#deepcopy"
+            ],
+            "reason": "Lua's form of a deep copy, after vim.deepcopy and Penlight's tablex.deepcopy: tables copied with their metatables, cycles kept."
+        },
+        "globals#atob": {
+            "lua": [
+                "base64#decode",
+                "types#Base64Options"
+            ],
+            "reason": "Lua's form after lbase64 and basexx: base64.encode / base64.decode on strings of bytes (decode gives nil and an error for invalid text)."
+        },
+        "globals#btoa": {
+            "lua": [
+                "base64#encode",
+                "types#Base64Options"
+            ],
+            "reason": "Lua's form after lbase64 and basexx: base64.encode / base64.decode on strings of bytes (decode gives nil and an error for invalid text)."
+        },
+        "globals#TextDecoder": {
+            "lua": [
+                "iconv#new",
+                "iconv#convert",
+                "types#IconvConverter",
+                "types#IconvOptions"
+            ],
+            "reason": "A Lua string is bytes and Lua's text is UTF-8: iconv converts UTF-8 from and to ISO-8859-1 and windows-1252 and checks or repairs UTF-8 that arrives in chunks (after lua-iconv)."
+        },
+        "globals#TextEncoder": {
+            "lua": [
+                "iconv#new",
+                "iconv#convert"
+            ],
+            "reason": "A Lua string is bytes and Lua's text UTF-8 already, so encoding as UTF-8 is the string itself; iconv.new(to, 'utf-8') encodes into ISO-8859-1 or windows-1252 (after lua-iconv)."
+        },
+        "util#TextDecoder": {
+            "lua": [
+                "iconv#new",
+                "iconv#convert",
+                "types#IconvConverter",
+                "types#IconvOptions"
+            ],
+            "reason": "A Lua string is bytes and Lua's text is UTF-8: iconv converts UTF-8 from and to ISO-8859-1 and windows-1252 and checks or repairs UTF-8 that arrives in chunks (after lua-iconv)."
+        },
+        "util#TextEncoder": {
+            "lua": [
+                "iconv#new",
+                "iconv#convert"
+            ],
+            "reason": "A Lua string is bytes and Lua's text UTF-8 already, so encoding as UTF-8 is the string itself; iconv.new(to, 'utf-8') encodes into ISO-8859-1 or windows-1252 (after lua-iconv)."
+        },
+        "globals#URL": {
+            "lua": [
+                "url#parse",
+                "url#build",
+                "url#absolute",
+                "types#UrlParts"
+            ],
+            "reason": "Lua's form after LuaSocket's socket.url: a URL is a table of its parts (url.parse, url.build, url.absolute), with the same WHATWG parser."
+        },
+        "globals#URLSearchParams": {
+            "lua": [
+                "url#parseQuery",
+                "url#buildQuery"
+            ],
+            "reason": "Query text as a table of names and values (url.parseQuery, url.buildQuery); a repeated name has a list."
+        },
+        "util#MIMEType": {
+            "lua": [
+                "http#parseContentType"
+            ],
+            "reason": "A Content-Type as its type, subtype and a table of parameters (http.parseContentType), parsed by the same Java parser."
+        },
+        "util#MIMEParams": {
+            "lua": [
+                "http#parseContentType"
+            ],
+            "reason": "The parameters are a plain table of http.parseContentType's."
+        },
+        "globals#fetch": {
+            "lua": [
+                "http#request",
+                "http/async#request",
+                "types#HttpOptions",
+                "types#HttpResponse"
+            ],
+            "reason": "Lua's form after LuaSocket's http.request: body, status, headers and status text, or nil and an error; lua-http's streams for reading the body in parts; http/async waits in a task."
+        },
+        "globals#Response": {
+            "lua": [
+                "types#HttpResponse"
+            ],
+            "reason": "A response is http.request's results, or an HttpResponse with stream = true."
+        },
+        "globals#WebSocket": {
+            "lua": [
+                "websocket#connect",
+                "websocket/async#connect",
+                "types#WebSocketConnection",
+                "types#WebSocketOptions"
+            ],
+            "reason": "Lua's form after lua-websockets and lua-http's websocket: websocket.connect gives a connection with send, receive and close and no events; websocket/async waits in a task."
+        },
+        "color#Color": {
+            "lua": [
+                "color#new",
+                "color#from",
+                "color#isColor",
+                "types#Color"
+            ],
+            "reason": "Lua's form after LÖVE's colours: color.new and color.from make a colour, a table of its channels with the same methods; tostring(c) and c:toHex() are toString / toJSON, ==, + and tostring work on it."
+        },
+        "color#Dye": {
+            "lua": [
+                "color#dye",
+                "types#DyeIds"
+            ],
+            "reason": "CC-style lower-case constants (color.dye.lightBlue), Minecraft's ids as in JS."
+        },
+        "geometry#Vector": {
+            "lua": [
+                "geometry#vector",
+                "geometry#between",
+                "geometry#isVector",
+                "geometry#ZERO",
+                "geometry#UP",
+                "geometry#DOWN",
+                "geometry#NORTH",
+                "geometry#SOUTH",
+                "geometry#EAST",
+                "geometry#WEST",
+                "types#Vector"
+            ],
+            "reason": "Lua's form after CC's vector with cpml's operators: geometry.vector(x, y, z) (or a table) makes a vector with the same methods (CC's unm and tostring for negate and toString) and the operators + - * / and unary -; the directions are module constants."
+        },
+        "geometry#Point": {
+            "lua": [
+                "geometry#point",
+                "geometry#isPoint",
+                "geometry#ORIGIN",
+                "types#Point"
+            ],
+            "reason": "geometry.point(x, y, z) (or a table) makes a point with the same methods; p + v, p - v and b - a (a vector) as operators."
+        },
+        "snbt#parse": {
+            "lua": [
+                "snbt#decode"
+            ],
+            "reason": "Lua's form after lua-cjson, as json: snbt.decode, with the same Java parser."
+        },
+        "snbt#stringify": {
+            "lua": [
+                "snbt#encode",
+                "snbt#byteArray",
+                "snbt#intArray",
+                "snbt#longArray",
+                "types#SnbtArray"
+            ],
+            "reason": "snbt.encode after lua-cjson; Lua has no typed arrays, so byteArray, intArray and longArray mark a list as an array."
+        },
+        "snbt#SnbtSyntaxError": {
+            "lua": [
+                "snbt#decode"
+            ],
+            "reason": "Lua has no error classes: decode raises an error object of name SyntaxError with the code ERR_SNBT_SYNTAX and the position (a byte, from 1)."
+        },
+        "canvas#Canvas": {
+            "lua": [
+                "canvas#new",
+                "types#Canvas"
+            ],
+            "reason": "Lua's form after LÖVE's love.graphics and ImageData: canvas.new gives a Canvas (nil and the error when there is no display to take); the drawing colour and line width are set beforehand (setColor, setLineWidth), shapes take a mode (rectangle, circle with \"fill\" / \"line\"), text is print, an image draw, render present; the size comes from getDimensions / getCellDimensions, the background from getBackgroundColor; mapPixel and points are LÖVE's. The events are the emitter's."
+        },
+        "image#parseNfp": {
+            "lua": [
+                "image#parseImage"
+            ],
+            "reason": "paintutils' name: image.parseImage; a transparent pixel is false, as a Lua table cannot hold nil."
+        },
+        "image#loadNfp": {
+            "lua": [
+                "image#loadImage"
+            ],
+            "reason": "paintutils' name: image.loadImage, nil and the error when the file cannot be read."
+        },
+        "types#ShapeOptions": {
+            "lua": [
+                "types#Canvas.setLineWidth",
+                "types#Canvas.rectangle",
+                "types#Canvas.circle"
+            ],
+            "reason": "LÖVE's form: the line width is the canvas's state (setLineWidth), fill or outline the mode of rectangle and circle (\"fill\" / \"line\")."
+        },
+        "types#TextImageRow": {
+            "lua": [
+                "types#NftRow"
+            ],
+            "reason": "CC's nft names the blit rows of a text image text, foreground and background."
+        },
+        "timers#setTimeout": {
+            "lua": [
+                "timer#after"
+            ],
+            "reason": "Lua's timers are the module timer (L7), after luv's timers and hump.timer: a Timer handle from after / every / immediate, cancelled with timer:cancel()."
+        },
+        "timers#clearTimeout": {
+            "lua": [
+                "timer#Timer.cancel"
+            ],
+            "reason": "Lua's timers are the module timer (L7), after luv's timers and hump.timer: a Timer handle from after / every / immediate, cancelled with timer:cancel()."
+        },
+        "timers#setInterval": {
+            "lua": [
+                "timer#every"
+            ],
+            "reason": "Lua's timers are the module timer (L7), after luv's timers and hump.timer: a Timer handle from after / every / immediate, cancelled with timer:cancel()."
+        },
+        "timers#clearInterval": {
+            "lua": [
+                "timer#Timer.cancel"
+            ],
+            "reason": "Lua's timers are the module timer (L7), after luv's timers and hump.timer: a Timer handle from after / every / immediate, cancelled with timer:cancel()."
+        },
+        "timers#setImmediate": {
+            "lua": [
+                "timer#immediate"
+            ],
+            "reason": "Lua's timers are the module timer (L7), after luv's timers and hump.timer: a Timer handle from after / every / immediate, cancelled with timer:cancel()."
+        },
+        "timers#clearImmediate": {
+            "lua": [
+                "timer#Timer.cancel"
+            ],
+            "reason": "Lua's timers are the module timer (L7), after luv's timers and hump.timer: a Timer handle from after / every / immediate, cancelled with timer:cancel()."
+        },
+        "types#Timeout": {
+            "lua": [
+                "types#Timer"
+            ],
+            "reason": "Lua's timers are the module timer (L7), after luv's timers and hump.timer: a Timer handle from after / every / immediate, cancelled with timer:cancel()."
+        },
+        "types#Immediate": {
+            "lua": [
+                "types#Timer"
+            ],
+            "reason": "Lua's timers are the module timer (L7), after luv's timers and hump.timer: a Timer handle from after / every / immediate, cancelled with timer:cancel()."
+        },
+        "timers#promises": {
+            "lua": [
+                "timer#async"
+            ],
+            "reason": "A JS module's /promises flavour is /async in Lua (Q22 of 20.L): timer.async is timer/async, with after, immediate and every."
+        },
+        "timers#scheduler": {
+            "lua": [
+                "timer#after",
+                "timer#immediate"
+            ],
+            "reason": "scheduler.wait(ms) is timer.async.after(ms), scheduler.yield() is timer.async.immediate()."
+        },
+        "dgram#createSocket": {
+            "lua": [
+                "dgram#udp"
+            ],
+            "reason": "Lua's form after LuaSocket's UDP (L7 M3): dgram.udp() gives a socket without events; setsockname binds, sendto sends, receivefrom waits in the task for the next datagram (queued meanwhile), setoption sets broadcast / ttl / reuseaddr, and failures give nil, err."
+        },
+        "dgram#Socket": {
+            "lua": [
+                "dgram#udp",
+                "types#Socket"
+            ],
+            "reason": "Lua's form after LuaSocket's UDP (L7 M3): dgram.udp() gives a socket without events; setsockname binds, sendto sends, receivefrom waits in the task for the next datagram (queued meanwhile), setoption sets broadcast / ttl / reuseaddr, and failures give nil, err."
+        },
+        "types#SocketOptions": {
+            "lua": [
+                "types#Socket.setoption"
+            ],
+            "reason": "LuaSocket's setoption(\"reuseaddr\", true) before setsockname, instead of createSocket's options (L7 M3)."
+        },
+        "types#RemoteInfo.address": {
+            "lua": [
+                "types#Socket.receivefrom"
+            ],
+            "reason": "receivefrom gives the sender's address and port as values of their own, as LuaSocket's does; the info table holds the rest (L7 M3)."
+        },
+        "types#RemoteInfo.port": {
+            "lua": [
+                "types#Socket.receivefrom"
+            ],
+            "reason": "receivefrom gives the sender's address and port as values of their own, as LuaSocket's does; the info table holds the rest (L7 M3)."
+        },
+        "fs#access": {
+            "lua": [
+                "fs#attributes"
+            ],
+            "reason": "Lua's fs follows LuaFileSystem (L7 B1): a path's permissions are attributes(path, \"permissions\"); there are no access modes."
+        },
+        "fs#constants": {
+            "lua": [
+                "fs#attributes"
+            ],
+            "reason": "Lua's fs follows LuaFileSystem (L7 B1): no access modes or copy flags; attributes gives the permissions, copy's options say what COPYFILE_EXCL says."
+        },
+        "fs#F_OK": {
+            "lua": [
+                "fs#exists"
+            ],
+            "reason": "Lua's fs follows LuaFileSystem (L7 B1): whether a path exists is fs.exists."
+        },
+        "fs#R_OK": {
+            "lua": [
+                "fs#attributes"
+            ],
+            "reason": "Lua's fs follows LuaFileSystem (L7 B1): the permissions are attributes(path, \"permissions\")."
+        },
+        "fs#W_OK": {
+            "lua": [
+                "fs#attributes",
+                "fs#isReadOnly"
+            ],
+            "reason": "Lua's fs follows LuaFileSystem (L7 B1): the permissions are attributes(path, \"permissions\"), a read-only mount isReadOnly."
+        },
+        "fs#X_OK": {
+            "lua": [
+                "fs#attributes"
+            ],
+            "reason": "Lua's fs follows LuaFileSystem (L7 B1): the permissions are attributes(path, \"permissions\")."
+        },
+        "fs#stat": {
+            "lua": [
+                "fs#attributes",
+                "fs#isFile",
+                "fs#isDir"
+            ],
+            "reason": "Lua's fs follows LuaFileSystem (L7 B1): attributes gives a path's attributes (nil, err when it does not exist), isFile and isDir what it is (Penlight's)."
+        },
+        "fs#lstat": {
+            "lua": [
+                "fs#attributes"
+            ],
+            "reason": "Lua's fs follows LuaFileSystem (L7 B1): a computer has no links, so lstat is stat, which is attributes in Lua."
+        },
+        "fs#readdir": {
+            "lua": [
+                "fs#dir"
+            ],
+            "reason": "Lua's fs follows LuaFileSystem (L7 B1): dir is an iterator over the names and their modes, recursive with an option."
+        },
+        "fs#rm": {
+            "lua": [
+                "fs#remove"
+            ],
+            "reason": "Lua's fs follows LuaFileSystem (L7 B1): remove is os.remove's, with recursive and force as rm's."
+        },
+        "fs#unlink": {
+            "lua": [
+                "fs#remove"
+            ],
+            "reason": "Lua's fs follows LuaFileSystem (L7 B1): remove (os.remove's) removes a file."
+        },
+        "fs#cp": {
+            "lua": [
+                "fs#copy"
+            ],
+            "reason": "Lua's fs follows LuaFileSystem (L7 B1): copy copies a file or, recursive, a directory."
+        },
+        "fs#copyFile": {
+            "lua": [
+                "fs#copy"
+            ],
+            "reason": "Lua's fs follows LuaFileSystem (L7 B1): copy copies a file; errorOnExist without force is COPYFILE_EXCL."
+        },
+        "types#FsStats": {
+            "lua": [
+                "types#FsAttributes"
+            ],
+            "reason": "Lua's fs follows LuaFileSystem (L7 B1): attributes has LuaFileSystem's fields, times in seconds as os.time."
+        },
+        "types#FsDirent": {
+            "lua": [
+                "fs#dir"
+            ],
+            "reason": "Lua's fs follows LuaFileSystem (L7 B1): dir gives each entry's name and mode."
+        },
+        "types#FsStatOptions": {
+            "lua": [
+                "fs#attributes"
+            ],
+            "reason": "Lua's fs follows LuaFileSystem (L7 B1): attributes gives nil, err for a missing path, so throwIfNoEntry has no use."
+        },
+        "types#FsReaddirOptions": {
+            "lua": [
+                "types#FsDirOptions"
+            ],
+            "reason": "Lua's fs follows LuaFileSystem (L7 B1): dir's options; names are strings and there are no file types to ask for."
+        },
+        "types#FsRmOptions": {
+            "lua": [
+                "types#FsRemoveOptions"
+            ],
+            "reason": "Lua's fs follows LuaFileSystem (L7 B1): remove's options."
+        },
+        "types#FsRmdirOptions": {
+            "lua": [
+                "types#FsRemoveOptions"
+            ],
+            "reason": "Lua's fs follows LuaFileSystem (L7 B1): rmdir removes an empty directory; a directory with its contents is remove's recursive."
+        },
+        "types#FsCpOptions": {
+            "lua": [
+                "types#FsCopyOptions"
+            ],
+            "reason": "Lua's fs follows LuaFileSystem (L7 B1): copy's options."
+        },
+        "types#FsReadFileOptions": {
+            "lua": [
+                "fs#readFile"
+            ],
+            "reason": "Lua's strings are bytes (L7 B1): readFile gives the file's bytes, there is no encoding to choose."
+        },
+        "types#FsWriteFileOptions": {
+            "lua": [
+                "fs#writeFile",
+                "fs#appendFile"
+            ],
+            "reason": "Lua's strings are bytes (L7 B1): writeFile writes them as they are; appendFile is the append flag."
+        },
+        "tty#ReadStream.readSync": {
+            "lua": [
+                "tty#ReadStream.read",
+                "tty#ReadStream.lines"
+            ],
+            "reason": "The standard streams are Lua files (L7 B2): read and lines in Lua's formats, waiting in the calling task (blocking outside a task)."
+        },
+        "tty#ReadStream.readRawSync": {
+            "lua": [
+                "tty#ReadStream.on"
+            ],
+            "reason": "Keys as the terminal reported them are for programs that decode them; Lua gets them decoded as key events (L7 B2), and read gives them as text."
+        },
+        "tty#ReadStream.setFlowing": {
+            "lua": [
+                "tty#ReadStream.read",
+                "tty#ReadStream.on"
+            ],
+            "reason": "Lua has no flowing mode (L7 B2): a stream is read with read / lines, waiting in the calling task, or gives its keys as events while a key listener is added (event mode, where read raises)."
+        },
+        "tty#ReadStream.pause": {
+            "lua": [
+                "tty#ReadStream.read",
+                "tty#ReadStream.on"
+            ],
+            "reason": "Lua has no flowing mode (L7 B2): a stream is read with read / lines, waiting in the calling task, or gives its keys as events while a key listener is added (event mode, where read raises)."
+        },
+        "tty#ReadStream.resume": {
+            "lua": [
+                "tty#ReadStream.read",
+                "tty#ReadStream.on"
+            ],
+            "reason": "Lua has no flowing mode (L7 B2): a stream is read with read / lines, waiting in the calling task, or gives its keys as events while a key listener is added (event mode, where read raises)."
+        },
+        "tty#ReadStream.isPaused": {
+            "lua": [
+                "tty#ReadStream.read",
+                "tty#ReadStream.on"
+            ],
+            "reason": "Lua has no flowing mode (L7 B2): a stream is read with read / lines, waiting in the calling task, or gives its keys as events while a key listener is added (event mode, where read raises)."
+        },
+        "tty#ReadStream.readableFlowing": {
+            "lua": [
+                "tty#ReadStream.read",
+                "tty#ReadStream.on"
+            ],
+            "reason": "Lua has no flowing mode (L7 B2): a stream is read with read / lines, waiting in the calling task, or gives its keys as events while a key listener is added (event mode, where read raises)."
+        },
+        "tty#WriteStream.cork": {
+            "lua": [
+                "tty#WriteStream.setvbuf",
+                "tty#WriteStream.flush"
+            ],
+            "reason": "Lua's files buffer with setvbuf('full') and flush (L7 B2) instead of Node's cork / uncork."
+        },
+        "tty#WriteStream.uncork": {
+            "lua": [
+                "tty#WriteStream.setvbuf",
+                "tty#WriteStream.flush"
+            ],
+            "reason": "Lua's files buffer with setvbuf('full') and flush (L7 B2) instead of Node's cork / uncork."
+        },
+        "tty#WriteStream.writableCorked": {
+            "lua": [
+                "tty#WriteStream.setvbuf",
+                "tty#WriteStream.flush"
+            ],
+            "reason": "Lua's files buffer with setvbuf('full') and flush (L7 B2) instead of Node's cork / uncork."
+        },
+        "types#PipeReadable.readSync": {
+            "lua": [
+                "types#PipeReadable.read",
+                "types#PipeReadable.lines"
+            ],
+            "reason": "A pipe is a Lua file (L7 B2): read and lines in Lua's formats, waiting in the calling task."
+        },
+        "types#PipeReadable.pause": {
+            "lua": [
+                "types#PipeReadable.read"
+            ],
+            "reason": "Lua has no flowing mode (L7 B2): a pipe is read with read / lines when the program wants its data; what is not read yet stays in the pipe."
+        },
+        "types#PipeReadable.resume": {
+            "lua": [
+                "types#PipeReadable.read"
+            ],
+            "reason": "Lua has no flowing mode (L7 B2): a pipe is read with read / lines when the program wants its data; what is not read yet stays in the pipe."
+        },
+        "types#PipeReadable.isPaused": {
+            "lua": [
+                "types#PipeReadable.read"
+            ],
+            "reason": "Lua has no flowing mode (L7 B2): a pipe is read with read / lines when the program wants its data; what is not read yet stays in the pipe."
+        },
+        "types#PipeReadable.readableFlowing": {
+            "lua": [
+                "types#PipeReadable.read"
+            ],
+            "reason": "Lua has no flowing mode (L7 B2): a pipe is read with read / lines when the program wants its data; what is not read yet stays in the pipe."
+        },
+        "types#PipeReadable.destroy": {
+            "lua": [
+                "types#PipeReadable.close"
+            ],
+            "reason": "Lua's file:close (L7 B2)."
+        },
+        "types#PipeWritable.destroy": {
+            "lua": [
+                "types#PipeWritable.end"
+            ],
+            "reason": "Lua's file:close (L7 B2; JS's end, renamed close in Lua)."
+        },
+        "types#PipeWritable.on": {
+            "lua": [
+                "types#PipeWritable.write"
+            ],
+            "reason": "A pipe's writer has no events in Lua (L7 B2): write gives nil and the error (EPIPE) instead of 'error', and a full pipe waits in the task instead of 'drain'."
+        },
+        "types#PipeWritable.once": {
+            "lua": [
+                "types#PipeWritable.write"
+            ],
+            "reason": "A pipe's writer has no events in Lua (L7 B2): write gives nil and the error (EPIPE) instead of 'error', and a full pipe waits in the task instead of 'drain'."
+        },
+        "types#PipeWritable.off": {
+            "lua": [
+                "types#PipeWritable.write"
+            ],
+            "reason": "A pipe's writer has no events in Lua (L7 B2): write gives nil and the error (EPIPE) instead of 'error', and a full pipe waits in the task instead of 'drain'."
+        },
+        "types#PipeWritable.emit": {
+            "lua": [
+                "types#PipeWritable.write"
+            ],
+            "reason": "A pipe's writer has no events in Lua (L7 B2): write gives nil and the error (EPIPE) instead of 'error', and a full pipe waits in the task instead of 'drain'."
+        },
+        "types#PipeWritable.removeAllListeners": {
+            "lua": [
+                "types#PipeWritable.write"
+            ],
+            "reason": "A pipe's writer has no events in Lua (L7 B2): write gives nil and the error (EPIPE) instead of 'error', and a full pipe waits in the task instead of 'drain'."
+        },
+        "types#PipeWritable.listenerCount": {
+            "lua": [
+                "types#PipeWritable.write"
+            ],
+            "reason": "A pipe's writer has no events in Lua (L7 B2): write gives nil and the error (EPIPE) instead of 'error', and a full pipe waits in the task instead of 'drain'."
+        },
+        "globals#Headers.getSetCookie": {
+            "lua": [
+                "types#HttpResponse.rawheaders",
+                "types#WebSocketConnection.rawheaders"
+            ],
+            "reason": "Lua's headers join a repeated header's values as LuaSocket's do; every header on its own, Set-Cookie too, is rawheaders, as lua-http's headers:each() gives them."
         }
     }
 }

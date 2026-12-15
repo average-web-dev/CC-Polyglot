@@ -165,6 +165,10 @@ eq((await res.text()), 'Hello, world!');
 eq(res.bodyUsed, true);
 throws(function () { res.headers.set('a', 'b'); }, undefined, 'the headers of a response are immutable');
 
+// A header sent twice stays two: Set-Cookie's values cannot be joined (an Expires has a comma).
+res = (await fetch(base + '/cookies'));
+eq(res.headers.getSetCookie().join('|'), 'a=1; Expires=Wed, 21 Oct 2026 07:28:00 GMT|b=2');
+
 res = (await fetch(new URL(base + '/json')));
 eq(res.headers.get('content-type'), 'application/json');
 let data = (await res.json()) as any;

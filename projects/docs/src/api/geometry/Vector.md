@@ -131,3 +131,11 @@ The y part: up (+) or down (-).
 ## z {#Vector.z}
 
 The z part: south (+) or north (-).
+
+## unm {#Vector.unm}
+
+The opposite direction, in Lua under CC's name (JavaScript's `negate`); `-v` gives the same.
+
+## tostring {#Vector.tostring}
+
+The vector as text `x,y,z`, in Lua under CC's name; `tostring(v)` gives the same.

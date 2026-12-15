@@ -20,7 +20,7 @@ local function fail(message)
 end
 
 --- Keep the process alive (a ref'd timer).
-local function keepAlive() setInterval(function() end, 1000) end
+local function keepAlive() require("timer").every(1000, function() end) end
 
 --- conformance.delay without blocking the process: the value, once the native call settled.
 local function delay(value)

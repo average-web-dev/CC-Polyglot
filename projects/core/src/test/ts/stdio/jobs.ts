@@ -225,6 +225,17 @@ eq(flood.status, 0, flood.stderr);
 eq(/^full after \d+ false drained$/.test(flood.stderr), true, 'write() returns false on a full pipe, then drain: ' + flood.stderr);
 eq(flood.stdout.length, 16384 * (Number(/after (\d+)/.exec(flood.stderr)![1]) + 20), 'a blocked writer waits, nothing is lost');
 
+// One write of more than the pipe holds (beyond its four-fold limit too) waits in pieces instead of failing.
+program('bigwrite', `
+let size = process.stdout.pipe.getCapacity() * 6;
+process.stdout.on('error', (error) => process.stderr.write(error.code));
+process.stdout.write('y'.repeat(size));
+process.stderr.write(String(size));`);
+let big = spawnSync('/jobs/bigwrite.js', [], { stdio: 'pipe', maxBuffer: 1 << 24 });
+eq(big.status, 0, big.stderr);
+eq(/^\d+$/.test(big.stderr), true, 'no ENOBUFS: ' + big.stderr);
+eq(big.stdout.length, Number(big.stderr), 'everything arrives');
+
 let capped = spawnSync('/jobs/flood.js', [], { stdio: 'pipe', maxBuffer: 20000 });
 eq((capped.error as any)?.code, 'ERR_CHILD_PROCESS_STDIO_MAXBUFFER', 'maxBuffer');
 eq(capped.stdout.length <= 20000, true);

@@ -2,4 +2,4 @@
 --
 -- SPDX-License-Identifier: MPL-2.0
 
-setInterval(function() print("tick") end, 50)
+require("timer").every(50, function() print("tick") end)

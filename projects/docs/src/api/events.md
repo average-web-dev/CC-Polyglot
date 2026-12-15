@@ -17,6 +17,11 @@ the [`EventEmitter`](events/EventEmitter.md) class, with a few helpers to wait f
 The computer's own events (timers, redstone, devices, …) are not emitted here but on the event bus of the `system`
 module.
 
+Lua's emitter is trimmed to Lua's form, as luvit's `Emitter`: `on`, `once`, `off`, `emit`, `listenerCount` and
+`removeAllListeners`; there is no listener limit, no error monitor and no way to put a listener first. Its `once` and
+`on` helpers take a timeout instead of an abort signal: `once` then gives nil and an `ERR_TIMEOUT` error, `on`'s loop
+ends.
+
 ## prototype {#prototype}
 
 The prototype of the emitters: the functions every `EventEmitter` has, and what a class that extends it inherits.
@@ -64,6 +69,13 @@ and an error without `error` listeners is still thrown.
 How the module's functions that wait for an event wait.
 
 - `signal` (abort signal, optional): stops waiting when it aborts; the wait then fails with an abort error.
+
+## EventWaitOptions {#EventWaitOptions}
+
+How Lua's `once` and `on` wait.
+
+- `timeout` (number, optional): the most milliseconds to wait for an event; `once` then gives nil and an
+  `ERR_TIMEOUT` error, `on`'s loop ends.
 
 ## EmitterLike {#EmitterLike}
 

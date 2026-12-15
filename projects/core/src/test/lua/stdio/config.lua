@@ -14,8 +14,7 @@ local async = require("internal/async")
 local child_process = require("child_process")
 
 local function text(file)
-    local found, content = pcall(fs.readFileSync, file, "utf8")
-    return found and content or nil
+    return (fs.readFile(file))
 end
 
 local function sleep(ticks) async.sleep(ticks * 50) end
@@ -41,7 +40,7 @@ throws(function() config.define("demo", { timeout = { type = "number", default =
 -- defaults, nothing on disk
 eq(cfg:get("timeout"), 2)
 eq(cfg:has("timeout"), false)
-eq(fs.existsSync("/etc/demo.json"), false)
+eq(fs.exists("/etc/demo.json"), false)
 eq(config.get("demo.timeout"), 2)
 eq(getmetatable(cfg:get("empty")), json.array_mt, "an empty table default of an array is an empty array")
 eq(cfg:keys()[1], "count", "the keys come sorted")
@@ -51,24 +50,24 @@ cfg:set("timeout", 5)
 eq(cfg:get("timeout"), 5)
 eq(cfg:has("timeout"), true)
 eq(json.decode(text("/etc/demo.json")).timeout, 5, "persisted")
-fs.writeFileSync("/etc/demo.json", '{"timeout": 7}')
+fs.writeFile("/etc/demo.json", '{"timeout": 7}')
 eq(cfg:get("timeout"), 7, "edits by hand count")
-fs.writeFileSync("/etc/demo.json", '{"timeout": "soon"}')
+fs.writeFile("/etc/demo.json", '{"timeout": "soon"}')
 eq(cfg:get("timeout"), 2, "an invalid stored value falls back to the default")
-fs.writeFileSync("/etc/demo.json", "not json")
+fs.writeFile("/etc/demo.json", "not json")
 eq(cfg:get("timeout"), 2, "a broken file is ignored")
-fs.rmSync("/etc/demo.json")
+fs.remove("/etc/demo.json")
 cfg:set("timeout", 9)
 cfg:unset("timeout")
 eq(cfg:get("timeout"), 2)
-eq(fs.existsSync("/etc/demo.json"), false, "the file of an empty configuration goes away")
+eq(fs.exists("/etc/demo.json"), false, "the file of an empty configuration goes away")
 
 cfg:set("timeout", 4)
 eq(text("/etc/demo.json"), '{\n  "timeout": 4\n}\n', "indented JSON, as JS writes it")
-fs.writeFileSync("/etc/demo.json", "[1]")
+fs.writeFile("/etc/demo.json", "[1]")
 throws(function() cfg:set("timeout", 3) end, "ERR_CONFIG_INVALID", "a file that is no object is not overwritten")
 eq(text("/etc/demo.json"), "[1]")
-fs.rmSync("/etc/demo.json")
+fs.remove("/etc/demo.json")
 
 cfg:set("empty", {})
 eq(text("/etc/demo.json"), '{\n  "empty": []\n}\n', "an empty table set for an array is stored as []")
@@ -98,7 +97,7 @@ throws(function() config.get("nothing.x") end, "ERR_CONFIG_UNKNOWN")
 throws(function() config.define("bad", { k = { type = "number", default = "x" } }) end, "ERR_CONFIG_INVALID")
 throws(function() config.define("bad name", {}) end, "ERR_CONFIG_INVALID")
 throws(function() config.Config.new("x", { k = { type = "nope", default = 1 } }) end, "ERR_CONFIG_INVALID")
-eq(fs.existsSync("/etc/demo.json"), false, "nothing was stored by the failures")
+eq(fs.exists("/etc/demo.json"), false, "nothing was stored by the failures")
 cfg.schema.timeout.max = 1e9
 throws(function() cfg:set("timeout", 61) end, "ERR_CONFIG_INVALID", "the schema the handle checks with is its own")
 
@@ -152,7 +151,7 @@ local _, out = program("get", "demo.timeout")
 eq(out, "8\n")
 
 -- A JS listener hears a change made in Lua.
-fs.writeFileSync("/listener.js", [[
+fs.writeFile("/listener.js", [[
     const config = require('config'), fs = require('fs');
     config.on('change', (c) => { fs.writeFileSync('/heard.txt', c.path + '=' + JSON.stringify(c.value)); process.exit(0); });
     fs.writeFileSync('/ready.txt', 'ready');
@@ -160,10 +159,10 @@ fs.writeFileSync("/listener.js", [[
 ]])
 local listener = child_process.spawn("/listener.js")
 for _ = 1, 100 do
-    if fs.existsSync("/ready.txt") then break end
+    if fs.exists("/ready.txt") then break end
     sleep(1)
 end
-ok(fs.existsSync("/ready.txt"), "the JS listener started")
+ok(fs.exists("/ready.txt"), "the JS listener started")
 cfg:set("tags", { "q", "r" })
 local code = async.await(1, function(callback) listener:on("close", callback) end)
 eq(code, 0)
@@ -176,13 +175,13 @@ config.rawSet("later.x", 5)
 eq(config.rawGet("later.x"), 5)
 eq(config.rawKeys("later")[1], "x")
 config.rawUnset("later.x")
-eq(fs.existsSync("/etc/later.json"), false)
+eq(fs.exists("/etc/later.json"), false)
 throws(function() config.rawSet("nodot", 1) end, "ERR_CONFIG_INVALID")
 
 -- a hand-broken file is neither lost nor overwritten
-fs.writeFileSync("/etc/demo.json", '{"timeout": 5,}')
+fs.writeFile("/etc/demo.json", '{"timeout": 5,}')
 eq(cfg:get("timeout"), 2, "reading falls back to the defaults")
 eq(throws(function() cfg:set("timeout", 4) end, "ERR_CONFIG_INVALID").message, "/etc/demo.json: invalid JSON")
 eq(text("/etc/demo.json"), '{"timeout": 5,}', "the file is untouched")
-fs.rmSync("/etc/demo.json")
+fs.remove("/etc/demo.json")
 ok(true)

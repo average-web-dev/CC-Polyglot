@@ -22,9 +22,13 @@ local function absolute(cwd, path)
     return (string.gsub(cwd, "/$", "")) .. "/" .. path
 end
 
+--- The entries of a directory as `{ name, isDir }`; none when it cannot be listed.
 local function entries(path)
-    local ok, list = pcall(fs.readdirSync, path, { withFileTypes = true })
-    return ok and list or {}
+    local list = {}
+    pcall(function()
+        for name, mode in fs.dir(path) do list[#list + 1] = { name = name, isDir = mode == "directory" } end
+    end)
+    return list
 end
 
 --- Paths starting with `partial`.
@@ -35,7 +39,7 @@ function completion.completePath(partial, ctx, directoriesOnly)
     for _, entry in ipairs(entries(absolute(ctx.cwd, dirPart == "" and "." or dirPart))) do
         local name = entry.name
         local hidden = startsWith(name, ".") and not startsWith(base, ".") and not ctx.showHidden
-        local isDir = entry:isDirectory()
+        local isDir = entry.isDir
         if startsWith(name, base) and not hidden and (isDir or not directoriesOnly) then
             out[#out + 1] = dirPart .. name .. (isDir and "/" or "")
         end

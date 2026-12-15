@@ -8,6 +8,6 @@ local HttpResponseHandle = {}
 ---@return HttpStatus
 function HttpResponseHandle:getResponseCode() end
 
----Get an object containing the response's headers, in a format similar to that required by HTTPAPI.request.
+---Get the response's headers, in a format similar to that required by HTTPAPI.request.
 ---@return table[]
 function HttpResponseHandle:getResponseHeaders() end

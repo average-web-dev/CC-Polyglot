@@ -58,7 +58,7 @@ local fs = require('fs')
 
 system.on('file_transfer', function(files)
     for _, file in ipairs(files:getFiles()) do
-        fs.writeFileSync('/home/' .. file:getName(), file:readAll() or '')
+        fs.writeFile('/home/' .. file:getName(), file:readAll() or '')
         file:close()
     end
 end)
@@ -165,6 +165,65 @@ system.on('pipe_drain', function(pipe) print('pipe ' .. pipe .. ' has room again
 local system = require('system')
 
 system.on('pipe_readable', function(pipe) print('pipe ' .. pipe .. ' can be read') end)
+```
+
+## player_attack {#player_attack}
+
+```lua
+local system = require('system')
+
+system.on('player_attack', function(slot, item, sneaking, target)
+    if target == nil then print('A swing into the air')
+    elseif target.kind == 'entity' then print('Hit a ' .. target.entity.name) end
+end)
+```
+
+## player_burning {#player_burning}
+
+```lua
+local player = require('player')
+local system = require('system')
+
+-- Slot 39 is the chest slot (slots count from 1).
+system.on('player_burning', function(burning) player.swapItems(21, 39) end)
+```
+
+## player_damage {#player_damage}
+
+```lua
+local system = require('system')
+
+system.on('player_damage', function(amount, source, attacker, health)
+    if health < 6 then print(('Low health after %g damage from %s!'):format(amount, attacker or source)) end
+end)
+```
+
+## player_effect {#player_effect}
+
+```lua
+local system = require('system')
+
+system.on('player_effect', function(name, change, amplifier, duration)
+    if change == 'removed' then print(name .. ' wore off') else print(name, amplifier + 1, duration / 20) end
+end)
+```
+
+## player_inventory {#player_inventory}
+
+```lua
+local system = require('system')
+
+system.on('player_inventory', function(slots) print('changed: ' .. table.concat(slots, ', ')) end)
+```
+
+## player_use {#player_use}
+
+```lua
+local system = require('system')
+
+system.on('player_use', function(hand, slot, item, sneaking, target)
+    if sneaking and target and target.kind == 'block' then print(target.block.name, target.distance) end
+end)
 ```
 
 ## pocket_action {#pocket_action}
@@ -355,7 +414,7 @@ local fs = require('fs')
 
 system.on('file_transfer', function(files)
     for _, file in ipairs(files:getFiles()) do
-        fs.writeFileSync('/home/' .. file:getName(), file:readAll() or '')
+        fs.writeFile('/home/' .. file:getName(), file:readAll() or '')
         file:close()
     end
 end)
@@ -523,4 +582,31 @@ local system = require('system')
 local util = require('util')
 
 system.on('websocket_success', function(id, url, websocket) print(util.inspect(websocket:getResponseHeaders())) end)
+```
+
+## WebsocketHandle.tryReceive {#WebsocketHandle.tryReceive}
+
+```lua
+local system = require('system')
+
+-- For a connection opened with { queue = true }, received messages are kept until taken.
+system.on('websocket_success', function(id, url, websocket)
+    local kept = websocket:tryReceive()
+    if kept then print(kept.message) end
+end)
+```
+
+## WebsocketHandle.getCloseStatus {#WebsocketHandle.getCloseStatus}
+
+```lua
+local system = require('system')
+
+system.on('websocket_success', function(id, url, websocket)
+    system.on('websocket_closed', function(closedId)
+        if closedId == id then
+            local status = websocket:getCloseStatus()
+            print(status.code, status.reason)
+        end
+    end)
+end)
 ```

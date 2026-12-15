@@ -22,8 +22,10 @@ Makes an interface, as `createInterface` does. It can be made without `new`, as 
 
 ## question {#Interface.question}
 
-Shows a question and reads one line as its answer. The blocking form waits for the answer (and fails with an abort
-error when the interface is closed meanwhile); the other forms give the answer to a function or as a promise.
+Shows a question and reads one line as its answer. JavaScript gives the answer to a function or as a promise (which
+fails with an abort error when the interface is closed meanwhile). In Lua the blocking form holds the program until
+the answer is entered and gives no answer and an error at the end of input (code `EOF`) or on Ctrl+C in a program
+that handles `SIGINT` (code `ABORT`); `readline/async`'s form waits in the task.
 
 ## input {#Interface.input}
 

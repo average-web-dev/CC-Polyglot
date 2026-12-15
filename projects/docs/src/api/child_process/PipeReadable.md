@@ -16,6 +16,31 @@ SPDX-License-Identifier: MPL-2.0
 The reading end of a pipe, such as the standard output of a child whose output is piped. It reads text, as Node's
 readable streams do, and ends when the writer closed the pipe and everything was read.
 
+### In Lua
+
+In Lua the stream is a Lua file, as Lua's own files are: `read` and `lines` read it in Lua's
+formats, and a read waits in the calling task while the program's other tasks go on (outside a task it blocks the
+program). Its input decoded as keys comes as events instead once a listener for them is added: while one is
+there the stream is in event mode, and a read is a mistake that raises an error. There are no `data` and `end`
+events and no pausing: what nobody reads stays in the pipe.
+
+## read {#PipeReadable.read}
+
+Reads in Lua's formats: a line (the default), a line with its newline, a number, everything up to the end, or a number
+of bytes. Gives nothing for the first format that finds nothing at the end of the input, as Lua's `file:read`.
+
+## lines {#PipeReadable.lines}
+
+Goes through the input line by line (or in the formats given) until its end, as Lua's `file:lines`.
+
+## seek {#PipeReadable.seek}
+
+A stream has no position: gives nothing and the error `ESPIPE`, as Lua's standard files do on a pipe.
+
+## close {#PipeReadable.close}
+
+Stops reading: nothing more is read and the program's listeners go. A pipe ends for its writer too.
+
 ## fd {#PipeReadable.fd}
 
 A number for the stream, as Node streams have one.

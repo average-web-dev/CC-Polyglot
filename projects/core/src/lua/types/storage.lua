@@ -10,7 +10,9 @@
 ---@field DIR string Where relative names go (`/var/lib`).
 local storage = {}
 
----A failure of `storage`: a damaged value with nothing to fall back to, or a lock not released in time.
+---A failure of `storage`: a damaged value with nothing to fall back to, or a lock not released in time. The
+---operations give nil and the error for it (and for a file system error such as `ENOSPC`); a misuse (a bad argument,
+---a value JSON cannot hold) raises, and so does an error of the caller's own `fn`.
 ---@class StorageError
 ---@field name string "StorageError".
 ---@field code "ERR_STORAGE_INVALID"|"ERR_STORAGE_LOCKED"
@@ -34,23 +36,30 @@ local storage = {}
 local StoredValue = {}
 
 ---The value, or nil when there is none. Falls back to a complete replacement that a restart left before it was
----renamed; a damaged file with nothing to fall back to raises `ERR_STORAGE_INVALID`.
+---renamed; a damaged file with nothing to fall back to gives nil and an `ERR_STORAGE_INVALID` error.
 ---@return any
+---@return StorageError|table|nil err
 function StoredValue:get() end
 
 ---Replace the value: the new JSON is written next to the file and renamed over it, so a restart at any moment leaves
 ---the old or the new value. Takes no lock: of two processes writing, the last one wins.
 ---@param value any
+---@return true|nil
+---@return table|nil err
 function StoredValue:set(value) end
 
 ---Read, change and write the value under the lock (`storage.lock`). `fn` gets the current value (nil: none) and
----returns the new one; nil deletes it. Returns the new value.
+---returns the new one; nil deletes it. Returns the new value, or nil and the error (`ERR_STORAGE_LOCKED` when the
+---lock is not released in time).
 ---@param fn fun(value: any): any
 ---@param options? LockOptions
 ---@return any
+---@return StorageError|table|nil err
 function StoredValue:update(fn, options) end
 
 ---Delete the value (and a replacement left by a restart).
+---@return true|nil
+---@return table|nil err
 function StoredValue:delete() end
 
 ---An append-only log kept in a file, one entry per line, oldest first (`storage.journal`).
@@ -61,17 +70,24 @@ local StoredJournal = {}
 
 ---Append entries (a text entry must be one line), under the lock; cuts the file back once it is 25 % over the limit.
 ---@param ... any
+---@return true|nil
+---@return StorageError|table|nil err
 function StoredJournal:append(...) end
 
 ---The newest `limit` entries, oldest first.
----@return any[]
+---@return any[]|nil
+---@return table|nil err
 function StoredJournal:read() end
 
 ---Replace every entry (atomically, under the lock).
 ---@param entries any[]
+---@return true|nil
+---@return StorageError|table|nil err
 function StoredJournal:rewrite(entries) end
 
 ---Delete every entry.
+---@return true|nil
+---@return StorageError|table|nil err
 function StoredJournal:clear() end
 
 ---The value `name`: a relative name is a file under /var/lib (`stripmine/state` → `/var/lib/stripmine/state.json`),
@@ -88,12 +104,14 @@ function storage.open(name, options) end
 function storage.journal(name, options) end
 
 ---Run `fn` holding the lock of `name` (named like `open`; pass a journal's `path` for a journal), and return what it
----returns. A process that holds the lock may take it again (`update` inside `fn`).
+---returns, or nil and an `ERR_STORAGE_LOCKED` error when the lock is not released in time (`fn` does not run then).
+---A process that holds the lock may take it again (`update` inside `fn`).
 ---@generic R
 ---@param name string
 ---@param fn fun(): R
 ---@param options? LockOptions
 ---@return R
+---@return StorageError|nil err
 function storage.lock(name, fn, options) end
 
 return storage

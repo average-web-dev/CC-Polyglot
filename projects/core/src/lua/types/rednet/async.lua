@@ -8,7 +8,7 @@
 ---@class RednetAsyncModule
 local rednet = {}
 
----Send a message to a computer (id or hostname); whether it went out (not whether it arrived).
+---Send a message to a computer (id or hostname), waiting in the task; whether it went out (not whether it arrived).
 ---@param target integer|string
 ---@param message any
 ---@param protocol? string
@@ -21,23 +21,32 @@ function rednet.send(target, message, protocol) end
 ---@return boolean
 function rednet.broadcast(message, protocol) end
 
----The next message that matches, from the queue or as it arrives; nil after `options.timeout` seconds.
----@param options? ReceiveOptions
----@return Message|nil
-function rednet.receive(options) end
+---The next message that matches `protocol` and `from`, from the queue or as it arrives, as CC's: the sender's id, the
+---message, its protocol and the distance (nil: wired, another dimension or the same computer); nil after `timeout`
+---seconds (none: it waits for ever). `receive(timeout)` works too.
+---@param protocol? string|number
+---@param timeout? number
+---@param from? integer
+---@return integer|nil sender
+---@return any message
+---@return string|nil protocol
+---@return number|nil distance
+function rednet.receive(protocol, timeout, from) end
 
 ---With a `name`: the first computer that hosts `protocol` as that name (nil if none answers); without: the ids of all
----hosts of the protocol, sorted (waits for the whole timeout, config `net.timeout`).
+---hosts of the protocol as several results, sorted, as CC's (waits for the whole timeout, config `net.timeout`).
 ---@param protocol string
 ---@param name? string
 ---@param options? { timeout?: number }
----@return integer|integer[]|nil
+---@return integer|nil ...
 function rednet.lookup(protocol, name, options) end
 
+---Answer lookups for `protocol` as `name`.
 ---@param protocol string
 ---@param name string
 function rednet.host(protocol, name) end
 
+---Stop answering for `name` (every name of the protocol without one).
 ---@param protocol string
 ---@param name? string
 function rednet.unhost(protocol, name) end
