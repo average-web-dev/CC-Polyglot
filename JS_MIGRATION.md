@@ -1577,7 +1577,7 @@ mods bring other languages (D6).
   Not applicable, each with its reason in the suite: `limit.buffer` (no binary buffers: bytes are strings),
   `watchdog.hard` (Lua code cannot go on after the first step: the interrupt passes `pcall`, and there are no exit
   hooks).
-- [ ] Gametests with typical CC scripts:
+- [x] Gametests with typical CC scripts:
   - [x] monitor (`Monitor_Test.Craftos_monitor`), redstone with `parallel` (`Craftos_Test.Redstone_and_parallel`),
     peripherals over a wired network (`Craftos_Test.Wired_network`);
   - [x] `craftos -s` with an exit code and its arguments (`Craftos_Test.Exit_code`);
@@ -1592,9 +1592,10 @@ Accept:
   programs of the CC ROM.
 - Ctrl+C and job control work.
 - The kernel, the shell and the native APIs are unchanged.
-- A computer set to CraftOS boots straight into the CraftOS shell after a reboot, without starting JS.
-- Switching back works by command and by program, also when the chosen OS does not boot.
-- The server default and the per-computer setting apply in the right order.
+- With `console.shell` set to `craftos`, the first console comes up in the CraftOS shell after a reboot (CraftOS
+  under the JS OS, 20.8); its `reboot` comes back into CraftOS.
+- The way back is `exit` (bash until the next boot) and `config set console.shell bash` (or `unset`) from inside;
+  no server option forbids the switch.
 
 ---
 
