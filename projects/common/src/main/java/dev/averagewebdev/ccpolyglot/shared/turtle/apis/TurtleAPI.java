@@ -248,7 +248,7 @@ public class TurtleAPI implements IComputerAPI {
     private MethodResult dig(InteractDirection direction, Optional<TurtleSide> hand, Optional<DigOptions> options) throws ScriptException {
         metrics.observe(Metrics.TURTLE_OPS);
         var force = options.map(DigOptions::force).orElse(null);
-        return trackCommand(HandCommand.dig(direction, hand.orElse(null), new HandAction.Options(false, null, force != null && force)));
+        return trackCommand(HandCommand.dig(direction, hand.orElse(null), new HandAction.Options(false, null, force != null && force, null, null)));
     }
 
     /**
@@ -325,11 +325,19 @@ public class TurtleAPI implements IComputerAPI {
      * @param ticks How long to hold the item in use, from 1 to 200 ticks. Defaults to what the item needs: a brush
      *              brushes until the block is done, a shield, spyglass or goat horn is held for 1 tick, anything else
      *              for its use time. The call returns when the turtle lets go.
+     * @param text  When the use places a sign, write this on its front, as a player would: lines split at {@code \n},
+     *              at most four of 15 characters; one or two lines are centred.
+     * @param look  Use the item as if the turtle looked this way, like a player looking in that direction: any vector
+     *              but the zero vector (e.g. {@code Vector.EAST}, or {@code { x: 1, y: 0, z: -1 }} for north-east). The
+     *              block decides what that means, as for a player: a furnace faces back at the turtle, stairs face
+     *              away, a standing sign turns in 16 steps. The block clicked stays the one in front (or above,
+     *              below). Defaults to where the turtle looks (forwards, or up / down).
      * @cc-r.interface
      * @cc-r.options
      */
     public record UseOptions(
-        @Nullable Boolean sneak, @IntegerValued @Range(min = 1, max = HandAction.MAX_USE_TICKS) @Nullable Integer ticks
+        @Nullable Boolean sneak, @IntegerValued @Range(min = 1, max = HandAction.MAX_USE_TICKS) @Nullable Integer ticks,
+        @Nullable String text, @Nullable DirectionVector look
     ) {
     }
 
@@ -337,7 +345,16 @@ public class TurtleAPI implements IComputerAPI {
         metrics.observe(Metrics.TURTLE_OPS);
         var sneak = options.map(UseOptions::sneak).orElse(null);
         var ticks = options.map(UseOptions::ticks).orElse(null);
-        var handOptions = new HandAction.Options(sneak != null && sneak, ticks, false);
+        var text = options.map(UseOptions::text).orElse(null);
+        var look = options.map(UseOptions::look).orElse(null);
+        Vec3 lookVector = null;
+        if (look != null) {
+            lookVector = new Vec3(look.x(), look.y(), look.z());
+            if (!Double.isFinite(lookVector.lengthSqr()) || lookVector.lengthSqr() == 0) {
+                throw new ScriptException("look must be a finite, non-zero vector");
+            }
+        }
+        var handOptions = new HandAction.Options(sneak != null && sneak, ticks, false, text, lookVector);
         return trackCommand(HandCommand.use(direction, hand.orElse(null), handOptions));
     }
 
@@ -347,18 +364,20 @@ public class TurtleAPI implements IComputerAPI {
      * The item is used on an entity in front first (shear a sheep, milk a cow, put a saddle on a pig), then on the
      * block in front, or the one behind it when the space in front is empty (place a block, press a button, flip a
      * lever, open a door, fill a bucket, till dirt with a hoe, strip a log with an axe, brush a suspicious block), then
-     * in the air. An empty hand uses the block itself. The other hand's item is held in the offhand meanwhile, as for
-     * a player. What the item leaves (an empty bucket, a filled one) stays in the hand, else goes into the inventory.
+     * in the air. An empty hand uses the block itself. Where a player could not place (an empty space in front with
+     * nothing behind it), a turtle places against the block below that space, or against itself (a bridge over a
+     * gap). The other hand's item is held in the offhand meanwhile, as for a player. What the item leaves (an empty bucket, a filled one) stays in the hand, else goes into the inventory.
      * An item used over time (a brush, a shield) is held over real ticks. Food and drink are refused, beds and respawn
      * anchors are not used, and a block that opens a screen does nothing.
      * <p>
      * Without a hand given, the right hand's item is used, and the left's when the right did nothing.
      *
      * @param hand    The hand to use, {@code "left"} or {@code "right"}.
-     * @param options Sneaking, and how long to hold the item in use (see {@link UseOptions}).
+     * @param options Sneaking, how long to hold the item in use, a sign's text and where to look (see
+     *                {@link UseOptions}).
      * @return {@code true} if something was used, {@code false} if there was nothing to use or nothing happened.
-     * @throws ScriptException With code {@code ERR_TURTLE_NO_HANDS}, {@code ERR_TURTLE_TOOL} (food or drink) or
-     *                         {@code ERR_TURTLE_PROTECTED}.
+     * @throws ScriptException If {@code look} is the zero vector; with code {@code ERR_TURTLE_NO_HANDS},
+     *                         {@code ERR_TURTLE_TOOL} (food or drink) or {@code ERR_TURTLE_PROTECTED}.
      * @cc-r.return boolean
      */
     @ScriptFunction
@@ -370,10 +389,11 @@ public class TurtleAPI implements IComputerAPI {
      * Right-click the block above the turtle. See {@link #use} for full details.
      *
      * @param hand    The hand to use, {@code "left"} or {@code "right"}.
-     * @param options Sneaking, and how long to hold the item in use (see {@link UseOptions}).
+     * @param options Sneaking, how long to hold the item in use, a sign's text and where to look (see
+     *                {@link UseOptions}).
      * @return {@code true} if something was used, {@code false} if there was nothing to use or nothing happened.
-     * @throws ScriptException With code {@code ERR_TURTLE_NO_HANDS}, {@code ERR_TURTLE_TOOL} (food or drink) or
-     *                         {@code ERR_TURTLE_PROTECTED}.
+     * @throws ScriptException If {@code look} is the zero vector; with code {@code ERR_TURTLE_NO_HANDS},
+     *                         {@code ERR_TURTLE_TOOL} (food or drink) or {@code ERR_TURTLE_PROTECTED}.
      * @cc-r.return boolean
      */
     @ScriptFunction
@@ -385,10 +405,11 @@ public class TurtleAPI implements IComputerAPI {
      * Right-click the block below the turtle. See {@link #use} for full details.
      *
      * @param hand    The hand to use, {@code "left"} or {@code "right"}.
-     * @param options Sneaking, and how long to hold the item in use (see {@link UseOptions}).
+     * @param options Sneaking, how long to hold the item in use, a sign's text and where to look (see
+     *                {@link UseOptions}).
      * @return {@code true} if something was used, {@code false} if there was nothing to use or nothing happened.
-     * @throws ScriptException With code {@code ERR_TURTLE_NO_HANDS}, {@code ERR_TURTLE_TOOL} (food or drink) or
-     *                         {@code ERR_TURTLE_PROTECTED}.
+     * @throws ScriptException If {@code look} is the zero vector; with code {@code ERR_TURTLE_NO_HANDS},
+     *                         {@code ERR_TURTLE_TOOL} (food or drink) or {@code ERR_TURTLE_PROTECTED}.
      * @cc-r.return boolean
      */
     @ScriptFunction

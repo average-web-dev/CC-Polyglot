@@ -4,6 +4,7 @@
 
 package dev.averagewebdev.ccpolyglot.shared.turtle.hands;
 
+import com.google.common.base.Splitter;
 import dev.averagewebdev.ccpolyglot.api.CCPolyglotTags;
 import dev.averagewebdev.ccpolyglot.api.turtle.TurtleCommandResult;
 import dev.averagewebdev.ccpolyglot.api.turtle.TurtleErrorCodes;
@@ -25,6 +26,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.game.ClientboundSetEntityMotionPacket;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -41,11 +43,15 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.projectile.Projectile;
 import net.minecraft.world.entity.projectile.ProjectileDeflection;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.SignItem;
 import net.minecraft.world.item.UseAnim;
 import net.minecraft.world.item.enchantment.EnchantmentEffectComponents;
 import net.minecraft.world.item.enchantment.EnchantmentHelper;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.BrushableBlock;
 import net.minecraft.world.level.block.GameMasterBlock;
+import net.minecraft.world.level.block.entity.SignBlockEntity;
+import net.minecraft.world.level.block.entity.SignText;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.EntityHitResult;
 import net.minecraft.world.phys.Vec3;
@@ -69,6 +75,9 @@ public final class HandAction {
     /** The hand swings again after this many ticks while it holds an item in use, as it does while digging. */
     private static final int SWING_TICKS = 8;
 
+    private static final int SIGN_LINES = 4;
+    private static final int SIGN_LINE_LENGTH = 15;
+
     private static final TurtleCommandResult NOTHING_TO_USE = TurtleCommandResult.nothing("Nothing to use here");
     private static final TurtleCommandResult NOTHING_TO_ATTACK = TurtleCommandResult.nothing("Nothing to attack here");
     private static final TurtleCommandResult NOTHING_TO_DIG = TurtleCommandResult.nothing("Nothing to dig here");
@@ -80,9 +89,12 @@ public final class HandAction {
      *              of opening it).
      * @param ticks How long to hold the item in use, or {@code null} for the item's default.
      * @param force Dig whatever a player could break, losing the drops when the item does not harvest it.
+     * @param text  The text of a sign the use places, or {@code null}.
+     * @param look  The direction to look in while using the item on a block or in the air, or {@code null} for where
+     *              the turtle looks.
      */
-    public record Options(boolean sneak, @Nullable Integer ticks, boolean force) {
-        public static final Options DEFAULT = new Options(false, null, false);
+    public record Options(boolean sneak, @Nullable Integer ticks, boolean force, @Nullable String text, @Nullable Vec3 look) {
+        public static final Options DEFAULT = new Options(false, null, false, null, null);
     }
 
     private HandAction() {
@@ -145,7 +157,7 @@ public final class HandAction {
         player.setShiftKeyDown(options.sneak());
         var keepUsing = false;
         try {
-            var result = click(level, turtle, held, direction, options.sneak());
+            var result = click(level, turtle, held, direction, options);
             if (result.isSuccess() && player.isUsingItem() && turtle instanceof TurtleBrain brain) {
                 var target = target(level, turtle.getPosition(), direction);
                 var brushing = target != null && level.getBlockState(target).getBlock() instanceof BrushableBlock ? target : null;
@@ -167,9 +179,10 @@ public final class HandAction {
         held.unload(keepUsing);
     }
 
-    private static TurtleCommandResult click(ServerLevel level, TurtleAccessInternal turtle, Held held, Direction direction, boolean sneak) {
+    private static TurtleCommandResult click(ServerLevel level, TurtleAccessInternal turtle, Held held, Direction direction, Options options) {
         var player = held.player;
         var stack = player.getMainHandItem();
+        var sneak = options.sneak();
 
         var hit = WorldUtil.clip(level, player.position(), player.getViewVector(1.0f), 1.5, null);
         if (hit instanceof EntityHitResult entityHit) {
@@ -180,6 +193,10 @@ public final class HandAction {
             if (used) return TurtleCommandResult.success();
         }
 
+        // Entities are found where the turtle looks; blocks and the air are used looking the way asked for.
+        if (options.look() != null) held.turtlePlayer.look(options.look());
+
+        var signText = options.text() != null && stack.getItem() instanceof SignItem ? options.text() : null;
         var target = target(level, turtle.getPosition(), direction);
         if (target != null) {
             if (held.turtlePlayer.isBlockProtected(level, target)) return TurtleCommandResult.failure(TurtleErrorCodes.PROTECTED, "Cannot use protected block");
@@ -189,11 +206,26 @@ public final class HandAction {
             if (denied && stack.isEmpty()) return TurtleCommandResult.nothing("Cannot use this block");
             if (denied) player.setShiftKeyDown(true);
 
-            DropConsumer.set(level, target, TurtleUtil.dropConsumer(turtle));
-            var result = player.gameMode.useItemOn(player, level, stack, InteractionHand.MAIN_HAND, hitResult(target, direction.getOpposite()));
-            TurtleUtil.stopConsuming(turtle);
+            var used = useOn(level, turtle, held, stack, target, direction.getOpposite(), signText);
             player.setShiftKeyDown(sneak);
-            if (result.consumesAction()) return TurtleCommandResult.success();
+            if (used) return TurtleCommandResult.success();
+        }
+
+        // Turtles place where a player could not: into the space in front, against the block below it or against the
+        // turtle itself (a bridge over a gap). Only the item acts there, as when sneaking.
+        var front = turtle.getPosition().relative(direction);
+        if (!stack.isEmpty() && level.isInWorldBounds(front) && level.getBlockState(front).canBeReplaced()) {
+            if (held.turtlePlayer.isBlockProtected(level, front)) return TurtleCommandResult.failure(TurtleErrorCodes.PROTECTED, "Cannot place in protected area");
+            player.setShiftKeyDown(true);
+            try {
+                if (direction.getAxis() != Direction.Axis.Y && isClickable(level, front.below())
+                    && useOn(level, turtle, held, stack, front.below(), Direction.UP, signText)) {
+                    return TurtleCommandResult.success();
+                }
+                if (useOn(level, turtle, held, stack, turtle.getPosition(), direction, signText)) return TurtleCommandResult.success();
+            } finally {
+                player.setShiftKeyDown(sneak);
+            }
         }
 
         if (stack.isEmpty()) return NOTHING_TO_USE;
@@ -205,6 +237,48 @@ public final class HandAction {
         var result = player.gameMode.useItem(player, level, stack, InteractionHand.MAIN_HAND);
         return result.consumesAction() || result == InteractionResult.CONSUME_PARTIAL
             ? TurtleCommandResult.success() : TurtleCommandResult.nothing("Cannot use this item here");
+    }
+
+    /**
+     * Use the hand's item on a block's face, as a player's right click on it; a sign placed so gets its text.
+     *
+     * @return Whether something happened.
+     */
+    private static boolean useOn(
+        ServerLevel level, TurtleAccessInternal turtle, Held held, ItemStack stack, BlockPos pos, Direction face, @Nullable String signText
+    ) {
+        var player = held.player;
+        var existing = signText == null ? null : level.getBlockEntity(pos);
+
+        DropConsumer.set(level, pos, TurtleUtil.dropConsumer(turtle));
+        var result = player.gameMode.useItemOn(player, level, stack, InteractionHand.MAIN_HAND, hitResult(pos, face));
+        TurtleUtil.stopConsuming(turtle);
+        if (!result.consumesAction()) return false;
+
+        if (signText != null) {
+            // The sign replaced the clicked block (grass) or went against it.
+            var placed = level.getBlockEntity(pos);
+            if (placed == null || placed == existing) placed = level.getBlockEntity(pos.relative(face));
+            if (placed instanceof SignBlockEntity sign) setSignText(level, sign, signText);
+        }
+        return true;
+    }
+
+    /**
+     * Write a sign's front as a player would after placing it: up to four lines of 15 characters, one or two lines
+     * centred.
+     */
+    private static void setSignText(ServerLevel level, SignBlockEntity sign, String message) {
+        var lines = Splitter.on('\n').splitToStream(message).limit(SIGN_LINES).toList();
+        var firstLine = lines.size() <= 2 ? 1 : 0;
+
+        var text = new SignText();
+        for (var i = 0; i < lines.size(); i++) {
+            var line = lines.get(i);
+            text = text.setMessage(i + firstLine, Component.literal(line.length() > SIGN_LINE_LENGTH ? line.substring(0, SIGN_LINE_LENGTH) : line));
+        }
+        sign.setText(text, true);
+        level.sendBlockUpdated(sign.getBlockPos(), sign.getBlockState(), sign.getBlockState(), Block.UPDATE_ALL);
     }
 
     /**

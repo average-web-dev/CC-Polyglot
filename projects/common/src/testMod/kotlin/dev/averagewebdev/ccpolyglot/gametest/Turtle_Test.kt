@@ -144,6 +144,28 @@ class Turtle_Test {
     }
 
     /**
+     * A turtle uses a block from its hand as if looking the way it was asked to (any direction, like a player), and
+     * reports which way it faces; the zero vector is refused.
+     *
+     * @see [#55](https://github.com/average-web-dev/CC-Polyglot/issues/55)
+     */
+    @GameTest
+    fun Place_looking(helper: GameTestHelper) = helper.sequence {
+        thenOnComputer {
+            assertEquals(TurtleAPI.DirectionVector(0.0, 0.0, -1.0), turtle.getFacing(), "Faces north")
+            assertThrows(ScriptException::class.java) {
+                turtle.use(Optional.empty(), Optional.of(TurtleAPI.UseOptions(null, null, null, TurtleAPI.DirectionVector(0.0, 0.0, 0.0))))
+            }
+            placeSelected(Direction.NORTH, TurtleAPI.UseOptions(null, null, null, TurtleAPI.DirectionVector(1.0, 0.0, -1.0)))
+                .assertResult(true, message = "Placed sign")
+        }
+        thenExecute {
+            // Looking north-east (yaw -135°): the standing sign turns towards the turtle, rotation step 2 of 16.
+            helper.assertBlockHas(BlockPos(2, 2, 1), StandingSignBlock.ROTATION, 2)
+        }
+    }
+
+    /**
      * A turtle knows which way it faces only with a compass or a wireless modem equipped: without one, getFacing throws
      * `ERR_NO_COMPASS`; with a wireless modem it works and follows the turtle's turns.
      *
@@ -221,6 +243,26 @@ class Turtle_Test {
                 module.item().get(DataComponents.LODESTONE_TRACKER),
                 "The compass forgot the lodestone",
             )
+        }
+    }
+
+    /**
+     * A sign placed with `use` gets the text asked for, as a player writes it.
+     *
+     * @see [#1611](https://github.com/cc-tweaked/CC-Tweaked/issues/1611)
+     */
+    @GameTest
+    fun Place_sign(helper: GameTestHelper) = helper.sequence {
+        thenOnComputer {
+            placeSelected(Direction.NORTH, TurtleAPI.UseOptions(null, null, "Test\nmessage", null))
+                .assertResult(true, message = "Placed sign")
+        }
+        thenExecute {
+            val sign = helper.getBlockEntity(BlockPos(2, 2, 1), BlockEntityType.SIGN)
+            val lines = listOf("", "Test", "message", "")
+            for ((i, line) in lines.withIndex()) {
+                assertEquals(line, sign.frontText.getMessage(i, false).string, "Line $i")
+            }
         }
     }
 
@@ -1873,7 +1915,7 @@ class Turtle_Test {
     fun Hand_sneak_places(helper: GameTestHelper) = helper.sequence {
         thenExecute { helper.setBlock(BlockPos(2, 2, 4), Blocks.CHEST) }
         thenOnComputer {
-            turtle.use(Optional.empty(), Optional.of(TurtleAPI.UseOptions(true, null))).awaitValue().assertResult(true)
+            turtle.use(Optional.empty(), Optional.of(TurtleAPI.UseOptions(true, null, null, null))).awaitValue().assertResult(true)
         }
         thenExecute {
             helper.assertBlockPresent(Blocks.DIRT, TOOL_FRONT)
@@ -2573,14 +2615,15 @@ class Turtle_Test {
 private val ScriptTaskContext.turtle get() = getApi<TurtleAPI>()
 
 /** What `place` did before the hands (#97): the selected slot's item into the right hand, used there, swapped back. */
-private suspend fun ScriptTaskContext.placeSelected(direction: Direction): Any? {
+private suspend fun ScriptTaskContext.placeSelected(direction: Direction, options: TurtleAPI.UseOptions? = null): Any? {
     val hand = Optional.of(TurtleSide.RIGHT)
+    val useOptions = Optional.ofNullable(options)
     turtle.equip(TurtleSide.RIGHT, Optional.empty()).awaitValue()
     try {
         return when (direction) {
-            Direction.UP -> turtle.useUp(hand, Optional.empty())
-            Direction.DOWN -> turtle.useDown(hand, Optional.empty())
-            else -> turtle.use(hand, Optional.empty())
+            Direction.UP -> turtle.useUp(hand, useOptions)
+            Direction.DOWN -> turtle.useDown(hand, useOptions)
+            else -> turtle.use(hand, useOptions)
         }.awaitValue()
     } finally {
         turtle.equip(TurtleSide.RIGHT, Optional.empty()).awaitValue()
