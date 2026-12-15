@@ -20,12 +20,12 @@ local function check(value, message)
 end
 
 local function failure(fn, ...)
-    local ok, err = pcall(fn, ...)
-    check(not ok, "expected an error")
+    local result, err = fn(...)
+    check(result == nil and err ~= nil, "expected nil and an error")
     return err
 end
 
--- exec: the output, or an error object with the command's messages.
+-- exec: the output, or nil and an error object with the command's messages.
 local query = commands.exec("time query daytime")
 check(query.stdout:match("^The time is %d+\n$"), "stdout: " .. query.stdout)
 eq("", query.stderr)

@@ -11,8 +11,8 @@ SPDX-License-Identifier: MPL-2.0
 ```lua
 local commands = require('commands')
 
-local ok, result = pcall(commands.exec, 'time query daytime')
-if ok then io.write(result.stdout) else print(result.code, result.stderr) end
+local result, err = commands.exec('time query daytime')
+if result then io.write(result.stdout) else print(err.code, err.stderr) end
 
 local async = require('commands/async')
 print(async.exec('say hi').affected)   -- waits in the task

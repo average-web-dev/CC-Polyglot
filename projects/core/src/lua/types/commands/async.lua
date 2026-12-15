@@ -8,9 +8,11 @@
 ---@class CommandsAsyncModule
 local commands = {}
 
----Execute a specific command and return what it printed.
+---Execute a specific command, waiting in the task, and return what it printed, or nil and the error when it failed or
+---command computers are disabled.
 ---@param command string
----@return CommandOutput
+---@return CommandOutput|nil
+---@return CommandError|nil
 function commands.exec(command) end
 
 ---List all available commands which the computer has permission to execute.

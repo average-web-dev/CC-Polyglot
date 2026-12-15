@@ -45,7 +45,6 @@
         "storage#StorageError": "Lua's errors are tables with a name (Q26 of 20.L), not instances of a class: a StorageError has name \"StorageError\" and its code",
         "config#ConfigError": "Lua's errors are tables with a name (Q26 of 20.L), not instances of a class: a ConfigError has name \"ConfigError\" and its code",
         "types#StorageError": "The fields of the error table storage gives with nil (Q1 of 20.L), documented as a shape; JS's StorageError is a class (see storage#StorageError).",
-        "types#CommandError": "The fields of the error table commands.exec raises: Lua's errors are tables with a name (Q26 of 20.L), and no Lua signature names it.",
         "types#InspectOptions.indent": "inspect.lua's option: the text of one level of indentation.",
         "types#InspectOptions.newline": "inspect.lua's option: the text between lines.",
         "types#InspectOptions.process": "inspect.lua's option: a function that changes or drops each item before it is shown.",
@@ -73,7 +72,8 @@
         "types#PipeWritable.seek": "Lua only (L7 B2): Lua's file:seek; a stream has no position, so it gives nil and ESPIPE, as Lua's standard files on a pipe do.",
         "tty#ReadStream.close": "Lua only (L7 B2): Lua's file:close; a TTY's input stays the TTY's, only this process's listeners go.",
         "types#PipeWritable.flush": "Lua only (L7 B2): Lua's file:flush / setvbuf; JS sends each write at once.",
-        "types#PipeWritable.setvbuf": "Lua only (L7 B2): Lua's file:flush / setvbuf; JS sends each write at once."
+        "types#PipeWritable.setvbuf": "Lua only (L7 B2): Lua's file:flush / setvbuf; JS sends each write at once.",
+        "types#CommandError.cause": "Lua's error objects have no cause (Q26 of 20.L): an error raised while handling another one is raised as it is."
     },
     "renamed": {
         "types#PipeHandle.end": {
@@ -99,6 +99,10 @@
         "types#PipeWritable.end": {
             "lua": "close",
             "reason": "end is a Lua keyword: stream:end() would not parse (as tty#WriteStream.end)."
+        },
+        "types#CommandError.stack": {
+            "lua": "traceback",
+            "reason": "Lua's error objects carry Lua's stack traceback as traceback (Q26 of 20.L); stack is JS's name for it."
         }
     },
     "mapped": {
