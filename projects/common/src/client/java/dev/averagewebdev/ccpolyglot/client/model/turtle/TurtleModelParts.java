@@ -12,6 +12,7 @@ import dev.averagewebdev.ccpolyglot.api.turtle.TurtleSide;
 import dev.averagewebdev.ccpolyglot.client.platform.ClientPlatformHelper;
 import dev.averagewebdev.ccpolyglot.client.turtle.HandModels;
 import dev.averagewebdev.ccpolyglot.client.turtle.ModuleIcons;
+import dev.averagewebdev.ccpolyglot.client.turtle.look.TurtleLook;
 import dev.averagewebdev.ccpolyglot.client.turtle.look.TurtleLooks;
 import dev.averagewebdev.ccpolyglot.shared.ModRegistry;
 import dev.averagewebdev.ccpolyglot.shared.turtle.TurtleOverlay;
@@ -25,6 +26,7 @@ import net.minecraft.client.resources.model.BakedModel;
 import net.minecraft.client.resources.model.ModelManager;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.item.ItemStack;
 import org.jspecify.annotations.Nullable;
 
@@ -154,12 +156,17 @@ public final class TurtleModelParts<T> {
 
         var transformation = combo.flip ? flip : identity;
         var parts = new ArrayList<BakedModel>(4);
-        parts.add(transform(combo.colour() ? colourModel : familyModel, transformation));
+        var body = combo.modules().stream().map(HandItem::stack).filter(x -> !x.isEmpty() && TurtleLooks.of(x).body().isPresent()).findFirst();
+        if (body.isPresent()) {
+            addBody(parts, modelManager, transformation, body.get());
+        } else {
+            parts.add(transform(combo.colour() ? colourModel : familyModel, transformation));
 
-        if (combo.overlay() != null) addPart(parts, modelManager, transformation, combo.overlay().model());
+            if (combo.overlay() != null) addPart(parts, modelManager, transformation, combo.overlay().model());
 
-        var showChristmas = TurtleOverlay.showElfOverlay(combo.overlay(), combo.christmas());
-        if (showChristmas) addPart(parts, modelManager, transformation, TurtleOverlay.ELF_MODEL);
+            var showChristmas = TurtleOverlay.showElfOverlay(combo.overlay(), combo.christmas());
+            if (showChristmas) addPart(parts, modelManager, transformation, TurtleOverlay.ELF_MODEL);
+        }
 
         addHand(parts, transformation, TurtleSide.LEFT, combo.leftHand().stack());
         addHand(parts, transformation, TurtleSide.RIGHT, combo.rightHand().stack());
@@ -168,6 +175,21 @@ public final class TurtleModelParts<T> {
         addBack(parts, modelManager, transformation, combo.back().stack());
 
         return parts;
+    }
+
+    /**
+     * A module with a body look instead of the turtle's body, as the placed turtle draws it; an item drawn by its own
+     * renderer leaves the inside empty.
+     */
+    private void addBody(List<BakedModel> parts, ModelManager modelManager, Transformation transformation, ItemStack item) {
+        var body = TurtleLooks.of(item).body().orElseThrow();
+        parts.add(transform(ClientPlatformHelper.get().getModel(modelManager, body.model()), transformation));
+        if (body.inner() != TurtleLook.Inner.ITEM) return;
+
+        var model = Minecraft.getInstance().getItemRenderer().getItemModelShaper().getItemModel(item);
+        if (model.isCustomRenderer()) return;
+        var matrix = ModuleIcons.bodyTransform().translate(0.5f, 0.5f, 0.5f).mul(ModuleIcons.displayTransform(model.getTransforms().getTransform(ItemDisplayContext.NONE)));
+        parts.add(transform(model, transformation.compose(new Transformation(matrix))));
     }
 
     /** The module worn on the back, as the placed turtle draws it; an item drawn by its own renderer is left out. */

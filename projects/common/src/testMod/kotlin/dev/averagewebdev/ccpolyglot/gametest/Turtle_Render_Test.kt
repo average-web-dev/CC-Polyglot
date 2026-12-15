@@ -23,7 +23,9 @@ import dev.averagewebdev.ccpolyglot.shared.turtle.core.TurtleAccessInternal
 import dev.averagewebdev.ccpolyglot.shared.turtle.core.TurtleModules
 import dev.averagewebdev.ccpolyglot.shared.turtle.items.TurtleItem
 import net.minecraft.core.BlockPos
+import net.minecraft.core.registries.BuiltInRegistries
 import net.minecraft.gametest.framework.GameTestHelper
+import net.minecraft.resources.ResourceLocation
 import net.minecraft.world.InteractionHand
 import net.minecraft.world.item.ItemDisplayContext
 import net.minecraft.world.item.ItemStack
@@ -171,7 +173,8 @@ class Turtle_Render_Test {
 
     /**
      * The first module that holds items is worn on the back, chosen by the server: with a tank in slot 0 and a shulker
-     * box in slot 1, the box (its look's back model); without the box, nothing.
+     * box in slot 1, the box (its look's back model); without the box, nothing; a bundle (an item holder without a
+     * look, as another mod's backpack) as an item frame would show it.
      */
     @ClientGameTest(template = Structures.DEFAULT)
     fun Back_module(helper: GameTestHelper) = helper.sequence {
@@ -198,5 +201,39 @@ class Turtle_Render_Test {
         thenIdle(5)
         thenOnClient { assertTrue(turtle(helper).backModuleItem.isEmpty, "The client knows the back is empty") }
         thenScreenshot("empty")
+        thenExecute {
+            turtle.modules.set(1, TurtleModules.moduleOf(helper.level.registryAccess(), ItemStack(Items.BUNDLE)))
+            assertEquals(1, turtle.modules.backSlot(), "A bundle holds items, so it is worn on the back")
+        }
+        thenIdle(5)
+        thenOnClient {
+            val back = turtle(helper).backModuleItem
+            assertEquals(Items.BUNDLE, back.item)
+            assertTrue(TurtleLooks.of(back).back().isEmpty, "A bundle has no back model: drawn as the item")
+        }
+        thenScreenshot("item")
+    }
+
+    /**
+     * A module whose look has a body changes the whole turtle: the test mod's energy cell draws a frame around the
+     * body and the cell inside, instead of the turtle's own body.
+     */
+    @ClientGameTest(template = Structures.DEFAULT)
+    fun Body_look(helper: GameTestHelper) = helper.sequence {
+        thenExecute {
+            val turtle = helper.placeTurtle()
+            val cell = ItemStack(BuiltInRegistries.ITEM.get(ResourceLocation.fromNamespaceAndPath("cctest", "energy_cell")))
+            turtle.modules.set(0, TurtleModules.moduleOf(helper.level.registryAccess(), cell))
+            helper.lookAtTurtle()
+        }
+        thenIdle(5)
+        thenOnClient {
+            val module = turtle(helper).getModuleItem(0)
+            assertEquals("cctest:energy_cell", BuiltInRegistries.ITEM.getKey(module.item).toString(), "The client knows the module")
+            assertTrue(TurtleLooks.of(module).body().isPresent, "The energy cell has a body look")
+        }
+        thenScreenshot()
+        thenExecute { helper.lookAtBack() }
+        thenScreenshot("back")
     }
 }

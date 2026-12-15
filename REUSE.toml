@@ -154,4 +154,5 @@ SPDX-License-Identifier = "CC0-1.0"
 path = [
     "projects/common/src/testMod/resources/data/cctest/cc_polyglot/upgrade/**",
     "projects/common/src/testMod/resources/data/cctest/tags/**",
+    "projects/common/src/testMod/resources/assets/**",
 ]

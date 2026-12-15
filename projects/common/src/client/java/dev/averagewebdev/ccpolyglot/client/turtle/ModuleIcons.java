@@ -123,6 +123,15 @@ public final class ModuleIcons {
     }
 
     /**
+     * Where the item of a module with a body look is drawn: filling the turtle's body, (2, 2, 2)–(14, 14, 13).
+     *
+     * @return The transformation of the item's space (0–1), before the item renderer's centring.
+     */
+    public static Matrix4f bodyTransform() {
+        return new Matrix4f().translate(2 * PIXEL, 2 * PIXEL, 2 * PIXEL).scale(12 * PIXEL, 12 * PIXEL, 11 * PIXEL);
+    }
+
+    /**
      * An item's display transformation and the item renderer's centring, as one matrix, to bake the item into a
      * model.
      *

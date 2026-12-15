@@ -12,6 +12,7 @@ import dev.averagewebdev.ccpolyglot.api.turtle.TurtleSide;
 import dev.averagewebdev.ccpolyglot.client.platform.ClientPlatformHelper;
 import dev.averagewebdev.ccpolyglot.client.turtle.HandModels;
 import dev.averagewebdev.ccpolyglot.client.turtle.ModuleIcons;
+import dev.averagewebdev.ccpolyglot.client.turtle.look.TurtleLook;
 import dev.averagewebdev.ccpolyglot.client.turtle.look.TurtleLooks;
 import dev.averagewebdev.ccpolyglot.shared.turtle.TurtleOverlay;
 import dev.averagewebdev.ccpolyglot.shared.turtle.blocks.TurtleBlockEntity;
@@ -27,6 +28,7 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.CommonColors;
 import net.minecraft.util.FastColor;
 import net.minecraft.world.item.ItemDisplayContext;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
 import org.jspecify.annotations.Nullable;
@@ -83,27 +85,32 @@ public class TurtleBlockEntityRenderer implements BlockEntityRenderer<TurtleBloc
         }
         transform.translate(-0.5f, -0.5f, -0.5f);
 
-        // Render the turtle
-        var colour = turtle.getColour();
-        var overlay = turtle.getOverlay();
-
-        if (colour == -1) {
-            // Render the turtle using its item model.
-            var modelManager = Minecraft.getInstance().getItemRenderer().getItemModelShaper();
-            var model = modelManager.getItemModel(turtle.getBlockState().getBlock().asItem());
-            if (model == null) model = modelManager.getModelManager().getMissingModel();
-            renderModel(transform, buffers, lightmapCoord, overlayLight, model, null);
+        // Render the turtle: as a module with a body look shows it (#97 P6), else its own body.
+        var bodyModule = bodyModule(turtle);
+        if (bodyModule != null) {
+            renderBodyLook(transform, buffers, lightmapCoord, overlayLight, turtle, bodyModule);
         } else {
-            // Otherwise render it using the colour item.
-            renderModel(transform, buffers, lightmapCoord, overlayLight, COLOUR_TURTLE_MODEL, new int[]{ FastColor.ARGB32.opaque(colour) });
+            var colour = turtle.getColour();
+            var overlay = turtle.getOverlay();
+
+            if (colour == -1) {
+                // Render the turtle using its item model.
+                var modelManager = Minecraft.getInstance().getItemRenderer().getItemModelShaper();
+                var model = modelManager.getItemModel(turtle.getBlockState().getBlock().asItem());
+                if (model == null) model = modelManager.getModelManager().getMissingModel();
+                renderModel(transform, buffers, lightmapCoord, overlayLight, model, null);
+            } else {
+                // Otherwise render it using the colour item.
+                renderModel(transform, buffers, lightmapCoord, overlayLight, COLOUR_TURTLE_MODEL, new int[]{ FastColor.ARGB32.opaque(colour) });
+            }
+
+            // Render the overlay
+            if (overlay != null) renderModel(transform, buffers, lightmapCoord, overlayLight, overlay.model(), null);
+
+            // And the Christmas overlay.
+            var showChristmas = TurtleOverlay.showElfOverlay(overlay, Holiday.getCurrent() == Holiday.CHRISTMAS);
+            if (showChristmas) renderModel(transform, buffers, lightmapCoord, overlayLight, TurtleOverlay.ELF_MODEL, null);
         }
-
-        // Render the overlay
-        if (overlay != null) renderModel(transform, buffers, lightmapCoord, overlayLight, overlay.model(), null);
-
-        // And the Christmas overlay.
-        var showChristmas = TurtleOverlay.showElfOverlay(overlay, Holiday.getCurrent() == Holiday.CHRISTMAS);
-        if (showChristmas) renderModel(transform, buffers, lightmapCoord, overlayLight, TurtleOverlay.ELF_MODEL, null);
 
         renderHand(transform, buffers, lightmapCoord, overlayLight, turtle, TurtleSide.LEFT, partialTicks);
         renderHand(transform, buffers, lightmapCoord, overlayLight, turtle, TurtleSide.RIGHT, partialTicks);
@@ -140,6 +147,33 @@ public class TurtleBlockEntityRenderer implements BlockEntityRenderer<TurtleBloc
             );
             transform.popPose();
         }
+    }
+
+    /** The item of the first module, by slot, whose look has a {@linkplain TurtleLook.Body body}, if any. */
+    private static @Nullable ItemStack bodyModule(TurtleBlockEntity turtle) {
+        for (var slot = 0; slot < turtle.getModuleSlots(); slot++) {
+            var item = turtle.getModuleItem(slot);
+            if (!item.isEmpty() && TurtleLooks.of(item).body().isPresent()) return item;
+        }
+        return null;
+    }
+
+    /**
+     * A module that changes the turtle's whole look (#97 P6): its look's model around the body, and the item itself
+     * inside, filling the body, through the item renderer so its own renderer and animations run.
+     */
+    private void renderBodyLook(PoseStack transform, MultiBufferSource buffers, int lightmapCoord, int overlayLight, TurtleBlockEntity turtle, ItemStack item) {
+        var body = TurtleLooks.of(item).body().orElseThrow();
+        renderModel(transform, buffers, lightmapCoord, overlayLight, body.model(), null);
+        if (body.inner() != TurtleLook.Inner.ITEM) return;
+
+        transform.pushPose();
+        transform.mulPose(ModuleIcons.bodyTransform());
+        transform.translate(0.5f, 0.5f, 0.5f);
+        Minecraft.getInstance().getItemRenderer().renderStatic(
+            item, ItemDisplayContext.NONE, lightmapCoord, overlayLight, transform, buffers, turtle.getLevel(), 0
+        );
+        transform.popPose();
     }
 
     /** The module worn on the back (#97 P6): its look's back model, else the item as an item frame shows it. */
