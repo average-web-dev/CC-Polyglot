@@ -69,6 +69,7 @@ export class World {
     chestFull = false;
     /** The module slots (a box module's device is `module_<slot>`). */
     modules: (Stack | null)[] = [null, null];
+    hands: Record<TurtleSide, Stack | null> = { left: null, right: null };
     boxSize = 27;
     /** Stacks moved between a box and the turtle, and modules plugged in. */
     boxMoves = 0;
@@ -192,9 +193,10 @@ export class World {
             };
             return block as BlockDetail;
         };
-        let place = (dir: 'f' | 'u' | 'd') => w.act(() => {
+        // What `use` does with a block or a bucket in a hand; the rest of the hand logic is not simulated.
+        let use = (dir: 'f' | 'u' | 'd', hand: TurtleSide = 'right') => w.act(() => {
             let [x, y, z] = w.target(dir);
-            let stack = w.slots[w.selected];
+            let stack = w.hands[hand];
             let name = w.get(x, y, z);
             if (stack === null) return false;
             if (solid(name)) return fail('ERR_TURTLE_OBSTRUCTED', 'Cannot place block here');
@@ -205,8 +207,14 @@ export class World {
                 return true;
             }
             w.set(x, y, z, stack.name);
-            if (--stack.count === 0) w.slots[w.selected] = null;
+            if (--stack.count === 0) w.hands[hand] = null;
             return true;
+        });
+        let equip = (hand: TurtleSide, slot = w.selected) => w.act(() => {
+            let item = w.slots[slot];
+            w.slots[slot] = w.hands[hand];
+            w.hands[hand] = item;
+            return detail(item, true);
         });
         let drop = (dir: 'f' | 'u' | 'd') => w.act(() => {
             let stack = w.slots[w.selected];
@@ -299,7 +307,25 @@ export class World {
             detectUp: () => solid(w.get(...w.target('u'))),
             detectDown: () => solid(w.get(...w.target('d'))),
             inspect: () => inspect('f'), inspectUp: () => inspect('u'), inspectDown: () => inspect('d'),
-            place: () => place('f'), placeUp: () => place('u'), placeDown: () => place('d'),
+            use: (hand?: TurtleSide) => use('f', hand), useUp: (hand?: TurtleSide) => use('u', hand),
+            useDown: (hand?: TurtleSide) => use('d', hand),
+            equip: (hand: TurtleSide, slot?: number) => equip(hand, slot),
+            unequip: (hand: TurtleSide) => w.act(() => {
+                let item = w.hands[hand];
+                if (item === null) return false;
+                for (let i = 0; i < 16; i++) {
+                    let slot = (w.selected + i) % 16;
+                    let to = w.slots[slot];
+                    if (to === null) w.slots[slot] = item;
+                    else if (to.name === item.name && to.count + item.count <= MAX_STACK(item.name)) to.count += item.count;
+                    else continue;
+                    w.hands[hand] = null;
+                    return true;
+                }
+                return fail('ERR_TURTLE_NO_SPACE', 'No space for items');
+            }),
+            getHand: (hand: TurtleSide) => detail(w.hands[hand], false),
+            hasHands: () => true,
             drop: () => drop('f'),
             attack: () => false, attackUp: () => false, attackDown: () => false,
             select: (slot: number) => { w.selected = slot; },
@@ -312,7 +338,8 @@ export class World {
             getItemDetail: (slot = w.selected, detailed = false) => detail(w.slots[slot], detailed),
             getModules: () => w.modules.flatMap((stack, slot) =>
                 stack === null ? [] : [{ slot, name: `module_${slot}`, item: detail(stack, true) }]),
-            isMiningTool: (slot: number) => w.slots[slot]?.name === PICKAXE,
+            isMiningTool: (at: number | TurtleSide) =>
+                (typeof at === 'number' ? w.slots[at] : w.hands[at])?.name === PICKAXE,
             equipModule: (slot?: number) => equipModule(slot),
             transferTo: (slot: number, count = 64) => w.act(() => {
                 let from = w.slots[w.selected];

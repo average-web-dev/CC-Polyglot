@@ -330,7 +330,6 @@
   "tag.item.cc_polyglot.monitor": "Monitors",
   "tag.item.cc_polyglot.pocket_computers": "Pocket Computers",
   "tag.item.cc_polyglot.turtle": "Turtles",
-  "tag.item.cc_polyglot.turtle_can_place": "Turtle-placeable items",
   "tag.item.cc_polyglot.wired_modem": "Wired modems",
   "tracking_field.cc_polyglot.avg": "%s (avg)",
   "tracking_field.cc_polyglot.computer_tasks.name": "Tasks",

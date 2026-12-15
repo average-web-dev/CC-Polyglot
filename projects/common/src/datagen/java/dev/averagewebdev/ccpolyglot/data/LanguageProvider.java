@@ -121,7 +121,6 @@ public final class LanguageProvider implements DataProvider {
         add(CCPolyglotTags.Items.DISKS, "Disks");
         add(CCPolyglotTags.Items.POCKET_COMPUTERS, "Pocket Computers");
         add(CCPolyglotTags.Items.DYEABLE, "Dyable items");
-        add(CCPolyglotTags.Items.TURTLE_CAN_PLACE, "Turtle-placeable items");
 
         // Turtle/pocket upgrades
         add(HandNames.MELEE, "Melee");

@@ -205,7 +205,6 @@
     "tag.item.cc_polyglot.monitor": "モニター",
     "tag.item.cc_polyglot.pocket_computers": "ポケットコンピューター",
     "tag.item.cc_polyglot.turtle": "タートル",
-    "tag.item.cc_polyglot.turtle_can_place": "タートルが設置可能なアイテム",
     "tag.item.cc_polyglot.wired_modem": "有線モデム",
     "tracking_field.cc_polyglot.avg": "%s (平均)",
     "tracking_field.cc_polyglot.computer_tasks.name": "タスク",

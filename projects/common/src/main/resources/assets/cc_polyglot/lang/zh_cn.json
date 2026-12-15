@@ -205,7 +205,6 @@
     "tag.item.cc_polyglot.monitor": "显示器",
     "tag.item.cc_polyglot.pocket_computers": "便携式计算机",
     "tag.item.cc_polyglot.turtle": "海龟",
-    "tag.item.cc_polyglot.turtle_can_place": "可放置海龟物品",
     "tag.item.cc_polyglot.wired_modem": "有线调制解调器",
     "tracking_field.cc_polyglot.avg": "%s（平均）",
     "tracking_field.cc_polyglot.computer_tasks.name": "任务",

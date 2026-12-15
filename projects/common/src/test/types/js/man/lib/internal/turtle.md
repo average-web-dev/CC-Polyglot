@@ -9,15 +9,12 @@ Generated from the declarations of the native module `internal/turtle`.
 - `turnLeft(): boolean`: Rotate the turtle 90 degrees to the left.
 - `turnRight(): boolean`: Rotate the turtle 90 degrees to the right.
 - `getFacing(): DirectionVector`: The direction the turtle faces in the world: north, south, east or west, as a vector ({ x: 0, y: 0, z: -1 } is north).
-- `dig(side?: TurtleSide, options?: DigOptions): boolean`: Attempt to break the block in front of the turtle.
-- `digUp(side?: TurtleSide, options?: DigOptions): boolean`: Attempt to break the block above the turtle.
-- `digDown(side?: TurtleSide, options?: DigOptions): boolean`: Attempt to break the block below the turtle.
-- `use(side?: TurtleSide, options?: UseOptions): boolean`: Right-click the block in front of the turtle, as a player does.
-- `useUp(side?: TurtleSide, options?: UseOptions): boolean`: Right-click the block above the turtle.
-- `useDown(side?: TurtleSide, options?: UseOptions): boolean`: Right-click the block below the turtle.
-- `place(options?: PlaceOptions): boolean`: Place a block or item into the world in front of the turtle.
-- `placeUp(options?: PlaceOptions): boolean`: Place a block or item into the world above the turtle.
-- `placeDown(options?: PlaceOptions): boolean`: Place a block or item into the world below the turtle.
+- `dig(hand?: TurtleSide, options?: DigOptions): boolean`: Break the block in front of the turtle with the item in a hand, as a player's left click does.
+- `digUp(hand?: TurtleSide, options?: DigOptions): boolean`: Attempt to break the block above the turtle.
+- `digDown(hand?: TurtleSide, options?: DigOptions): boolean`: Attempt to break the block below the turtle.
+- `use(hand?: TurtleSide, options?: UseOptions): boolean`: Right-click in front of the turtle with the item in a hand, as a player does.
+- `useUp(hand?: TurtleSide, options?: UseOptions): boolean`: Right-click the block above the turtle.
+- `useDown(hand?: TurtleSide, options?: UseOptions): boolean`: Right-click the block below the turtle.
 - `drop(count?: number): number`: Drop the currently selected stack into the inventory in front of the turtle, or as an item into the world if there is no inventory.
 - `dropUp(count?: number): number`: Drop the currently selected stack into the inventory above the turtle, or as an item into the world if there is no inventory.
 - `dropDown(count?: number): number`: Drop the currently selected stack into the inventory below the turtle, or as an item into the world if there is no inventory.
@@ -30,9 +27,9 @@ Generated from the declarations of the native module `internal/turtle`.
 - `compare(): boolean`: Check if the block in front of the turtle is equal to the item in the currently selected slot.
 - `compareUp(): boolean`: Check if the block above the turtle is equal to the item in the currently selected slot.
 - `compareDown(): boolean`: Check if the block below the turtle is equal to the item in the currently selected slot.
-- `attack(side?: TurtleSide): boolean`: Attack the entity in front of the turtle.
-- `attackUp(side?: TurtleSide): boolean`: Attack the entity above the turtle.
-- `attackDown(side?: TurtleSide): boolean`: Attack the entity below the turtle.
+- `attack(hand?: TurtleSide): boolean`: Attack the entity in front of the turtle with the item in a hand, as a player's left click does: with the item's attack damage and enchantments (Sharpness, Fire Aspect, Looting), and the item wears as the server's tool_durability says.
+- `attackUp(hand?: TurtleSide): boolean`: Attack the entity above the turtle.
+- `attackDown(hand?: TurtleSide): boolean`: Attack the entity below the turtle.
 - `suck(count?: number): number`: Suck an item from the inventory in front of the turtle, or from an item floating in the world.
 - `suckUp(count?: number): number`: Suck an item from the inventory above the turtle, or from an item floating in the world.
 - `suckDown(count?: number): number`: Suck an item from the inventory below the turtle, or from an item floating in the world.
@@ -60,6 +57,10 @@ Generated from the declarations of the native module `internal/turtle`.
 - `unequipModule(name: string): boolean`: Take a module out, by its device name, into the selected slot (or the next one with room; dropped if the inventory is full).
 - `unequipModule(slot: number): boolean`: Take the module in a module slot out into the selected slot (or the next one with room; dropped if the inventory is full).
 - `getModules(): ModuleInfo[]`: The turtle's modules, by slot; empty slots are left out.
+- `equip(hand: TurtleSide, slot?: number): ItemDetail | null`: Put an item from the inventory into a hand: the selected (or given) slot and the hand swap their items, whole stacks, as a player swaps with their hand.
+- `unequip(hand: TurtleSide): boolean`: Take the item out of a hand into the selected slot (or the next one with room; dropped if the inventory is full).
+- `getHand(hand: TurtleSide): ItemDetail | null`: The details of the item in a hand, with its wear for a tool.
+- `hasHands(): boolean`: Whether the turtle has hands: whether one of its upgrades is the mechanical hand.
 - `isMiningTool(hand: TurtleSide): boolean`: Whether the item in a hand digs what a pickaxe digs: a pickaxe (minecraft:pickaxes), a mining tool (c:tools/mining_tool), or another tool that harvests stone (another mod's drill).
 - `isMiningTool(slot: number): boolean`: Whether the item in an inventory slot is a mining tool, as isMiningTool(hand) would say once it is in a hand.
 - `isTool(hand: TurtleSide): boolean`: Whether the item in a hand is a tool (a pickaxe, a sword, shears, another mod's drill).

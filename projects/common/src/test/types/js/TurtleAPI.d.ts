@@ -13,24 +13,18 @@ interface TurtleAPI {
     turnRight(): boolean;
     /** The direction the turtle faces in the world: north, south, east or west, as a vector ({ x: 0, y: 0, z: -1 } is north). */
     getFacing(): DirectionVector;
-    /** Attempt to break the block in front of the turtle. */
-    dig(side?: TurtleSide, options?: DigOptions): boolean;
+    /** Break the block in front of the turtle with the item in a hand, as a player's left click does. */
+    dig(hand?: TurtleSide, options?: DigOptions): boolean;
     /** Attempt to break the block above the turtle. */
-    digUp(side?: TurtleSide, options?: DigOptions): boolean;
+    digUp(hand?: TurtleSide, options?: DigOptions): boolean;
     /** Attempt to break the block below the turtle. */
-    digDown(side?: TurtleSide, options?: DigOptions): boolean;
-    /** Right-click the block in front of the turtle, as a player does. */
-    use(side?: TurtleSide, options?: UseOptions): boolean;
+    digDown(hand?: TurtleSide, options?: DigOptions): boolean;
+    /** Right-click in front of the turtle with the item in a hand, as a player does. */
+    use(hand?: TurtleSide, options?: UseOptions): boolean;
     /** Right-click the block above the turtle. */
-    useUp(side?: TurtleSide, options?: UseOptions): boolean;
+    useUp(hand?: TurtleSide, options?: UseOptions): boolean;
     /** Right-click the block below the turtle. */
-    useDown(side?: TurtleSide, options?: UseOptions): boolean;
-    /** Place a block or item into the world in front of the turtle. */
-    place(options?: PlaceOptions): boolean;
-    /** Place a block or item into the world above the turtle. */
-    placeUp(options?: PlaceOptions): boolean;
-    /** Place a block or item into the world below the turtle. */
-    placeDown(options?: PlaceOptions): boolean;
+    useDown(hand?: TurtleSide, options?: UseOptions): boolean;
     /** Drop the currently selected stack into the inventory in front of the turtle, or as an item into the world if there is no inventory. */
     drop(count?: number): number;
     /** Drop the currently selected stack into the inventory above the turtle, or as an item into the world if there is no inventory. */
@@ -55,12 +49,12 @@ interface TurtleAPI {
     compareUp(): boolean;
     /** Check if the block below the turtle is equal to the item in the currently selected slot. */
     compareDown(): boolean;
-    /** Attack the entity in front of the turtle. */
-    attack(side?: TurtleSide): boolean;
+    /** Attack the entity in front of the turtle with the item in a hand, as a player's left click does: with the item's attack damage and enchantments (Sharpness, Fire Aspect, Looting), and the item wears as the server's tool_durability says. */
+    attack(hand?: TurtleSide): boolean;
     /** Attack the entity above the turtle. */
-    attackUp(side?: TurtleSide): boolean;
+    attackUp(hand?: TurtleSide): boolean;
     /** Attack the entity below the turtle. */
-    attackDown(side?: TurtleSide): boolean;
+    attackDown(hand?: TurtleSide): boolean;
     /** Suck an item from the inventory in front of the turtle, or from an item floating in the world. */
     suck(count?: number): number;
     /** Suck an item from the inventory above the turtle, or from an item floating in the world. */
@@ -115,6 +109,14 @@ interface TurtleAPI {
     unequipModule(slot: number): boolean;
     /** The turtle's modules, by slot; empty slots are left out. */
     getModules(): ModuleInfo[];
+    /** Put an item from the inventory into a hand: the selected (or given) slot and the hand swap their items, whole stacks, as a player swaps with their hand. */
+    equip(hand: TurtleSide, slot?: number): ItemDetail | null;
+    /** Take the item out of a hand into the selected slot (or the next one with room; dropped if the inventory is full). */
+    unequip(hand: TurtleSide): boolean;
+    /** The details of the item in a hand, with its wear for a tool. */
+    getHand(hand: TurtleSide): ItemDetail | null;
+    /** Whether the turtle has hands: whether one of its upgrades is the mechanical hand. */
+    hasHands(): boolean;
     /** Whether the item in a hand digs what a pickaxe digs: a pickaxe (minecraft:pickaxes), a mining tool (c:tools/mining_tool), or another tool that harvests stone (another mod's drill). */
     isMiningTool(hand: TurtleSide): boolean;
     /** Whether the item in an inventory slot is a mining tool, as isMiningTool(hand) would say once it is in a hand. */

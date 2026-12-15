@@ -60,8 +60,6 @@ class TagProvider {
 
         tags.tag(CCPolyglotTags.Blocks.PERIPHERAL_HUB_IGNORE).addTag(CCPolyglotTags.Blocks.WIRED_MODEM);
 
-        tags.tag(CCPolyglotTags.Blocks.TURTLE_CAN_USE);
-
         // A turtle's fake player must not sleep or blow itself up.
         tags.tag(CCPolyglotTags.Blocks.TURTLE_HAND_CANNOT_USE).addTag(BlockTags.BEDS).add(Blocks.RESPAWN_ANCHOR);
 
@@ -114,10 +112,6 @@ class TagProvider {
 
         // Allow printed books to be placed in bookshelves.
         tags.tag(ItemTags.BOOKSHELF_BOOKS).add(ModRegistry.Items.PRINTED_BOOK.get());
-
-        tags.tag(CCPolyglotTags.Items.TURTLE_CAN_PLACE)
-            .add(Items.GLASS_BOTTLE)
-            .addTag(ItemTags.BOATS);
 
         // A turtle holds energy as an item (to be charged in a charger), but is not a battery for another turtle; nor
         // is a pocket computer carrying a battery. A bucket is equipment, a tank of 1000 mB.

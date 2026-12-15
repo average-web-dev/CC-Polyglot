@@ -44,15 +44,6 @@ public class CCPolyglotTags {
         public static final TagKey<Item> POCKET_COMPUTERS = make("pocket_computers");
 
         /**
-         * Items which can be {@linkplain Item#use(Level, Player, InteractionHand) used} when calling
-         * {@code turtle.place()}.
-         * <p>
-         * This does not cover items who handle placing inside {@link Item#useOn(UseOnContext)}, as that is always
-         * called.
-         */
-        public static final TagKey<Item> TURTLE_CAN_PLACE = make("turtle_can_place");
-
-        /**
          * Items which can be dyed.
          * <p>
          * This is similar to {@link ItemTags#DYEABLE}, but allows cleaning the item with a sponge, rather than in a
@@ -96,12 +87,6 @@ public class CCPolyglotTags {
          * modems}).
          */
         public static final TagKey<Block> PERIPHERAL_HUB_IGNORE = make("peripheral_hub_ignore");
-
-        /**
-         * Block which can be {@linkplain BlockState#useItemOn(ItemStack, Level, Player, InteractionHand, BlockHitResult) used}
-         * when calling {@code turtle.place()}.
-         */
-        public static final TagKey<Block> TURTLE_CAN_USE = make("turtle_can_use");
 
         /**
          * Blocks a turtle's mechanical hand does not interact with when calling {@code turtle.use()} (a bed, a respawn

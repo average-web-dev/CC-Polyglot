@@ -34,6 +34,7 @@ import dev.averagewebdev.ccpolyglot.shared.turtle.core.TurtleModuleCommand;
 import dev.averagewebdev.ccpolyglot.shared.turtle.core.*;
 import dev.averagewebdev.ccpolyglot.shared.turtle.hands.HandAction;
 import dev.averagewebdev.ccpolyglot.shared.turtle.hands.HandCommand;
+import dev.averagewebdev.ccpolyglot.shared.turtle.hands.HandEquipCommand;
 import dev.averagewebdev.ccpolyglot.shared.turtle.hands.TurtleHands;
 import dev.averagewebdev.ccpolyglot.shared.turtle.upgrades.TurtleCompass;
 import dev.averagewebdev.ccpolyglot.shared.turtle.upgrades.TurtleModem;
@@ -236,88 +237,88 @@ public class TurtleAPI implements IComputerAPI {
     /**
      * Options for {@link #dig}, {@link #digUp} and {@link #digDown}.
      *
-     * @param force With a mechanical hand: break whatever a player could break by hand, as a player does, even with an
-     *              item that does not harvest the block (its drops are then lost, as for a player). Defaults to
-     *              {@code false}. Without a hand, a forced dig fails.
+     * @param force Break whatever a player could break by hand, as a player does, even with an item that does not
+     *              harvest the block (its drops are then lost, as for a player). Defaults to {@code false}.
      * @cc-r.interface
      * @cc-r.options
      */
     public record DigOptions(@Nullable Boolean force) {
     }
 
-    private MethodResult dig(InteractDirection direction, Optional<TurtleSide> side, Optional<DigOptions> options) throws ScriptException {
+    private MethodResult dig(InteractDirection direction, Optional<TurtleSide> hand, Optional<DigOptions> options) throws ScriptException {
         metrics.observe(Metrics.TURTLE_OPS);
         var force = options.map(DigOptions::force).orElse(null);
-        return trackCommand(HandCommand.dig(direction, side.orElse(null), new HandAction.Options(false, null, force != null && force)));
+        return trackCommand(HandCommand.dig(direction, hand.orElse(null), new HandAction.Options(false, null, force != null && force)));
     }
 
     /**
-     * Attempt to break the block in front of the turtle.
+     * Break the block in front of the turtle with the item in a hand, as a player's left click does.
      * <p>
-     * This requires a turtle tool capable of breaking the block. Diamond pickaxes
-     * (mining turtles) can break any vanilla block breakable in survival mode,
-     * but other tools (such as axes) are more limited.
+     * The item breaks only a block it harvests (dirt with an empty hand, stone with a pickaxe), and it acts as in a
+     * player's hand: enchantments apply (Fortune, Silk Touch, Mending), it wears as the server's
+     * {@code tool_durability} says, and an item that holds energy is charged from the turtle. With {@code force} it
+     * breaks any block a player could break by hand, without the drops when the item does not harvest it.
      * <p>
-     * Breaking takes time, as for a player with the same tool, and a turtle digs 4/3 as fast (in 3/4 of a player's
+     * Breaking takes time, as for a player with the same item, and a turtle digs 4/3 as fast (in 3/4 of a player's
      * time): a diamond pickaxe breaks stone in 5 ticks, deepslate in 9 and obsidian in 141. Efficiency makes it
      * faster. Players see the block crack meanwhile. The call returns once the block is broken; it fails when the
-     * block changes or the tool is unequipped in between. A server may change the pace with {@code dig_speed}.
+     * block or the hand's item changes in between. A server may change the pace with {@code dig_speed}.
      * <p>
-     * A mechanical hand breaks the block with the item in the selected slot, as a player's left click does: only a block
-     * that item harvests (dirt with an empty hand, stone with a pickaxe), and the item wears as in a player's hand. With
-     * {@code force}, it breaks any block a player could break by hand, without the drops when the item does not harvest
-     * it.
+     * Without a hand given, the right hand digs, or the left when only the left's item harvests the block.
      *
-     * @param side    The specific tool to use. Should be "left" or "right".
-     * @param options Whether a hand breaks by force (see {@link DigOptions}).
+     * @param hand    The hand to dig with, {@code "left"} or {@code "right"}.
+     * @param options Whether to break by force (see {@link DigOptions}).
      * @return {@code true} if a block was broken, {@code false} if there is none (or only a fluid).
-     * @throws ScriptException With code {@code ERR_TURTLE_TOOL} (no tool, or one that cannot break the block),
-     *                         {@code ERR_TURTLE_UNBREAKABLE}, {@code ERR_TURTLE_PROTECTED} or {@code ERR_TURTLE_INTERRUPTED}
-     *                         (the turtle moved, or the block or the tool changed while breaking it).
+     * @throws ScriptException With code {@code ERR_TURTLE_NO_HANDS}, {@code ERR_TURTLE_TOOL} (the item does not
+     *                         harvest the block), {@code ERR_TURTLE_UNBREAKABLE}, {@code ERR_TURTLE_PROTECTED} or
+     *                         {@code ERR_TURTLE_INTERRUPTED} (the turtle moved, or the block or the item changed while
+     *                         breaking it).
      * @cc-r.return boolean
      * @cc.changed 1.6 Added optional side argument.
      */
     @ScriptFunction
-    public final MethodResult dig(Optional<TurtleSide> side, Optional<DigOptions> options) throws ScriptException {
-        return dig(InteractDirection.FORWARD, side, options);
+    public final MethodResult dig(Optional<TurtleSide> hand, Optional<DigOptions> options) throws ScriptException {
+        return dig(InteractDirection.FORWARD, hand, options);
     }
 
     /**
      * Attempt to break the block above the turtle. See {@link #dig} for full details.
      *
-     * @param side    The specific tool to use.
-     * @param options Whether a hand breaks by force (see {@link DigOptions}).
+     * @param hand    The hand to dig with, {@code "left"} or {@code "right"}.
+     * @param options Whether to break by force (see {@link DigOptions}).
      * @return {@code true} if a block was broken, {@code false} if there is none (or only a fluid).
-     * @throws ScriptException With code {@code ERR_TURTLE_TOOL} (no tool, or one that cannot break the block),
-     *                         {@code ERR_TURTLE_UNBREAKABLE}, {@code ERR_TURTLE_PROTECTED} or {@code ERR_TURTLE_INTERRUPTED}
-     *                         (the turtle moved, or the block or the tool changed while breaking it).
+     * @throws ScriptException With code {@code ERR_TURTLE_NO_HANDS}, {@code ERR_TURTLE_TOOL} (the item does not
+     *                         harvest the block), {@code ERR_TURTLE_UNBREAKABLE}, {@code ERR_TURTLE_PROTECTED} or
+     *                         {@code ERR_TURTLE_INTERRUPTED} (the turtle moved, or the block or the item changed while
+     *                         breaking it).
      * @cc-r.return boolean
      * @cc.changed 1.6 Added optional side argument.
      */
     @ScriptFunction
-    public final MethodResult digUp(Optional<TurtleSide> side, Optional<DigOptions> options) throws ScriptException {
-        return dig(InteractDirection.UP, side, options);
+    public final MethodResult digUp(Optional<TurtleSide> hand, Optional<DigOptions> options) throws ScriptException {
+        return dig(InteractDirection.UP, hand, options);
     }
 
     /**
      * Attempt to break the block below the turtle. See {@link #dig} for full details.
      *
-     * @param side    The specific tool to use.
-     * @param options Whether a hand breaks by force (see {@link DigOptions}).
+     * @param hand    The hand to dig with, {@code "left"} or {@code "right"}.
+     * @param options Whether to break by force (see {@link DigOptions}).
      * @return {@code true} if a block was broken, {@code false} if there is none (or only a fluid).
-     * @throws ScriptException With code {@code ERR_TURTLE_TOOL} (no tool, or one that cannot break the block),
-     *                         {@code ERR_TURTLE_UNBREAKABLE}, {@code ERR_TURTLE_PROTECTED} or {@code ERR_TURTLE_INTERRUPTED}
-     *                         (the turtle moved, or the block or the tool changed while breaking it).
+     * @throws ScriptException With code {@code ERR_TURTLE_NO_HANDS}, {@code ERR_TURTLE_TOOL} (the item does not
+     *                         harvest the block), {@code ERR_TURTLE_UNBREAKABLE}, {@code ERR_TURTLE_PROTECTED} or
+     *                         {@code ERR_TURTLE_INTERRUPTED} (the turtle moved, or the block or the item changed while
+     *                         breaking it).
      * @cc-r.return boolean
      * @cc.changed 1.6 Added optional side argument.
      */
     @ScriptFunction
-    public final MethodResult digDown(Optional<TurtleSide> side, Optional<DigOptions> options) throws ScriptException {
-        return dig(InteractDirection.DOWN, side, options);
+    public final MethodResult digDown(Optional<TurtleSide> hand, Optional<DigOptions> options) throws ScriptException {
+        return dig(InteractDirection.DOWN, hand, options);
     }
 
     /**
-     * Options for {@link #use}, {@link #useUp} and {@link #useDown}. They only change what a mechanical hand does.
+     * Options for {@link #use}, {@link #useUp} and {@link #useDown}.
      *
      * @param sneak Click while sneaking: the block's own interaction is skipped, so the item is used on it instead
      *              (place a block against a chest rather than open it). Defaults to {@code false}.
@@ -332,70 +333,67 @@ public class TurtleAPI implements IComputerAPI {
     ) {
     }
 
-    private MethodResult use(InteractDirection direction, Optional<TurtleSide> side, Optional<UseOptions> options) throws ScriptException {
+    private MethodResult use(InteractDirection direction, Optional<TurtleSide> hand, Optional<UseOptions> options) throws ScriptException {
         metrics.observe(Metrics.TURTLE_OPS);
         var sneak = options.map(UseOptions::sneak).orElse(null);
         var ticks = options.map(UseOptions::ticks).orElse(null);
         var handOptions = new HandAction.Options(sneak != null && sneak, ticks, false);
-        return trackCommand(HandCommand.use(direction, side.orElse(null), handOptions));
+        return trackCommand(HandCommand.use(direction, hand.orElse(null), handOptions));
     }
 
     /**
-     * Right-click the block in front of the turtle, as a player does.
+     * Right-click in front of the turtle with the item in a hand, as a player does.
      * <p>
-     * With a tool upgrade, the tool is used: a hoe tills dirt, a shovel makes a path, an axe strips a log. Downwards, a
-     * hoe or shovel also reaches the block below an empty one. {@link #dig} only breaks blocks; tilling, paths and
-     * stripping are done here.
+     * The item is used on an entity in front first (shear a sheep, milk a cow, put a saddle on a pig), then on the
+     * block in front, or the one behind it when the space in front is empty (place a block, press a button, flip a
+     * lever, open a door, fill a bucket, till dirt with a hoe, strip a log with an axe, brush a suspicious block), then
+     * in the air. An empty hand uses the block itself. The other hand's item is held in the offhand meanwhile, as for
+     * a player. What the item leaves (an empty bucket, a filled one) stays in the hand, else goes into the inventory.
+     * An item used over time (a brush, a shield) is held over real ticks. Food and drink are refused, beds and respawn
+     * anchors are not used, and a block that opens a screen does nothing.
      * <p>
-     * With a mechanical hand, the item in the selected slot is used, as in a player's hand: on an entity in front
-     * first (shear a sheep, milk a cow, put a saddle on a pig), then on the block in front, or the one behind it when
-     * the space in front is empty (press a button, flip a lever, open a door, place a block, fill a bucket, brush a
-     * suspicious block), then in the air. An empty hand uses the block itself. What the item leaves (an empty bucket,
-     * a filled one) goes back into the selected slot or the inventory. An item used over time (a brush, a shield) is
-     * held over real ticks, and the inventory stays as it is meanwhile. Items one aims with (bows, crossbows,
-     * tridents, anything thrown or shot) and food and drink are refused, beds and respawn anchors are not used, and a
-     * block that opens a screen does nothing.
+     * Without a hand given, the right hand's item is used, and the left's when the right did nothing.
      *
-     * @param side    The specific tool or hand to use. Should be "left" or "right".
+     * @param hand    The hand to use, {@code "left"} or {@code "right"}.
      * @param options Sneaking, and how long to hold the item in use (see {@link UseOptions}).
      * @return {@code true} if something was used, {@code false} if there was nothing to use or nothing happened.
-     * @throws ScriptException With code {@code ERR_TURTLE_TOOL} (no tool or hand, or an item a turtle cannot use: one
-     *                         to aim with, food or drink) or {@code ERR_TURTLE_PROTECTED}.
+     * @throws ScriptException With code {@code ERR_TURTLE_NO_HANDS}, {@code ERR_TURTLE_TOOL} (food or drink) or
+     *                         {@code ERR_TURTLE_PROTECTED}.
      * @cc-r.return boolean
      */
     @ScriptFunction
-    public final MethodResult use(Optional<TurtleSide> side, Optional<UseOptions> options) throws ScriptException {
-        return use(InteractDirection.FORWARD, side, options);
+    public final MethodResult use(Optional<TurtleSide> hand, Optional<UseOptions> options) throws ScriptException {
+        return use(InteractDirection.FORWARD, hand, options);
     }
 
     /**
      * Right-click the block above the turtle. See {@link #use} for full details.
      *
-     * @param side    The specific tool or hand to use.
+     * @param hand    The hand to use, {@code "left"} or {@code "right"}.
      * @param options Sneaking, and how long to hold the item in use (see {@link UseOptions}).
      * @return {@code true} if something was used, {@code false} if there was nothing to use or nothing happened.
-     * @throws ScriptException With code {@code ERR_TURTLE_TOOL} (no tool or hand, or an item a turtle cannot use: one
-     *                         to aim with, food or drink) or {@code ERR_TURTLE_PROTECTED}.
+     * @throws ScriptException With code {@code ERR_TURTLE_NO_HANDS}, {@code ERR_TURTLE_TOOL} (food or drink) or
+     *                         {@code ERR_TURTLE_PROTECTED}.
      * @cc-r.return boolean
      */
     @ScriptFunction
-    public final MethodResult useUp(Optional<TurtleSide> side, Optional<UseOptions> options) throws ScriptException {
-        return use(InteractDirection.UP, side, options);
+    public final MethodResult useUp(Optional<TurtleSide> hand, Optional<UseOptions> options) throws ScriptException {
+        return use(InteractDirection.UP, hand, options);
     }
 
     /**
      * Right-click the block below the turtle. See {@link #use} for full details.
      *
-     * @param side    The specific tool or hand to use.
+     * @param hand    The hand to use, {@code "left"} or {@code "right"}.
      * @param options Sneaking, and how long to hold the item in use (see {@link UseOptions}).
      * @return {@code true} if something was used, {@code false} if there was nothing to use or nothing happened.
-     * @throws ScriptException With code {@code ERR_TURTLE_TOOL} (no tool or hand, or an item a turtle cannot use: one
-     *                         to aim with, food or drink) or {@code ERR_TURTLE_PROTECTED}.
+     * @throws ScriptException With code {@code ERR_TURTLE_NO_HANDS}, {@code ERR_TURTLE_TOOL} (food or drink) or
+     *                         {@code ERR_TURTLE_PROTECTED}.
      * @cc-r.return boolean
      */
     @ScriptFunction
-    public final MethodResult useDown(Optional<TurtleSide> side, Optional<UseOptions> options) throws ScriptException {
-        return use(InteractDirection.DOWN, side, options);
+    public final MethodResult useDown(Optional<TurtleSide> hand, Optional<UseOptions> options) throws ScriptException {
+        return use(InteractDirection.DOWN, hand, options);
     }
 
     /**
@@ -408,87 +406,6 @@ public class TurtleAPI implements IComputerAPI {
      * @cc-r.interface
      */
     public record DirectionVector(double x, double y, double z) {
-    }
-
-    /**
-     * Options for {@link #place}, {@link #placeUp} and {@link #placeDown}.
-     *
-     * @param text When placing a sign, set its contents to this text.
-     * @param look Place as if the turtle looked this way, like a player looking in that direction: any vector but the
-     *             zero vector (e.g. {@code Vector.EAST}, or {@code { x: 1, y: 0, z: -1 }} for north-east). The block
-     *             decides what that means, as for a player: a furnace faces back at the turtle, stairs face away, a
-     *             standing sign turns in 16 steps. Defaults to where the turtle looks (forwards, or up / down).
-     * @cc-r.interface
-     * @cc-r.options
-     */
-    public record PlaceOptions(@Nullable String text, @Nullable DirectionVector look) {
-    }
-
-    private MethodResult place(InteractDirection direction, Optional<PlaceOptions> options) throws ScriptException {
-        var text = options.map(PlaceOptions::text).orElse(null);
-        var look = options.map(PlaceOptions::look).orElse(null);
-        Vec3 lookVector = null;
-        if (look != null) {
-            lookVector = new Vec3(look.x(), look.y(), look.z());
-            if (!Double.isFinite(lookVector.lengthSqr()) || lookVector.lengthSqr() == 0) {
-                throw new ScriptException("look must be a finite, non-zero vector");
-            }
-        }
-        return trackCommand(new TurtlePlaceCommand(direction, text, lookVector));
-    }
-
-    /**
-     * Place a block or item into the world in front of the turtle.
-     * <p>
-     * "Placing" an item allows it to interact with blocks and entities in front of the turtle. For instance, buckets
-     * can pick up and place down fluids, and wheat can be used to breed cows. However, you cannot use {@link #place} to
-     * perform arbitrary block interactions, such as clicking buttons or flipping levers.
-     *
-     * @param options The sign text, and the direction to place the block looking in (see {@link PlaceOptions}).
-     * @return {@code true} if the block or item was placed, {@code false} if the selected slot is empty or the item
-     * did nothing.
-     * @throws ScriptException If {@code look} is the zero vector; with code {@code ERR_TURTLE_OBSTRUCTED} if the block
-     *                         cannot be placed there, {@code ERR_TURTLE_PROTECTED} in a protected area.
-     * @cc-r.return boolean
-     * @cc.since 1.4
-     */
-    @ScriptFunction
-    public final MethodResult place(Optional<PlaceOptions> options) throws ScriptException {
-        return place(InteractDirection.FORWARD, options);
-    }
-
-    /**
-     * Place a block or item into the world above the turtle.
-     *
-     * @param options The sign text, and the direction to place the block looking in (see {@link PlaceOptions}).
-     * @return {@code true} if the block or item was placed, {@code false} if the selected slot is empty or the item
-     * did nothing.
-     * @throws ScriptException If {@code look} is the zero vector; with code {@code ERR_TURTLE_OBSTRUCTED} if the block
-     *                         cannot be placed there, {@code ERR_TURTLE_PROTECTED} in a protected area.
-     * @cc-r.return boolean
-     * @cc.since 1.4
-     * @see #place For more information about placing items.
-     */
-    @ScriptFunction
-    public final MethodResult placeUp(Optional<PlaceOptions> options) throws ScriptException {
-        return place(InteractDirection.UP, options);
-    }
-
-    /**
-     * Place a block or item into the world below the turtle.
-     *
-     * @param options The sign text, and the direction to place the block looking in (see {@link PlaceOptions}).
-     * @return {@code true} if the block or item was placed, {@code false} if the selected slot is empty or the item
-     * did nothing.
-     * @throws ScriptException If {@code look} is the zero vector; with code {@code ERR_TURTLE_OBSTRUCTED} if the block
-     *                         cannot be placed there, {@code ERR_TURTLE_PROTECTED} in a protected area.
-     * @cc-r.return boolean
-     * @cc.since 1.4
-     * @see #place For more information about placing items.
-     */
-    @ScriptFunction
-    public final MethodResult placeDown(Optional<PlaceOptions> options) throws ScriptException {
-        return place(InteractDirection.DOWN, options);
     }
 
     /**
@@ -653,51 +570,52 @@ public class TurtleAPI implements IComputerAPI {
     }
 
     /**
-     * Attack the entity in front of the turtle.
+     * Attack the entity in front of the turtle with the item in a hand, as a player's left click does: with the item's
+     * attack damage and enchantments (Sharpness, Fire Aspect, Looting), and the item wears as the server's
+     * {@code tool_durability} says. An empty hand punches.
      * <p>
-     * A mechanical hand hits with the item in the selected slot (its attack damage and enchantments), which wears as in
-     * a player's hand.
+     * Without a hand given, the right hand attacks, or the left when the right is empty and the left is not.
      *
-     * @param side The specific tool to use.
+     * @param hand The hand to attack with, {@code "left"} or {@code "right"}.
      * @return {@code true} if an entity was attacked, {@code false} if there is none.
-     * @throws ScriptException With code {@code ERR_TURTLE_TOOL} if there is no tool to attack with.
+     * @throws ScriptException With code {@code ERR_TURTLE_NO_HANDS} if the turtle has no hands.
      * @cc-r.return boolean
      * @cc.since 1.4
      * @cc.changed 1.6 Added optional side argument.
      */
     @ScriptFunction
-    public final MethodResult attack(Optional<TurtleSide> side) throws ScriptException {
-        return trackCommand(HandCommand.attack(InteractDirection.FORWARD, side.orElse(null)));
+    public final MethodResult attack(Optional<TurtleSide> hand) throws ScriptException {
+        return trackCommand(HandCommand.attack(InteractDirection.FORWARD, hand.orElse(null)));
     }
 
     /**
      * Attack the entity above the turtle.
      *
-     * @param side The specific tool to use.
+     * @param hand The hand to attack with, {@code "left"} or {@code "right"}.
      * @return {@code true} if an entity was attacked, {@code false} if there is none.
-     * @throws ScriptException With code {@code ERR_TURTLE_TOOL} if there is no tool to attack with.
+     * @throws ScriptException With code {@code ERR_TURTLE_NO_HANDS} if the turtle has no hands.
      * @cc-r.return boolean
      * @cc.since 1.4
      * @cc.changed 1.6 Added optional side argument.
      */
     @ScriptFunction
-    public final MethodResult attackUp(Optional<TurtleSide> side) throws ScriptException {
-        return trackCommand(HandCommand.attack(InteractDirection.UP, side.orElse(null)));
+    public final MethodResult attackUp(Optional<TurtleSide> hand) throws ScriptException {
+        return trackCommand(HandCommand.attack(InteractDirection.UP, hand.orElse(null)));
     }
 
     /**
      * Attack the entity below the turtle.
      *
-     * @param side The specific tool to use.
+     * @param hand The hand to attack with, {@code "left"} or {@code "right"}.
      * @return {@code true} if an entity was attacked, {@code false} if there is none.
-     * @throws ScriptException With code {@code ERR_TURTLE_TOOL} if there is no tool to attack with.
+     * @throws ScriptException With code {@code ERR_TURTLE_NO_HANDS} if the turtle has no hands.
      * @cc-r.return boolean
      * @cc.since 1.4
      * @cc.changed 1.6 Added optional side argument.
      */
     @ScriptFunction
-    public final MethodResult attackDown(Optional<TurtleSide> side) throws ScriptException {
-        return trackCommand(HandCommand.attack(InteractDirection.DOWN, side.orElse(null)));
+    public final MethodResult attackDown(Optional<TurtleSide> hand) throws ScriptException {
+        return trackCommand(HandCommand.attack(InteractDirection.DOWN, hand.orElse(null)));
     }
 
     /**
@@ -1261,6 +1179,68 @@ public class TurtleAPI implements IComputerAPI {
             if (module != null) result.add(new ModuleInfo(slot, module.deviceId(), ItemDetails.details(module.item())));
         }
         return result;
+    }
+
+    /**
+     * Put an item from the inventory into a hand: the selected (or given) slot and the hand swap their items, whole
+     * stacks, as a player swaps with their hand. An empty slot takes the hand's item out.
+     *
+     * @param hand The hand, {@code "left"} or {@code "right"}.
+     * @param slot The inventory slot, 0 to 15; the selected one if left out.
+     * @return [The details][`item_details`] of the item now in the hand, or {@code null} if it is empty.
+     * @throws ScriptException With code {@code ERR_TURTLE_NO_HANDS} if the turtle has no hands (it needs the mechanical
+     *                         hand upgrade), {@code ERR_TURTLE_CANNOT_HOLD} for an item a hand cannot hold (a bow, a
+     *                         crossbow, a trident, anything one aims with).
+     * @cc-r.return ItemDetail | null
+     * @see #unequip(TurtleSide)
+     * @see #getHand(TurtleSide)
+     * @cc.see item_details
+     */
+    @ScriptFunction
+    public final MethodResult equip(
+        TurtleSide hand, @Index @IntegerValued @Range(min = 0, max = SLOTS - 1) Optional<Integer> slot
+    ) throws ScriptException {
+        return trackCommand(HandEquipCommand.equip(hand, slot.orElse(turtle.getSelectedSlot())));
+    }
+
+    /**
+     * Take the item out of a hand into the selected slot (or the next one with room; dropped if the inventory is full).
+     *
+     * @param hand The hand, {@code "left"} or {@code "right"}.
+     * @return {@code true} once it came out; {@code false} if the hand is empty.
+     * @throws ScriptException With code {@code ERR_TURTLE_NO_HANDS} if the turtle has no hands.
+     * @cc-r.return boolean
+     * @see #equip(TurtleSide, Optional)
+     */
+    @ScriptFunction
+    public final MethodResult unequip(TurtleSide hand) throws ScriptException {
+        return trackCommand(HandEquipCommand.unequip(hand));
+    }
+
+    /**
+     * [The details][`item_details`] of the item in a hand, with its wear for a tool.
+     *
+     * @param hand The hand, {@code "left"} or {@code "right"}.
+     * @return The item's details, or {@code null} for an empty hand or a turtle without hands.
+     * @cc.see item_details
+     */
+    @ScriptFunction(mainThread = true)
+    public final @Nullable Detail<ItemDetail> getHand(TurtleSide hand) {
+        var hands = turtle.getHands();
+        if (!hands.present()) return null;
+        var item = hands.get(hand);
+        return item.isEmpty() ? null : ItemDetails.details(item);
+    }
+
+    /**
+     * Whether the turtle has hands: whether one of its upgrades is the mechanical hand. Without hands it cannot
+     * {@link #dig}, {@link #attack} or {@link #use}.
+     *
+     * @return Whether it has hands.
+     */
+    @ScriptFunction(mainThread = true)
+    public final boolean hasHands() {
+        return turtle.getHands().present();
     }
 
     /**

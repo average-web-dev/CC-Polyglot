@@ -122,7 +122,7 @@ class Turtle_Test {
     @GameTest
     fun Shears_sheep(helper: GameTestHelper) = helper.sequence {
         thenOnComputer {
-            turtle.placeDown(Optional.empty()).awaitValue()
+            placeSelected(Direction.DOWN)
                 .assertResult(true, message = "Shears the sheep")
 
             assertEquals("minecraft:white_wool", getTurtleItemDetail(1)["name"])
@@ -137,32 +137,10 @@ class Turtle_Test {
     @GameTest
     fun Place_lava(helper: GameTestHelper) = helper.sequence {
         thenOnComputer {
-            turtle.placeDown(Optional.empty()).awaitValue()
+            placeSelected(Direction.DOWN)
                 .assertResult(true, message = "Placed lava")
         }
         thenExecute { helper.assertBlockPresent(Blocks.LAVA, BlockPos(2, 2, 2)) }
-    }
-
-    /**
-     * Checks turtles place blocks as if looking the way they were asked to (any direction, like a player), and report
-     * which way they face.
-     *
-     * @see [#55](https://github.com/average-web-dev/CC-Polyglot/issues/55)
-     */
-    @GameTest
-    fun Place_looking(helper: GameTestHelper) = helper.sequence {
-        thenOnComputer {
-            assertEquals(TurtleAPI.DirectionVector(0.0, 0.0, -1.0), turtle.getFacing(), "Faces north")
-            assertThrows(ScriptException::class.java) {
-                turtle.place(Optional.of(TurtleAPI.PlaceOptions(null, TurtleAPI.DirectionVector(0.0, 0.0, 0.0))))
-            }
-            turtle.place(Optional.of(TurtleAPI.PlaceOptions(null, TurtleAPI.DirectionVector(1.0, 0.0, -1.0))))
-                .awaitValue().assertResult(true, message = "Placed sign")
-        }
-        thenExecute {
-            // Looking north-east (yaw -135°): the standing sign turns towards the turtle, rotation step 2 of 16.
-            helper.assertBlockHas(BlockPos(2, 2, 1), StandingSignBlock.ROTATION, 2)
-        }
     }
 
     /**
@@ -247,47 +225,23 @@ class Turtle_Test {
     }
 
     /**
-     * Checks turtles can write to signs.
-     *
-     * @see [#1611](https://github.com/cc-tweaked/CC-Tweaked/issues/1611)
-     */
-    @GameTest
-    fun Place_sign(helper: GameTestHelper) = helper.sequence {
-        thenOnComputer {
-            turtle.place(Optional.of(TurtleAPI.PlaceOptions("Test\nmessage", null))).awaitValue()
-                .assertResult(true, message = "Placed sign")
-        }
-        thenExecute {
-            val sign = helper.getBlockEntity(BlockPos(2, 2, 1), BlockEntityType.SIGN)
-            val lines = listOf("", "Test", "message", "")
-            for ((i, line) in lines.withIndex()) {
-                assertEquals(line, sign.frontText.getMessage(i, false).string, "Line $i")
-            }
-        }
-    }
-
-    /**
      * Checks that turtles can place boats. These are not a [BlockItem], and so behave slightly differently.
-     *
-     * See [CCPolyglotTags.Items.TURTLE_CAN_PLACE].
      */
     @GameTest
     fun Place_boat(helper: GameTestHelper) = helper.sequence {
         thenOnComputer {
-            turtle.placeDown(Optional.empty()).awaitValue().assertResult(true, message = "Placed boat")
+            placeSelected(Direction.DOWN).assertResult(true, message = "Placed boat")
         }
         thenExecute { helper.assertEntityPresent(EntityType.BOAT) }
     }
 
     /**
      * Checks that turtles can place items into composters.
-     *
-     * See [CCPolyglotTags.Blocks.TURTLE_CAN_USE].
      */
     @GameTest
     fun Place_into_composter(helper: GameTestHelper) = helper.sequence {
         thenOnComputer {
-            turtle.place(Optional.empty()).awaitValue().assertResult(true, message = "Placed pumpkin pie")
+            placeSelected(Direction.NORTH).assertResult(true, message = "Placed pumpkin pie")
             assertItem(null, "minecraft:pumpkin_pie", 1)
         }
         thenExecute {
@@ -296,47 +250,17 @@ class Turtle_Test {
     }
 
     /**
-     * Checks that turtles cannot place items into non-adjacent blocks.
-     *
-     * See [CCPolyglotTags.Blocks.TURTLE_CAN_USE].
-     */
-    @GameTest
-    fun Place_into_composter_non_adjacent(helper: GameTestHelper) = helper.sequence {
-        thenOnComputer {
-            turtle.place(Optional.empty()).awaitValue()
-                .assertResult(false, "Cannot place item here", message = "Failed to place item")
-        }
-        thenExecute {
-            helper.assertBlockHas(BlockPos(2, 2, 3), ComposterBlock.LEVEL, 0)
-        }
-    }
-
-    /**
      * Checks that turtles can place bottles into beehives.
-     *
-     * See [CCPolyglotTags.Blocks.TURTLE_CAN_USE].
      */
     @GameTest
     fun Place_into_beehive(helper: GameTestHelper) = helper.sequence {
         thenOnComputer {
-            turtle.place(Optional.empty()).awaitValue().assertResult(true, message = "Placed pumpkin pie")
+            placeSelected(Direction.NORTH).assertResult(true, message = "Placed pumpkin pie")
             assertItem(0, "minecraft:glass_bottle", 63)
             assertItem(1, "minecraft:honey_bottle", 1)
         }
         thenExecute {
             helper.assertBlockHas(BlockPos(2, 2, 2), BeehiveBlock.HONEY_LEVEL, 0)
-        }
-    }
-
-    /**
-     * Checks that turtles cannot use arbitrary blocks with `place()`.
-     *
-     * See [CCPolyglotTags.Blocks.TURTLE_CAN_USE].
-     */
-    @GameTest
-    fun Place_does_not_use(helper: GameTestHelper) = helper.sequence {
-        thenOnComputer {
-            assertFails("ERR_TURTLE_OBSTRUCTED", "Cannot place block here") { turtle.place(Optional.empty()).awaitValue() }
         }
     }
 
@@ -351,7 +275,7 @@ class Turtle_Test {
     @GameTest
     fun Place_use_reach_limit(helper: GameTestHelper) = helper.sequence {
         thenOnComputer {
-            turtle.placeDown(Optional.empty()).awaitValue()
+            placeSelected(Direction.DOWN)
                 .assertResult(true, message = "Placed water")
         }
         thenExecute {
@@ -368,7 +292,7 @@ class Turtle_Test {
     @GameTest
     fun Place_waterlogged(helper: GameTestHelper) = helper.sequence {
         thenOnComputer {
-            turtle.place(Optional.empty()).awaitValue()
+            placeSelected(Direction.NORTH)
                 .assertResult(true, message = "Placed oak fence")
         }
         thenExecute {
@@ -384,7 +308,7 @@ class Turtle_Test {
     @GameTest
     fun Gather_lava(helper: GameTestHelper) = helper.sequence {
         thenOnComputer {
-            turtle.placeDown(Optional.empty()).awaitValue()
+            placeSelected(Direction.DOWN)
                 .assertResult(true, message = "Picked up lava")
 
             assertEquals("minecraft:lava_bucket", getTurtleItemDetail()["name"])
@@ -814,7 +738,7 @@ class Turtle_Test {
     @GameTest
     fun Place_monitor(helper: GameTestHelper) = helper.sequence {
         thenOnComputer {
-            turtle.place(Optional.empty()).awaitValue()
+            placeSelected(Direction.NORTH)
                 .assertResult(true, message = "Block was placed")
         }
         thenIdle(1)
@@ -841,7 +765,7 @@ class Turtle_Test {
     fun Cleaned_with_cauldrons(helper: GameTestHelper) = helper.sequence {
         thenOnComputer {
             val details = getTurtleItemDetail(0, true)
-            turtle.place(Optional.empty()).awaitValue()
+            placeSelected(Direction.NORTH)
                 .assertResult(true, message = "Used item on cauldron")
             val newDetails = getTurtleItemDetail(0, true)
 
@@ -1523,7 +1447,7 @@ class Turtle_Test {
             TankContents.set(tank, water)
             helper.getToolTurtle().inventory.setItem(0, tank)
         }
-        thenOnComputer { turtle.place(Optional.empty()).awaitValue().assertResult(true) }
+        thenOnComputer { placeSelected(Direction.NORTH).assertResult(true) }
         thenExecute {
             assertEquals(water, helper.getBlockEntity(TOOL_FRONT, ModRegistry.BlockEntities.TANK.get()).contents, "The placed tank keeps its water")
             val fluids = PlatformHelper.get().getFluidContainer(helper.level, helper.absolutePos(TOOL_FRONT), Direction.UP)
@@ -2647,6 +2571,21 @@ class Turtle_Test {
 }
 
 private val ScriptTaskContext.turtle get() = getApi<TurtleAPI>()
+
+/** What `place` did before the hands (#97): the selected slot's item into the right hand, used there, swapped back. */
+private suspend fun ScriptTaskContext.placeSelected(direction: Direction): Any? {
+    val hand = Optional.of(TurtleSide.RIGHT)
+    turtle.equip(TurtleSide.RIGHT, Optional.empty()).awaitValue()
+    try {
+        return when (direction) {
+            Direction.UP -> turtle.useUp(hand, Optional.empty())
+            Direction.DOWN -> turtle.useDown(hand, Optional.empty())
+            else -> turtle.use(hand, Optional.empty())
+        }.awaitValue()
+    } finally {
+        turtle.equip(TurtleSide.RIGHT, Optional.empty()).awaitValue()
+    }
+}
 
 private fun GameTestHelper.turtleAt(pos: BlockPos) = getBlockEntity(pos, ModRegistry.BlockEntities.TURTLE_NORMAL.get()).access
 
