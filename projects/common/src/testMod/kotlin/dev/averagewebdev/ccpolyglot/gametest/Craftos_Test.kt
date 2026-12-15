@@ -4,10 +4,23 @@
 
 package dev.averagewebdev.ccpolyglot.gametest
 
+import com.mojang.authlib.GameProfile
+import dev.averagewebdev.ccpolyglot.gametest.api.Structures
+import dev.averagewebdev.ccpolyglot.shared.platform.PlatformHelper
+import dev.averagewebdev.ccpolyglot.shared.util.NonNegativeId
+import net.minecraft.core.component.DataComponents
+import net.minecraft.network.chat.Component
+import net.minecraft.world.item.ItemStack
+import java.util.UUID
 import dev.averagewebdev.ccpolyglot.gametest.api.Timeouts
+import dev.averagewebdev.ccpolyglot.gametest.core.EnergyDrillItem
 import dev.averagewebdev.ccpolyglot.gametest.api.assertBlockHas
+import dev.averagewebdev.ccpolyglot.gametest.api.getBlockEntity
+import dev.averagewebdev.ccpolyglot.gametest.api.overrideConfig
 import dev.averagewebdev.ccpolyglot.gametest.api.sequence
 import dev.averagewebdev.ccpolyglot.gametest.api.thenComputerOk
+import dev.averagewebdev.ccpolyglot.shared.ModRegistry
+import dev.averagewebdev.ccpolyglot.shared.config.Config
 import net.minecraft.core.BlockPos
 import net.minecraft.gametest.framework.GameTest
 import net.minecraft.gametest.framework.GameTestHelper
@@ -53,9 +66,73 @@ class Craftos_Test {
         }
     }
 
+    /**
+     * CC's refuel over the burner: coal, a lava bucket and a charged battery. A coal burns in a tick here; in a batch of
+     * its own, as the burn rate applies to every turtle.
+     */
+    @GameTest(timeoutTicks = Timeouts.COMPUTER_TIMEOUT, batch = "craftos_refuel")
+    fun Refuel(helper: GameTestHelper) = helper.sequence {
+        thenExecute {
+            helper.overrideConfig(Config::turtleBurnRate, 1600 * Config.turtleFuelToEnergyFactor)
+            val inventory = helper.getBlockEntity(BlockPos(2, 2, 2), ModRegistry.BlockEntities.TURTLE_NORMAL.get()).access.inventory
+            EnergyDrillItem.energy.set(inventory.getItem(3), 1000)
+        }
+        thenComputerOk()
+    }
+
+    /** A turtle's modules as CC's upgrades on "left" and "right", hiding the chest beside; equipLeft / equipRight. */
+    @GameTest(timeoutTicks = Timeouts.COMPUTER_TIMEOUT)
+    fun Modules(helper: GameTestHelper) = helper.sequence { thenComputerOk() }
+
+    /**
+     * CC's pocket API: a fake player holds the pocket computer (computer 0, the test programs) and a wireless modem,
+     * which equipBack puts on its back and unequipBack gives back.
+     */
+    @GameTest(template = Structures.DEFAULT, timeoutTicks = Timeouts.COMPUTER_TIMEOUT)
+    fun Pocket(helper: GameTestHelper) = helper.sequence {
+        val player = PlatformHelper.get().createFakePlayer(helper.level, GAME_PROFILE)
+        thenExecute {
+            val stack = ItemStack(ModRegistry.Items.POCKET_COMPUTER_NORMAL.get())
+            stack.set(DataComponents.CUSTOM_NAME, Component.literal("craftos_test.pocket"))
+            stack.set(ModRegistry.DataComponents.ON.get(), true)
+            stack.set(ModRegistry.DataComponents.COMPUTER_ID.get(), NonNegativeId(0))
+            player.inventory.setItem(0, stack)
+            player.inventory.setItem(1, ItemStack(ModRegistry.Items.WIRELESS_MODEM_NORMAL.get()))
+            helper.onEachTick { player.inventory.tick() }
+        }
+        thenComputerOk()
+        thenExecute {
+            helper.assertTrue(
+                player.inventory.getItem(1).`is`(ModRegistry.Items.WIRELESS_MODEM_NORMAL.get()),
+                "The modem is back in the player's inventory",
+            )
+        }
+    }
+
+    /**
+     * CC's own turtle programs: refuel, tunnel 3 (two rows of the stone, 3 wide and 2 high, the third row stays), go
+     * back 2. In the refuel batch, for its fast burn rate; tunnel sleeps half a second after each of its 12 digs.
+     */
+    @GameTest(timeoutTicks = Timeouts.SECOND * 60, batch = "craftos_refuel")
+    fun Turtle_programs(helper: GameTestHelper) = helper.sequence {
+        thenExecute { helper.overrideConfig(Config::turtleBurnRate, 1600 * Config.turtleFuelToEnergyFactor) }
+        thenComputerOk()
+        thenExecute {
+            for (x in 1..3) for (y in 2..3) {
+                for (z in 1..2) helper.assertBlockPresent(Blocks.AIR, BlockPos(x, y, z))
+                helper.assertBlockPresent(Blocks.STONE, BlockPos(x, y, 3))
+            }
+            helper.assertBlockPresent(ModRegistry.Blocks.TURTLE_NORMAL.get(), BlockPos(2, 2, 0))
+        }
+    }
+
     /** `craftos -s`'s exit code and arguments. */
     @GameTest(timeoutTicks = Timeouts.COMPUTER_TIMEOUT)
     fun Exit_code(helper: GameTestHelper) = helper.sequence {
         thenComputerOk()
+    }
+
+    private companion object {
+        private val GAME_PROFILE = GameProfile(UUID.fromString("5b0e9c2a-7d4f-4c1e-9b3a-2f6d8e1c4a70"), "[CC-Polyglot]")
     }
 }

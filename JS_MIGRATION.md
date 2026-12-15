@@ -1501,13 +1501,15 @@ CC: Tweaked code: an OS / program of its own, run as `craftos` or booted (20.8),
   messages, `execAsync` with CC's `task_complete`, block position and infos in CC's form, none of ours
   (gametest `Devices_Test.Craftos_commands`). CraftOS without HTTP has no `http` (`WebGlobalsHttpTest`
   "CraftOS has no http").
-- [ ] `turtle` and `pocket` (after #97 P4: `equipBack` maps onto `equipModule`): deferred.
+- [x] `turtle` and `pocket`.
   - `turtle` (decided in #97 P2b, Q6): only CC's old functions over our natives, CC-style. `dig` / `attack` /
-    `place` act with the hands as ours do (`place` is a `use`). No functions for hands or modules
-    (`equipLeft` / `equipRight` & co. stay out): a CraftOS program gets a turtle whose hands and modules are
-    already set up.
+    `place` act with the hands as ours do (`place` is a `use`). No functions for modules: a CraftOS program gets a
+    turtle whose modules are already set up. `equipLeft` / `equipRight` are CC's names for our hands (Q3).
   - [x] A: the functions in CC's form, fuel as moves (`boot.lua`; gametest `Craftos_Test.Turtle`).
-  - [ ] B: `refuel` over the burner; C: modules as `left` / `right` (the open questions of the turtle plan).
+  - [x] B: `refuel` over the burner, waiting for the energy (Q2; `Craftos_Test.Refuel`).
+  - [x] C: the first two modules as `left` / `right`, hiding the blocks beside (Q1); `equipLeft` / `equipRight`,
+    `getEquippedLeft` / `getEquippedRight` on the hands (Q3) (`Craftos_Test.Modules`).
+  - [x] F: `pocket.equipBack` / `unequipBack` over module slot 1, which is `back` (Q4; `Craftos_Test.Pocket`).
 - [x] Errors CC programs get from the CraftOS APIs are strings, not the error objects of Q12: `pcall` with
   `err:match` must work (`ccFunction` in `boot.lua`; `StdioCraftOSTest.natives_fail_and_answer_as_in_cc`).
 - [x] Return values in CC style (the bridge's results, kept by `ccResults`; the same test):
@@ -1604,8 +1606,8 @@ check the caller), `term` on console 0's TTY without the alternate screen, and `
   - [x] monitor (`Monitor_Test.Craftos_monitor`), redstone with `parallel` (`Craftos_Test.Redstone_and_parallel`),
     peripherals over a wired network (`Craftos_Test.Wired_network`);
   - [x] `craftos -s` with an exit code and its arguments (`Craftos_Test.Exit_code`);
-  - [ ] turtle (with 20.3's turtle part): CC's turtle API (`Craftos_Test.Turtle`); CC's turtle programs after B
-    and C.
+  - [x] turtle: CC's turtle API (`Craftos_Test.Turtle`, `Refuel`, `Modules`), CC's `refuel`, `tunnel` and `go`
+    (`Craftos_Test.Turtle_programs`).
 - [ ] Gametests for both boot targets and for switching between them.
 
 Accept:

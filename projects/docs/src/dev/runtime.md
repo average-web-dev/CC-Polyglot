@@ -594,8 +594,20 @@ Lua is the second built-in language (other languages come from addon mods). It r
     "nothing" results carry CC's texts); `dig` / `attack` take CC's side as the hand; `place` puts the selected item
     into the hand without a mining tool (as the ROM's `placeFrom`) and uses it sneaking, so that, as in CC, no block
     is used but CC's `turtle_can_use` ones (beehives, cauldrons, the composter); the fuel level is the energy over
-    the energy a move costs (`"unlimited"` when moving costs nothing). None of ours (hands, modules, the burner,
-    energy rates, facing, entities); `turtle_burner`, `turtle_burnt` and `turtle_tool_broken` are dropped;
+    the energy a move costs (`"unlimited"` when moving costs nothing). `refuel` burns item after item from the
+    selected slot in the burner and waits (the process's own `system.sleep`) until its energy is in or the turtle
+    is full; a battery discharges there instead; the burner's leftovers (an empty bucket) come back into the slot;
+    `refuel(0)` only checks. `equipLeft` / `equipRight` swap the selected slot with that hand, `getEquippedLeft` /
+    `getEquippedRight` give its item (`false, "No hands"` without the hand upgrade). None of ours (modules, the
+    burner, energy rates, facing, entities); `turtle_burner`, `turtle_burnt` and `turtle_tool_broken` are dropped;
+  - modules (20.3 Q1, Q4): our modules are devices on no side, CC's upgrades are on sides. A turtle's first two
+    modules that are devices appear as `left` and `right` (module slot order) and hide the blocks beside there; a
+    pocket computer's module slot 1 is `back`. Further modules keep their ids; no module is in a hub's list. The
+    sides are kept (`getModules` waits for the server) until a device comes or goes, or `equipBack` /
+    `unequipBack` change them;
+  - `pocket` (20.3 F): `equipBack` / `unequipBack` over module slot 1, answering as CC's (`"Cannot find player"`,
+    `"Cannot find a valid upgrade"`, `"Nothing to unequip"`); none of ours, `pocket_action` and the `player_*`
+    events are dropped;
   - the natives CraftOS hands to CC code (`ccFunction`, `ccResults`; the handles they return too) answer in CC's
     form: an error object becomes its message, raised at the caller (as Cobalt places a Java error), an argument
     error worded as CC's (`bad argument #1 (number expected, got string)`: no function name, a device method's own
@@ -627,7 +639,8 @@ Tests: `lang/lua/LuaValuesTest`, `core/computer/StdioLuaTest` (Lua programs from
 `core/computer/StdioLuaLibraryTest` (the ROM libraries, programs in `src/test/lua/stdio/`, the twins of
 `src/test/ts/stdio/`),
 `core/computer/StdioCraftOSTest` (a CC script with `craftos -s`, the CraftOS shell), the gametests `Craftos_Test`
-(typical CC scripts in a world: redstone with `parallel`, a wired network, the exit code, CC's turtle API), `Monitor_Test.Craftos_monitor`,
+(typical CC scripts in a world: redstone with `parallel`, a wired network, the exit code, CC's turtle API,
+`refuel`, modules as sides, CC's pocket API, CC's turtle programs), `Monitor_Test.Craftos_monitor`,
 `Inventory_Test.Craftos_details`, `Devices_Test.Craftos_commands`,
 `lang/js/GraalJSProcessTest` (the watchdog and SIGKILL on a Lua process), and the conformance suite
 (`lang/lua/LuaConformance`, see [Testing](testing.md#conformance-suite)).
