@@ -35,6 +35,8 @@ public final class TurtleMenu extends AbstractComputerMenu {
     public static final int PLAYER_START_X = SIDEBAR_WIDTH + BORDER;
     /** The tab right of the turtle's inventory: the burner and the energy gauge. */
     public static final int SIDE_TAB_X = SIDEBAR_WIDTH + 254;
+    /** The hands' slots, at the top of the side tab: left, then right below it. */
+    public static final int HANDS_Y = PLAYER_START_Y + 1;
     /** The burner's slot, under the flame, level with the turtle inventory's last row. */
     public static final int BURNER_Y = PLAYER_START_Y + 1 + 3 * 18;
     /** The burner's flame (14 × 14), above the burner. */
@@ -72,14 +74,18 @@ public final class TurtleMenu extends AbstractComputerMenu {
     /** The first upgrade slot in the menu, then the module slots. */
     public static final int UPGRADE_SLOTS = BURNER_SLOT + 1;
     public static final int MODULE_SLOTS = UPGRADE_SLOTS + TurtleUpgradeSlots.MAX_SLOTS;
-    private static final int SLOTS_END = MODULE_SLOTS + TurtleModules.MAX_SLOTS;
+    private static final int PART_SLOTS_END = MODULE_SLOTS + TurtleModules.MAX_SLOTS;
+    /** The left hand's slot in the menu, then the right hand's. */
+    public static final int HAND_SLOTS = PART_SLOTS_END;
+    private static final int SLOTS_END = HAND_SLOTS + HandsContainer.SIZE;
 
     private final ContainerData data;
     private int page = PAGE_TERMINAL;
 
     private TurtleMenu(
         int id, Predicate<Player> canUse, ComputerFamily family, @Nullable ServerComputer computer, @Nullable ComputerContainerData menuData,
-        Inventory playerInventory, Container inventory, Container burner, Container upgrades, Container modules, ContainerData data
+        Inventory playerInventory, Container inventory, Container burner, Container upgrades, Container modules, Container hands,
+        ContainerData data
     ) {
         super(ModRegistry.Menus.TURTLE.get(), id, canUse, family, computer, menuData);
         this.data = data;
@@ -123,6 +129,10 @@ public final class TurtleMenu extends AbstractComputerMenu {
                 TurtlePartSlot.MODULE_ICON
             ));
         }
+
+        for (var slot = 0; slot < HandsContainer.SIZE; slot++) {
+            addSlot(new HandSlot(hands, slot, SIDE_TAB_X, HANDS_Y + slot * 18, this::hasHands));
+        }
     }
 
     /** The x of a slot's item on the modules page. */
@@ -140,7 +150,7 @@ public final class TurtleMenu extends AbstractComputerMenu {
             // Laziness in turtle.getOwner() is important here!
             id, p -> turtle.getOwner().stillValid(p), turtle.getFamily(), turtle.getOwner().createServerComputer(), null,
             player, turtle.getInventory(), new BurnerContainer(turtle.getBurner()), new UpgradeSlotsContainer(turtle),
-            new ModuleSlotsContainer(turtle), new TurtleMenuData(turtle)
+            new ModuleSlotsContainer(turtle), new HandsContainer(turtle), new TurtleMenuData(turtle)
         );
     }
 
@@ -149,7 +159,7 @@ public final class TurtleMenu extends AbstractComputerMenu {
             id, x -> true, data.family(), null, data,
             player, new SimpleContainer(TurtleBlockEntity.INVENTORY_SIZE), new SimpleContainer(1),
             new SimpleContainer(TurtleUpgradeSlots.MAX_SLOTS), new SimpleContainer(TurtleModules.MAX_SLOTS),
-            new SimpleContainerData(TurtleMenuData.COUNT)
+            new SimpleContainer(HandsContainer.SIZE), new SimpleContainerData(TurtleMenuData.COUNT)
         );
     }
 
@@ -178,6 +188,11 @@ public final class TurtleMenu extends AbstractComputerMenu {
     /** How many module slots the turtle has, with filled ones a lower count left over. */
     public int getModuleSlots() {
         return data.get(TurtleMenuData.MODULE_SLOTS);
+    }
+
+    /** Whether the turtle has hands, so that the hands' slots are shown. */
+    public boolean hasHands() {
+        return data.get(TurtleMenuData.HANDS) != 0;
     }
 
     public int getSelectedSlot() {
@@ -260,7 +275,7 @@ public final class TurtleMenu extends AbstractComputerMenu {
         } else if (slotNum >= TURTLE_SLOTS && slotNum < PLAYER_SLOTS_END) {
             return page == PAGE_MODULES
                 // Upgrades and modules go into their slots first, then into the turtle's inventory.
-                ? tryItemMerge(player, slotNum, UPGRADE_SLOTS, SLOTS_END, 0, TURTLE_SLOTS)
+                ? tryItemMerge(player, slotNum, UPGRADE_SLOTS, PART_SLOTS_END, 0, TURTLE_SLOTS)
                 // Fuel and energy items go into the burner first.
                 : tryItemMerge(player, slotNum, BURNER_SLOT, BURNER_SLOT + 1, 0, TURTLE_SLOTS);
         }

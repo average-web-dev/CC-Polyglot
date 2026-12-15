@@ -267,8 +267,10 @@ public final class LanguageProvider implements DataProvider {
         // Jade's tooltip and its switches (shared/integration/jade)
         add("gui.cc_polyglot.jade.upgrade", "Upgrade: %s");
         add("gui.cc_polyglot.jade.module", "Module: %s");
+        add("gui.cc_polyglot.jade.left_hand", "Left hand: %s");
+        add("gui.cc_polyglot.jade.right_hand", "Right hand: %s");
         add("config.jade.plugin_cc_polyglot.computer", "Computer ID");
-        add("config.jade.plugin_cc_polyglot.turtle_upgrades", "Turtle upgrades and modules");
+        add("config.jade.plugin_cc_polyglot.turtle_upgrades", "Turtle upgrades, modules and hands");
         add("config.jade.plugin_cc_polyglot.disk_drive", "Disk ID in a disk drive");
 
         // NeoForge's config screen: its title, and a button and a screen per config file (the file name's runs of other

@@ -18,6 +18,7 @@ import dev.averagewebdev.ccpolyglot.data.client.ExtraModelsProvider;
 import dev.averagewebdev.ccpolyglot.shared.turtle.TurtleOverlay;
 import dev.averagewebdev.ccpolyglot.shared.upgrade.UpgradeDefinition;
 import dev.averagewebdev.ccpolyglot.shared.turtle.inventory.BurnerSlot;
+import dev.averagewebdev.ccpolyglot.shared.turtle.inventory.HandSlot;
 import dev.averagewebdev.ccpolyglot.shared.turtle.inventory.TurtlePartSlot;
 import net.minecraft.Util;
 import net.minecraft.client.renderer.texture.atlas.SpriteSource;
@@ -88,6 +89,7 @@ public final class DataProviders {
             out.accept(ResourceLocation.withDefaultNamespace("blocks"), makeSprites(Stream.of(
                 TurtlePartSlot.MODULE_ICON,
                 TurtlePartSlot.UPGRADE_ICON,
+                HandSlot.LEFT_ICON, HandSlot.RIGHT_ICON,
                 BurnerSlot.EMPTY_ICON,
                 LecternPrintoutModel.TEXTURE,
                 LecternPocketModel.TEXTURE_NORMAL, LecternPocketModel.TEXTURE_ADVANCED,

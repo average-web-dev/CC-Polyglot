@@ -14,20 +14,25 @@ import dev.averagewebdev.ccpolyglot.api.scripting.constraint.Index;
 import dev.averagewebdev.ccpolyglot.api.scripting.constraint.IntegerValued;
 import dev.averagewebdev.ccpolyglot.api.scripting.constraint.Range;
 import dev.averagewebdev.ccpolyglot.api.turtle.TurtleErrorCodes;
+import dev.averagewebdev.ccpolyglot.api.turtle.TurtleSide;
 import dev.averagewebdev.ccpolyglot.shared.computer.blocks.ComputerPeripheral;
 import dev.averagewebdev.ccpolyglot.shared.details.ItemDetails;
 import dev.averagewebdev.ccpolyglot.shared.details.ItemDetails.ItemBasicDetail;
+import dev.averagewebdev.ccpolyglot.shared.details.ItemDetails.ItemDetail;
 import dev.averagewebdev.ccpolyglot.shared.peripheral.generic.methods.AbstractInventoryMethods;
 import dev.averagewebdev.ccpolyglot.shared.platform.ItemContainer;
 import dev.averagewebdev.ccpolyglot.shared.platform.PlatformHelper;
 import dev.averagewebdev.ccpolyglot.shared.turtle.apis.TurtleAPI.BurnerState;
 import dev.averagewebdev.ccpolyglot.shared.turtle.core.TurtleAccessInternal;
+import dev.averagewebdev.ccpolyglot.shared.turtle.hands.TurtleHands;
 import dev.averagewebdev.ccpolyglot.shared.turtle.inventory.BurnerContainer;
+import dev.averagewebdev.ccpolyglot.shared.turtle.inventory.HandsContainer;
 import dev.averagewebdev.ccpolyglot.shared.turtle.inventory.ModuleSlotsContainer;
 import dev.averagewebdev.ccpolyglot.shared.turtle.inventory.UpgradeSlotsContainer;
 import net.minecraft.world.Container;
 import net.minecraft.world.SimpleContainer;
 import net.minecraft.world.item.ItemStack;
+import org.jspecify.annotations.Nullable;
 
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -35,12 +40,14 @@ import java.util.Optional;
 
 /**
  * A turtle wrapped as a device by a computer or turtle next to it (or on its wired network). Besides what any
- * computer has, it reaches the parts of the turtle that hoppers and pipes never see: its upgrade slots, its module slots
- * and its burner. Their methods move items to and from another inventory device, as {@code pushItems} and
- * {@code pullItems} do; only what fits goes in (an upgrade for turtles or a module, one per slot; fuel or an item that
- * holds energy into the burner). The turtle's 16 slots are its {@code inventory}.
+ * computer has, it reaches the parts of the turtle that hoppers and pipes never see: its upgrade slots, its module slots,
+ * its hands and its burner. Their methods move items to and from another inventory device, as {@code pushItems} and
+ * {@code pullItems} do; only what fits goes in (an upgrade for turtles or a module, one per slot; a stack of anything a
+ * hand can hold into a hand; fuel or an item that holds energy into the burner). The turtle's 16 slots are its
+ * {@code inventory}.
  * <p>
- * A turtle never changes its own upgrades: these methods fail with {@code EPERM} when the turtle itself calls them.
+ * A turtle never changes its own upgrades, modules or burner this way: those methods fail with {@code EPERM} when the
+ * turtle itself calls them. Its hands it may fill and empty, as it does with {@code turtle.equip} anyway.
  *
  * @cc.module turtle
  */
@@ -59,6 +66,15 @@ public class TurtlePeripheral extends ComputerPeripheral {
      * @param items What is in them, by slot (from 0; only the slots that hold something).
      */
     public record TurtleSlots(int size, Map<@Index Integer, Detail<ItemBasicDetail>> items) {
+    }
+
+    /**
+     * What a turtle's hands hold.
+     *
+     * @param left  The item in the left hand, {@code null} if it is empty.
+     * @param right The item in the right hand (the main hand), {@code null} if it is empty.
+     */
+    public record HandItems(@Nullable Detail<ItemDetail> left, @Nullable Detail<ItemDetail> right) {
     }
 
     private TurtleAccessInternal access() {
@@ -96,6 +112,28 @@ public class TurtlePeripheral extends ComputerPeripheral {
     }
 
     /**
+     * Get what the turtle's hands hold, with the wear of a tool, as the turtle's own {@code turtle.getHand(hand)}
+     * reports it.
+     *
+     * @return The hands' items, or {@code null} if the turtle has no hands.
+     * @cc.usage Print what the turtle in front holds in its right hand.
+     * <pre>{@code
+     * const [other] = peripheral.find('turtle');
+     * console.log(other.getHands()?.right?.name ?? 'nothing');
+     * }</pre>
+     */
+    @ScriptFunction(mainThread = true)
+    public final @Nullable HandItems getHands() {
+        var hands = access().getHands();
+        if (!hands.present()) return null;
+        return new HandItems(handDetails(hands.get(TurtleSide.LEFT)), handDetails(hands.get(TurtleSide.RIGHT)));
+    }
+
+    private static @Nullable Detail<ItemDetail> handDetails(ItemStack stack) {
+        return stack.isEmpty() ? null : ItemDetails.details(stack);
+    }
+
+    /**
      * Get what the turtle's burner holds and does, as the turtle's own {@code turtle.getBurner()} reports it.
      *
      * @return The burner's state.
@@ -119,8 +157,8 @@ public class TurtlePeripheral extends ComputerPeripheral {
      * @param toSlot   The slot to move it to, else any.
      * @return The number of items moved: 1, or 0 if the slot is empty or the inventory has no room.
      * @throws ScriptException {@code EPERM} if the turtle calls it itself; {@code ERR_TURTLE_SLOTS_IN_USE} if the
-     *                         upgrade adds module slots that hold modules; if the target does not exist or is no
-     *                         inventory, or a slot is out of range.
+     *                         upgrade adds module slots that hold modules, or hands that hold items; if the target does
+     *                         not exist or is no inventory, or a slot is out of range.
      * @cc.usage Move the first upgrade of the turtle in front into the chest above.
      * <pre>{@code
      * const [other] = peripheral.find('turtle');
@@ -136,7 +174,7 @@ public class TurtlePeripheral extends ComputerPeripheral {
         checkCaller(computer);
         var container = new UpgradeSlotsContainer(access());
         if (slot < container.getContainerSize() && !container.getItem(slot).isEmpty() && !container.mayTake(slot)) {
-            throw ScriptError.state(TurtleErrorCodes.SLOTS_IN_USE, "The module slots of this upgrade hold modules").exception();
+            throw ScriptError.state(TurtleErrorCodes.SLOTS_IN_USE, "The module slots or hands of this upgrade hold items").exception();
         }
         return push(computer, container, slot, toName, toSlot, Optional.of(1));
     }
@@ -202,6 +240,67 @@ public class TurtlePeripheral extends ComputerPeripheral {
     }
 
     /**
+     * Move items out of one of the turtle's hands to another inventory. The turtle may call it itself.
+     *
+     * @param computer The current computer.
+     * @param hand     The hand, {@code "left"} or {@code "right"}.
+     * @param toName   The id of the inventory to move them to.
+     * @param limit    The most items to move, else all.
+     * @param toSlot   The slot to move them to, else any.
+     * @return The number of items moved: 0 if the hand is empty or the inventory has no room.
+     * @throws ScriptException {@code ERR_TURTLE_NO_HANDS} if the turtle has no hands; if the target does not exist or
+     *                         is no inventory, or a slot is out of range.
+     * @cc.usage Put what the turtle in front holds in its right hand into a chest.
+     * <pre>{@code
+     * const [other] = peripheral.find('turtle');
+     * const [chest] = peripheral.find('minecraft:chest');
+     * other.pushHand('right', chest.id);
+     * }</pre>
+     */
+    @ScriptFunction(mainThread = true)
+    public final int pushHand(
+        IComputerAccess computer, TurtleSide hand, String toName, Optional<Integer> limit,
+        @Index @IntegerValued @Range(min = 0) Optional<Integer> toSlot
+    ) throws ScriptException {
+        checkHands();
+        return push(computer, new HandsContainer(access()), HandsContainer.slot(hand), toName, toSlot, limit);
+    }
+
+    /**
+     * Move items from another inventory into one of the turtle's hands, which holds a stack of anything but items
+     * that need aiming (a bow, a crossbow, a trident, anything thrown). The turtle may call it itself.
+     *
+     * @param computer The current computer.
+     * @param fromName The id of the inventory to move them from.
+     * @param fromSlot The slot to move them from.
+     * @param hand     The hand, {@code "left"} or {@code "right"}.
+     * @param limit    The most items to move, else as many as fit.
+     * @return The number of items moved: 0 if there is nothing or the hand holds another item.
+     * @throws ScriptException {@code ERR_TURTLE_NO_HANDS} if the turtle has no hands; {@code ERR_TURTLE_CANNOT_HOLD}
+     *                         if a hand cannot hold the item; if the source does not exist or is no inventory, or a slot
+     *                         is out of range.
+     * @cc.usage Give the turtle in front a pickaxe from the first slot of a chest.
+     * <pre>{@code
+     * const [other] = peripheral.find('turtle');
+     * const [chest] = peripheral.find('minecraft:chest');
+     * other.pullHand(chest.id, 0, 'right');
+     * }</pre>
+     */
+    @ScriptFunction(mainThread = true)
+    public final int pullHand(
+        IComputerAccess computer, String fromName, @Index @IntegerValued @Range(min = 0) int fromSlot, TurtleSide hand,
+        Optional<Integer> limit
+    ) throws ScriptException {
+        checkHands();
+        var location = computer.getAvailablePeripheral(fromName);
+        var from = location == null ? null : PlatformHelper.get().getContainer(location);
+        if (from != null && fromSlot < from.size() && !TurtleHands.canHold(from.getItem(fromSlot))) {
+            throw ScriptError.state(TurtleErrorCodes.CANNOT_HOLD, "A hand cannot hold this item").exception();
+        }
+        return pull(computer, new HandsContainer(access()), fromName, fromSlot, Optional.of(HandsContainer.slot(hand)), limit);
+    }
+
+    /**
      * Move items out of the burner to another inventory.
      *
      * @param computer The current computer.
@@ -243,6 +342,10 @@ public class TurtlePeripheral extends ComputerPeripheral {
     ) throws ScriptException {
         checkCaller(computer);
         return pull(computer, new BurnerContainer(access().getBurner()), fromName, fromSlot, Optional.empty(), limit);
+    }
+
+    private void checkHands() throws ScriptException {
+        if (!access().getHands().present()) throw ScriptError.state(TurtleErrorCodes.NO_HANDS, "The turtle has no hands").exception();
     }
 
     private void checkCaller(IComputerAccess computer) throws ScriptException {

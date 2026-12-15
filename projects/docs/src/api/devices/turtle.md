@@ -13,14 +13,15 @@ SPDX-License-Identifier: MPL-2.0
 
 Another turtle next to this computer or turtle (or behind a wired modem), seen as a device. It is a
 [computer](./computer.md) as well, and its 16 slots are an [inventory](./inventory.md). Besides that it reaches the parts
-of the turtle that hoppers and pipes never see: its upgrade slots, its module slots and its burner. Their functions move
-items to and from another inventory device, as `pushItems` and `pullItems` do; only what fits goes in: an upgrade for
-turtles or a [module](../turtle.md#equipModule), one per slot, and fuel or an item that holds energy into the burner.
-Slots count from 0 (from 1 in Lua).
+of the turtle that hoppers and pipes never see: its upgrade slots, its module slots, its [hands](../turtle.md#equip) and
+its burner. Their functions move items to and from another inventory device, as `pushItems` and `pullItems` do; only
+what fits goes in: an upgrade for turtles or a [module](../turtle.md#equipModule), one per slot, a stack of anything a
+hand can hold into a hand, and fuel or an item that holds energy into the burner. Slots count from 0 (from 1 in Lua).
 
-A turtle never changes its own upgrades: these functions fail with `EPERM` when the turtle itself calls them. An upgrade
-whose module slots still hold modules stays in (`ERR_TURTLE_SLOTS_IN_USE`). A target or source that does not exist or
-is no inventory, and a slot out of range, fail too.
+A turtle never changes its own upgrades, modules or burner this way: those functions fail with `EPERM` when the turtle
+itself calls them. Its hands it may fill and empty, as it does with [`turtle.equip`](../turtle.md#equip) anyway. An
+upgrade whose module slots still hold modules, or whose hands hold items, stays in (`ERR_TURTLE_SLOTS_IN_USE`). A
+target or source that does not exist or is no inventory, and a slot out of range, fail too.
 
 ## getUpgrades {#getUpgrades}
 
@@ -29,6 +30,12 @@ The turtle's upgrade slots and the upgrades in them.
 ## getModules {#getModules}
 
 The turtle's module slots and the modules in them.
+
+## getHands {#getHands}
+
+What the turtle's hands hold, `{ left, right }`, each the [item details](../../reference/item-details.md) (with a tool's
+wear) or `null` for an empty hand, as the turtle's own [`turtle.getHand`](../turtle.md#getHand) reports them. `null`
+when the turtle has no hands.
 
 ## getBurner {#getBurner}
 
@@ -54,6 +61,19 @@ the slot is empty or the inventory has no room.
 
 Moves a module from a slot of another inventory into a module slot, by default the first free one. Gives 1, or 0 when
 there is nothing, it is no module or no slot is free.
+
+## pushHand {#pushHand}
+
+Moves the items in one of the turtle's hands into another inventory: at most a limit (by default all), into a slot of it
+or wherever they fit. Gives the number moved, 0 when the hand is empty or the inventory has no room. Fails with
+`ERR_TURTLE_NO_HANDS` when the turtle has no hands.
+
+## pullHand {#pullHand}
+
+Moves items from a slot of another inventory into one of the turtle's hands, at most a limit (by default as many as fit).
+A hand holds a stack of anything but items that need aiming (a bow, a crossbow, a trident, anything thrown):
+`ERR_TURTLE_CANNOT_HOLD`. Gives the number moved, 0 when there is nothing or the hand holds another item. Fails with
+`ERR_TURTLE_NO_HANDS` when the turtle has no hands.
 
 ## pushBurner {#pushBurner}
 
@@ -88,6 +108,13 @@ Whether the turtle is on.
 ## getLabel {#getLabel}
 
 The turtle's label, or nothing.
+
+## HandItems {#HandItems}
+
+What the turtle's hands hold, as `getHands` gives it.
+
+- `left` (item details or `null`): the item in the left hand.
+- `right` (item details or `null`): the item in the right hand, the main hand.
 
 ## TurtleSlots {#TurtleSlots}
 
