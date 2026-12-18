@@ -6,14 +6,16 @@ SPDX-License-Identifier: MPL-2.0
 
 # gps
 
-## GPS_PORT {#GPS_PORT}
+## CHANNEL_GPS {#CHANNEL_GPS}
 
 ```lua
-local dgram = require('dgram')
+local peripheral = require('peripheral')
 local gps = require('gps')
 
-local udp = dgram.udp()
-udp:setsockname(gps.GPS_PORT)   -- what a GPS host listens on
+-- Ask the hosts in range by hand, as CC's gps does: they answer on the reply channel.
+local modem = peripheral.find('modem')[1]
+modem:open(gps.CHANNEL_GPS)
+modem:transmit(gps.CHANNEL_GPS, gps.CHANNEL_GPS, 'PING')
 ```
 
 ## locate {#locate}

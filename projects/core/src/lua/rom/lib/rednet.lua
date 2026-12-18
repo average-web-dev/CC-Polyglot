@@ -2,8 +2,8 @@
 --
 -- SPDX-License-Identifier: MPL-2.0
 
---- `rednet`: message-style networking over `dgram` (rednet.ts in Lua; JS's wire messages, not CC: Tweaked's rednet, in
---- CC's form).
+--- `rednet`: message-style networking over modems (rednet.ts in Lua), in CC: Tweaked's wire format and CC's form:
+--- CraftOS computers and JS programs understand it.
 ---
 ---   local sender, message, protocol = rednet.receive("chat", 5)     -- nil after 5 seconds
 ---   rednet.send(12, "hello", "chat")
@@ -18,6 +18,9 @@ local validators = require("internal/validators")
 
 local rednet = {}
 
+rednet.CHANNEL_BROADCAST = core.CHANNEL_BROADCAST
+rednet.CHANNEL_REPEAT = core.CHANNEL_REPEAT
+rednet.MAX_ID_CHANNELS = core.MAX_ID_CHANNELS
 rednet.send = core.send
 rednet.broadcast = core.broadcast
 rednet.receive = core.receive

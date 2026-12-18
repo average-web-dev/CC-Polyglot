@@ -2,20 +2,27 @@
 //
 // SPDX-License-Identifier: MPL-2.0
 
-// /rom/lib/internal/gps.ts — the satellite-less GPS (M5, #70): hosts with a known position answer a broadcast on port
-// GPS_PORT; the client measures how far away each answer came from (the distance the modem reports) and calculates
-// where it is. Datagrams of GPS never pass a repeater (ttl 0): they would change the distance. Four hosts that do not
+// /rom/lib/internal/gps.ts — the satellite-less GPS (M5, #70), in CC: Tweaked's wire format since 20.7, so CraftOS
+// computers (CC's `gps`) and ours serve and locate each other: a client sends "PING" on CHANNEL_GPS (reply channel
+// CHANNEL_GPS too), every host answers on the reply channel with its position, a list { x, y, z }; the client measures
+// how far away each answer came from (the distance the modem reports) and calculates where it is. No repeater passes
+// GPS on: it would change the distance. Four hosts that do not
 // lie in a plane (three if the client is not mirrored by the plane they define: the fourth chooses) give an exact fix.
 // A modem reports distances from the device it belongs to: a modem block from the block it is attached to (the
 // computer), a turtle's or pocket computer's modem from the turtle or the player. So a host's position is its
 // computer's, and `locate` finds the computer (turtle, player), not the modem block.
 
 import config from 'config';
+import peripheral from 'peripheral';
+import system from 'system';
+import loop from 'internal/loop';
 import { Point } from '/rom/lib/geometry';
-import { BROADCAST, createSocket } from '/rom/lib/dgram';
-import type { RemoteInfo } from '/rom/lib/dgram';
+import * as net from '/rom/lib/internal/net';
 
-export const GPS_PORT = 65534;
+/** The channel of GPS requests and answers. */
+export const CHANNEL_GPS = 65534;
+/** A client's request. */
+const PING = 'PING';
 
 export const cfg = config.define('gps', {
     timeout: {
@@ -119,16 +126,58 @@ export function solve(fixes: Fix[]): V[] | 'inconsistent' | undefined {
     return fitting.length > 0 ? fitting : 'inconsistent';
 }
 
+/** Open CHANNEL_GPS where it is closed; returns the modems that had it closed (to close it again afterwards). */
+function openGps(): string[] {
+    let opened: string[] = [];
+    for (let id of net.modems()) {
+        try {
+            if (!peripheral.call(id, 'isOpen', CHANNEL_GPS)) {
+                peripheral.call(id, 'open', CHANNEL_GPS);
+                opened.push(id);
+            }
+        } catch {
+            // No free channel, or the modem went away: it cannot hear answers.
+        }
+    }
+    return opened;
+}
+
+/** A host's answer: a list of three finite numbers. */
+function positionOf(message: unknown): V | undefined {
+    if (!Array.isArray(message) || message.length !== 3) return undefined;
+    if (message.some((n) => typeof n !== 'number' || !Number.isFinite(n))) return undefined;
+    return message as V;
+}
+
 /** Ask the hosts around for a position (see `locate` of gps/promises). */
 export function locate(timeout?: number): Promise<LocateResult> {
     let seconds = timeout ?? (cfg.get('timeout') as number);
     return new Promise((resolve) => {
-        let socket = createSocket('udp4');
         let fixes: Fix[] = [];
         let timer: ReturnType<typeof setTimeout> | undefined;
+        let opened: string[] = [];
+        let finished = false;
+        let onModem = (side: string, channel: number, reply: number, message: unknown, distance: number | null) => {
+            if (channel !== CHANNEL_GPS || reply !== CHANNEL_GPS || !net.isOwn(side)) return;
+            let d = net.distanceOf(side, distance);
+            let p = positionOf(message);
+            if (d === null || p === undefined || fixes.some((fix) => same(fix.p, p))) return;
+            fixes.push({ p, d });
+            let candidates = solve(fixes);
+            if (candidates !== undefined && candidates.length === 1) finish();
+        };
         let finish = () => {
+            if (finished) return;
+            finished = true;
             if (timer !== undefined) clearTimeout(timer);
-            socket.close();
+            system.off('modem_message', onModem);
+            for (let id of opened) {
+                try {
+                    peripheral.call(id, 'close', CHANNEL_GPS);
+                } catch {
+                    // The modem went away.
+                }
+            }
             let candidates = solve(fixes);
             if (candidates === undefined) {
                 resolve({ point: null, reason: fixes.length < 3 ? 'no-answer' : 'collinear', hosts: fixes.length });
@@ -140,37 +189,32 @@ export function locate(timeout?: number): Promise<LocateResult> {
                 resolve({ point: new Point(...candidates[0]), hosts: fixes.length });
             }
         };
-        socket.on('error', finish);
-        socket.on('message', (msg: any, rinfo: RemoteInfo) => {
-            if (msg === null || typeof msg !== 'object' || msg.gps !== 'position' || rinfo.distance === null) return;
-            let p: V = [msg.x, msg.y, msg.z];
-            if (p.some((n) => typeof n !== 'number' || !Number.isFinite(n))) return;
-            if (fixes.some((fix) => same(fix.p, p))) return;
-            fixes.push({ p, d: rinfo.distance });
-            let candidates = solve(fixes);
-            if (candidates !== undefined && candidates.length === 1) finish();
-        });
-        socket.setTTL(0);
-        socket.setBroadcast(true);
-        socket.bind(0, () => {
-            socket.send({ gps: 'locate' }, GPS_PORT, BROADCAST, (error: Error | null) => {
-                if (error !== null) finish();
-            });
-        });
+        system.on('modem_message', onModem);
+        opened = openGps();
+        if (net.transmitRaw(CHANNEL_GPS, CHANNEL_GPS, PING).length === 0) return finish();
         timer = setTimeout(finish, seconds * 1000);
     });
 }
 
-/** Answer position requests as a host at `position` (keeps the program alive). */
+/** Answer position requests as a host at `position` (keeps the program alive); returns the function that stops it. */
 export function serve(position: readonly [number, number, number]): () => void {
-    let socket = createSocket('udp4');
-    socket.on('error', () => { /* an answer nobody can receive */ });
-    socket.on('message', (msg: any, rinfo: RemoteInfo) => {
-        if (msg === null || typeof msg !== 'object' || msg.gps !== 'locate') return;
-        socket.send({ gps: 'position', x: position[0], y: position[1], z: position[2] }, rinfo.port, rinfo.address,
-            () => { /* lost */ });
-    });
-    socket.setTTL(0);
-    socket.bind(GPS_PORT);
-    return () => socket.close();
+    let answer = [position[0], position[1], position[2]];
+    let onModem = (side: string, channel: number, reply: number, message: unknown, distance: number | null) => {
+        // As CC's host: only requests whose distance is known (a wireless modem), answered on the modem they came by.
+        if (channel !== CHANNEL_GPS || message !== PING || !net.isOwn(side) || net.distanceOf(side, distance) === null) return;
+        try {
+            peripheral.call(side, 'transmit', reply, CHANNEL_GPS, answer);
+        } catch {
+            // The modem went away.
+        }
+    };
+    system.on('modem_message', onModem);
+    net.openChannel(CHANNEL_GPS);
+    let stopKeeping = net.keepOpen(CHANNEL_GPS);
+    let handle = loop.handle();
+    return () => {
+        system.off('modem_message', onModem);
+        stopKeeping();
+        loop.handleClose(handle);
+    };
 }

@@ -6,14 +6,16 @@ SPDX-License-Identifier: MPL-2.0
 
 # gps
 
-## GPS_PORT {#GPS_PORT}
+## CHANNEL_GPS {#CHANNEL_GPS}
 
 ```ts
-import dgram from 'dgram';
-import { GPS_PORT } from 'gps';
+import peripheral from 'peripheral';
+import { CHANNEL_GPS } from 'gps';
 
-const socket = dgram.createSocket('udp4');
-socket.bind(GPS_PORT);   // what a GPS host listens on
+// Ask the hosts in range by hand, as CC's gps does: they answer on the reply channel.
+const [modem] = peripheral.find('modem');
+modem.open(CHANNEL_GPS);
+modem.transmit(CHANNEL_GPS, CHANNEL_GPS, 'PING');
 ```
 
 ## locate {#locate}

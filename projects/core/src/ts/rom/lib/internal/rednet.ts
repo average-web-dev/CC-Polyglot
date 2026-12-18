@@ -2,28 +2,62 @@
 //
 // SPDX-License-Identifier: MPL-2.0
 
-// /rom/lib/internal/rednet.ts — the promise-based core of `rednet` and `rednet/promises` (M5, #70). Everything runs over
-// one dgram socket per program (port REDNET_PORT, `reuseAddr`, so several programs of a computer can use rednet at
-// once). Wire messages (the `data` of a datagram):
+// /rom/lib/internal/rednet.ts — the promise-based core of `rednet` and `rednet/promises` (M5, #70). Since 20.7 rednet
+// speaks CC: Tweaked's wire format, so CraftOS computers (CC's own rednet) and ours understand each other. A message is
+// a modem message
 //
-//   { rednet: 'msg', protocol?, message }          a message
-//   { rednet: 'lookup', protocol, name? }          who hosts this protocol (and name)?
-//   { rednet: 'host', protocol, name }             an answer to a lookup
+//   { nMessageID, nRecipient, nSender, message, sProtocol }
 //
-// A message that arrives goes to the first `receive` waiting for it, else to the 'message' listeners, else into a
-// queue (the last QUEUE_LIMIT messages) that `receive` reads later. The socket keeps the program alive while there are
-// listeners, waiters or hosted names.
+// sent on the recipient's channel (`id % MAX_ID_CHANNELS`, or CHANNEL_BROADCAST) and again on CHANNEL_REPEAT for
+// repeaters, with the sender's id channel as the reply channel. We receive on CHANNEL_REPEAT alone (internal/net keeps
+// it open for datagrams anyway): CC's senders copy every message there. A message counts once (by its id, remembered
+// for DEDUP_SECONDS as CC does); our own ids too, so a repeater's copy does not come back.
+//
+// Host lookups are CC's: a broadcast of protocol "dns", { sType = "lookup", sProtocol, sHostname? }, which every host
+// answers with a message to the asker, { sType = "lookup response", sProtocol, sHostname }. As in CC, they are ordinary
+// messages that `receive` sees too.
+//
+// Messages to this computer (its id, or a broadcast) also reach the computer's other programs (event LOOPBACK); not
+// CraftOS on the same computer, which a modem does not reach either. A message that arrives goes to the first `receive`
+// waiting for it, else to the 'message' listeners, else into a queue (the last QUEUE_LIMIT messages) that `receive`
+// reads later. The program stays alive while there are listeners, waiters or hosted names.
 
+import system from 'system';
+import loop from 'internal/loop';
 import { EventEmitter } from '/rom/lib/internal/emitter';
-import { BROADCAST, createSocket, Socket } from '/rom/lib/dgram';
-import type { RemoteInfo } from '/rom/lib/dgram';
+import * as net from '/rom/lib/internal/net';
 import { cfg, computerId } from '/rom/lib/internal/net';
 import { resolve } from '/rom/lib/internal/lookup';
 import { ERR_INVALID_ARG_TYPE } from '/rom/lib/internal/errors';
-import { validateNumber, validateString } from '/rom/lib/internal/validators';
+import { validateInteger, validateNumber, validateString } from '/rom/lib/internal/validators';
 
-export const REDNET_PORT = 1024;
+/** The channel of messages to every computer. */
+export const CHANNEL_BROADCAST = 65535;
+/** The channel repeaters listen on; every message is copied there (the datagram channel of internal/net too). */
+export const CHANNEL_REPEAT = net.CHANNEL;
+/** How many channels rednet reserves for computer ids: a computer's channel is its id modulo this. */
+export const MAX_ID_CHANNELS = 65500;
+/** The event that hands a message to the other programs of this computer. */
+export const LOOPBACK = 'rednet_loopback';
+
+const DNS_PROTOCOL = 'dns';
+const LookupType = Object.freeze({ REQUEST: 'lookup', RESPONSE: 'lookup response' } as const);
 const QUEUE_LIMIT = 256;
+/** How long a receiver remembers a message id (seconds; CC's rednet). */
+const DEDUP_SECONDS = 9.5;
+/** How long a repeater remembers one (seconds; CC's repeat). */
+const RELAY_SECONDS = 30;
+/** CC's message ids are 1 to this. */
+const MAX_MESSAGE_ID = 2147483647;
+
+/** A message as it travels. */
+export interface Wire {
+    nMessageID: number;
+    nRecipient: number;
+    nSender: number;
+    message: unknown;
+    sProtocol?: string;
+}
 
 export interface Message {
     /** The sender's computer id. */
@@ -51,52 +85,127 @@ interface Waiter {
 interface Lookup {
     protocol: string;
     name: string | undefined;
-    found(id: number, name: string): void;
+    found(id: number): void;
+}
+
+/** A lookup request or response (the message of protocol "dns"). */
+interface DnsMessage {
+    sType?: unknown;
+    sProtocol?: unknown;
+    sHostname?: unknown;
+}
+
+const isId = (value: unknown): value is number => typeof value === 'number' && Number.isInteger(value) && value >= 0;
+
+/** The message ids seen in the last `seconds`. */
+class RecentIds {
+    readonly #at = new Map<number, number>();
+
+    constructor(readonly seconds: number) {}
+
+    /** Whether the id was seen; remembers it. */
+    check(id: number): boolean {
+        let now = system.clock();
+        for (let [old, at] of this.#at) {
+            if (now - at < this.seconds && now >= at) break;
+            this.#at.delete(old);
+        }
+        if (this.#at.has(id)) return true;
+        this.#at.set(id, now);
+        return false;
+    }
+}
+
+/** The rednet message in a modem message (CC's checks: numeric id, sender and recipient), or undefined. */
+export function parseWire(message: unknown): Wire | undefined {
+    if (message === null || typeof message !== 'object') return undefined;
+    let wire = message as Partial<Wire>;
+    if (!isId(wire.nMessageID) || !isId(wire.nRecipient) || !isId(wire.nSender)) return undefined;
+    return wire as Wire;
+}
+
+/** The channel a message to `recipient` goes out on. */
+function channelOf(recipient: number): number {
+    return recipient === CHANNEL_BROADCAST ? CHANNEL_BROADCAST : recipient % MAX_ID_CHANNELS;
 }
 
 class State {
-    readonly socket: Socket;
     readonly emitter = new EventEmitter();
     readonly queue: Message[] = [];
     readonly waiters = new Set<Waiter>();
     readonly lookups = new Set<Lookup>();
     readonly hosted = new Map<string, Set<string>>();
+    readonly seen = new RecentIds(DEDUP_SECONDS);
+    readonly #handle: number;
 
     constructor() {
-        this.socket = createSocket({ type: 'udp4', reuseAddr: true });
-        this.socket.on('error', () => { /* a datagram that could not go out is a lost message */ });
-        this.socket.on('message', (data: unknown, rinfo: RemoteInfo) => this.#receive(data, rinfo));
-        this.socket.bind(REDNET_PORT);
-        this.socket.unref();
+        let own = computerId();
+        let accept = (message: unknown, distance: number | null) => {
+            let wire = parseWire(message);
+            if (wire === undefined || (wire.nRecipient !== own && wire.nRecipient !== CHANNEL_BROADCAST)) return;
+            if (this.seen.check(wire.nMessageID)) return;
+            this.#receive(wire, distance);
+        };
+        system.on('modem_message', (side: string, channel: number, _reply: number, message: unknown, distance: number | null) => {
+            if (channel === CHANNEL_REPEAT && net.isOwn(side)) accept(message, net.distanceOf(side, distance));
+        });
+        // Emitted by another program, the listener runs as one of its listeners: the immediate makes it our own task.
+        system.on(LOOPBACK, (message: unknown) => setImmediate(() => accept(message, null)));
+        net.openChannel(CHANNEL_REPEAT);
+        net.keepOpen(CHANNEL_REPEAT);
+        this.#handle = loop.handle();
+        loop.handleRef(this.#handle, false);
     }
 
     /** Keep the program alive exactly while someone could still receive something. */
     refresh(): void {
         let busy = this.waiters.size > 0 || this.lookups.size > 0 || this.hosted.size > 0
             || this.emitter.listenerCount('message') > 0;
-        if (busy) this.socket.ref(); else this.socket.unref();
+        loop.handleRef(this.#handle, busy);
     }
 
-    #receive(data: unknown, rinfo: RemoteInfo): void {
-        if (data === null || typeof data !== 'object') return;
-        let wire = data as { rednet?: string; protocol?: unknown; name?: unknown; message?: unknown };
-        let sender = Number(rinfo.address);
-        let protocol = typeof wire.protocol === 'string' ? wire.protocol : undefined;
-        if (wire.rednet === 'msg') {
-            this.#deliver({ sender, message: wire.message, protocol, distance: rinfo.distance });
-        } else if (wire.rednet === 'lookup' && protocol !== undefined) {
+    /** Send a message as CC's rednet does; whether a modem sent it (or it went to this computer). */
+    send(recipient: number, message: unknown, protocol: string | undefined): boolean {
+        let own = computerId();
+        let wire: Wire = { nMessageID: Math.floor(Math.random() * MAX_MESSAGE_ID) + 1, nRecipient: recipient, nSender: own, message };
+        if (protocol !== undefined) wire.sProtocol = protocol;
+        this.seen.check(wire.nMessageID);
+        if (recipient === own) {
+            setImmediate(() => this.#receive(wire, null));
+            system.emit(LOOPBACK, wire);
+            return true;
+        }
+        if (recipient === CHANNEL_BROADCAST) system.emit(LOOPBACK, wire);
+        let reply = own % MAX_ID_CHANNELS;
+        let used = net.transmitRaw(channelOf(recipient), reply, wire);
+        net.transmitRaw(CHANNEL_REPEAT, reply, wire);
+        return used.length > 0;
+    }
+
+    #receive(wire: Wire, distance: number | null): void {
+        let protocol = typeof wire.sProtocol === 'string' ? wire.sProtocol : undefined;
+        if (protocol === DNS_PROTOCOL && wire.message !== null && typeof wire.message === 'object') {
+            this.#lookupMessage(wire.nSender, wire.message as DnsMessage);
+        }
+        this.#deliver({ sender: wire.nSender, message: wire.message, protocol, distance });
+    }
+
+    #lookupMessage(sender: number, dns: DnsMessage): void {
+        let protocol = dns.sProtocol;
+        if (typeof protocol !== 'string') return;
+        if (dns.sType === LookupType.REQUEST) {
             let names = this.hosted.get(protocol);
             if (names === undefined) return;
-            let wanted = typeof wire.name === 'string' ? wire.name : undefined;
+            let wanted = typeof dns.sHostname === 'string' ? dns.sHostname : undefined;
             for (let name of names) {
                 if (wanted === undefined || wanted === name) {
-                    this.socket.send({ rednet: 'host', protocol, name }, rinfo.port, rinfo.address, () => { /* lost */ });
+                    this.send(sender, { sType: LookupType.RESPONSE, sProtocol: protocol, sHostname: name }, DNS_PROTOCOL);
                 }
             }
-        } else if (wire.rednet === 'host' && protocol !== undefined && typeof wire.name === 'string') {
+        } else if (dns.sType === LookupType.RESPONSE && typeof dns.sHostname === 'string') {
             for (let lookup of this.lookups) {
-                if (lookup.protocol === protocol && (lookup.name === undefined || lookup.name === wire.name)) {
-                    lookup.found(sender, wire.name);
+                if (lookup.protocol === protocol && (lookup.name === undefined || lookup.name === dns.sHostname)) {
+                    lookup.found(sender);
                 }
             }
         }
@@ -118,7 +227,7 @@ class State {
     }
 }
 
-/** One state per program (a context per process): its socket and queue go with it when it ends. */
+/** One state per program (a context per process): its listeners and queue go with it when it ends. */
 let shared: State | undefined;
 
 export function state(): State {
@@ -132,39 +241,30 @@ export function refresh(): void {
     state().refresh();
 }
 
-function address(target: number | string): Promise<string> {
-    if (typeof target === 'number') return Promise.resolve(String(target));
+function address(target: number | string): Promise<number> {
+    if (typeof target === 'number') {
+        validateInteger(target, 'target', 0);
+        return Promise.resolve(target);
+    }
     validateString(target, 'target');
-    if (/^\d+$/.test(target)) return Promise.resolve(target);
-    return resolve(target).then((ids) => String(ids[0]));
+    if (/^\d+$/.test(target)) return Promise.resolve(Number(target));
+    return resolve(target).then((ids) => ids[0]);
 }
 
-function wire(protocol: string | undefined, message: unknown): object {
+function checkProtocol(protocol: string | undefined): void {
     if (protocol !== undefined) validateString(protocol, 'protocol');
-    let packet: { rednet: 'msg'; protocol?: string; message: unknown } = { rednet: 'msg', message };
-    if (protocol !== undefined) packet.protocol = protocol;
-    return packet;
-}
-
-function sendTo(target: string, data: object): Promise<boolean> {
-    let socket = state().socket;
-    return new Promise((resolve) => {
-        socket.send(data, REDNET_PORT, target, (error: Error | null) => resolve(error === null));
-    });
 }
 
 /** Send a message to a computer (id or hostname); resolves with whether it went out (not whether it arrived). */
 export function send(target: number | string, message: unknown, protocol?: string): Promise<boolean> {
-    let data = wire(protocol, message);
-    return address(target).then((to) => sendTo(to, data), () => false);
+    checkProtocol(protocol);
+    return address(target).then((to) => state().send(to, message, protocol), () => false);
 }
 
-/** Send a message to every computer in range. */
+/** Send a message to every computer in range (and to this computer's other programs). */
 export function broadcast(message: unknown, protocol?: string): Promise<boolean> {
-    let data = wire(protocol, message);
-    let socket = state().socket;
-    socket.setBroadcast(true);
-    return sendTo(BROADCAST, data);
+    checkProtocol(protocol);
+    return Promise.resolve(state().send(CHANNEL_BROADCAST, message, protocol));
 }
 
 /** The next message that matches, from the queue or as it arrives; null after `timeout` seconds. */
@@ -242,14 +342,13 @@ function lookupOnce(protocol: string, name: string | undefined, all: boolean, ti
         st.lookups.add(lookup);
         st.refresh();
         timer = setTimeout(finish, timeout * 1000);
-        // This computer's own hosts count too (a datagram to oneself would find other programs, not this one).
+        // This program's own hosts count first, as in CC; the request reaches the computer's other programs.
         let mine = st.hosted.get(protocol);
-        if (mine !== undefined && (name === undefined || mine.has(name))) lookup.found(computerId(), name ?? '');
+        if (mine !== undefined && (name === undefined || mine.has(name))) lookup.found(computerId());
         if (found.length > 0 && !all) return;
-        st.socket.setBroadcast(true);
-        let query: { rednet: 'lookup'; protocol: string; name?: string } = { rednet: 'lookup', protocol };
-        if (name !== undefined) query.name = name;
-        st.socket.send(query, REDNET_PORT, BROADCAST, () => { /* nobody to ask without a modem */ });
+        let request: DnsMessage = { sType: LookupType.REQUEST, sProtocol: protocol };
+        if (name !== undefined) request.sHostname = name;
+        st.send(CHANNEL_BROADCAST, request, DNS_PROTOCOL);
     });
 }
 
@@ -265,4 +364,28 @@ export function lookup(protocol: string, name?: string, options: { timeout?: num
     let timeout = options.timeout ?? (cfg.get('timeout') as number);
     validateNumber(timeout, 'options.timeout', 0);
     return lookupOnce(protocol, name, name === undefined, timeout).then((ids) => name === undefined ? ids.sort((a, b) => a - b) : ids[0]);
+}
+
+/**
+ * Pass rednet messages on, as CC's `repeat` does: a message heard on CHANNEL_REPEAT for the first time is sent again on
+ * CHANNEL_REPEAT and on its recipient's channel, on every modem (also the one it came from). Returns the function that
+ * stops it; the caller holds the job open (internal/net's `relay` does).
+ */
+export function relay(): () => void {
+    let seen = new RecentIds(RELAY_SECONDS);
+    net.openChannel(CHANNEL_REPEAT);
+    let onModem = (side: string, channel: number, reply: number, message: unknown) => {
+        if (channel !== CHANNEL_REPEAT || !net.isOwn(side) || message === null || typeof message !== 'object') return;
+        let wire = message as Partial<Wire>;
+        // CC's repeat asks for no sender.
+        if (!isId(wire.nMessageID) || !isId(wire.nRecipient) || seen.check(wire.nMessageID)) return;
+        net.transmitRaw(CHANNEL_REPEAT, reply, message);
+        net.transmitRaw(channelOf(wire.nRecipient), reply, message);
+    };
+    system.on('modem_message', onModem);
+    let stopKeeping = net.keepOpen(CHANNEL_REPEAT);
+    return () => {
+        system.off('modem_message', onModem);
+        stopKeeping();
+    };
 }

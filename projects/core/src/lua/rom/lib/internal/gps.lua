@@ -2,21 +2,26 @@
 --
 -- SPDX-License-Identifier: MPL-2.0
 
---- The satellite-less GPS (internal/gps.ts in Lua, the same messages and arithmetic): hosts with a known position
---- answer a broadcast on GPS_PORT (`{ gps = "locate" }` → `{ gps = "position", x, y, z }`); the client measures how
---- far away each answer came from (the distance its modem reports) and calculates where it is. GPS datagrams never pass
---- a repeater (ttl 0). Four hosts that do not lie in a plane give an exact fix (three if the client is not mirrored by
+--- The satellite-less GPS (internal/gps.ts in Lua, the same messages and arithmetic), in CC: Tweaked's wire format:
+--- a client sends "PING" on CHANNEL_GPS (reply channel CHANNEL_GPS), every host answers on the reply channel with its
+--- position `{ x, y, z }`; the client measures how far away each answer came from (the distance its modem reports) and
+--- calculates where it is. No repeater passes GPS on. Four hosts that do not lie in a plane give an exact fix (three if the client is not mirrored by
 --- their plane).
 
 local config = require("config")
-local dgram = require("internal/dgram_socket")
+local system = require("system")
+local peripheral = require("peripheral")
+local loop = require("internal/loop")
+local net = require("internal/net")
 local async = require("internal/async")
 local geometry = require("geometry")
 local timers = require("internal/timer")
 
 local M = {}
 
-M.GPS_PORT = 65534
+--- The channel of GPS requests and answers.
+M.CHANNEL_GPS = 65534
+local PING = "PING"
 
 M.cfg = config.define("gps", {
     timeout = {
@@ -115,18 +120,44 @@ function M.solve(fixes)
     return fitting
 end
 
+--- Open CHANNEL_GPS where it is closed; the modems that had it closed (to close it again afterwards).
+local function openGps()
+    local opened = {}
+    for _, id in ipairs(net.modems()) do
+        -- No free channel, or the modem went away: it cannot hear answers.
+        pcall(function()
+            if not peripheral.call(id, "isOpen", M.CHANNEL_GPS) then
+                peripheral.call(id, "open", M.CHANNEL_GPS)
+                opened[#opened + 1] = id
+            end
+        end)
+    end
+    return opened
+end
+
+--- A host's answer: a list of three finite numbers.
+local function positionOf(msg)
+    if type(msg) ~= "table" or #msg ~= 3 then return nil end
+    for i = 1, 3 do
+        local n = msg[i]
+        if type(n) ~= "number" or n ~= n or n == math.huge or n == -math.huge then return nil end
+    end
+    return { msg[1], msg[2], msg[3] }
+end
+
 --- Ask the hosts around for a position (waits in the calling task): `{ point = { x, y, z } | nil, reason?, hosts }`.
 function M.locate(timeout)
     local seconds = timeout
     if seconds == nil then seconds = M.cfg:get("timeout") end
     return async.await(1, function(settle)
-        local socket = dgram.createSocket("udp4")
-        local fixes, timer, finished = {}, nil, false
+        local fixes, timer, finished, opened = {}, nil, false, {}
+        local onModem
         local function finish()
             if finished then return end
             finished = true
             if timer ~= nil then timer:cancel() end
-            socket:close()
+            system.off("modem_message", onModem)
+            for _, id in ipairs(opened) do pcall(peripheral.call, id, "close", M.CHANNEL_GPS) end
             local candidates = M.solve(fixes)
             if candidates == nil then
                 settle({ point = nil, reason = #fixes < 3 and "no-answer" or "collinear", hosts = #fixes })
@@ -139,42 +170,42 @@ function M.locate(timeout)
                 settle({ point = geometry.point(p[1], p[2], p[3]), hosts = #fixes })
             end
         end
-        socket:on("error", finish)
-        socket:on("message", function(msg, rinfo)
-            if type(msg) ~= "table" or msg.gps ~= "position" or rinfo.distance == nil then return end
-            local p = { msg.x, msg.y, msg.z }
-            for i = 1, 3 do
-                local n = p[i]
-                if type(n) ~= "number" or n ~= n or n == math.huge or n == -math.huge then return end
-            end
+        function onModem(side, channel, reply, msg, distance)
+            if channel ~= M.CHANNEL_GPS or reply ~= M.CHANNEL_GPS or not net.isOwn(side) then return end
+            local d, p = net.distanceOf(side, distance), positionOf(msg)
+            if d == nil or p == nil then return end
             for _, fix in ipairs(fixes) do if same(fix.p, p) then return end end
-            fixes[#fixes + 1] = { p = p, d = rinfo.distance }
+            fixes[#fixes + 1] = { p = p, d = d }
             local candidates = M.solve(fixes)
             if type(candidates) == "table" and #candidates == 1 then finish() end
-        end)
-        socket:setTTL(0)
-        socket:setBroadcast(true)
-        socket:bind(0, function()
-            socket:send({ gps = "locate" }, M.GPS_PORT, dgram.BROADCAST, function(err)
-                if err ~= nil then finish() end
-            end)
-        end)
+        end
+        system.on("modem_message", onModem)
+        opened = openGps()
+        if #net.transmitRaw(M.CHANNEL_GPS, M.CHANNEL_GPS, PING) == 0 then return finish() end
         timer = timers.after(seconds * 1000, finish)
     end)
 end
 
---- Answer position requests as a host at `position` ({ x, y, z } as a list); returns the function that stops it.
+--- Answer position requests as a host at `position` ({ x, y, z } as a list; keeps the process alive); returns the
+--- function that stops it.
 function M.serve(position)
-    local socket = dgram.createSocket("udp4")
-    socket:on("error", function() --[[ an answer nobody can receive ]] end)
-    socket:on("message", function(msg, rinfo)
-        if type(msg) ~= "table" or msg.gps ~= "locate" then return end
-        socket:send({ gps = "position", x = position[1], y = position[2], z = position[3] }, rinfo.port, rinfo.address,
-            function() end)
-    end)
-    socket:setTTL(0)
-    socket:bind(M.GPS_PORT)
-    return function() socket:close() end
+    local answer = { position[1], position[2], position[3] }
+    local function onModem(side, channel, reply, msg, distance)
+        -- As CC's host: only requests whose distance is known (a wireless modem), answered on the modem they came by.
+        if channel ~= M.CHANNEL_GPS or msg ~= PING or not net.isOwn(side) or net.distanceOf(side, distance) == nil then
+            return
+        end
+        pcall(peripheral.call, side, "transmit", reply, M.CHANNEL_GPS, answer)
+    end
+    system.on("modem_message", onModem)
+    net.openChannel(M.CHANNEL_GPS)
+    local stopKeeping = net.keepOpen(M.CHANNEL_GPS)
+    local handle = loop.handle()
+    return function()
+        system.off("modem_message", onModem)
+        stopKeeping()
+        loop.handleClose(handle)
+    end
 end
 
 return M

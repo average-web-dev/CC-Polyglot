@@ -6,6 +6,37 @@ SPDX-License-Identifier: MPL-2.0
 
 # rednet
 
+## CHANNEL_BROADCAST {#CHANNEL_BROADCAST}
+
+```lua
+local rednet = require('rednet')
+
+-- A CC message to everyone names CHANNEL_BROADCAST as its recipient.
+local sender, message = rednet.receive('news')
+print(sender .. ' on ' .. rednet.CHANNEL_BROADCAST .. ': ' .. tostring(message))
+```
+
+## CHANNEL_REPEAT {#CHANNEL_REPEAT}
+
+```lua
+local peripheral = require('peripheral')
+local rednet = require('rednet')
+
+-- Every rednet message also goes out on the repeat channel: watch it on a modem.
+local modem = peripheral.find('modem')[1]
+modem:open(rednet.CHANNEL_REPEAT)
+```
+
+## MAX_ID_CHANNELS {#MAX_ID_CHANNELS}
+
+```lua
+local rednet = require('rednet')
+local system = require('system')
+
+-- The channel CC's rednet sends this computer's messages on.
+print(system.getComputerID() % rednet.MAX_ID_CHANNELS)
+```
+
 ## on {#on}
 
 ```lua

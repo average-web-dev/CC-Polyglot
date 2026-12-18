@@ -10,6 +10,7 @@ import dev.averagewebdev.ccpolyglot.gametest.core.ManagedComputers
 import dev.averagewebdev.ccpolyglot.mixin.gametest.GameTestHelperAccessor
 import dev.averagewebdev.ccpolyglot.mixin.gametest.GameTestInfoAccessor
 import dev.averagewebdev.ccpolyglot.mixin.gametest.GameTestSequenceAccessor
+import dev.averagewebdev.ccpolyglot.shared.peripheral.modem.wireless.WirelessModemBlock
 import dev.averagewebdev.ccpolyglot.shared.platform.PlatformHelper
 import dev.averagewebdev.ccpolyglot.shared.util.RegistryHelper
 import dev.averagewebdev.ccpolyglot.test.core.computer.ScriptTaskContext
@@ -360,6 +361,27 @@ fun <T : Entity> GameTestHelper.getEntity(type: EntityType<T>): T {
 /**
  * Set a block within the test structure.
  */
+/**
+ * Remove the structure's wireless modems once the test passes or fails: its computers (GPS and rednet hosts that never
+ * end) keep running after the test and would answer the clients of later ones.
+ */
+fun GameTestHelper.removeWirelessModemsAtEnd() {
+    val remove = Runnable {
+        forEveryBlockInStructure { pos -> if (getBlockState(pos).block is WirelessModemBlock) setBlock(pos, Blocks.AIR) }
+    }
+    (this as GameTestHelperAccessor).testInfo.addListener(
+        object : GameTestListener {
+            override fun testStructureLoaded(info: GameTestInfo) {}
+
+            override fun testPassed(info: GameTestInfo, runner: GameTestRunner) = remove.run()
+
+            override fun testFailed(info: GameTestInfo, runner: GameTestRunner) = remove.run()
+
+            override fun testAddedForRerun(oldInfo: GameTestInfo, newInfo: GameTestInfo, runner: GameTestRunner) {}
+        },
+    )
+}
+
 fun GameTestHelper.setBlock(pos: BlockPos, state: BlockInput) = state.place(level, absolutePos(pos), 3)
 
 /**

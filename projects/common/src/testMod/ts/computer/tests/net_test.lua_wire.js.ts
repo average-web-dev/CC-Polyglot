@@ -2,9 +2,10 @@
 //
 // SPDX-License-Identifier: MPL-2.0
 
-// Computer 13 ("jsbox"), the JS end of net_test.lua_wire.lua: dgram, a hostname, rednet and a GPS answer between a JS
-// and a Lua computer, in both directions, on a wired network of their own (the other network tests' wireless modems
-// would hear the GPS hosts). This side asks the Lua computer and answers its questions.
+// Computer 13 ("jsbox"), the JS end of net_test.lua_wire.lua: dgram, a hostname and rednet between a JS and a Lua
+// computer, in both directions, on a wired network of their own (the other network tests' wireless modems would hear
+// them). This side asks the Lua computer and answers its questions. GPS needs wireless modems (a distance):
+// craftos_test.mixed_network locates with Lua too.
 import * as dgram from 'dgram';
 import * as dns from 'dns/promises';
 import * as rednet from 'rednet';
@@ -14,8 +15,6 @@ import fs from 'fs';
 fs.mkdirSync('/etc', { recursive: true });
 fs.writeFileSync('/etc/hostname', 'jsbox\n');
 (require('/rom/lib/internal/netd') as { start(): void }).start();
-// Answers the Lua computer's raw GPS question.
-(require('/rom/lib/internal/gps') as { serve(position: [number, number, number]): () => void }).serve([2004, 2005, 2006]);
 
 interface Heard { message: any; rinfo: dgram.RemoteInfo }
 
@@ -99,16 +98,6 @@ for (let attempt = 0; attempt < 20 && answer === null; attempt++) {
 test.assert(answer !== null, 'no answer by rednet');
 test.eq(14, answer!.sender);
 test.eq(2, (answer!.message as { n: number }).n);
-
-// The Lua computer's GPS host answers.
-let gpsSocket = dgram.createSocket('udp4');
-gpsSocket.setBroadcast(true);
-gpsSocket.setTTL(0);
-await new Promise<void>((resolve) => gpsSocket.bind(0, resolve));
-let position = await ask(gpsSocket, { gps: 'locate' }, 65534, dgram.BROADCAST, (m) => m?.gps === 'position' && m.x === 1007);
-test.eq('14', position.rinfo.address);
-test.eq(JSON.stringify({ gps: 'position', x: 1007, y: 1008, z: 1009 }), JSON.stringify(position.message));
-gpsSocket.close();
 
 // Tell the Lua computer that this side is done, until it confirms.
 await ask(socket, { kind: 'done' }, 6100, '14', (m) => m?.kind === 'bye');

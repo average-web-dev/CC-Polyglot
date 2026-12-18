@@ -6,6 +6,38 @@ SPDX-License-Identifier: MPL-2.0
 
 # rednet
 
+## CHANNEL_BROADCAST {#CHANNEL_BROADCAST}
+
+```ts
+import rednet from 'rednet';
+import rednetPromises from 'rednet/promises';
+
+// A CC message to everyone names CHANNEL_BROADCAST as its recipient.
+const message = await rednetPromises.receive({ protocol: 'news' });
+console.log(`${message?.sender} on ${rednet.CHANNEL_BROADCAST}: ${message?.message}`);
+```
+
+## CHANNEL_REPEAT {#CHANNEL_REPEAT}
+
+```ts
+import peripheral from 'peripheral';
+import rednet from 'rednet';
+
+// Every rednet message also goes out on the repeat channel: watch it on a modem.
+const [modem] = peripheral.find('modem');
+modem.open(rednet.CHANNEL_REPEAT);
+```
+
+## MAX_ID_CHANNELS {#MAX_ID_CHANNELS}
+
+```ts
+import rednet from 'rednet';
+import system from 'system';
+
+// The channel CC's rednet sends this computer's messages on.
+console.log(system.getComputerID() % rednet.MAX_ID_CHANNELS);
+```
+
 ## on {#on}
 
 ```ts

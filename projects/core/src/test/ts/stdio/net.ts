@@ -22,8 +22,7 @@ const eq = prelude.eq, throws = prelude.throws;
 // ROM internals are required, not imported (an import would pull the ROM source into this program).
 const { hostname, setHostname } = require('/rom/lib/internal/hostname') as any;
 const { solve, trilaterate } = require('/rom/lib/internal/gps') as any;
-const { REDNET_PORT } = require('/rom/lib/internal/rednet') as any;
-const net = require('/rom/lib/internal/net') as any;
+const { LOOPBACK } = require('/rom/lib/internal/rednet') as any;
 
 async function rejection(promise: Promise<unknown>): Promise<any> {
     try {
@@ -169,31 +168,48 @@ again.close();
 for (let socket of [sender, shared1, shared2]) socket.close();
 eq(sender.setTTL(0), 0);
 
-// ── rednet over the loopback: a raw socket plays the other program ──
-let remote = dgram.createSocket({ type: 'udp4', reuseAddr: true });
-remote.bind(0);
-let remotePort = remote.address().port;
+// ── rednet over the loopback: messages of "other programs" are emitted as they would arrive (CC's wire) ──
+let nextMessageId = 1000;
+function arrive(sender: number, message: unknown, protocol?: string, messageId = nextMessageId++): void {
+    let wire: any = { nMessageID: messageId, nRecipient: id, nSender: sender, message };
+    if (protocol !== undefined) wire.sProtocol = protocol;
+    system.emit(LOOPBACK, wire);
+}
+const settle = () => new Promise((resolve) => setTimeout(resolve, 100));
 
 // receive: nothing yet → null after the timeout
 eq(await rednetPromises.receive({ timeout: 0.1 }), null);
-// a message sent before receive is called is queued (the state exists since the call above)
-remote.send({ rednet: 'msg', protocol: 'a', message: 'first' }, REDNET_PORT, String(id));
-remote.send({ rednet: 'msg', protocol: 'b', message: { n: 2 } }, REDNET_PORT, String(id));
-await new Promise((resolve) => setTimeout(resolve, 100));
+// a message that arrives before receive is called is queued (the state exists since the call above)
+arrive(5, 'first', 'a');
+arrive(5, new Map<unknown, unknown>([[1, 'one'], ['n', 2]]), 'b');
+await settle();
 let b = (await rednetPromises.receive({ protocol: 'b', timeout: 1 }))!;
-eq(b.sender, id);
+eq(b.sender, 5);
 eq(b.protocol, 'b');
-eq((b.message as any).n, 2);
+eq(b.distance, null);
+eq((b.message as Map<unknown, unknown>).get(1), 'one', 'number keys stay numbers');
 let a = (await rednetPromises.receive({ timeout: 1 }))!;
 eq(a.message, 'first');
 eq(await rednetPromises.receive({ timeout: 0.05 }), null, 'the queue is empty');
+
+// a message counts once (its id), however many copies arrive
+arrive(5, 'once', undefined, 77);
+arrive(5, 'once', undefined, 77);
+await settle();
+eq((await rednetPromises.receive({ timeout: 0.1 }))!.message, 'once');
+eq(await rednetPromises.receive({ timeout: 0.05 }), null, 'the copy was dropped');
+// not for this computer, or not a rednet message: ignored
+system.emit(LOOPBACK, { nMessageID: 78, nRecipient: id + 1, nSender: 5, message: 'other' });
+system.emit(LOOPBACK, { nMessageID: 79, nRecipient: id, message: 'no sender' });
+await settle();
+eq(await rednetPromises.receive({ timeout: 0.05 }), null);
 
 // on('message') gets what nobody waits for
 let heard: any[] = [];
 let listener = (message: any) => heard.push(message);
 rednet.on('message', listener);
-remote.send({ rednet: 'msg', message: 'x' }, REDNET_PORT, String(id));
-await new Promise((resolve) => setTimeout(resolve, 100));
+arrive(5, 'x');
+await settle();
 eq(heard.length, 1);
 eq(heard[0].message, 'x');
 eq(heard[0].protocol, undefined);
@@ -201,36 +217,45 @@ rednet.off('message', listener);
 throws(() => (rednet as any).on('other', listener), 'ERR_INVALID_ARG_VALUE', 'L192');
 
 // a blocked receive is served as the message arrives
-let pending = rednetPromises.receive({ from: id, timeout: 2 });
-remote.send({ rednet: 'msg', message: 'later' }, REDNET_PORT, String(id));
+let pending = rednetPromises.receive({ from: 6, timeout: 2 });
+arrive(5, 'not from 6');
+arrive(6, 'later');
 eq((await pending)!.message, 'later');
+eq((await rednetPromises.receive({ timeout: 0.1 }))!.message, 'not from 6');
 
-// host / lookup
+// a message to this computer comes back, from this computer
+eq(await rednetPromises.send(id, { to: 'me' }, 'self'), true);
+let self = (await rednetPromises.receive({ protocol: 'self', timeout: 1 }))!;
+eq(self.sender, id);
+eq((self.message as any).to, 'me');
+
+// host / lookup (CC's: protocol "dns", sType "lookup" / "lookup response")
 rednet.host('chat', 'lobby');
 eq(await rednetPromises.lookup('chat', 'lobby', { timeout: 0.1 }), id, 'this computer hosts it');
 eq(await rednetPromises.lookup('chat', 'nobody', { timeout: 0.1 }), undefined);
 eq(JSON.stringify(await rednetPromises.lookup('chat', undefined, { timeout: 0.1 })), JSON.stringify([id]));
-let answer = new Promise<any>((resolve) => remote.once('message', (msg: any) => resolve(msg)));
-remote.send({ rednet: 'lookup', protocol: 'chat', name: 'lobby' }, REDNET_PORT, String(id));
-let hostAnswer = (await answer);
-eq(hostAnswer.rednet, 'host');
-eq(hostAnswer.name, 'lobby');
+// a request (of this computer, so the response comes back here): both are messages of protocol "dns", as in CC
+while (await rednetPromises.receive({ protocol: 'dns', timeout: 0.05 }) !== null) { /* the lookups' requests */ }
+arrive(id, { sType: 'lookup', sProtocol: 'chat', sHostname: 'lobby' }, 'dns');
+let request = (await rednetPromises.receive({ protocol: 'dns', timeout: 1 }))!;
+eq((request.message as any).sType, 'lookup');
+let response = (await rednetPromises.receive({ protocol: 'dns', timeout: 1 }))!;
+eq(JSON.stringify(response.message), JSON.stringify({ sType: 'lookup response', sProtocol: 'chat', sHostname: 'lobby' }));
 rednet.unhost('chat');
 eq(await rednetPromises.lookup('chat', 'lobby', { timeout: 0.1 }), undefined);
-remote.close();
-void remotePort;
 
 // send to a computer without a modem fails; names that do not exist too
 eq(await rednetPromises.send(99, 'x'), false);
 eq(await rednetPromises.send('nowhere-at-all', 'x'), false);
 eq((await rednetPromises.broadcast('x')), false, 'no modem, nothing went out');
+throws(() => rednetPromises.send(1.5, 'x'), 'ERR_OUT_OF_RANGE', 'a fraction is no computer id');
+eq(rednet.CHANNEL_BROADCAST, 65535);
+eq(rednet.CHANNEL_REPEAT, 65533);
+eq(rednet.MAX_ID_CHANNELS, 65500);
 
-// lookups with several hosts: faked answers of computers 7 and 9 (a datagram from another computer, as the modems
-// would deliver it)
+// lookups with several hosts: faked responses of computers 7 and 9
 function fakeHost(src: number, name: string): void {
-    let packet = net.makePacket(id, 1024, REDNET_PORT, { rednet: 'host', protocol: 'chat', name }, 0);
-    packet.src = src;
-    net.loopback(packet, 0);
+    arrive(src, { sType: 'lookup response', sProtocol: 'chat', sHostname: name }, 'dns');
 }
 let everyone = rednetPromises.lookup('chat', undefined, { timeout: 0.3 });
 fakeHost(9, 'b');
