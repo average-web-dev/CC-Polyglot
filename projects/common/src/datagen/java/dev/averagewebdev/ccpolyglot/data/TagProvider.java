@@ -54,7 +54,7 @@ class TagProvider {
             ModRegistry.Blocks.COMPUTER_ADVANCED.get(),
             ModRegistry.Blocks.COMPUTER_COMMAND.get()
         );
-        tags.tag(CCPolyglotTags.Blocks.TURTLE).add(ModRegistry.Blocks.TURTLE_NORMAL.get(), ModRegistry.Blocks.TURTLE_ADVANCED.get());
+        tags.tag(CCPolyglotTags.Blocks.TURTLE).add(ModRegistry.Blocks.TURTLE_NORMAL.get(), ModRegistry.Blocks.TURTLE_ADVANCED.get(), ModRegistry.Blocks.TURTLE_NETHERITE.get());
         tags.tag(CCPolyglotTags.Blocks.WIRED_MODEM).add(ModRegistry.Blocks.CABLE.get(), ModRegistry.Blocks.WIRED_MODEM_FULL.get());
         tags.tag(CCPolyglotTags.Blocks.MONITOR).add(ModRegistry.Blocks.MONITOR_NORMAL.get(), ModRegistry.Blocks.MONITOR_ADVANCED.get());
 
@@ -69,6 +69,7 @@ class TagProvider {
             ModRegistry.Blocks.COMPUTER_ADVANCED.get(),
             ModRegistry.Blocks.TURTLE_NORMAL.get(),
             ModRegistry.Blocks.TURTLE_ADVANCED.get(),
+            ModRegistry.Blocks.TURTLE_NETHERITE.get(),
             ModRegistry.Blocks.SPEAKER.get(),
             ModRegistry.Blocks.DISK_DRIVE.get(),
             ModRegistry.Blocks.PRINTER.get(),
@@ -116,13 +117,13 @@ class TagProvider {
         // A turtle holds energy as an item (to be charged in a charger), but is not a battery for another turtle; nor
         // is a pocket computer carrying a battery. A bucket is equipment, a tank of 1000 mB.
         tags.tag(CCPolyglotTags.Items.TURTLE_EQUIPMENT_EXCLUDED)
-            .add(ModRegistry.Items.TURTLE_NORMAL.get(), ModRegistry.Items.TURTLE_ADVANCED.get())
+            .add(ModRegistry.Items.TURTLE_NORMAL.get(), ModRegistry.Items.TURTLE_ADVANCED.get(), ModRegistry.Items.TURTLE_NETHERITE.get())
             .add(ModRegistry.Items.POCKET_COMPUTER_NORMAL.get(), ModRegistry.Items.POCKET_COMPUTER_ADVANCED.get());
 
         // Turtles and pocket computers carrying a battery are no batteries for a pocket computer. A bucket is
         // equipment, a tank of 1000 mB.
         tags.tag(CCPolyglotTags.Items.POCKET_EQUIPMENT_EXCLUDED)
-            .add(ModRegistry.Items.TURTLE_NORMAL.get(), ModRegistry.Items.TURTLE_ADVANCED.get())
+            .add(ModRegistry.Items.TURTLE_NORMAL.get(), ModRegistry.Items.TURTLE_ADVANCED.get(), ModRegistry.Items.TURTLE_NETHERITE.get())
             .add(ModRegistry.Items.POCKET_COMPUTER_NORMAL.get(), ModRegistry.Items.POCKET_COMPUTER_ADVANCED.get());
 
         // Aimed or thrown items a turtle's hand cannot hold besides bows, crossbows, tridents and projectiles.

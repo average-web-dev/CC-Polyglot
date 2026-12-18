@@ -11,6 +11,7 @@ import dev.averagewebdev.ccpolyglot.shared.computer.inventory.AbstractComputerMe
 import dev.averagewebdev.ccpolyglot.shared.network.container.ComputerContainerData;
 import dev.averagewebdev.ccpolyglot.shared.turtle.core.TurtleBrain;
 import dev.averagewebdev.ccpolyglot.shared.turtle.core.TurtleModules;
+import dev.averagewebdev.ccpolyglot.shared.turtle.items.TurtleItem;
 import dev.averagewebdev.ccpolyglot.shared.upgrade.CarrierKind;
 import dev.averagewebdev.ccpolyglot.shared.upgrade.CarrierTier;
 import dev.averagewebdev.ccpolyglot.shared.upgrade.PartSlot;
@@ -38,7 +39,7 @@ public final class TurtleMenu extends AbstractComputerMenu {
     public static final int PLAYER_START_Y = 134;
     public static final int TURTLE_START_X = SIDEBAR_WIDTH + 175;
     public static final int PLAYER_START_X = SIDEBAR_WIDTH + BORDER;
-    /** The tab right of the turtle's inventory: the burner and the energy gauge. */
+    /** The tab right of the turtle's inventory: the burner and the energy gauge (further right by {@link #getGrowth()}). */
     public static final int SIDE_TAB_X = SIDEBAR_WIDTH + 254;
     /** The hands' slots, at the top of the side tab: left, then right below it. */
     public static final int HANDS_Y = PLAYER_START_Y + 1;
@@ -103,11 +104,12 @@ public final class TurtleMenu extends AbstractComputerMenu {
 
     private final ContainerData data;
     private final GridResult gridResult;
+    private final CarrierTier tier;
     private final int inventoryWidth;
     private int page = PAGE_TERMINAL;
 
     private TurtleMenu(
-        int id, Predicate<Player> canUse, ComputerFamily family, @Nullable ServerComputer computer, @Nullable ComputerContainerData menuData,
+        int id, Predicate<Player> canUse, ComputerFamily family, CarrierTier tier, @Nullable ServerComputer computer, @Nullable ComputerContainerData menuData,
         Inventory playerInventory, Container inventory, Container burner, Container upgrades, Container modules, Container hands,
         CraftingGrid grid, ContainerData data
     ) {
@@ -116,7 +118,8 @@ public final class TurtleMenu extends AbstractComputerMenu {
         addDataSlots(data);
 
         // Turtle inventory
-        inventoryWidth = CarrierTier.of(family).inventoryWidth();
+        this.tier = tier;
+        inventoryWidth = tier.inventoryWidth();
         for (var slot = 0; slot < inventory.getContainerSize(); slot++) {
             addSlot(new Slot(inventory, slot, inventoryX(slot) + 1, inventoryY(slot) + 1));
         }
@@ -135,7 +138,7 @@ public final class TurtleMenu extends AbstractComputerMenu {
             addSlot(new Slot(playerInventory, x, PLAYER_START_X + x * 18, PLAYER_START_Y + 3 * 18 + 5));
         }
 
-        addSlot(new BurnerSlot(burner, SIDE_TAB_X, BURNER_Y));
+        addSlot(new BurnerSlot(burner, SIDE_TAB_X + getGrowth(), BURNER_Y));
 
         var registries = playerInventory.player.level().registryAccess();
         for (var slot = 0; slot < UpgradeSlots.MAX_SLOTS; slot++) {
@@ -156,7 +159,7 @@ public final class TurtleMenu extends AbstractComputerMenu {
         }
 
         for (var slot = 0; slot < HandsContainer.SIZE; slot++) {
-            addSlot(new HandSlot(hands, slot, SIDE_TAB_X, HANDS_Y + slot * 18, this::hasHands));
+            addSlot(new HandSlot(hands, slot, SIDE_TAB_X + getGrowth(), HANDS_Y + slot * 18, this::hasHands));
         }
 
         for (var slot = 0; slot < CraftingGrid.SIZE; slot++) {
@@ -169,13 +172,32 @@ public final class TurtleMenu extends AbstractComputerMenu {
 
     /**
      * The box of a slot of the turtle's inventory: its rows of {@link #getInventoryWidth()} slots, in the middle of a
-     * 4 × 4 beside the player's inventory.
+     * 4 × 4 beside the player's inventory; a wider one widens the window.
      *
      * @param slot The inventory slot.
      * @return The x of its box (18 × 18; its item one pixel in).
      */
     public int inventoryX(int slot) {
-        return TURTLE_START_X + (4 - inventoryWidth) * 9 + slot % inventoryWidth * 18;
+        return TURTLE_START_X + Math.max(0, 4 - inventoryWidth) * 9 + slot % inventoryWidth * 18;
+    }
+
+    /**
+     * How much wider and taller the window is than the 4 × 4's: an inventory wider than 4 grows it by its extra
+     * columns (Q10). The side tab moves right by it.
+     *
+     * @return The growth in pixels.
+     */
+    public int getGrowth() {
+        return Math.max(0, inventoryWidth - 4) * 18;
+    }
+
+    /**
+     * The turtle's tier.
+     *
+     * @return Its tier.
+     */
+    public CarrierTier getTier() {
+        return tier;
     }
 
     /**
@@ -220,16 +242,18 @@ public final class TurtleMenu extends AbstractComputerMenu {
     public static TurtleMenu ofBrain(int id, Inventory player, TurtleBrain turtle) {
         return new TurtleMenu(
             // Laziness in turtle.getOwner() is important here!
-            id, p -> turtle.getOwner().stillValid(p), turtle.getFamily(), turtle.getOwner().createServerComputer(), null,
+            id, p -> turtle.getOwner().stillValid(p), turtle.getFamily(), turtle.getTier(), turtle.getOwner().createServerComputer(), null,
             player, turtle.getInventory(), new BurnerContainer(turtle.getBurner()), new UpgradeSlotsContainer(turtle.getUpgradeSlots()),
             new ModuleSlotsContainer(turtle), new HandsContainer(turtle), turtle.getCrafting().grid(), new TurtleMenuData(turtle)
         );
     }
 
     public static TurtleMenu ofMenuData(int id, Inventory player, ComputerContainerData data) {
+        // The tier comes with the turtle's item the menu shows.
+        var tier = data.displayStack().getItem() instanceof TurtleItem item ? item.getTier() : CarrierTier.of(data.family());
         return new TurtleMenu(
-            id, x -> true, data.family(), null, data,
-            player, new SimpleContainer(CarrierTier.of(data.family()).inventorySize()), new SimpleContainer(1),
+            id, x -> true, data.family(), tier, null, data,
+            player, new SimpleContainer(tier.inventorySize()), new SimpleContainer(1),
             new SimpleContainer(UpgradeSlots.MAX_SLOTS), new SimpleContainer(TurtleModules.MAX_SLOTS),
             new SimpleContainer(HandsContainer.SIZE), new CraftingGrid(), new SimpleContainerData(TurtleMenuData.COUNT)
         );

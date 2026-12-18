@@ -65,6 +65,14 @@ import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Assertions.assertTrue
 import java.util.Optional
+import net.minecraft.world.item.crafting.SmithingRecipeInput
+import net.minecraft.world.item.crafting.SmithingRecipe
+import net.minecraft.world.entity.item.ItemEntity
+import net.minecraft.resources.ResourceLocation
+import net.minecraft.network.chat.Component
+import net.minecraft.core.component.DataComponents
+import dev.averagewebdev.ccpolyglot.shared.util.NonNegativeId
+import dev.averagewebdev.ccpolyglot.api.CCPolyglotAPI
 
 /**
  * A turtle's upgrade slots and the attributes its upgrades change (#97 P1). The upgrades are the test mod's
@@ -81,11 +89,20 @@ class Turtle_Upgrade_Test {
         return getBlockEntity(pos, type)
     }
 
+    private fun GameTestHelper.placeTurtle(tier: CarrierTier): TurtleBlockEntity {
+        if (tier != CarrierTier.NETHERITE) return placeTurtle(tier == CarrierTier.ADVANCED)
+        setBlock(pos, ModRegistry.Blocks.TURTLE_NETHERITE.get())
+        return getBlockEntity(pos, ModRegistry.BlockEntities.TURTLE_NETHERITE.get())
+    }
+
     private val TurtleBlockEntity.internal get() = access as TurtleAccessInternal
 
     private fun TurtleCommandResult.assertSuccess() = assertTrue(isSuccess, "Command failed: $errorMessage")
 
-    /** A normal turtle has one upgrade slot, an advanced one four; only turtle upgrades go in, one at a time. */
+    /**
+     * A normal turtle has one upgrade slot, an advanced one four, a netherite one eight; only turtle upgrades go in, one
+     * at a time.
+     */
     @GameTest(template = Structures.DEFAULT)
     fun Slots_per_tier(helper: GameTestHelper) = helper.sequence {
         thenExecute {
@@ -101,6 +118,10 @@ class Turtle_Upgrade_Test {
             val advanced = helper.placeTurtle(advanced = true).internal.upgradeSlots
             assertEquals(4, advanced.size())
             assertTrue(advanced.set(3, ItemStack(Items.EMERALD)))
+
+            val netherite = helper.placeTurtle(CarrierTier.NETHERITE).internal.upgradeSlots
+            assertEquals(8, netherite.size())
+            assertTrue(netherite.set(7, ItemStack(Items.EMERALD)))
         }
     }
 
@@ -326,14 +347,14 @@ class Turtle_Upgrade_Test {
             val menu = TurtleMenu.ofBrain(0, player.inventory, brain)
             val upgrade = menu.getSlot(TurtleMenu.UPGRADE_SLOTS)
             val module = menu.getSlot(TurtleMenu.MODULE_SLOTS)
-            // Player inventory slot 9 + n is the menu's slot 16 + n.
+            // Player inventory slot 9 + n is the menu's slot MAX_INVENTORY_SIZE + n.
             player.inventory.setItem(9, ItemStack(Items.AMETHYST_SHARD, 2))
             player.inventory.setItem(10, ItemStack(Items.COMPASS))
             player.inventory.setItem(11, ItemStack(Items.STONE))
 
             assertFalse(upgrade.isActive, "Hidden on the terminal page")
             assertFalse(upgrade.mayPlace(ItemStack(Items.AMETHYST_SHARD)))
-            menu.quickMoveStack(player, 16)
+            menu.quickMoveStack(player, CarrierTier.MAX_INVENTORY_SIZE)
             assertTrue(brain.upgradeSlots.get(0).isEmpty, "The shard goes into the inventory on the terminal page")
             assertEquals(Items.AMETHYST_SHARD, brain.inventory.getItem(0).item)
             brain.inventory.setItem(0, ItemStack.EMPTY)
@@ -347,15 +368,15 @@ class Turtle_Upgrade_Test {
             assertFalse(upgrade.mayPlace(ItemStack(Items.STONE)), "Stone is no upgrade")
             assertFalse(module.mayPlace(ItemStack(Items.STONE)), "nor a module")
 
-            menu.quickMoveStack(player, 16)
+            menu.quickMoveStack(player, CarrierTier.MAX_INVENTORY_SIZE)
             assertEquals(Items.AMETHYST_SHARD, brain.upgradeSlots.get(0).item, "One shard into the upgrade slot")
             assertEquals(Items.AMETHYST_SHARD, brain.inventory.getItem(0).item, "the other into the inventory")
             assertEquals(3, menu.moduleSlots, "The shard adds a module slot")
             assertTrue(menu.getSlot(TurtleMenu.MODULE_SLOTS + 2).isActive)
 
-            menu.quickMoveStack(player, 17)
+            menu.quickMoveStack(player, CarrierTier.MAX_INVENTORY_SIZE + 1)
             assertEquals(Items.COMPASS, brain.modules.get(0)!!.item().item, "The compass into the first module slot")
-            menu.quickMoveStack(player, 18)
+            menu.quickMoveStack(player, CarrierTier.MAX_INVENTORY_SIZE + 2)
             assertEquals(Items.STONE, brain.inventory.getItem(1).item, "Stone into the inventory")
 
             menu.quickMoveStack(player, TurtleMenu.MODULE_SLOTS)
@@ -528,9 +549,9 @@ class Turtle_Upgrade_Test {
             assertTrue(menu.hasCrafting())
             assertTrue(grid.isActive && result.isActive)
 
-            // Player inventory slot 9 + n is the menu's slot 16 + n.
+            // Player inventory slot 9 + n is the menu's slot MAX_INVENTORY_SIZE + n.
             player.inventory.setItem(9, ItemStack(Items.OAK_LOG, 3))
-            menu.quickMoveStack(player, 16)
+            menu.quickMoveStack(player, CarrierTier.MAX_INVENTORY_SIZE)
             assertEquals(3, brain.crafting.grid().getItem(0).count, "The logs into the grid's first slot")
             assertEquals(Items.OAK_PLANKS, result.item.item, "Logs make planks")
             assertEquals(4, result.item.count)
@@ -736,19 +757,21 @@ class Turtle_Upgrade_Test {
     fun Inventory_size(helper: GameTestHelper) = helper.sequence {
         thenExecute {
             val player = PlatformHelper.get().createFakePlayer(helper.level, GameProfile(UUID.fromString("3e7c1f5a-2b9d-4c8e-a6f1-7d0b5e9c2a14"), "[CC-Polyglot]"))
-            for ((advanced, width) in listOf(false to 3, true to 4)) {
-                val turtle = helper.placeTurtle(advanced)
+            for ((tier, width) in listOf(CarrierTier.BASIC to 3, CarrierTier.ADVANCED to 4, CarrierTier.NETHERITE to 5)) {
+                val turtle = helper.placeTurtle(tier)
                 assertEquals(width * width, turtle.containerSize, "The inventory's size")
                 val menu = TurtleMenu.ofBrain(0, player.inventory, turtle.internal as TurtleBrain)
                 assertEquals(width, menu.inventoryWidth)
+                assertEquals(if (width > 4) 18 else 0, menu.growth, "Only the 5 x 5 widens the window")
                 for (slot in 0 until CarrierTier.MAX_INVENTORY_SIZE) {
                     val menuSlot = menu.getSlot(slot)
                     assertEquals(slot < width * width, menuSlot.isActive, "Slot $slot is shown")
                     assertEquals(slot < width * width, menuSlot.mayPlace(ItemStack(Items.DIRT)), "Slot $slot takes items")
                 }
                 // Shift-clicking from the player's inventory fills only the turtle's real slots.
-                for (i in 0 until 16) player.inventory.setItem(9 + i, ItemStack(Items.DIRT, 64))
-                for (i in 0 until 16) menu.quickMoveStack(player, CarrierTier.MAX_INVENTORY_SIZE + i)
+                val stacks = width * width + 2
+                for (i in 0 until stacks) player.inventory.setItem(9 + i, ItemStack(Items.DIRT, 64))
+                for (i in 0 until stacks) menu.quickMoveStack(player, CarrierTier.MAX_INVENTORY_SIZE + i)
                 assertEquals(width * width, (0 until turtle.containerSize).count { !turtle.getItem(it).isEmpty }, "Every slot is filled")
                 player.inventory.clearContent()
             }
@@ -769,6 +792,67 @@ class Turtle_Upgrade_Test {
         thenOnClient { assertEquals(9, getOpenMenu(ModRegistry.Menus.TURTLE.get()).inventorySize) }
         thenScreenshot(showGui = true)
         thenOnClient { minecraft.screen?.onClose() }
+    }
+
+    /** The netherite turtle's 5 × 5, in a window 18 px wider and taller, the side tab moved right (Q10). */
+    @ClientGameTest(template = Structures.DEFAULT)
+    fun Inventory_renders_netherite(helper: GameTestHelper) = helper.sequence {
+        thenExecute {
+            val turtle = helper.placeTurtle(CarrierTier.NETHERITE)
+            turtle.setItem(0, ItemStack(Items.DIRT, 3))
+            turtle.setItem(24, ItemStack(Items.DIAMOND))
+            (turtle.internal as TurtleBrain).burner.setItem(ItemStack(Items.COAL, 4))
+            helper.positionAt(BlockPos(2, 1, 1))
+            helper.useBlock(pos, helper.level.randomPlayer!!)
+        }
+        thenIdle(5)
+        thenOnClient { assertEquals(25, getOpenMenu(ModRegistry.Menus.TURTLE.get()).inventorySize) }
+        thenScreenshot(showGui = true)
+        thenOnClient { minecraft.screen?.onClose() }
+    }
+
+    /** Smithing an advanced turtle into a netherite one keeps every component: id, label, parts and energy (Q14). */
+    @GameTest(template = Structures.DEFAULT)
+    fun Netherite_smithing_keeps_contents(helper: GameTestHelper) = helper.sequence {
+        thenExecute {
+            val base = ItemStack(ModRegistry.Items.TURTLE_ADVANCED.get())
+            base.set(ModRegistry.DataComponents.COMPUTER_ID.get(), NonNegativeId(42))
+            base.set(DataComponents.CUSTOM_NAME, Component.literal("Digger"))
+            base.set(ModRegistry.DataComponents.FUEL.get(), 1234)
+            base.set(ModRegistry.DataComponents.TURTLE_UPGRADES.get(), ItemContainerContents.fromItems(listOf(ItemStack(Items.DIAMOND))))
+
+            val holder = helper.level.recipeManager
+                .byKey(ResourceLocation.fromNamespaceAndPath(CCPolyglotAPI.MOD_ID, "turtle_netherite_smithing"))
+                .orElseThrow()
+            val recipe = holder.value as SmithingRecipe
+            val input = SmithingRecipeInput(ItemStack(Items.NETHERITE_UPGRADE_SMITHING_TEMPLATE), base, ItemStack(Items.NETHERITE_INGOT))
+            assertTrue(recipe.matches(input, helper.level), "An advanced turtle can be smithed")
+            val result = recipe.assemble(input, helper.level.registryAccess())
+            assertEquals(ModRegistry.Items.TURTLE_NETHERITE.get(), result.item)
+            assertEquals(base.componentsPatch, result.componentsPatch, "Every component comes along")
+            assertEquals(CarrierTier.NETHERITE, (result.item as TurtleItem).tier)
+
+            val normal = SmithingRecipeInput(ItemStack(Items.NETHERITE_UPGRADE_SMITHING_TEMPLATE), ItemStack(ModRegistry.Items.TURTLE_NORMAL.get()), ItemStack(Items.NETHERITE_INGOT))
+            assertFalse(recipe.matches(normal, helper.level), "A normal turtle cannot")
+        }
+    }
+
+    /** A netherite turtle survives lava as an item, an advanced one burns. */
+    @GameTest(template = Structures.DEFAULT)
+    fun Netherite_fireproof(helper: GameTestHelper) = helper.sequence {
+        lateinit var netherite: ItemEntity
+        lateinit var advanced: ItemEntity
+        thenExecute {
+            helper.setBlock(BlockPos(1, 1, 1), Blocks.LAVA)
+            helper.setBlock(BlockPos(3, 1, 3), Blocks.LAVA)
+            netherite = helper.spawnItem(ModRegistry.Items.TURTLE_NETHERITE.get(), 1.5f, 1.5f, 1.5f)
+            advanced = helper.spawnItem(ModRegistry.Items.TURTLE_ADVANCED.get(), 3.5f, 1.5f, 3.5f)
+        }
+        thenIdle(60)
+        thenExecute {
+            assertTrue(netherite.isAlive, "The netherite turtle is fire resistant")
+            assertFalse(advanced.isAlive, "The advanced turtle burns")
+        }
     }
 
     /**

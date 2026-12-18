@@ -31,7 +31,7 @@ public class REICCPolyglot implements REIClientPlugin {
     public void registerItemComparators(ItemComparatorRegistry registry) {
         registry.register(
             (context, stack) -> RecipeModHelpers.modulesKey(stack).hashCode(),
-            ModRegistry.Items.TURTLE_NORMAL.get(), ModRegistry.Items.TURTLE_ADVANCED.get()
+            ModRegistry.Items.TURTLE_NORMAL.get(), ModRegistry.Items.TURTLE_ADVANCED.get(), ModRegistry.Items.TURTLE_NETHERITE.get()
         );
 
         registry.register(
@@ -53,6 +53,7 @@ public class REICCPolyglot implements REIClientPlugin {
     public void registerCollapsibleEntries(CollapsibleEntryRegistry registry) {
         addCollapsableGroup(registry, ModRegistry.Items.TURTLE_NORMAL);
         addCollapsableGroup(registry, ModRegistry.Items.TURTLE_ADVANCED);
+        addCollapsableGroup(registry, ModRegistry.Items.TURTLE_NETHERITE);
         addCollapsableGroup(registry, ModRegistry.Items.POCKET_COMPUTER_NORMAL);
         addCollapsableGroup(registry, ModRegistry.Items.POCKET_COMPUTER_ADVANCED);
     }

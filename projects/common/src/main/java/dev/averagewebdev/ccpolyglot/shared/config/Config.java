@@ -41,16 +41,22 @@ public final class Config {
     // (2,000,000 FE). A move costs 20 FE, so the turtles keep CC: Tweaked's 20,000 / 100,000 moves.
     public static int turtleEnergyCapacity = 400_000;
     public static int advancedTurtleEnergyCapacity = 2_000_000;
+    // The netherite turtle's defaults are provisional (#97 P3): to be reviewed before the first release.
+    public static int netheriteTurtleEnergyCapacity = 10_000_000;
     public static int turtleEnergyPerMove = 20;
     public static int advancedTurtleEnergyPerMove = 20;
+    public static int netheriteTurtleEnergyPerMove = 20;
     // How long a move, a turn and any other action (a swing, a wait) takes, in ticks (#97: the base values of the
     // move_ticks / turn_ticks / action_ticks attributes, which upgrades change). Equal on both tiers for now.
     public static int turtleMoveTicks = 8;
     public static int advancedTurtleMoveTicks = 8;
+    public static int netheriteTurtleMoveTicks = 8;
     public static int turtleTurnTicks = 8;
     public static int advancedTurtleTurnTicks = 8;
+    public static int netheriteTurtleTurnTicks = 8;
     public static int turtleActionTicks = 8;
     public static int advancedTurtleActionTicks = 8;
+    public static int netheriteTurtleActionTicks = 8;
     // Burning fuel in the turtle is the emergency generator for the road: a third of what a generator makes of it
     // (Thermal's Stirling Dynamo: 24,000 FE per coal), so coal (1600 burn ticks * 5) gives 8,000 FE = 400 moves.
     public static int turtleFuelToEnergyFactor = 5;
@@ -59,6 +65,7 @@ public final class Config {
     // (40-80 FE/t) at a third of its yield.
     public static int turtleBurnRate = 50;
     public static int advancedTurtleBurnRate = 100;
+    public static int netheriteTurtleBurnRate = 200;
     // Server caps (FE/t) per kind of turtle on its own store's charge and discharge: from and to its neighbours, each
     // absorbEnergy / transferEnergy call and the turtle as an item (in a charger); equipped batteries add their rates
     // (#133). Both kinds fill in about 10 seconds: 2,000 FE/t (a Mekanism energy cube's or an
@@ -66,7 +73,9 @@ public final class Config {
     public static int turtleMaxChargeRate = 2_000;
     public static int turtleMaxDischargeRate = 2_000;
     public static int advancedTurtleMaxChargeRate = 10_000;
+    public static int netheriteTurtleMaxChargeRate = 50_000;
     public static int advancedTurtleMaxDischargeRate = 10_000;
+    public static int netheriteTurtleMaxDischargeRate = 50_000;
     // The per-side rates a new turtle starts with (scripts change them with setChargeRate / setDischargeRate):
     // charging as fast as the cap allows, discharging off.
     public static int turtleDefaultChargeRate = Integer.MAX_VALUE;

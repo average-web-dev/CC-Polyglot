@@ -86,7 +86,7 @@ class Recipe_Test {
                 val (turtles, pockets) = generator.findRecipesWithInput(item)
                     .map { it.getResultItem(registries) }
                     .partition { it.item is TurtleItem }
-                assertEquals(2, turtles.size, "A normal and an advanced turtle with $id")
+                assertEquals(3, turtles.size, "A normal, an advanced and a netherite turtle with $id")
                 assertEquals(2, pockets.size, "A normal and an advanced pocket computer with $id")
                 for (pocket in pockets) {
                     assertEquals(

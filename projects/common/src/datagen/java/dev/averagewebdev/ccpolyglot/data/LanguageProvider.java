@@ -104,6 +104,9 @@ public final class LanguageProvider implements DataProvider {
         add(ModRegistry.Items.TURTLE_ADVANCED.get(), "Advanced Turtle");
         add(ModRegistry.Blocks.TURTLE_ADVANCED.get().getDescriptionId() + ".upgraded", "Advanced %s Turtle");
 
+        add(ModRegistry.Items.TURTLE_NETHERITE.get(), "Netherite Turtle");
+        add(ModRegistry.Blocks.TURTLE_NETHERITE.get().getDescriptionId() + ".upgraded", "Netherite %s Turtle");
+
         add(ModRegistry.Items.DISK.get(), "Floppy Disk");
         add(ModRegistry.Items.PRINTED_PAGE.get(), "Printed Page");
         add(ModRegistry.Items.PRINTED_PAGES.get(), "Printed Pages");
@@ -334,21 +337,29 @@ public final class LanguageProvider implements DataProvider {
         addConfigEntry(ConfigSpec.turtlesNeedFuel, "Enable fuel");
         addConfigEntry(ConfigSpec.turtleEnergyCapacity, "Turtle energy capacity");
         addConfigEntry(ConfigSpec.advancedTurtleEnergyCapacity, "Advanced Turtle energy capacity");
+        addConfigEntry(ConfigSpec.netheriteTurtleEnergyCapacity, "Netherite Turtle energy capacity");
         addConfigEntry(ConfigSpec.turtleEnergyPerMove, "Turtle energy per move");
         addConfigEntry(ConfigSpec.advancedTurtleEnergyPerMove, "Advanced Turtle energy per move");
+        addConfigEntry(ConfigSpec.netheriteTurtleEnergyPerMove, "Netherite Turtle energy per move");
         addConfigEntry(ConfigSpec.turtleMoveTicks, "Turtle move ticks");
         addConfigEntry(ConfigSpec.advancedTurtleMoveTicks, "Advanced Turtle move ticks");
+        addConfigEntry(ConfigSpec.netheriteTurtleMoveTicks, "Netherite Turtle move ticks");
         addConfigEntry(ConfigSpec.turtleTurnTicks, "Turtle turn ticks");
         addConfigEntry(ConfigSpec.advancedTurtleTurnTicks, "Advanced Turtle turn ticks");
+        addConfigEntry(ConfigSpec.netheriteTurtleTurnTicks, "Netherite Turtle turn ticks");
         addConfigEntry(ConfigSpec.turtleActionTicks, "Turtle action ticks");
         addConfigEntry(ConfigSpec.advancedTurtleActionTicks, "Advanced Turtle action ticks");
+        addConfigEntry(ConfigSpec.netheriteTurtleActionTicks, "Netherite Turtle action ticks");
         addConfigEntry(ConfigSpec.turtleFuelToEnergyFactor, "Fuel to energy factor");
         addConfigEntry(ConfigSpec.turtleBurnRate, "Turtle burn rate");
         addConfigEntry(ConfigSpec.advancedTurtleBurnRate, "Advanced Turtle burn rate");
+        addConfigEntry(ConfigSpec.netheriteTurtleBurnRate, "Netherite Turtle burn rate");
         addConfigEntry(ConfigSpec.turtleMaxChargeRate, "Turtle maximum charge rate");
         addConfigEntry(ConfigSpec.turtleMaxDischargeRate, "Turtle maximum discharge rate");
         addConfigEntry(ConfigSpec.advancedTurtleMaxChargeRate, "Advanced Turtle maximum charge rate");
+        addConfigEntry(ConfigSpec.netheriteTurtleMaxChargeRate, "Netherite Turtle maximum charge rate");
         addConfigEntry(ConfigSpec.advancedTurtleMaxDischargeRate, "Advanced Turtle maximum discharge rate");
+        addConfigEntry(ConfigSpec.netheriteTurtleMaxDischargeRate, "Netherite Turtle maximum discharge rate");
         addConfigEntry(ConfigSpec.turtleDefaultChargeRate, "Default charge rate");
         addConfigEntry(ConfigSpec.turtleDefaultDischargeRate, "Default discharge rate");
         addConfigEntry(ConfigSpec.turtleMaxFluidFillRate, "Maximum fluid fill rate");

@@ -1,0 +1,16 @@
+{
+  "type": "cc_polyglot:impostor_shaped",
+  "category": "redstone",
+  "group": "cc_polyglot:turtle_netherite",
+  "key": {"#": {"item": "cc_polyglot:speaker"}, "T": {"item": "cc_polyglot:turtle_netherite"}},
+  "pattern": ["#T"],
+  "result": {
+    "components": {
+      "cc_polyglot:turtle_modules": [
+        {"module": {"id": "cc_polyglot:speaker", "item": {"count": 1, "id": "cc_polyglot:speaker"}}, "slot": 0}
+      ]
+    },
+    "count": 1,
+    "id": "cc_polyglot:turtle_netherite"
+  }
+}

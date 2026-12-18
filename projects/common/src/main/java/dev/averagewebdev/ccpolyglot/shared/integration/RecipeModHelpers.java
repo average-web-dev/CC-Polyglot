@@ -38,7 +38,7 @@ import java.util.stream.Stream;
  * Utilities for recipe mod plugins (such as JEI).
  */
 public final class RecipeModHelpers {
-    static final List<Supplier<TurtleItem>> TURTLES = List.of(ModRegistry.Items.TURTLE_NORMAL, ModRegistry.Items.TURTLE_ADVANCED);
+    static final List<Supplier<TurtleItem>> TURTLES = List.of(ModRegistry.Items.TURTLE_NORMAL, ModRegistry.Items.TURTLE_ADVANCED, ModRegistry.Items.TURTLE_NETHERITE);
     static final List<Supplier<PocketComputerItem>> POCKET_COMPUTERS = List.of(ModRegistry.Items.POCKET_COMPUTER_NORMAL, ModRegistry.Items.POCKET_COMPUTER_ADVANCED);
 
     private RecipeModHelpers() {
@@ -68,7 +68,7 @@ public final class RecipeModHelpers {
         if (!id.getNamespace().equals(CCPolyglotAPI.MOD_ID)) return false;
 
         var path = id.getPath();
-        return path.startsWith("turtle_normal/") || path.startsWith("turtle_advanced/");
+        return path.startsWith("turtle_normal/") || path.startsWith("turtle_advanced/") || path.startsWith("turtle_netherite/");
     }
 
     /**

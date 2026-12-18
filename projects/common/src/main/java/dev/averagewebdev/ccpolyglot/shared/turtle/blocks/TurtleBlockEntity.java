@@ -64,9 +64,14 @@ public class TurtleBlockEntity extends AbstractComputerBlockEntity implements Ba
     private MoveState moveState = MoveState.NOT_MOVED;
     private @Nullable IPeripheral peripheral;
 
-    public TurtleBlockEntity(BlockEntityType<? extends TurtleBlockEntity> type, BlockPos pos, BlockState state, ComputerFamily family) {
+    private final CarrierTier tier;
+
+    public TurtleBlockEntity(
+        BlockEntityType<? extends TurtleBlockEntity> type, BlockPos pos, BlockState state, ComputerFamily family, CarrierTier tier
+    ) {
         super(type, pos, state, family);
-        var size = CarrierTier.of(family).inventorySize();
+        this.tier = tier;
+        var size = tier.inventorySize();
         inventory = NonNullList.withSize(size, ItemStack.EMPTY);
         inventorySnapshot = NonNullList.withSize(size, ItemStack.EMPTY);
     }
@@ -213,7 +218,7 @@ public class TurtleBlockEntity extends AbstractComputerBlockEntity implements Ba
      * @return Its tier.
      */
     public CarrierTier getTier() {
-        return CarrierTier.of(getFamily());
+        return tier;
     }
 
         public Direction getDirection() {

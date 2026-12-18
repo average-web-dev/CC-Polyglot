@@ -56,6 +56,7 @@ class LootTableProvider {
         computerDrop(add, ModRegistry.Blocks.COMPUTER_COMMAND);
         computerDrop(add, ModRegistry.Blocks.TURTLE_NORMAL);
         computerDrop(add, ModRegistry.Blocks.TURTLE_ADVANCED);
+        computerDrop(add, ModRegistry.Blocks.TURTLE_NETHERITE);
 
         blockDrop(add, ModRegistry.Blocks.LECTERN, LootItem.lootTableItem(Items.LECTERN), ExplosionCondition.survivesExplosion());
 

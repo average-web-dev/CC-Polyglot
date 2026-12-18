@@ -375,7 +375,7 @@ public class TurtleItem extends BlockItem {
      * @return Its family.
      */
     public ComputerFamily getFamily() {
-        return getBlock() == ModRegistry.Blocks.TURTLE_ADVANCED.get() ? ComputerFamily.ADVANCED : ComputerFamily.NORMAL;
+        return getTier() == CarrierTier.BASIC ? ComputerFamily.NORMAL : ComputerFamily.ADVANCED;
     }
 
     /**
@@ -384,7 +384,7 @@ public class TurtleItem extends BlockItem {
      * @return Their tier.
      */
     public CarrierTier getTier() {
-        return CarrierTier.of(getFamily());
+        return ((TurtleBlock) getBlock()).getTier();
     }
 
     @ForgeOverride

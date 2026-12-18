@@ -1,0 +1,14 @@
+{
+  "type": "cc_polyglot:impostor_shaped",
+  "category": "redstone",
+  "group": "cc_polyglot:turtle_netherite",
+  "key": {"#": {"item": "minecraft:crafting_table"}, "T": {"item": "cc_polyglot:turtle_netherite"}},
+  "pattern": ["#T"],
+  "result": {
+    "components": {
+      "cc_polyglot:turtle_upgrades": [{"item": {"count": 1, "id": "minecraft:crafting_table"}, "slot": 0}]
+    },
+    "count": 1,
+    "id": "cc_polyglot:turtle_netherite"
+  }
+}

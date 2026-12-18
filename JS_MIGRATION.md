@@ -106,6 +106,13 @@ Each phase in short, with what still holds. Details in the history file.
   lockdown in the style of SES), as defence in depth. No foreign code runs there (only the ROM or a boot target the
   computer's owner chose), and programs keep their own built-ins, so #84 was closed without it.
 
+### Open from #97 (carrier tiers)
+
+- [ ] **#97 P3, Q13** The netherite turtle's attribute defaults are provisional; the user reviews them before the first
+  release. Today: energy capacity 10,000,000 FE, charge / discharge rate 50,000 FE/t, burn rate 200 FE/t, energy per
+  move 20, move / turn / action ticks 8 (the config keys `netherite_*` in the `turtle` group). Speed differs only through
+  P5's upgrades.
+
 ### Decided in 18.7, to review
 
 - A blocking timer callback or REPL input blocks its whole process; Ctrl+C in the REPL only cuts off pending promises

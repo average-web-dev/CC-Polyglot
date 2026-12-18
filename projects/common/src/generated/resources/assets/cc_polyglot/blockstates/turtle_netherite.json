@@ -1,0 +1,8 @@
+{
+  "variants": {
+    "facing=east": {"model": "cc_polyglot:block/turtle_netherite", "y": 90},
+    "facing=north": {"model": "cc_polyglot:block/turtle_netherite", "y": 0},
+    "facing=south": {"model": "cc_polyglot:block/turtle_netherite", "y": 180},
+    "facing=west": {"model": "cc_polyglot:block/turtle_netherite", "y": 270}
+  }
+}
