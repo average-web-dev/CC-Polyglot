@@ -77,17 +77,11 @@ class LuaValuesTest {
         var map = MapValue.of(Map.of("x", Int.of(1), "nested", MapValue.of(Map.of("y", Text.of("z")))));
         assertEquals(map, roundTrip(map));
 
-        var mixed = new LuaTable();
-        mixed.rawset(1, ValueFactory.valueOf("one"));
-        mixed.rawset(3, ValueFactory.valueOf("three"));
-        mixed.rawset(ValueFactory.valueOf(true), ValueFactory.valueOf("yes"));
-        assertEquals(MapValue.of(Map.of("1", Text.of("one"), "3", Text.of("three"), "true", Text.of("yes"))), VALUES.toValue(mixed));
     }
 
+    /** A table that is neither a list nor string-keyed keeps its number and boolean keys, as in CC: Tweaked. */
     @Test
-    void aKeyedTableKeepsItsKeyTypes() throws Exception {
-        var meta = new LuaTable();
-        meta.rawset("__keyed", ValueFactory.valueOf(true));
+    void otherTablesKeepTheirKeyTypes() throws Exception {
         var table = new LuaTable();
         table.rawset(1, ValueFactory.valueOf("one"));
         table.rawset(2, ValueFactory.valueOf("two"));
@@ -95,7 +89,6 @@ class LuaValuesTest {
         table.rawset(ValueFactory.valueOf(1.5), ValueFactory.valueOf(true));
         table.rawset(ValueFactory.valueOf(false), ValueFactory.valueOf("no"));
         table.rawset(new LuaTable(), ValueFactory.valueOf("left out"));
-        table.setMetatable(null, meta);
 
         var value = assertInstanceOf(KeyedValue.class, VALUES.toValue(table));
         assertEquals(5, value.size());
@@ -109,11 +102,15 @@ class LuaValuesTest {
         assertEquals("two", back.rawget(2).toString());
         assertEquals(2, back.rawget("n").toInteger());
 
-        // A sequence stays a list, marked or not.
-        var list = new LuaTable();
-        list.rawset(1, ValueFactory.valueOf("a"));
-        list.setMetatable(null, meta);
-        assertEquals(ListValue.of(Text.of("a")), VALUES.toValue(list));
+        var sparse = new LuaTable();
+        sparse.rawset(1, ValueFactory.valueOf("one"));
+        sparse.rawset(3, ValueFactory.valueOf("three"));
+        assertEquals(KeyedValue.of(Map.of(Int.of(1), Text.of("one"), Int.of(3), Text.of("three"))), VALUES.toValue(sparse));
+
+        // Only string keys: an object, as before.
+        var named = new LuaTable();
+        named.rawset("x", ValueFactory.valueOf(1));
+        assertEquals(MapValue.of(Map.of("x", Int.of(1))), VALUES.toValue(named));
     }
 
     @Test

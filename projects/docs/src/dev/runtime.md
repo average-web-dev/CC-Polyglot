@@ -37,7 +37,9 @@ what crosses processes is an immutable `ScriptValue`: a queued native event is c
 listening process (one that cannot be converted is logged and dropped), `system.emit` to listeners of another
 process, kernel messages and modem payloads likewise (made through `JsValues`; uncloneable values throw
 `DataCloneError` at the sender); each process makes its own JS objects from it. Listeners of the emitting process get
-references.
+references. Between languages the value model decides the shape: a Lua table that is neither a list nor string-keyed
+(mixed, `{ 'a', x = 1 }`, or with gaps, `{ [1] = 'a', [3] = 'c' }`) arrives in JS as a `Map` with its number keys,
+in events, kernel messages and modem payloads alike (see [Lua on Cobalt](#lua-on-cobalt-phase-20)).
 
 ## Kernel
 
@@ -439,9 +441,9 @@ Lua is the second built-in language (other languages come from addon mods). It r
   `bad argument #1 to 'select' (must be >= 1 and <= 16)`). The Lua ROM libraries shift the positions of their own
   (JS) counterparts themselves.
 - `LuaValues` converts the value model. Lists are tables from 1: a table with only the keys `1..n`, or an empty one
-  whose metatable has a true `__list`. Other tables are maps with string keys, or, when their metatable has a true
-  `__keyed` (CraftOS's modem messages), maps whose number and boolean keys keep their types (`KeyedValue`).
-  Metamethods never run.
+  whose metatable has a true `__list`. A table whose keys are all strings is an object (`MapValue`); any other keeps
+  its number and boolean keys, as in CC: Tweaked (`KeyedValue`, a `Map` in JS: `{ 1, 2, n = 2 }` arrives there as
+  `Map { 1 => 1, 2 => 2, 'n' => 2 }`). Keys of other types are left out. Metamethods never run.
 - Text crosses the neutral boundary as UTF-8 (design question Q11 of Phase 20):
   - Text from native code becomes a UTF-8 Lua string. A Lua string that is valid UTF-8 becomes text, any other
     string becomes bytes.
@@ -588,9 +590,8 @@ Lua is the second built-in language (other languages come from addon mods). It r
     datagrams, a table with `dgram = 1`), and `close` / `closeAll` close a channel on the modem only where CraftOS
     opened it there (never 65533; its channels close when it ends). The limit: CraftOS does not know which other
     process uses a channel, so when it opened one first and a program of another language opened it too, CraftOS's
-    `close` closes it for that program as well. A message goes out as CC sends it: a copy whose
-    tables that are neither lists nor string-keyed are marked `__keyed`, so number and boolean keys stay as they
-    are, functions left out. Channels are checked with CC's error (`Expected number in range 0-65535`). CC's wire
+    `close` closes it for that program as well. A message goes out as CC sends it, without its
+    functions; its number and boolean keys stay as they are (as in every conversion of our Lua, see above). Channels are checked with CC's error (`Expected number in range 0-65535`). CC's wire
     format (rednet on the id channel and 65535, gps on 65534) and ours (`dgram` on 65533) do not understand each
     other;
   - `http` (20.3 D): the native layer CC's own `rom/apis/http/http.lua` expects, only when `internal/http` exists
