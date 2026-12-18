@@ -7,6 +7,7 @@ package dev.averagewebdev.ccpolyglot.client.gui;
 import dev.averagewebdev.ccpolyglot.api.CCPolyglotAPI;
 import dev.averagewebdev.ccpolyglot.client.render.ComputerBorderRenderer;
 import dev.averagewebdev.ccpolyglot.shared.computer.core.ComputerFamily;
+import dev.averagewebdev.ccpolyglot.shared.upgrade.CarrierTier;
 import net.minecraft.resources.ResourceLocation;
 import org.jspecify.annotations.Nullable;
 
@@ -25,6 +26,7 @@ public final class GuiSprites {
     public static final ComputerTextures COMPUTER_ADVANCED = computer("advanced", true, true);
     public static final ComputerTextures COMPUTER_COMMAND = computer("command", false, true);
     public static final ComputerTextures COMPUTER_COLOUR = computer("colour", true, false);
+    public static final ComputerTextures COMPUTER_NETHERITE = computer("netherite", true, true);
 
     private GuiSprites() {
     }
@@ -56,6 +58,17 @@ public final class GuiSprites {
             case ADVANCED -> COMPUTER_ADVANCED;
             case COMMAND -> COMPUTER_COMMAND;
         };
+    }
+
+    /**
+     * Get the textures for a carrier, whose tier may set it apart from its family.
+     *
+     * @param family The computer family.
+     * @param tier   The carrier's tier.
+     * @return The carrier's textures.
+     */
+    public static ComputerTextures getComputerTextures(ComputerFamily family, CarrierTier tier) {
+        return tier == CarrierTier.NETHERITE ? COMPUTER_NETHERITE : getComputerTextures(family);
     }
 
     /**

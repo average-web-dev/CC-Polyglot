@@ -10,6 +10,9 @@
     {"type": "minecraft:single", "resource": "cc_polyglot:gui/sidebar_command"},
     {"type": "minecraft:single", "resource": "cc_polyglot:gui/border_colour"},
     {"type": "minecraft:single", "resource": "cc_polyglot:gui/pocket_bottom_colour"},
+    {"type": "minecraft:single", "resource": "cc_polyglot:gui/border_netherite"},
+    {"type": "minecraft:single", "resource": "cc_polyglot:gui/pocket_bottom_netherite"},
+    {"type": "minecraft:single", "resource": "cc_polyglot:gui/sidebar_netherite"},
     {
       "type": "minecraft:paletted_permutations",
       "palette_key": "cc_polyglot:gui/flame_palette_key",

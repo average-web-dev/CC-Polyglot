@@ -103,7 +103,8 @@ public final class DataProviders {
                 GuiSprites.COMPUTER_NORMAL.textures(),
                 GuiSprites.COMPUTER_ADVANCED.textures(),
                 GuiSprites.COMPUTER_COMMAND.textures(),
-                GuiSprites.COMPUTER_COLOUR.textures()
+                GuiSprites.COMPUTER_COLOUR.textures(),
+                GuiSprites.COMPUTER_NETHERITE.textures()
             ));
             // The turtle's burner: vanilla's flame without its grey background.
             gui.add(palettedPermutation(List.of(TurtleScreen.FLAME_TEXTURE, TurtleScreen.FURNACE_TEXTURE), TurtleScreen.FLAME_SUFFIX, TurtleScreen.FLAME_PALETTE));

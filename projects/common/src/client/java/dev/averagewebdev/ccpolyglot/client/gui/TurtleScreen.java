@@ -93,17 +93,18 @@ public class TurtleScreen extends AbstractComputerScreen<TurtleMenu> {
     protected void init() {
         super.init();
 
+        var sidebar = Nullability.assertNonNull(GuiSprites.getComputerTextures(family, menu.getTier()).sidebar());
         var y = topPos + sidebarYOffset + ComputerSidebar.HEIGHT + PageTab.GAP;
         addRenderableWidget(new PageTab(
-            leftPos, y, family, PageTab.TERMINAL_ICON, Component.translatable("gui.cc_polyglot.turtle.page.terminal"),
+            leftPos, y, sidebar, PageTab.TERMINAL_ICON, Component.translatable("gui.cc_polyglot.turtle.page.terminal"),
             () -> menu.getPage() == PAGE_TERMINAL, () -> showPage(PAGE_TERMINAL)
         ));
         addRenderableWidget(new PageTab(
-            leftPos, y + PageTab.HEIGHT + PageTab.GAP, family, PageTab.MODULES_ICON, Component.translatable("gui.cc_polyglot.turtle.page.modules"),
+            leftPos, y + PageTab.HEIGHT + PageTab.GAP, sidebar, PageTab.MODULES_ICON, Component.translatable("gui.cc_polyglot.turtle.page.modules"),
             () -> menu.getPage() == PAGE_MODULES, () -> showPage(PAGE_MODULES)
         ));
         craftingTab = addRenderableWidget(new PageTab(
-            leftPos, y + 2 * (PageTab.HEIGHT + PageTab.GAP), family, PageTab.CRAFTING_ICON, Component.translatable("gui.cc_polyglot.turtle.page.crafting"),
+            leftPos, y + 2 * (PageTab.HEIGHT + PageTab.GAP), sidebar, PageTab.CRAFTING_ICON, Component.translatable("gui.cc_polyglot.turtle.page.crafting"),
             () -> menu.getPage() == PAGE_CRAFTING, () -> showPage(PAGE_CRAFTING)
         ));
         craftingTab.visible = menu.hasCrafting();
@@ -190,7 +191,7 @@ public class TurtleScreen extends AbstractComputerScreen<TurtleMenu> {
 
         // Render sidebar
         graphics.blitSprite(
-            Nullability.assertNonNull(GuiSprites.getComputerTextures(family).sidebar()),
+            Nullability.assertNonNull(GuiSprites.getComputerTextures(family, tier).sidebar()),
             leftPos, topPos + sidebarYOffset, AbstractComputerMenu.SIDEBAR_WIDTH, ComputerSidebar.HEIGHT
         );
     }

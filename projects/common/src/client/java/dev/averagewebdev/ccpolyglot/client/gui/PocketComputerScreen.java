@@ -46,13 +46,14 @@ public final class PocketComputerScreen extends AbstractComputerScreen<PocketCom
     protected void init() {
         super.init();
 
+        var sidebar = Nullability.assertNonNull(GuiSprites.getComputerTextures(family).sidebar());
         var y = topPos + sidebarYOffset + ComputerSidebar.HEIGHT + PageTab.GAP;
         addRenderableWidget(new PageTab(
-            leftPos, y, family, PageTab.TERMINAL_ICON, Component.translatable("gui.cc_polyglot.turtle.page.terminal"),
+            leftPos, y, sidebar, PageTab.TERMINAL_ICON, Component.translatable("gui.cc_polyglot.turtle.page.terminal"),
             () -> menu.getPage() == PAGE_TERMINAL, () -> showPage(PAGE_TERMINAL)
         ));
         addRenderableWidget(new PageTab(
-            leftPos, y + PageTab.HEIGHT + PageTab.GAP, family, PageTab.MODULES_ICON, Component.translatable("gui.cc_polyglot.turtle.page.modules"),
+            leftPos, y + PageTab.HEIGHT + PageTab.GAP, sidebar, PageTab.MODULES_ICON, Component.translatable("gui.cc_polyglot.turtle.page.modules"),
             () -> menu.getPage() == PAGE_MODULES, () -> showPage(PAGE_MODULES)
         ));
         showPage(menu.getPage());
