@@ -666,7 +666,11 @@ local function restorePalette()
     for _, monitor in pairs(monitors) do monitor.restore() end
 end
 
+-- What else finish() gives back (a function each).
+local finishHooks = {}
+
 local function finish(code)
+    for _, hook in ipairs(finishHooks) do pcall(hook) end
     restorePalette()
     if restoreTerminal then restoreTerminal() end
     if not plain then write(ESC .. "[0m" .. ESC .. "[?25h") end
@@ -993,6 +997,97 @@ ADAPTERS = {
         end,
     },
 }
+-- A modem's channels as CraftOS sees them. The JS OS keeps NET_CHANNEL open on every modem (internal/net's datagrams)
+-- and programs of other languages may open channels too, so CraftOS keeps its own: isOpen answers from them, a
+-- modem_message reaches CC only on one of them, and close / closeAll close a channel on the modem only where CraftOS
+-- was the one that opened it (never NET_CHANNEL). A message goes out as CC sends it: number and boolean keys stay as
+-- they are (a table that is neither a list nor string-keyed is marked __keyed for the conversion), functions are left
+-- out.
+local NET_CHANNEL, MAX_CHANNEL = 65533, 65535
+local modemChannels, modemOpened = {}, {}
+
+local function channelsOf(id)
+    local channels = modemChannels[id]
+    if channels == nil then
+        channels = {}
+        modemChannels[id], modemOpened[id] = channels, {}
+    end
+    return channels
+end
+
+--- A channel argument as CC reads it (truncated, then checked), with CC's errors at the API's caller.
+local function channelArg(n, value)
+    if type(value) ~= "number" then error("bad argument #" .. n .. " (number expected, got " .. type(value) .. ")", 3) end
+    local channel = value >= 0 and math.floor(value) or math.ceil(value)
+    if channel < 0 or channel > MAX_CHANNEL then error("Expected number in range 0-65535", 3) end
+    return channel
+end
+
+local KEYED = { __keyed = true }
+
+--- A copy of a message as it travels; cycles stay cycles (the conversion refuses them, as before).
+local function wireValue(value, copies)
+    local kind = type(value)
+    if kind == "function" or kind == "thread" or kind == "userdata" then return nil end
+    if kind ~= "table" then return value end
+    if copies[value] then return copies[value] end
+    local copy = {}
+    copies[value] = copy
+    local count, strings = 0, true
+    for key, item in pairs(value) do
+        count = count + 1
+        if type(key) ~= "string" then strings = false end
+        copy[key] = wireValue(item, copies)
+    end
+    if not strings and not (count > 0 and count == #value) then setmetatable(copy, KEYED) end
+    return copy
+end
+
+local function closeOnModem(id, channel)
+    if modemOpened[id][channel] then
+        modemOpened[id][channel] = nil
+        if channel ~= NET_CHANNEL then pcall(native.peripheral.call, id, "close", channel) end
+    end
+end
+
+ADAPTERS.modem = {
+    open = function(id, value)
+        local channel = channelArg(1, value)
+        local channels = channelsOf(id)
+        if channels[channel] then return end
+        if not call(2, native.peripheral.call, id, "isOpen", channel) then
+            call(2, native.peripheral.call, id, "open", channel)
+            modemOpened[id][channel] = true
+        end
+        channels[channel] = true
+    end,
+    isOpen = function(id, value)
+        local channel = channelArg(1, value)
+        return channelsOf(id)[channel] == true
+    end,
+    close = function(id, value)
+        local channel = channelArg(1, value)
+        channelsOf(id)[channel] = nil
+        closeOnModem(id, channel)
+    end,
+    closeAll = function(id)
+        local channels = channelsOf(id)
+        for channel in pairs(channels) do
+            channels[channel] = nil
+            closeOnModem(id, channel)
+        end
+    end,
+    transmit = function(id, channel, replyChannel, message)
+        channel, replyChannel = channelArg(1, channel), channelArg(2, replyChannel)
+        call(2, native.peripheral.call, id, "transmit", channel, replyChannel, wireValue(message, {}))
+    end,
+}
+
+-- CraftOS's channels close with it, as with a CC computer that shuts down.
+finishHooks[#finishHooks + 1] = function()
+    for id in pairs(modemChannels) do ADAPTERS.modem.closeAll(id) end
+end
+
 for _, method in ipairs(MONITOR_METHODS) do
     if not NATIVE_MONITOR_METHODS[method] then
         ADAPTERS.monitor[method] = function(id, ...) return monitorTerminal(id)[method](...) end
@@ -1055,17 +1150,26 @@ end
 nativeEvents.peripheral_detach = function(id)
     modules = nil
     monitors[id] = nil
+    modemChannels[id], modemOpened[id] = nil, nil
     local name = deviceNames[id]
     if name == nil then name = id end
     deviceNames[id] = nil
     if name then hostQueue("peripheral_detach", name) end
 end
 -- CC's device events name the device as CC does (none for a hidden one); monitor_touch has the cell only.
-for _, event in ipairs({ "disk", "disk_eject", "speaker_audio_empty", "modem_message", "monitor_resize" }) do
+for _, event in ipairs({ "disk", "disk_eject", "speaker_audio_empty", "monitor_resize" }) do
     nativeEvents[event] = function(id, ...)
         local name = ccName(id)
         if name then hostQueue(event, name, ...) end
     end
+end
+-- A modem message reaches CC only on a channel CraftOS opened, and never as one of internal/net's datagrams.
+nativeEvents.modem_message = function(id, channel, replyChannel, message, distance)
+    local name = ccName(id)
+    local channels = modemChannels[id]
+    if not name or not channels or not channels[channel] then return end
+    if channel == NET_CHANNEL and type(message) == "table" and message.dgram == 1 then return end
+    hostQueue("modem_message", name, channel, replyChannel, message, distance)
 end
 nativeEvents.monitor_touch = function(id, x, y)
     local name = ccName(id)

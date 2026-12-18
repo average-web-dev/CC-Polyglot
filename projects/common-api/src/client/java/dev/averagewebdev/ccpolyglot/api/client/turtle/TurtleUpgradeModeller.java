@@ -33,7 +33,10 @@ import java.util.stream.Stream;
  *
  * @param <T> The type of turtle upgrade this modeller applies to.
  * @see RegisterTurtleUpgradeModeller For multi-loader registration support.
+ * <p>
+ * Turtles no longer draw upgrade modellers: a turtle's looks (#97 P6) replace them.
  */
+// TODO(#125): replaced by the turtle looks in the mod API (#97 P7); kept until then.
 public interface TurtleUpgradeModeller<T extends ITurtleUpgrade> {
     /**
      * Obtain the model to be used when rendering a turtle peripheral.

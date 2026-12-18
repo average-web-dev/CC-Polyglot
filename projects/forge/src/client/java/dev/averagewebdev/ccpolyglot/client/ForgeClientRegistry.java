@@ -7,6 +7,7 @@ package dev.averagewebdev.ccpolyglot.client;
 import dev.averagewebdev.ccpolyglot.api.CCPolyglotAPI;
 import dev.averagewebdev.ccpolyglot.api.client.turtle.RegisterTurtleModellersEvent;
 import dev.averagewebdev.ccpolyglot.client.model.ExtraModels;
+import dev.averagewebdev.ccpolyglot.client.turtle.look.TurtleLooks;
 import dev.averagewebdev.ccpolyglot.client.model.turtle.TurtleModelLoader;
 import dev.averagewebdev.ccpolyglot.client.pocket.PocketActionKeys;
 import dev.averagewebdev.ccpolyglot.client.turtle.TurtleUpgradeModellers;
@@ -63,18 +64,13 @@ public final class ForgeClientRegistry {
     @SubscribeEvent
     public static void registerModels(ModelEvent.RegisterAdditional event) {
         gatherModellers();
-        var extraModels = ExtraModels.loadAll(Minecraft.getInstance().getResourceManager());
-        ClientRegistry.registerExtraModels(x -> event.register(ModelResourceLocation.standalone(x)), extraModels);
+        var resources = Minecraft.getInstance().getResourceManager();
+        ClientRegistry.registerExtraModels(x -> event.register(ModelResourceLocation.standalone(x)), ExtraModels.loadAll(resources), TurtleLooks.load(resources));
     }
 
     @SubscribeEvent
     public static void registerShaders(RegisterShadersEvent event) throws IOException {
         ClientRegistry.registerShaders(event.getResourceProvider(), event::registerShader);
-    }
-
-    @SubscribeEvent
-    public static void onTurtleModellers(RegisterTurtleModellersEvent event) {
-        ClientRegistry.registerTurtleModellers(event);
     }
 
     @SubscribeEvent

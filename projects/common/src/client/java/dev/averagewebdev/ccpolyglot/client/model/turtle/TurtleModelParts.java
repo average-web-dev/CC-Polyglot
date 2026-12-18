@@ -11,8 +11,14 @@ import dev.averagewebdev.ccpolyglot.api.client.TransformedModel;
 import dev.averagewebdev.ccpolyglot.api.turtle.TurtleSide;
 import dev.averagewebdev.ccpolyglot.client.platform.ClientPlatformHelper;
 import dev.averagewebdev.ccpolyglot.client.turtle.HandModels;
+import dev.averagewebdev.ccpolyglot.client.turtle.ModuleIcons;
+import dev.averagewebdev.ccpolyglot.client.turtle.look.TurtleLook;
+import dev.averagewebdev.ccpolyglot.client.turtle.look.TurtleLooks;
+import dev.averagewebdev.ccpolyglot.shared.ModRegistry;
 import dev.averagewebdev.ccpolyglot.shared.turtle.TurtleOverlay;
+import dev.averagewebdev.ccpolyglot.shared.turtle.core.TurtleModules;
 import dev.averagewebdev.ccpolyglot.shared.turtle.items.TurtleItem;
+import dev.averagewebdev.ccpolyglot.shared.turtle.modules.TurtleModuleContents;
 import dev.averagewebdev.ccpolyglot.shared.util.DataComponentUtil;
 import dev.averagewebdev.ccpolyglot.shared.util.Holiday;
 import net.minecraft.client.Minecraft;
@@ -20,6 +26,7 @@ import net.minecraft.client.resources.model.BakedModel;
 import net.minecraft.client.resources.model.ModelManager;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.item.ItemStack;
 import org.jspecify.annotations.Nullable;
 
@@ -51,13 +58,16 @@ public final class TurtleModelParts<T> {
         boolean colour,
         HandItem leftHand,
         HandItem rightHand,
+        int moduleSlots,
+        List<HandItem> modules,
+        HandItem back,
         @Nullable TurtleOverlay overlay,
         boolean christmas,
         boolean flip
     ) {
     }
 
-    /** A hand's item as a cache key: items compare by their item and components, not by identity. */
+    /** An item (in a hand, a module) as a cache key: items compare by their item and components, not by identity. */
     private record HandItem(ItemStack stack) {
         @Override
         public boolean equals(Object o) {
@@ -114,7 +124,30 @@ public final class TurtleModelParts<T> {
         var label = DataComponentUtil.getCustomName(stack);
         var flip = label != null && (label.equals("Dinnerbone") || label.equals("Grumm"));
 
-        return new Combination(stack.has(DataComponents.DYED_COLOR), leftHand, rightHand, overlay, christmas, flip);
+        var moduleSlots = moduleSlots(stack);
+        var modules = new ArrayList<HandItem>(moduleSlots);
+        for (var slot = 0; slot < Math.min(moduleSlots, ModuleIcons.MAX_DRAWN); slot++) {
+            var module = TurtleItem.getModule(stack, slot);
+            modules.add(new HandItem(module == null ? ItemStack.EMPTY : module.getUpgradeItem()));
+        }
+
+        var backSlot = TurtleModules.backSlot(stack.getOrDefault(ModRegistry.DataComponents.TURTLE_MODULES.get(), TurtleModuleContents.EMPTY));
+        var backModule = backSlot < 0 ? null : TurtleItem.getModule(stack, backSlot);
+        var back = new HandItem(backModule == null ? ItemStack.EMPTY : backModule.getUpgradeItem());
+
+        return new Combination(stack.has(DataComponents.DYED_COLOR), leftHand, rightHand, moduleSlots, modules, back, overlay, christmas, flip);
+    }
+
+    /** The module slots of a turtle item: its upgrades' as far as the client knows them, at least the ones in use. */
+    private static int moduleSlots(ItemStack stack) {
+        var used = 0;
+        for (var entry : stack.getOrDefault(ModRegistry.DataComponents.TURTLE_MODULES.get(), TurtleModuleContents.EMPTY).modules()) {
+            used = Math.max(used, entry.slot() + 1);
+        }
+        if (!(stack.getItem() instanceof TurtleItem item)) return used;
+        var level = Minecraft.getInstance().level;
+        var attributes = item.getAttributes(stack, level == null ? null : level.registryAccess());
+        return Math.max(used, attributes.getInt(ModRegistry.CarrierAttributes.MODULE_SLOTS.get()));
     }
 
     private List<BakedModel> buildModel(Combination combo) {
@@ -123,17 +156,75 @@ public final class TurtleModelParts<T> {
 
         var transformation = combo.flip ? flip : identity;
         var parts = new ArrayList<BakedModel>(4);
-        parts.add(transform(combo.colour() ? colourModel : familyModel, transformation));
+        var body = combo.modules().stream().map(HandItem::stack).filter(x -> !x.isEmpty() && TurtleLooks.of(x).body().isPresent()).findFirst();
+        if (body.isPresent()) {
+            addBody(parts, modelManager, transformation, body.get());
+        } else {
+            parts.add(transform(combo.colour() ? colourModel : familyModel, transformation));
 
-        if (combo.overlay() != null) addPart(parts, modelManager, transformation, combo.overlay().model());
+            if (combo.overlay() != null) addPart(parts, modelManager, transformation, combo.overlay().model());
 
-        var showChristmas = TurtleOverlay.showElfOverlay(combo.overlay(), combo.christmas());
-        if (showChristmas) addPart(parts, modelManager, transformation, TurtleOverlay.ELF_MODEL);
+            var showChristmas = TurtleOverlay.showElfOverlay(combo.overlay(), combo.christmas());
+            if (showChristmas) addPart(parts, modelManager, transformation, TurtleOverlay.ELF_MODEL);
+        }
 
         addHand(parts, transformation, TurtleSide.LEFT, combo.leftHand().stack());
         addHand(parts, transformation, TurtleSide.RIGHT, combo.rightHand().stack());
 
+        addModules(parts, modelManager, transformation, combo);
+        addBack(parts, modelManager, transformation, combo.back().stack());
+
         return parts;
+    }
+
+    /**
+     * A module with a body look instead of the turtle's body, as the placed turtle draws it; an item drawn by its own
+     * renderer leaves the inside empty.
+     */
+    private void addBody(List<BakedModel> parts, ModelManager modelManager, Transformation transformation, ItemStack item) {
+        var body = TurtleLooks.of(item).body().orElseThrow();
+        parts.add(transform(ClientPlatformHelper.get().getModel(modelManager, body.model()), transformation));
+        if (body.inner() != TurtleLook.Inner.ITEM) return;
+
+        var model = Minecraft.getInstance().getItemRenderer().getItemModelShaper().getItemModel(item);
+        if (model.isCustomRenderer()) return;
+        var matrix = ModuleIcons.bodyTransform().translate(0.5f, 0.5f, 0.5f).mul(ModuleIcons.displayTransform(model.getTransforms().getTransform(ItemDisplayContext.NONE)));
+        parts.add(transform(model, transformation.compose(new Transformation(matrix))));
+    }
+
+    /** The module worn on the back, as the placed turtle draws it; an item drawn by its own renderer is left out. */
+    private void addBack(List<BakedModel> parts, ModelManager modelManager, Transformation transformation, ItemStack item) {
+        if (item.isEmpty()) return;
+        var look = TurtleLooks.of(item).back();
+        if (look.isPresent()) {
+            parts.add(transform(ClientPlatformHelper.get().getModel(modelManager, look.get()), transformation));
+            return;
+        }
+
+        var model = Minecraft.getInstance().getItemRenderer().getItemModelShaper().getItemModel(item);
+        if (model.isCustomRenderer()) return;
+        var matrix = ModuleIcons.backTransform().mul(ModuleIcons.displayTransform(model.getTransforms().fixed));
+        parts.add(transform(model, transformation.compose(new Transformation(matrix))));
+    }
+
+    /** The module slots as buttons on the head with their modules' icons, as the placed turtle draws them. */
+    private void addModules(List<BakedModel> parts, ModelManager modelManager, Transformation transformation, Combination combo) {
+        var cells = ModuleIcons.layout(combo.moduleSlots());
+        if (cells.isEmpty()) return;
+
+        var button = ClientPlatformHelper.get().getModel(modelManager, ModuleIcons.BUTTON_MODEL);
+        var itemModels = Minecraft.getInstance().getItemRenderer().getItemModelShaper();
+        for (var cell : cells) {
+            parts.add(transform(button, transformation.compose(new Transformation(cell.buttonTransform()))));
+
+            var item = combo.modules().get(cell.slot()).stack();
+            if (item.isEmpty()) continue;
+            var model = itemModels.getItemModel(item);
+            // An item drawn by its own renderer has nothing to bake (#97 P6 Q10).
+            if (model.isCustomRenderer()) continue;
+            var icon = cell.iconTransform().mul(ModuleIcons.displayTransform(model.getTransforms().gui));
+            parts.add(transform(model, transformation.compose(new Transformation(icon))));
+        }
     }
 
     private void addPart(List<BakedModel> parts, ModelManager modelManager, Transformation transformation, ResourceLocation model) {

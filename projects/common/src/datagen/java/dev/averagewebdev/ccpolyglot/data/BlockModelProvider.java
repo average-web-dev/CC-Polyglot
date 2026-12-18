@@ -24,7 +24,7 @@ import net.minecraft.data.models.blockstates.*;
 import net.minecraft.data.models.model.*;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.core.registries.BuiltInRegistries;
-import dev.averagewebdev.ccpolyglot.client.turtle.TurtleEquipmentModeller;
+import dev.averagewebdev.ccpolyglot.client.turtle.TurtleEquipmentModels;
 import dev.averagewebdev.ccpolyglot.shared.turtle.upgrades.TurtleEquipment;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
@@ -72,6 +72,11 @@ class BlockModelProvider {
         Optional.of("_left"),
         TextureSlot.TEXTURE
     );
+    private static final ModelTemplate TURTLE_BACK = new ModelTemplate(
+        Optional.of(ResourceLocation.fromNamespaceAndPath(CCPolyglotAPI.MOD_ID, "block/turtle_back_base")),
+        Optional.of("_back"),
+        TextureSlot.TEXTURE
+    );
     private static final ModelTemplate TURTLE_UPGRADE_RIGHT = new ModelTemplate(
         Optional.of(ResourceLocation.fromNamespaceAndPath(CCPolyglotAPI.MOD_ID, "block/turtle_upgrade_base_right")),
         Optional.of("_left"),
@@ -102,14 +107,12 @@ class BlockModelProvider {
 
         registerRedstoneControl(generators);
 
-        registerTurtleUpgrade(generators, "block/turtle_speaker", "block/turtle_speaker_face");
         for (var shulker : TurtleEquipment.SHULKER_BOXES) {
             var id = BuiltInRegistries.ITEM.getKey(shulker);
-            registerTurtleUpgrade(generators, TurtleEquipmentModeller.shulkerModel(shulker), id.withPrefix("block/"));
+            registerTurtleUpgrade(generators, TurtleEquipmentModels.shulkerModel(shulker), id.withPrefix("block/"));
+            TURTLE_BACK.create(TurtleEquipmentModels.backModel(TurtleEquipmentModels.shulkerModel(shulker)), TextureMapping.defaultTexture(id.withPrefix("block/")), generators.modelOutput);
         }
-        registerTurtleUpgrade(generators, TurtleEquipmentModeller.TANK_MODEL, ResourceLocation.withDefaultNamespace("block/copper_block"));
-        registerTurtleModem(generators, "block/turtle_modem_normal", "block/wireless_modem_normal_face");
-        registerTurtleModem(generators, "block/turtle_modem_advanced", "block/wireless_modem_advanced_face");
+        registerTurtleUpgrade(generators, TurtleEquipmentModels.TANK_MODEL, ResourceLocation.withDefaultNamespace("block/copper_block"));
 
         generators.blockStateOutput.accept(MultiVariantGenerator.multiVariant(
             ModRegistry.Blocks.LECTERN.get(),
@@ -385,19 +388,10 @@ class BlockModelProvider {
         return condition;
     }
 
-    private static void registerTurtleUpgrade(BlockModelGenerators generators, String name, String texture) {
-        registerTurtleUpgrade(generators, name, ResourceLocation.fromNamespaceAndPath(CCPolyglotAPI.MOD_ID, texture));
-    }
-
     private static void registerTurtleUpgrade(BlockModelGenerators generators, String name, ResourceLocation texture) {
         var mapping = TextureMapping.defaultTexture(texture);
         TURTLE_UPGRADE_LEFT.create(ResourceLocation.fromNamespaceAndPath(CCPolyglotAPI.MOD_ID, name + "_left"), mapping, generators.modelOutput);
         TURTLE_UPGRADE_RIGHT.create(ResourceLocation.fromNamespaceAndPath(CCPolyglotAPI.MOD_ID, name + "_right"), mapping, generators.modelOutput);
-    }
-
-    private static void registerTurtleModem(BlockModelGenerators generators, String name, String texture) {
-        registerTurtleUpgrade(generators, name + "_off", texture);
-        registerTurtleUpgrade(generators, name + "_on", texture + "_on");
     }
 
     private static VariantProperties.Rotation toXAngle(Direction direction) {

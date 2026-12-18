@@ -11,16 +11,24 @@ import dev.averagewebdev.ccpolyglot.api.scripting.ScriptError;
 import dev.averagewebdev.ccpolyglot.api.scripting.ScriptException;
 import dev.averagewebdev.ccpolyglot.api.scripting.ScriptFunction;
 import dev.averagewebdev.ccpolyglot.api.scripting.constraint.Index;
+import dev.averagewebdev.ccpolyglot.api.scripting.value.Int;
+import dev.averagewebdev.ccpolyglot.api.scripting.value.KeyedValue;
+import dev.averagewebdev.ccpolyglot.api.scripting.value.ScriptValue;
+import dev.averagewebdev.ccpolyglot.api.scripting.value.Text;
 import dev.averagewebdev.ccpolyglot.core.filesystem.MemoryMount;
 import dev.averagewebdev.ccpolyglot.core.tty.GlfwKeys;
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.stream.IntStream;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
@@ -139,6 +147,33 @@ class StdioCraftOSTest {
                 print("event " .. event.n .. " " .. tostring(rs.getInput("bottom")) .. " " .. rs.getAnalogInput("bottom")
                     .. " " .. rs.getBundledInput("bottom") .. " " .. tostring(rs.testBundledInput("bottom", colours.white + colours.magenta))
                     .. " " .. tostring(rs.testBundledInput("bottom", colours.orange)))
+                """)
+            .addFile("modem.lua", """
+                local modem = peripheral.wrap("top")
+                local function err(...) return select(2, pcall(...)) end
+                print("errors " .. err(modem.open, 65536) .. "|" .. err(modem.transmit, 1, -1, "x") .. "|" .. err(modem.isOpen, "a"))
+                print("before " .. tostring(modem.isOpen(65533)) .. " " .. tostring(modem.isOpen(44)))
+                modem.open(42.7)
+                modem.open(65533)
+                print("open " .. tostring(modem.isOpen(42)) .. " " .. tostring(modem.isOpen(65533)))
+                -- The modem hears its own transmissions on open channels, as another computer would.
+                modem.transmit(44, 44, "not ours")
+                modem.transmit(65533, 65533, { dgram = 1 })
+                modem.transmit(65533, 65533, "plain")
+                modem.transmit(42, 7, { 1, 2, n = 2, f = print })
+                modem.transmit(42, 7, { [5] = "x", [true] = "yes" })
+                local function receive()
+                    local _, side, channel, reply, message, distance = os.pullEvent("modem_message")
+                    return side .. " " .. channel .. " " .. reply .. " " .. distance, message
+                end
+                local head, message = receive()
+                print("first " .. head .. " " .. tostring(message))
+                head, message = receive()
+                print("keys " .. head .. " " .. message[1] .. message[2] .. message.n .. " " .. tostring(message["1"]) .. " " .. tostring(message.f))
+                head, message = receive()
+                print("sparse " .. message[5] .. " " .. message[true] .. " " .. tostring(message["5"]))
+                modem.closeAll()
+                print("closed " .. tostring(modem.isOpen(42)) .. " " .. tostring(modem.isOpen(65533)))
                 """)
             .addFile("peripherals.lua", """
                 local function sorted(list) table.sort(list) return table.concat(list, ",") end
@@ -447,6 +482,103 @@ class StdioCraftOSTest {
             assertTrue(screen.contains("thing box,count,fail,nothing 4"), screen);
             assertTrue(screen.contains("present true false"), screen);
             assertTrue(screen.contains("detached printer_7,top"), screen);
+        }
+    }
+
+    /**
+     * CC's modem in CraftOS (20.7): CC's channel errors, channels kept apart from those other processes opened (the
+     * JS OS's datagram channel 65533 above all: CraftOS neither sees its datagrams nor closes it), and messages whose
+     * number and boolean keys stay as they are.
+     */
+    @Test
+    void the_modem_is_ccs() {
+        var modem = new LoopModem();
+        // Opened by other processes: the JS OS's datagram channel and a channel of some program.
+        modem.open(65533);
+        modem.open(44);
+        try (var h = TerminalHarness.boot(files(), 150, 30)) {
+            h.computer().getEnvironment().setPeripheral(ComputerSide.TOP, modem);
+            waitForPrompt(h);
+            h.enter("craftos -s modem.lua; echo status $?");
+            h.waitForText("status 0");
+            var screen = h.screen();
+            assertTrue(screen.contains(
+                "errors Expected number in range 0-65535|Expected number in range 0-65535|bad argument #1 (number expected, got string)"),
+                screen);
+            assertTrue(screen.contains("before false false"), screen);
+            assertTrue(screen.contains("open true true"), screen);
+            assertTrue(screen.contains("first top 65533 65533 4 plain"), screen);
+            assertTrue(screen.contains("keys top 42 7 4 122 nil nil"), screen);
+            assertTrue(screen.contains("sparse x yes nil"), screen);
+            assertTrue(screen.contains("closed false false"), screen);
+            assertFalse(modem.isOpen(42), "CraftOS closes what it opened");
+            assertTrue(modem.isOpen(44), "a channel another process opened stays open");
+            assertTrue(modem.isOpen(65533), "the datagram channel stays open");
+            var keyed = assertInstanceOf(KeyedValue.class, modem.sent.get(3));
+            assertEquals(Int.of(1), keyed.get(Int.of(1)));
+            assertEquals(Int.of(2), keyed.get(Text.of("n")));
+            assertEquals(3, keyed.size());
+        }
+    }
+
+    /** A wireless modem that hears its own transmissions on its open channels, from 4 blocks away. */
+    public static final class LoopModem implements IPeripheral {
+        private final Set<Integer> channels = ConcurrentHashMap.newKeySet();
+        private final Set<IComputerAccess> computers = ConcurrentHashMap.newKeySet();
+        final List<ScriptValue> sent = new CopyOnWriteArrayList<>();
+
+        @Override
+        public void attach(IComputerAccess computer) {
+            computers.add(computer);
+        }
+
+        @Override
+        public void detach(IComputerAccess computer) {
+            computers.remove(computer);
+        }
+
+        @ScriptFunction
+        public void open(int channel) {
+            channels.add(channel);
+        }
+
+        @ScriptFunction
+        public boolean isOpen(int channel) {
+            return channels.contains(channel);
+        }
+
+        @ScriptFunction
+        public void close(int channel) {
+            channels.remove(channel);
+        }
+
+        @ScriptFunction
+        public void closeAll() {
+            channels.clear();
+        }
+
+        @ScriptFunction
+        public boolean isWireless() {
+            return true;
+        }
+
+        @ScriptFunction
+        public void transmit(int channel, int replyChannel, ScriptValue payload) {
+            sent.add(payload);
+            if (!channels.contains(channel)) return;
+            for (var computer : computers) {
+                computer.queueEvent("modem_message", computer.getAttachmentName(), channel, replyChannel, payload, 4.0);
+            }
+        }
+
+        @Override
+        public String getType() {
+            return "modem";
+        }
+
+        @Override
+        public boolean equals(@Nullable IPeripheral other) {
+            return this == other;
         }
     }
 

@@ -81,6 +81,8 @@ public class TurtleBrain implements TurtleAccessInternal {
     public static final String NBT_UPGRADE_SLOTS = "Upgrades";
     public static final String NBT_MODULES = "Modules";
     public static final String NBT_CRAFTING = "Crafting";
+    private static final String NBT_MODULE_SLOTS = "ModuleSlots";
+    private static final String NBT_BACK_MODULE = "BackModule";
     private static final String NBT_BURNER_FEEDER = "BurnerFeeder";
 
     /** How long an animation takes when nothing says otherwise (the client before the first description). */
@@ -125,6 +127,10 @@ public class TurtleBrain implements TurtleAccessInternal {
     private TurtleAnimation animation = TurtleAnimation.NONE;
     private int animationProgress = 0;
     private int animationDuration = DEFAULT_ANIM_DURATION;
+    /** The number of module slots, as the server sent it: the client does not know the upgrades they come from. */
+    private int clientModuleSlots;
+    /** The slot of the module worn on the back, as the server sent it, or {@code -1}. */
+    private int clientBackModule = -1;
     private boolean animationHoldsQueue = true;
 
     /**
@@ -182,6 +188,26 @@ public class TurtleBrain implements TurtleAccessInternal {
         return upgradeSlots.attributes();
     }
 
+    /**
+     * The number of module slots the turtle has: on the client, as the server sent it.
+     *
+     * @return The number of module slots.
+     */
+    public int getModuleSlots() {
+        var level = getLevel();
+        return level != null && level.isClientSide ? clientModuleSlots : modules.size();
+    }
+
+    /**
+     * The slot of the module worn on the back (#97 P6), chosen by the server: on the client, as the server sent it.
+     *
+     * @return The slot, or {@code -1} for none.
+     */
+    public int getBackModule() {
+        var level = getLevel();
+        return level != null && level.isClientSide ? clientBackModule : modules.backSlot();
+    }
+
     @Override
     public TurtleModules getModules() {
         return modules;
@@ -193,6 +219,8 @@ public class TurtleBrain implements TurtleAccessInternal {
         energy.slotsChanged();
         modules.refresh();
         owner.onTileEntityChange();
+        // The client draws the module slots, whose number the upgrades decide.
+        if (owner.getLevel() != null && !owner.getLevel().isClientSide) BlockEntityHelpers.updateBlock(owner);
     }
 
     /** A module was put into a slot or taken out: its battery, tank rates and burner feed go with the old one. */
@@ -343,6 +371,8 @@ public class TurtleBrain implements TurtleAccessInternal {
 
     public void readDescription(CompoundTag nbt, HolderLookup.Provider registries) {
         readCommon(nbt, registries);
+        clientModuleSlots = nbt.getInt(NBT_MODULE_SLOTS);
+        clientBackModule = nbt.contains(NBT_BACK_MODULE) ? nbt.getInt(NBT_BACK_MODULE) : -1;
 
         // Animation
         var anim = TurtleAnimation.values()[nbt.getInt("Animation")];
@@ -359,6 +389,8 @@ public class TurtleBrain implements TurtleAccessInternal {
 
     public void writeDescription(CompoundTag nbt, HolderLookup.Provider registries) {
         writeCommon(nbt, registries);
+        nbt.putInt(NBT_MODULE_SLOTS, modules.size());
+        nbt.putInt(NBT_BACK_MODULE, modules.backSlot());
         nbt.putInt("Animation", animation.ordinal());
         nbt.putInt("AnimationTicks", animationDuration);
     }

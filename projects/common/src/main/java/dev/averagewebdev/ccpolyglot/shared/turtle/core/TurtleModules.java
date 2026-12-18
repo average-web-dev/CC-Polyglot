@@ -14,6 +14,7 @@ import dev.averagewebdev.ccpolyglot.impl.TurtleUpgrades;
 import dev.averagewebdev.ccpolyglot.shared.ModRegistry;
 import dev.averagewebdev.ccpolyglot.shared.computer.core.ServerComputer;
 import dev.averagewebdev.ccpolyglot.shared.computer.core.ServerContext;
+import dev.averagewebdev.ccpolyglot.shared.platform.PlatformHelper;
 import dev.averagewebdev.ccpolyglot.shared.turtle.modules.TurtleModule;
 import dev.averagewebdev.ccpolyglot.shared.turtle.modules.TurtleModuleContents;
 import dev.averagewebdev.ccpolyglot.shared.turtle.modules.TurtleModuleUpgrade;
@@ -60,6 +61,45 @@ public final class TurtleModules {
             .findFirst()
             .map(x -> UpgradeData.of(x, item, x.value().getUpgradeData(item)))
             .orElse(null);
+    }
+
+    /**
+     * Whether a module is worn on the turtle's back (#97 P6): equipment that holds items, a shulker box or a backpack.
+     *
+     * @param module The module.
+     * @return Whether it may be worn on the back.
+     */
+    public static boolean isBackModule(UpgradeData<ITurtleUpgrade> module) {
+        if (!(module.upgrade() instanceof TurtleEquipment)) return false;
+        var item = PlatformHelper.ItemReference.readOnly(module.getUpgradeItem().copyWithCount(1));
+        return PlatformHelper.get().getContainer(item) != null;
+    }
+
+    /**
+     * The slot of the module worn on the back: the first that {@linkplain #isBackModule may be worn there}.
+     *
+     * @param contents The modules.
+     * @return The slot, or {@code -1} for none.
+     */
+    public static int backSlot(TurtleModuleContents contents) {
+        return contents.modules().stream()
+            .filter(x -> isBackModule(x.module()))
+            .mapToInt(TurtleModuleContents.Entry::slot)
+            .min().orElse(-1);
+    }
+
+    /**
+     * The slot of the module worn on the back, among the slots the turtle has.
+     *
+     * @return The slot, or {@code -1} for none.
+     */
+    public int backSlot() {
+        var size = size();
+        for (var slot = 0; slot < size; slot++) {
+            var module = modules[slot];
+            if (module != null && isBackModule(module.getUpgradeData())) return slot;
+        }
+        return -1;
     }
 
     /** The module slots the turtle has now. */

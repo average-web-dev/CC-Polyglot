@@ -8,6 +8,7 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Axis;
 import dev.averagewebdev.ccpolyglot.client.gui.GuiSprites;
 import dev.averagewebdev.ccpolyglot.client.pocket.ClientPocketComputers;
+import dev.averagewebdev.ccpolyglot.client.pocket.PocketModuleIcons;
 import dev.averagewebdev.ccpolyglot.client.render.text.FixedWidthFontRenderer;
 import dev.averagewebdev.ccpolyglot.client.render.text.TerminalPixels;
 import dev.averagewebdev.ccpolyglot.core.util.Colour;
@@ -38,6 +39,8 @@ public final class PocketItemRenderer extends ItemMapLikeRenderer {
      * The height of the pocket computer's light.
      */
     private static final int LIGHT_HEIGHT = 8;
+    /** The gap between two module icons in the bottom bar. */
+    private static final int ICON_GAP = 2;
 
     private PocketItemRenderer() {
     }
@@ -87,6 +90,9 @@ public final class PocketItemRenderer extends ItemMapLikeRenderer {
         // Render the light
         var lightColour = computer == null || computer.getLightState() == -1 ? Colour.BLACK.getHex() : computer.getLightState();
         renderLight(transform, bufferSource, lightColour, width, height);
+        PocketModuleIcons.render(
+            transform, bufferSource, stack, 0, width - LIGHT_HEIGHT * 2 - ICON_GAP, height + BORDER / 2.0f, LIGHT_HEIGHT, ICON_GAP, 0.002f, light
+        );
 
         var quadEmitter = FixedWidthFontRenderer.toVertexConsumer(transform, bufferSource.getBuffer(RenderTypes.TERMINAL));
         if (terminal == null) {

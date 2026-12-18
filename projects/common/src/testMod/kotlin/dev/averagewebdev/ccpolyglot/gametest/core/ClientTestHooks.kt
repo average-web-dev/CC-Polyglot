@@ -79,24 +79,25 @@ object ClientTestHooks {
         minecraft.options.getSoundSourceOptionInstance(SoundSource.MUSIC).set(0.0)
         minecraft.options.getSoundSourceOptionInstance(SoundSource.AMBIENT).set(0.0)
 
+        // A world from an earlier run still holds that run's turtles and computers, which start with it and take tasks
+        // or show up in screenshots (#136): every run starts from a fresh one.
         if (minecraft.levelSource.levelExists(LEVEL_NAME)) {
-            LOG.info("World already exists, opening.")
-            minecraft.createWorldOpenFlows().openWorld(LEVEL_NAME) { minecraft.setScreen(screen) }
-        } else {
-            LOG.info("World does not exist, creating it.")
-            val rules = GameRules()
-            rules.getRule(GameRules.RULE_DOMOBSPAWNING).set(false, null)
-            rules.getRule(GameRules.RULE_DAYLIGHT).set(false, null)
-            rules.getRule(GameRules.RULE_WEATHER_CYCLE).set(false, null)
-
-            minecraft.createWorldOpenFlows().createFreshLevel(
-                LEVEL_NAME,
-                LevelSettings("Test Level", GameType.CREATIVE, false, Difficulty.EASY, true, rules, WorldDataConfiguration.DEFAULT),
-                WorldOptions(WorldOptions.randomSeed(), false, false),
-                { it.registryOrThrow(Registries.WORLD_PRESET).getOrThrow(WorldPresets.FLAT).createWorldDimensions() },
-                screen,
-            )
+            LOG.info("Deleting the test world of an earlier run.")
+            minecraft.levelSource.createAccess(LEVEL_NAME).use { it.deleteLevel() }
         }
+
+        val rules = GameRules()
+        rules.getRule(GameRules.RULE_DOMOBSPAWNING).set(false, null)
+        rules.getRule(GameRules.RULE_DAYLIGHT).set(false, null)
+        rules.getRule(GameRules.RULE_WEATHER_CYCLE).set(false, null)
+
+        minecraft.createWorldOpenFlows().createFreshLevel(
+            LEVEL_NAME,
+            LevelSettings("Test Level", GameType.CREATIVE, false, Difficulty.EASY, true, rules, WorldDataConfiguration.DEFAULT),
+            WorldOptions(WorldOptions.randomSeed(), false, false),
+            { it.registryOrThrow(Registries.WORLD_PRESET).getOrThrow(WorldPresets.FLAT).createWorldDimensions() },
+            screen,
+        )
     }
 
     private var testTracker: MultipleTestTracker? = null

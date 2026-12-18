@@ -154,6 +154,7 @@ export default defineConfig({
                         { text: 'The /ccpolyglot command', link: '/reference/command' },
                         { text: 'Datapacks', link: '/reference/datapacks' },
                         { text: 'Upgrades and attributes', link: '/reference/upgrades' },
+                        { text: 'Turtle looks', link: '/reference/turtle-looks' },
                         { text: 'Errors', link: '/reference/errors' },
                     ],
                 },

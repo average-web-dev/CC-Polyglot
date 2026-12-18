@@ -31,6 +31,7 @@ slots. A datapack overrides one of the mod's modules by putting a file at the sa
 Tools are no modules: a turtle holds them in its [hands](../api/turtle.md#equip), as a player does. The items in a
 turtle's upgrade slots, which change its attributes (energy, speed) or give it hands or a crafting grid, are defined by data as well: see
 [upgrades and attributes](upgrades.md).
+How an item looks on a turtle is part of the resources, not the data: see [turtle looks](turtle-looks.md).
 
 ## Pocket upgrades {#pocket-upgrades}
 Pocket upgrades live at `data/<namespace>/cc_polyglot/pocket_upgrade/<name>.json` and work the same way. The types
