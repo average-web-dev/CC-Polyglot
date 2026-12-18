@@ -228,7 +228,7 @@ final class RecipeProvider extends net.minecraft.data.recipes.RecipeProvider {
     }
 
     private static List<PocketComputerItem> pocketComputerItems() {
-        return List.of(ModRegistry.Items.POCKET_COMPUTER_NORMAL.get(), ModRegistry.Items.POCKET_COMPUTER_ADVANCED.get());
+        return List.of(ModRegistry.Items.POCKET_COMPUTER_NORMAL.get(), ModRegistry.Items.POCKET_COMPUTER_ADVANCED.get(), ModRegistry.Items.POCKET_COMPUTER_NETHERITE.get());
     }
 
     /**
@@ -403,6 +403,14 @@ final class RecipeProvider extends net.minecraft.data.recipes.RecipeProvider {
             )
             .unlocks("has_netherite_ingot", inventoryChange(Items.NETHERITE_INGOT))
             .save(add, ResourceLocation.fromNamespaceAndPath(CCPolyglotAPI.MOD_ID, "turtle_netherite_smithing"));
+
+        SmithingTransformRecipeBuilder
+            .smithing(
+                Ingredient.of(Items.NETHERITE_UPGRADE_SMITHING_TEMPLATE), Ingredient.of(ModRegistry.Items.POCKET_COMPUTER_ADVANCED.get()),
+                Ingredient.of(Items.NETHERITE_INGOT), RecipeCategory.REDSTONE, ModRegistry.Items.POCKET_COMPUTER_NETHERITE.get()
+            )
+            .unlocks("has_netherite_ingot", inventoryChange(Items.NETHERITE_INGOT))
+            .save(add, ResourceLocation.fromNamespaceAndPath(CCPolyglotAPI.MOD_ID, "pocket_computer_netherite_smithing"));
 
         ShapedRecipeBuilder
             .shaped(RecipeCategory.REDSTONE, ModRegistry.Items.DISK_DRIVE.get())

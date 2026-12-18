@@ -17,6 +17,7 @@ import dev.averagewebdev.ccpolyglot.shared.network.client.PocketComputerDataMess
 import dev.averagewebdev.ccpolyglot.shared.network.server.ServerNetworking;
 import dev.averagewebdev.ccpolyglot.shared.pocket.peripherals.PocketEquipment;
 import dev.averagewebdev.ccpolyglot.shared.pocket.player.PlayerWatcher;
+import dev.averagewebdev.ccpolyglot.shared.upgrade.CarrierTier;
 import net.minecraft.core.component.DataComponentPatch;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.server.level.ServerLevel;
@@ -55,15 +56,17 @@ public final class PocketBrain implements IPocketAccess {
     private boolean dirty = false;
     private final Slot[] modules = new Slot[MAX_MODULES];
     private final PocketUpgradeSlots upgrades;
+    private final CarrierTier tier;
     private int colour = -1;
     private int lightColour = -1;
     private final PlayerWatcher playerWatcher = new PlayerWatcher();
     private boolean autoCharge;
 
     public PocketBrain(
-        PocketHolder holder, PocketModuleContents modules, ItemContainerContents upgrades, int colour,
+        PocketHolder holder, CarrierTier tier, PocketModuleContents modules, ItemContainerContents upgrades, int colour,
         ServerComputer.Properties properties
     ) {
+        this.tier = tier;
         this.computer = new PocketServerComputer(this, holder, properties);
         this.holder = holder;
         this.position = holder.pos();
@@ -71,6 +74,15 @@ public final class PocketBrain implements IPocketAccess {
         this.upgrades = new PocketUpgradeSlots(this);
         this.upgrades.load(upgrades);
         this.colour = colour;
+    }
+
+    /**
+     * The pocket computer's tier, which its item gives.
+     *
+     * @return The tier.
+     */
+    public CarrierTier tier() {
+        return tier;
     }
 
     /**

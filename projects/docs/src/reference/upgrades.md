@@ -12,8 +12,10 @@ SPDX-License-Identifier: MPL-2.0
 # Upgrades and attributes
 A turtle has **attributes**: numbers such as how much energy it holds or how many ticks a move takes. Each starts from
 a base value of the turtle's tier, set in the server config. **Upgrades** change them: items in the turtle's upgrade
-slots, like the cards in a PC. A normal turtle has one upgrade slot, an advanced turtle four. The tier also sets the
-size of the turtle's inventory: 9 slots (3 × 3) on a normal turtle, 16 (4 × 4) on an advanced one.
+slots, like the cards in a PC. A normal turtle has one upgrade slot, an advanced turtle four and a netherite turtle
+eight. The tier also sets the size of the turtle's inventory: 9 slots (3 × 3) on a normal turtle, 16 (4 × 4) on an
+advanced one, 25 (5 × 5) on a netherite one. A netherite turtle is smithed from an advanced one with a netherite
+upgrade template and a netherite ingot; it keeps everything it holds.
 
 What an item does as an upgrade is data, so a datapack or another mod can make any item an upgrade. A turtle's modules (modems,
 items that hold something) are something else: see [datapacks](datapacks.md#turtle-modules).
@@ -23,8 +25,10 @@ does it through the [`turtle`](../api/devices/turtle.md) device. A turtle never 
 upgrade whose module slots still hold modules, whose hands or whose crafting grid still hold items, cannot be taken
 out.
 
-Pocket computers have upgrade slots as well, one on a normal pocket computer and four on an advanced one. Players
-change them on the modules page of the pocket computer's screen or by crafting; nothing else reaches them. Of the
+Pocket computers have upgrade slots as well, one on a normal pocket computer, four on an advanced one and eight on a
+netherite one, smithed like the turtle. Smithing keeps its id, files, modules and upgrades, but a pocket computer that
+is running restarts, as its computer is replaced by one of the new tier. Players change the upgrades on the modules
+page of the pocket computer's screen or by crafting; nothing else reaches them. Of the
 attributes below a pocket computer has only `module_slots`. CC: Polyglot ships two pocket upgrades:
 
 | Upgrade | Item | What it does |

@@ -39,7 +39,7 @@ import java.util.stream.Stream;
  */
 public final class RecipeModHelpers {
     static final List<Supplier<TurtleItem>> TURTLES = List.of(ModRegistry.Items.TURTLE_NORMAL, ModRegistry.Items.TURTLE_ADVANCED, ModRegistry.Items.TURTLE_NETHERITE);
-    static final List<Supplier<PocketComputerItem>> POCKET_COMPUTERS = List.of(ModRegistry.Items.POCKET_COMPUTER_NORMAL, ModRegistry.Items.POCKET_COMPUTER_ADVANCED);
+    static final List<Supplier<PocketComputerItem>> POCKET_COMPUTERS = List.of(ModRegistry.Items.POCKET_COMPUTER_NORMAL, ModRegistry.Items.POCKET_COMPUTER_ADVANCED, ModRegistry.Items.POCKET_COMPUTER_NETHERITE);
 
     private RecipeModHelpers() {
     }
@@ -55,7 +55,7 @@ public final class RecipeModHelpers {
         if (!id.getNamespace().equals(CCPolyglotAPI.MOD_ID)) return false;
 
         var path = id.getPath();
-        return isTurtleUpgradeRecipe(id) || path.startsWith("pocket_normal/") || path.startsWith("pocket_advanced/");
+        return isTurtleUpgradeRecipe(id) || path.startsWith("pocket_normal/") || path.startsWith("pocket_advanced/") || path.startsWith("pocket_netherite/");
     }
 
     /**

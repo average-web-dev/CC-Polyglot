@@ -27,6 +27,7 @@ public final class ItemModelProvider {
 
         registerPocketComputer(generators, getModelLocation(ModRegistry.Items.POCKET_COMPUTER_NORMAL.get()), false);
         registerPocketComputer(generators, getModelLocation(ModRegistry.Items.POCKET_COMPUTER_ADVANCED.get()), false);
+        registerPocketComputer(generators, getModelLocation(ModRegistry.Items.POCKET_COMPUTER_NETHERITE.get()), false);
         registerPocketComputer(generators, ResourceLocation.fromNamespaceAndPath(CCPolyglotAPI.MOD_ID, "item/pocket_computer_colour"), true);
 
         generators.generateFlatItem(ModRegistry.Items.PRINTED_BOOK.get(), ModelTemplates.FLAT_ITEM);

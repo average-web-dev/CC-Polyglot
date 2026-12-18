@@ -14,6 +14,7 @@ import dev.averagewebdev.ccpolyglot.shared.network.container.ContainerData;
 import dev.averagewebdev.ccpolyglot.shared.pocket.core.PocketBrain;
 import dev.averagewebdev.ccpolyglot.shared.pocket.items.PocketComputerItem;
 import dev.averagewebdev.ccpolyglot.shared.upgrade.CarrierKind;
+import dev.averagewebdev.ccpolyglot.shared.upgrade.CarrierTier;
 import dev.averagewebdev.ccpolyglot.shared.upgrade.PartSlot;
 import dev.averagewebdev.ccpolyglot.shared.upgrade.UpgradeDefinition;
 import dev.averagewebdev.ccpolyglot.shared.upgrade.UpgradeSlots;
@@ -81,16 +82,18 @@ public final class PocketComputerMenu extends AbstractComputerMenu {
     private static final int DATA_COUNT = 2;
 
     private final net.minecraft.world.inventory.ContainerData data;
+    private final CarrierTier tier;
     private final int pocketSlot;
     private final @Nullable Slot lockedSlot;
     private int page = PAGE_TERMINAL;
 
     private PocketComputerMenu(
-        int id, Predicate<Player> canUse, ComputerFamily family, @Nullable ServerComputer computer, @Nullable ComputerContainerData menuData,
+        int id, Predicate<Player> canUse, ComputerFamily family, CarrierTier tier, @Nullable ServerComputer computer, @Nullable ComputerContainerData menuData,
         Inventory player, int pocketSlot, Container upgrades, Container modules, net.minecraft.world.inventory.ContainerData data
     ) {
         super(ModRegistry.Menus.POCKET_COMPUTER.get(), id, canUse, family, computer, menuData);
         this.data = data;
+        this.tier = tier;
         this.pocketSlot = pocketSlot;
         addDataSlots(data);
 
@@ -135,16 +138,20 @@ public final class PocketComputerMenu extends AbstractComputerMenu {
      */
     public static PocketComputerMenu ofBrain(int id, Inventory player, Predicate<Player> canUse, PocketBrain brain, int pocketSlot) {
         return new PocketComputerMenu(
-            id, canUse, brain.computer().getFamily(), brain.computer(), null, player, pocketSlot,
+            id, canUse, brain.computer().getFamily(), brain.tier(), brain.computer(), null, player, pocketSlot,
             new UpgradeSlotsContainer(brain.upgrades()), new PocketModulesContainer(brain), new Counts(brain)
         );
     }
 
     public static PocketComputerMenu ofMenuData(int id, Inventory player, Data data) {
         return new PocketComputerMenu(
-            id, x -> true, data.computer().family(), null, data.computer(), player, data.pocketSlot(),
+            id, x -> true, data.computer().family(), tierOf(data), null, data.computer(), player, data.pocketSlot(),
             new SimpleContainer(UpgradeSlots.MAX_SLOTS), new SimpleContainer(PocketBrain.MAX_MODULES), new SimpleContainerData(DATA_COUNT)
         );
+    }
+
+    private static CarrierTier tierOf(Data data) {
+        return data.computer().displayStack().getItem() instanceof PocketComputerItem pocket ? pocket.getTier() : CarrierTier.of(data.computer().family());
     }
 
     /** The x of a slot's item in a group on the page. */
@@ -155,6 +162,15 @@ public final class PocketComputerMenu extends AbstractComputerMenu {
     /** The y of a slot's item in the group whose first box is at {@code top}. */
     public static int slotY(int top, int slot) {
         return top + 1 + slot / SLOTS_PER_ROW * SLOT_SIZE;
+    }
+
+    /**
+     * The pocket computer's tier.
+     *
+     * @return Its tier.
+     */
+    public CarrierTier getTier() {
+        return tier;
     }
 
     /**

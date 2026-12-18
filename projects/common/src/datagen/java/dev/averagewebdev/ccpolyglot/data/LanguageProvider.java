@@ -116,6 +116,8 @@ public final class LanguageProvider implements DataProvider {
         add(ModRegistry.Items.POCKET_COMPUTER_NORMAL.get().getDescriptionId() + ".upgraded", "%s Pocket Computer");
         add(ModRegistry.Items.POCKET_COMPUTER_ADVANCED.get(), "Advanced Pocket Computer");
         add(ModRegistry.Items.POCKET_COMPUTER_ADVANCED.get().getDescriptionId() + ".upgraded", "Advanced %s Pocket Computer");
+        add(ModRegistry.Items.POCKET_COMPUTER_NETHERITE.get(), "Netherite Pocket Computer");
+        add(ModRegistry.Items.POCKET_COMPUTER_NETHERITE.get().getDescriptionId() + ".upgraded", "Netherite %s Pocket Computer");
 
         // Tags (for EMI)
         add(CCPolyglotTags.Items.COMPUTER, "Computers");

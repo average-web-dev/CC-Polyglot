@@ -3,6 +3,7 @@
     "#cc_polyglot:turtle",
     "cc_polyglot:disk",
     "cc_polyglot:pocket_computer_normal",
-    "cc_polyglot:pocket_computer_advanced"
+    "cc_polyglot:pocket_computer_advanced",
+    "cc_polyglot:pocket_computer_netherite"
   ]
 }

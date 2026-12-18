@@ -205,7 +205,7 @@ public final class CCPolyglot {
         );
         event.registerItem(
             Capabilities.EnergyStorage.ITEM, (stack, ctx) -> PocketItemEnergy.of(stack),
-            ModRegistry.Items.POCKET_COMPUTER_NORMAL.get(), ModRegistry.Items.POCKET_COMPUTER_ADVANCED.get()
+            ModRegistry.Items.POCKET_COMPUTER_NORMAL.get(), ModRegistry.Items.POCKET_COMPUTER_ADVANCED.get(), ModRegistry.Items.POCKET_COMPUTER_NETHERITE.get()
         );
         event.registerItem(Capabilities.FluidHandler.ITEM, (stack, ctx) -> new ForgeTankFluidHandler.Item(stack), ModRegistry.Items.TANK.get());
         event.registerItem(Capabilities.FluidHandler.ITEM, (stack, ctx) -> new ForgeMultiTankFluidHandler(stack), ModRegistry.Items.MULTI_TANK.get());

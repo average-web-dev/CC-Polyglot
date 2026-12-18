@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:smithing_transform",
+  "addition": {"item": "minecraft:netherite_ingot"},
+  "base": {"item": "cc_polyglot:pocket_computer_advanced"},
+  "result": {"count": 1, "id": "cc_polyglot:pocket_computer_netherite"},
+  "template": {"item": "minecraft:netherite_upgrade_smithing_template"}
+}

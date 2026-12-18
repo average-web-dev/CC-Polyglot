@@ -96,7 +96,7 @@ public class CustomLecternRenderer implements BoundedBlockEntityRenderer<CustomL
             var computer = ClientPocketComputers.get(item);
 
             pocketModel.render(
-                poseStack, buffer, packedLight, packedOverlay, pocket.getFamily(), DyedItemColor.getOrDefault(item, -1),
+                poseStack, buffer, packedLight, packedOverlay, pocket.getTier(), DyedItemColor.getOrDefault(item, -1),
                 FastColor.ARGB32.opaque(computer == null || computer.getLightState() == -1 ? Colour.BLACK.getHex() : computer.getLightState())
             );
 

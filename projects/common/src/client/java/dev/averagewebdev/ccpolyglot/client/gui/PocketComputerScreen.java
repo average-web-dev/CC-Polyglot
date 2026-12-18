@@ -8,7 +8,6 @@ import dev.averagewebdev.ccpolyglot.client.gui.widgets.ComputerSidebar;
 import dev.averagewebdev.ccpolyglot.client.gui.widgets.PageTab;
 import dev.averagewebdev.ccpolyglot.client.gui.widgets.TerminalWidget;
 import dev.averagewebdev.ccpolyglot.core.util.Nullability;
-import dev.averagewebdev.ccpolyglot.shared.computer.core.ComputerFamily;
 import dev.averagewebdev.ccpolyglot.shared.computer.inventory.AbstractComputerMenu;
 import dev.averagewebdev.ccpolyglot.shared.pocket.inventory.PocketComputerMenu;
 import net.minecraft.client.Minecraft;
@@ -28,6 +27,7 @@ public final class PocketComputerScreen extends AbstractComputerScreen<PocketCom
     // The panel's colour inside the frame on the modules page, as the turtle's screen has it.
     private static final int PANEL_NORMAL = 0xFFC5C5C5;
     private static final int PANEL_ADVANCED = 0xFFC7C86E;
+    private static final int PANEL_NETHERITE = 0xFF5E5660;
     private static final int LABEL_COLOUR = 0xFF404040;
     // An empty slot's box as vanilla's containers draw it.
     private static final int SLOT_SIZE = 18;
@@ -46,7 +46,7 @@ public final class PocketComputerScreen extends AbstractComputerScreen<PocketCom
     protected void init() {
         super.init();
 
-        var sidebar = Nullability.assertNonNull(GuiSprites.getComputerTextures(family).sidebar());
+        var sidebar = Nullability.assertNonNull(GuiSprites.getComputerTextures(family, menu.getTier()).sidebar());
         var y = topPos + sidebarYOffset + ComputerSidebar.HEIGHT + PageTab.GAP;
         addRenderableWidget(new PageTab(
             leftPos, y, sidebar, PageTab.TERMINAL_ICON, Component.translatable("gui.cc_polyglot.turtle.page.terminal"),
@@ -90,12 +90,16 @@ public final class PocketComputerScreen extends AbstractComputerScreen<PocketCom
 
     @Override
     protected void renderBg(GuiGraphics graphics, float partialTicks, int mouseX, int mouseY) {
-        var textures = GuiSprites.getComputerTextures(family);
+        var textures = GuiSprites.getComputerTextures(family, menu.getTier());
         var x = leftPos + PAGE_X;
         var y = topPos + PAGE_Y;
         if (menu.getPage() == PAGE_MODULES) {
             graphics.blitSprite(textures.border(), x - BORDER, y - BORDER, PAGE_WIDTH + BORDER * 2, PAGE_HEIGHT + BORDER * 2);
-            graphics.fill(x, y, x + PAGE_WIDTH, y + PAGE_HEIGHT, family == ComputerFamily.ADVANCED ? PANEL_ADVANCED : PANEL_NORMAL);
+            graphics.fill(x, y, x + PAGE_WIDTH, y + PAGE_HEIGHT, switch (menu.getTier()) {
+                case BASIC -> PANEL_NORMAL;
+                case ADVANCED -> PANEL_ADVANCED;
+                case NETHERITE -> PANEL_NETHERITE;
+            });
             for (var slot : menu.slots) {
                 if (slot.isActive()) slotBox(graphics, leftPos + slot.x - 1, topPos + slot.y - 1);
             }

@@ -34,7 +34,7 @@ public final class PocketUpgradeSlots extends UpgradeSlots {
 
     @Override
     protected CarrierTier tier() {
-        return CarrierTier.of(brain.computer().getFamily());
+        return brain.tier();
     }
 
     @Override

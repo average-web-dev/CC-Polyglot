@@ -5,6 +5,7 @@
 package dev.averagewebdev.ccpolyglot.gametest
 
 import com.mojang.authlib.GameProfile
+import dev.averagewebdev.ccpolyglot.api.CCPolyglotAPI
 import dev.averagewebdev.ccpolyglot.client.pocket.PocketModuleIcons
 import dev.averagewebdev.ccpolyglot.gametest.api.ClientGameTest
 import dev.averagewebdev.ccpolyglot.gametest.api.Structures
@@ -14,6 +15,7 @@ import dev.averagewebdev.ccpolyglot.gametest.api.thenOnClient
 import dev.averagewebdev.ccpolyglot.gametest.api.thenScreenshot
 import dev.averagewebdev.ccpolyglot.impl.PocketUpgrades
 import dev.averagewebdev.ccpolyglot.shared.ModRegistry
+import dev.averagewebdev.ccpolyglot.shared.computer.core.ComputerFamily
 import dev.averagewebdev.ccpolyglot.shared.integration.UpgradeRecipeGenerator
 import dev.averagewebdev.ccpolyglot.shared.lectern.CustomLecternBlock
 import dev.averagewebdev.ccpolyglot.shared.platform.PlatformHelper
@@ -22,11 +24,15 @@ import dev.averagewebdev.ccpolyglot.shared.pocket.core.PocketModuleContents
 import dev.averagewebdev.ccpolyglot.shared.pocket.inventory.PocketComputerMenu
 import dev.averagewebdev.ccpolyglot.shared.pocket.items.PocketComputerItem
 import dev.averagewebdev.ccpolyglot.shared.pocket.recipes.PocketComputerUpgradeRecipe
+import dev.averagewebdev.ccpolyglot.shared.upgrade.CarrierTier
 import net.minecraft.client.gui.components.AbstractButton
 import net.minecraft.core.BlockPos
 import net.minecraft.core.Direction
+import net.minecraft.core.component.DataComponents
 import net.minecraft.gametest.framework.GameTest
 import net.minecraft.gametest.framework.GameTestHelper
+import net.minecraft.network.chat.Component
+import net.minecraft.resources.ResourceLocation
 import net.minecraft.world.InteractionHand
 import net.minecraft.world.inventory.ClickType
 import net.minecraft.world.item.ItemStack
@@ -34,6 +40,8 @@ import net.minecraft.world.item.Items
 import net.minecraft.world.item.component.ItemContainerContents
 import net.minecraft.world.item.crafting.CraftingBookCategory
 import net.minecraft.world.item.crafting.CraftingInput
+import net.minecraft.world.item.crafting.SmithingRecipe
+import net.minecraft.world.item.crafting.SmithingRecipeInput
 import net.minecraft.world.level.GameType
 import net.minecraft.world.level.block.Blocks
 import net.minecraft.world.level.block.LecternBlock
@@ -138,7 +146,7 @@ class Pocket_Upgrade_Test {
             val generator = UpgradeRecipeGenerator({ it }, registries)
             assertTrue(generator.isUpgrade(charger), "The recipe mods know the charger")
             val usages = generator.findRecipesWithInput(charger).map { it.getResultItem(registries) }
-            assertEquals(2, usages.size, "A normal and an advanced pocket computer with the charger")
+            assertEquals(3, usages.size, "A normal, an advanced and a netherite pocket computer with the charger")
             assertTrue(usages.all { upgrades(it) == listOf(ModRegistry.Items.POCKET_CHARGER.get()) })
             val ways = generator.findRecipesWithOutput(advanced)
             assertEquals(1, ways.size, "The armour stand was crafted on last")
@@ -221,6 +229,102 @@ class Pocket_Upgrade_Test {
         }
         thenScreenshot(showGui = true)
         thenExecute {
+            helper.level.randomPlayer!!.inventory.setItem(0, ItemStack.EMPTY)
+            helper.setBlock(lecternPos, Blocks.LECTERN.defaultBlockState().setValue(LecternBlock.FACING, Direction.NORTH))
+            CustomLecternBlock.tryPlaceItem(
+                helper.makeMockPlayer(GameType.SURVIVAL), helper.level, helper.absolutePos(lecternPos), helper.getBlockState(lecternPos), stack,
+            )
+            helper.positionAt(BlockPos(2, 2, 0), yRot = 0.0f, xRot = 45.0f)
+        }
+        thenIdle(5)
+        thenScreenshot("lectern")
+    }
+
+    /** The netherite pocket computer (#97 P3): eight upgrade slots, two module slots, fire resistant. */
+    @GameTest(template = Structures.DEFAULT)
+    fun Netherite_slots(helper: GameTestHelper) = helper.sequence {
+        thenExecute {
+            val player = PlatformHelper.get().createFakePlayer(helper.level, GAME_PROFILE)
+            val stack = ItemStack(ModRegistry.Items.POCKET_COMPUTER_NETHERITE.get())
+            player.inventory.setItem(0, stack)
+            val brain = (stack.item as PocketComputerItem).getOrCreateBrain(PocketHolder.PlayerHolder(player, 0), stack)
+            assertEquals(CarrierTier.NETHERITE, brain.tier())
+            assertEquals(ComputerFamily.ADVANCED, brain.computer().family, "The family stays advanced")
+
+            val menu = PocketComputerMenu.ofBrain(0, player.inventory, { true }, brain, 0)
+            assertTrue(menu.clickMenuButton(player, PocketComputerMenu.PAGE_MODULES))
+            assertEquals(CarrierTier.NETHERITE, menu.tier)
+            assertEquals(8, menu.upgradeSlots, "A netherite pocket computer has eight upgrade slots")
+            assertEquals(2, menu.moduleSlots)
+            assertTrue(menu.getSlot(PocketComputerMenu.UPGRADE_SLOTS + 7).isActive)
+            assertTrue(stack.has(DataComponents.FIRE_RESISTANT), "It is fire resistant")
+        }
+    }
+
+    /**
+     * Smithing an advanced pocket computer into a netherite one keeps every component. Its running computer is
+     * replaced by one with the netherite tier, with the same id.
+     */
+    @GameTest(template = Structures.DEFAULT)
+    fun Netherite_smithing(helper: GameTestHelper) = helper.sequence {
+        thenExecute {
+            val player = PlatformHelper.get().createFakePlayer(helper.level, GAME_PROFILE)
+            val base = ItemStack(ModRegistry.Items.POCKET_COMPUTER_ADVANCED.get())
+            base.set(DataComponents.CUSTOM_NAME, Component.literal("Scout"))
+            base.set(ModRegistry.DataComponents.POCKET_UPGRADES.get(), ItemContainerContents.fromItems(listOf(ItemStack(ModRegistry.Items.POCKET_CHARGER.get()))))
+            player.inventory.setItem(0, base)
+            val old = (base.item as PocketComputerItem).getOrCreateBrain(PocketHolder.PlayerHolder(player, 0), base)
+            assertEquals(CarrierTier.ADVANCED, old.tier())
+
+            val recipe = helper.level.recipeManager
+                .byKey(ResourceLocation.fromNamespaceAndPath(CCPolyglotAPI.MOD_ID, "pocket_computer_netherite_smithing"))
+                .orElseThrow().value as SmithingRecipe
+            val input = SmithingRecipeInput(ItemStack(Items.NETHERITE_UPGRADE_SMITHING_TEMPLATE), base, ItemStack(Items.NETHERITE_INGOT))
+            assertTrue(recipe.matches(input, helper.level), "An advanced pocket computer can be smithed")
+            val result = recipe.assemble(input, helper.level.registryAccess())
+            assertEquals(ModRegistry.Items.POCKET_COMPUTER_NETHERITE.get(), result.item)
+            assertEquals(base.componentsPatch, result.componentsPatch, "Every component comes along")
+
+            result.onCraftedBy(helper.level, player, 1)
+            assertFalse(result.has(ModRegistry.DataComponents.COMPUTER.get()), "The advanced computer is dropped")
+            player.inventory.setItem(0, result)
+            val brain = (result.item as PocketComputerItem).getOrCreateBrain(PocketHolder.PlayerHolder(player, 0), result)
+            assertEquals(CarrierTier.NETHERITE, brain.tier())
+            assertEquals(old.computer().id, brain.computer().id, "with the same id")
+            assertEquals(8, brain.upgrades().size())
+            assertEquals(ModRegistry.Items.POCKET_CHARGER.get(), brain.upgrades().get(0).item, "and the upgrades")
+
+            val normal = SmithingRecipeInput(
+                ItemStack(Items.NETHERITE_UPGRADE_SMITHING_TEMPLATE), ItemStack(ModRegistry.Items.POCKET_COMPUTER_NORMAL.get()), ItemStack(Items.NETHERITE_INGOT),
+            )
+            assertFalse(recipe.matches(normal, helper.level), "A normal pocket computer cannot")
+        }
+    }
+
+    /** The netherite pocket computer's screen (its frame, tabs and panel) and its look on a lectern. */
+    @ClientGameTest(template = Structures.DEFAULT)
+    fun Netherite_renders(helper: GameTestHelper) = helper.sequence {
+        val lecternPos = BlockPos(2, 2, 2)
+        thenExecute {
+            val player = helper.level.randomPlayer!!
+            val stack = ItemStack(ModRegistry.Items.POCKET_COMPUTER_NETHERITE.get())
+            stack.set(ModRegistry.DataComponents.POCKET_UPGRADES.get(), ItemContainerContents.fromItems(listOf(ItemStack(ModRegistry.Items.POCKET_CHARGER.get()))))
+            player.inventory.selected = 0
+            player.inventory.setItem(0, stack)
+            stack.use(helper.level, player, InteractionHand.MAIN_HAND)
+        }
+        thenIdle(5)
+        thenOnClient {
+            val menu = getOpenMenu(ModRegistry.Menus.POCKET_COMPUTER.get())
+            assertEquals(CarrierTier.NETHERITE, menu.tier, "The client knows the tier")
+            minecraft.screen!!.children().filterIsInstance<AbstractButton>().single { it.message.string == "Modules & Upgrades" }.onPress()
+        }
+        thenIdle(5)
+        thenOnClient { assertEquals(8, getOpenMenu(ModRegistry.Menus.POCKET_COMPUTER.get()).upgradeSlots) }
+        thenScreenshot("screen", showGui = true)
+        thenOnClient { minecraft.screen?.onClose() }
+        thenExecute {
+            val stack = ItemStack(ModRegistry.Items.POCKET_COMPUTER_NETHERITE.get())
             helper.level.randomPlayer!!.inventory.setItem(0, ItemStack.EMPTY)
             helper.setBlock(lecternPos, Blocks.LECTERN.defaultBlockState().setValue(LecternBlock.FACING, Direction.NORTH))
             CustomLecternBlock.tryPlaceItem(

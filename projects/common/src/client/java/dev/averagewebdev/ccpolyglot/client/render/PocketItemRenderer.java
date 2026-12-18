@@ -13,7 +13,6 @@ import dev.averagewebdev.ccpolyglot.client.render.text.FixedWidthFontRenderer;
 import dev.averagewebdev.ccpolyglot.client.render.text.TerminalPixels;
 import dev.averagewebdev.ccpolyglot.core.util.Colour;
 import dev.averagewebdev.ccpolyglot.shared.ModRegistry;
-import dev.averagewebdev.ccpolyglot.shared.computer.core.ComputerFamily;
 import dev.averagewebdev.ccpolyglot.shared.config.Config;
 import dev.averagewebdev.ccpolyglot.shared.pocket.items.PocketComputerItem;
 import net.minecraft.client.Minecraft;
@@ -81,11 +80,11 @@ public final class PocketItemRenderer extends ItemMapLikeRenderer {
 
         // Render the main frame
         var item = (PocketComputerItem) stack.getItem();
-        var family = item.getFamily();
+        var textures = GuiSprites.getComputerTextures(item.getFamily(), item.getTier());
         var frameColour = DyedItemColor.getOrDefault(stack, -1);
 
         var matrix = transform.last().pose();
-        renderFrame(matrix, bufferSource, family, frameColour, light, width, height);
+        renderFrame(matrix, bufferSource, textures, frameColour, light, width, height);
 
         // Render the light
         var lightColour = computer == null || computer.getLightState() == -1 ? Colour.BLACK.getHex() : computer.getLightState();
@@ -104,10 +103,9 @@ public final class PocketItemRenderer extends ItemMapLikeRenderer {
         transform.popPose();
     }
 
-    private static void renderFrame(Matrix4f transform, MultiBufferSource render, ComputerFamily family, int colour, int light, int width, int height) {
-        var textures = colour != -1 ? GuiSprites.COMPUTER_COLOUR : GuiSprites.getComputerTextures(family);
+    private static void renderFrame(Matrix4f transform, MultiBufferSource render, GuiSprites.ComputerTextures textures, int colour, int light, int width, int height) {
         var spriteRenderer = new SpriteRenderer(transform, render, 0, light, colour);
-        renderBorder(spriteRenderer, textures, width, height);
+        renderBorder(spriteRenderer, colour != -1 ? GuiSprites.COMPUTER_COLOUR : textures, width, height);
     }
 
     private static void renderBorder(SpriteRenderer renderer, GuiSprites.ComputerTextures textures, int width, int height) {

@@ -335,6 +335,8 @@
   "item.cc_polyglot.pocket_charger": "Pocket Charger",
   "item.cc_polyglot.pocket_computer_advanced": "Advanced Pocket Computer",
   "item.cc_polyglot.pocket_computer_advanced.upgraded": "Advanced %s Pocket Computer",
+  "item.cc_polyglot.pocket_computer_netherite": "Netherite Pocket Computer",
+  "item.cc_polyglot.pocket_computer_netherite.upgraded": "Netherite %s Pocket Computer",
   "item.cc_polyglot.pocket_computer_normal": "Pocket Computer",
   "item.cc_polyglot.pocket_computer_normal.upgraded": "%s Pocket Computer",
   "item.cc_polyglot.printed_book": "Printed Book",

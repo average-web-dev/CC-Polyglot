@@ -8,8 +8,8 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import dev.averagewebdev.ccpolyglot.api.CCPolyglotAPI;
 import dev.averagewebdev.ccpolyglot.client.pocket.PocketComputerData;
 import dev.averagewebdev.ccpolyglot.client.render.CustomLecternRenderer;
-import dev.averagewebdev.ccpolyglot.shared.computer.core.ComputerFamily;
 import dev.averagewebdev.ccpolyglot.shared.pocket.items.PocketComputerItem;
+import dev.averagewebdev.ccpolyglot.shared.upgrade.CarrierTier;
 import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.client.model.geom.PartPose;
 import net.minecraft.client.model.geom.builders.CubeListBuilder;
@@ -30,12 +30,14 @@ import net.minecraft.world.item.component.DyedItemColor;
 public class LecternPocketModel {
     public static final ResourceLocation TEXTURE_NORMAL = ResourceLocation.fromNamespaceAndPath(CCPolyglotAPI.MOD_ID, "entity/pocket_computer_normal");
     public static final ResourceLocation TEXTURE_ADVANCED = ResourceLocation.fromNamespaceAndPath(CCPolyglotAPI.MOD_ID, "entity/pocket_computer_advanced");
+    public static final ResourceLocation TEXTURE_NETHERITE = ResourceLocation.fromNamespaceAndPath(CCPolyglotAPI.MOD_ID, "entity/pocket_computer_netherite");
     public static final ResourceLocation TEXTURE_COLOUR = ResourceLocation.fromNamespaceAndPath(CCPolyglotAPI.MOD_ID, "entity/pocket_computer_colour");
     public static final ResourceLocation TEXTURE_FRAME = ResourceLocation.fromNamespaceAndPath(CCPolyglotAPI.MOD_ID, "entity/pocket_computer_frame");
     public static final ResourceLocation TEXTURE_LIGHT = ResourceLocation.fromNamespaceAndPath(CCPolyglotAPI.MOD_ID, "entity/pocket_computer_light");
 
     private static final Material MATERIAL_NORMAL = new Material(InventoryMenu.BLOCK_ATLAS, TEXTURE_NORMAL);
     private static final Material MATERIAL_ADVANCED = new Material(InventoryMenu.BLOCK_ATLAS, TEXTURE_ADVANCED);
+    private static final Material MATERIAL_NETHERITE = new Material(InventoryMenu.BLOCK_ATLAS, TEXTURE_NETHERITE);
     private static final Material MATERIAL_COLOUR = new Material(InventoryMenu.BLOCK_ATLAS, TEXTURE_COLOUR);
     private static final Material MATERIAL_FRAME = new Material(InventoryMenu.BLOCK_ATLAS, TEXTURE_FRAME);
     private static final Material MATERIAL_LIGHT = new Material(InventoryMenu.BLOCK_ATLAS, TEXTURE_LIGHT);
@@ -72,16 +74,21 @@ public class LecternPocketModel {
      * @param bufferSource  The buffer source to draw to.
      * @param packedLight   The current light level.
      * @param packedOverlay The overlay texture (used for entity hurt animation).
-     * @param family        The computer family.
+     * @param tier          The pocket computer's tier.
      * @param frameColour   The pocket computer's {@linkplain DyedItemColor colour}.
      * @param lightColour   The pocket computer's {@linkplain PocketComputerData#getLightState() light colour}.
      */
-    public void render(PoseStack poseStack, MultiBufferSource bufferSource, int packedLight, int packedOverlay, ComputerFamily family, int frameColour, int lightColour) {
+    public void render(PoseStack poseStack, MultiBufferSource bufferSource, int packedLight, int packedOverlay, CarrierTier tier, int frameColour, int lightColour) {
         if (frameColour != -1) {
             root.render(poseStack, MATERIAL_FRAME.buffer(bufferSource, RenderType::entityCutout), packedLight, packedOverlay);
             root.render(poseStack, MATERIAL_COLOUR.buffer(bufferSource, RenderType::entityCutout), packedLight, packedOverlay, frameColour);
         } else {
-            var buffer = (family == ComputerFamily.ADVANCED ? MATERIAL_ADVANCED : MATERIAL_NORMAL).buffer(bufferSource, RenderType::entityCutout);
+            var material = switch (tier) {
+                case BASIC -> MATERIAL_NORMAL;
+                case ADVANCED -> MATERIAL_ADVANCED;
+                case NETHERITE -> MATERIAL_NETHERITE;
+            };
+            var buffer = material.buffer(bufferSource, RenderType::entityCutout);
             root.render(poseStack, buffer, packedLight, packedOverlay);
         }
 

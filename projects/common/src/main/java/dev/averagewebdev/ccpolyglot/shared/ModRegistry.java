@@ -314,9 +314,11 @@ public final class ModRegistry {
         public static final RegistryEntry<GameMasterBlockItem> COMPUTER_COMMAND = ofBlock(Blocks.COMPUTER_COMMAND, GameMasterBlockItem::new);
 
         public static final RegistryEntry<PocketComputerItem> POCKET_COMPUTER_NORMAL = REGISTRY.register("pocket_computer_normal",
-            () -> new PocketComputerItem(properties().stacksTo(1), ComputerFamily.NORMAL));
+            () -> new PocketComputerItem(properties().stacksTo(1), ComputerFamily.NORMAL, CarrierTier.BASIC));
         public static final RegistryEntry<PocketComputerItem> POCKET_COMPUTER_ADVANCED = REGISTRY.register("pocket_computer_advanced",
-            () -> new PocketComputerItem(properties().stacksTo(1), ComputerFamily.ADVANCED));
+            () -> new PocketComputerItem(properties().stacksTo(1), ComputerFamily.ADVANCED, CarrierTier.ADVANCED));
+        public static final RegistryEntry<PocketComputerItem> POCKET_COMPUTER_NETHERITE = REGISTRY.register("pocket_computer_netherite",
+            () -> new PocketComputerItem(properties().stacksTo(1).fireResistant(), ComputerFamily.ADVANCED, CarrierTier.NETHERITE));
 
         public static final RegistryEntry<TurtleItem> TURTLE_NORMAL = ofBlock(Blocks.TURTLE_NORMAL, TurtleItem::new);
         public static final RegistryEntry<TurtleItem> TURTLE_ADVANCED = ofBlock(Blocks.TURTLE_ADVANCED, TurtleItem::new);
@@ -738,6 +740,7 @@ public final class ModRegistry {
                 out.accept(new ItemStack(Items.TURTLE_NETHERITE.get()));
                 addPocket(out, Items.POCKET_COMPUTER_NORMAL.get(), context.holders());
                 addPocket(out, Items.POCKET_COMPUTER_ADVANCED.get(), context.holders());
+                addPocket(out, Items.POCKET_COMPUTER_NETHERITE.get(), context.holders());
 
                 out.accept(Items.WIRELESS_MODEM_NORMAL.get());
                 out.accept(Items.WIRELESS_MODEM_ADVANCED.get());
@@ -878,7 +881,7 @@ public final class ModRegistry {
         media.registerForItems((s, c) -> MountMedia.COMPUTER,
             ModRegistry.Items.COMPUTER_NORMAL.get(), ModRegistry.Items.COMPUTER_ADVANCED.get(),
             ModRegistry.Items.TURTLE_NORMAL.get(), ModRegistry.Items.TURTLE_ADVANCED.get(), ModRegistry.Items.TURTLE_NETHERITE.get(),
-            ModRegistry.Items.POCKET_COMPUTER_NORMAL.get(), ModRegistry.Items.POCKET_COMPUTER_ADVANCED.get()
+            ModRegistry.Items.POCKET_COMPUTER_NORMAL.get(), ModRegistry.Items.POCKET_COMPUTER_ADVANCED.get(), ModRegistry.Items.POCKET_COMPUTER_NETHERITE.get()
         );
         media.registerForItems((s, c) -> MountMedia.DISK, ModRegistry.Items.DISK.get());
         media.registerFallback((stack, ctx) -> {

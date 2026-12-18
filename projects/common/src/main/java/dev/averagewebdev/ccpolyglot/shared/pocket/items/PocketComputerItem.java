@@ -55,10 +55,12 @@ import java.util.function.Consumer;
 
 public class PocketComputerItem extends Item {
     private final ComputerFamily family;
+    private final CarrierTier tier;
 
-    public PocketComputerItem(Properties settings, ComputerFamily family) {
+    public PocketComputerItem(Properties settings, ComputerFamily family, CarrierTier tier) {
         super(settings);
         this.family = family;
+        this.tier = tier;
     }
 
     /**
@@ -234,7 +236,7 @@ public class PocketComputerItem extends Item {
 
         var computerID = NonNegativeId.getOrCreate(server, stack, ModRegistry.DataComponents.COMPUTER_ID.get(), IDAssigner.COMPUTER);
         var brain = new PocketBrain(
-            holder, PocketModuleContents.of(stack),
+            holder, getTier(), PocketModuleContents.of(stack),
             stack.getOrDefault(ModRegistry.DataComponents.POCKET_UPGRADES.get(), ItemContainerContents.EMPTY),
             DyedItemColor.getOrDefault(stack, -1),
             ServerComputer.properties(computerID, getFamily())
@@ -322,9 +324,10 @@ public class PocketComputerItem extends Item {
         var computer = getServerComputer(server, stack);
         if (computer == null) return;
 
-        // Crafting copies every component, the computer reference included. If the family changed (normal to
-        // advanced), drop the old computer at once so that a new one with the right family is created.
-        if (computer.getFamily() != family) {
+        // Crafting and smithing copy every component, the computer reference included. If the family or the tier
+        // changed (normal to advanced, advanced to netherite), drop the old computer at once so that a new one with
+        // the right family and tier is created.
+        if (computer.getFamily() != family || computer.getBrain().tier() != tier) {
             computer.close();
             stack.remove(ModRegistry.DataComponents.COMPUTER.get());
             return;
@@ -348,7 +351,7 @@ public class PocketComputerItem extends Item {
      * @return Its tier.
      */
     public CarrierTier getTier() {
-        return CarrierTier.of(family);
+        return tier;
     }
 
     // IMedia

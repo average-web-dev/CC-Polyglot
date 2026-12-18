@@ -36,7 +36,7 @@ public class REICCPolyglot implements REIClientPlugin {
 
         registry.register(
             (context, stack) -> RecipeModHelpers.pocketPartsKey(stack).hashCode(),
-            ModRegistry.Items.POCKET_COMPUTER_NORMAL.get(), ModRegistry.Items.POCKET_COMPUTER_ADVANCED.get()
+            ModRegistry.Items.POCKET_COMPUTER_NORMAL.get(), ModRegistry.Items.POCKET_COMPUTER_ADVANCED.get(), ModRegistry.Items.POCKET_COMPUTER_NETHERITE.get()
         );
 
         registry.register((context, stack) -> DyedItemColor.getOrDefault(stack, -1), ModRegistry.Items.DISK.get());
@@ -56,6 +56,7 @@ public class REICCPolyglot implements REIClientPlugin {
         addCollapsableGroup(registry, ModRegistry.Items.TURTLE_NETHERITE);
         addCollapsableGroup(registry, ModRegistry.Items.POCKET_COMPUTER_NORMAL);
         addCollapsableGroup(registry, ModRegistry.Items.POCKET_COMPUTER_ADVANCED);
+        addCollapsableGroup(registry, ModRegistry.Items.POCKET_COMPUTER_NETHERITE);
     }
 
     private static void addCollapsableGroup(CollapsibleEntryRegistry registry, RegistryEntry<? extends Item> holder) {

@@ -27,6 +27,7 @@ public class EMICCPolyglot implements EmiPlugin {
 
         registry.setDefaultComparison(ModRegistry.Items.POCKET_COMPUTER_NORMAL.get(), pocketComparison);
         registry.setDefaultComparison(ModRegistry.Items.POCKET_COMPUTER_ADVANCED.get(), pocketComparison);
+        registry.setDefaultComparison(ModRegistry.Items.POCKET_COMPUTER_NETHERITE.get(), pocketComparison);
 
         var registries = Minecraft.getInstance().level.registryAccess();
         for (var stack : RecipeModHelpers.getExtraStacks(registries)) {
