@@ -107,6 +107,41 @@ function player.pushToContainer(slot, from, limit, inner) end
 ---@return string|nil
 function player.pullFromContainer(slot, inner, limit, to) end
 
+---What the pocket computer's crafting grid holds, by grid slot (1–9, row by row), or nil without the crafting upgrade.
+---Needs the player upgrade.
+---@return table<number, ItemBasicDetail>|nil
+function player.getGrid() end
+
+---Move items from one of the player's slots into a slot of the crafting grid. Needs the player upgrade and full player
+---access.
+---@param slot number
+---@param gridSlot number
+---@param count? number
+---@return number
+---@return string|nil
+function player.toGrid(slot, gridSlot, count) end
+
+---Move items from a slot of the crafting grid into the player's inventory, or into the player's slot `slot`. Needs the
+---player upgrade and full player access.
+---@param gridSlot number
+---@param count? number
+---@param slot? number
+---@return number
+---@return string|nil
+function player.fromGrid(gridSlot, count, slot) end
+
+---Move everything in the crafting grid into the player's inventory. Needs the player upgrade and full player access.
+---@return number
+---@return string|nil
+function player.clearGrid() end
+
+---Craft with the items in the crafting grid; the results go into the player's inventory. Needs the player upgrade and
+---full player access.
+---@param count? number
+---@return boolean
+---@return string|nil
+function player.craft(count) end
+
 ---Use an item as the player themself on what they look at. Needs the player upgrade, full player access and the
 ---pocket computer in one of the player's hands.
 ---@param slot? number

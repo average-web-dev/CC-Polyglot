@@ -430,6 +430,13 @@ public final class ModRegistry {
         );
 
         /**
+         * The items in a pocket computer's crafting grid (#97 P3), row by row.
+         */
+        public static final RegistryEntry<DataComponentType<ItemContainerContents>> POCKET_CRAFTING = register("pocket_crafting", b -> b
+            .persistent(ItemContainerContents.CODEC).networkSynchronized(ItemContainerContents.STREAM_CODEC)
+        );
+
+        /**
          * The overlay on a turtle.
          */
         public static final RegistryEntry<DataComponentType<Holder<TurtleOverlay>>> OVERLAY = register("overlay", b -> b

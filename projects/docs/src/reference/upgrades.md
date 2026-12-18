@@ -98,7 +98,7 @@ Some upgrades do more than change numbers: a hook is code, registered by a mod u
 `hook`. It is told when the upgrade is fitted (or the turtle loaded with it), when it is removed (or the turtle
 unloaded), and is called every tick in between. CC: Polyglot's own are `cc_polyglot:hands`, whose upgrade gives the
 turtle [hands](../api/turtle.md#equip) (the mechanical hand, `cc_polyglot:mechanical_hand`), `cc_polyglot:crafting`,
-whose upgrade gives it a [crafting grid](../api/turtle.md#craft) (`cc_polyglot:crafting_table`, a crafting table), and,
-for pocket computers
+whose upgrade gives a turtle or a pocket computer a crafting grid (`cc_polyglot:crafting_table`, a crafting table; see
+[`turtle.craft`](../api/turtle.md#craft) and [`player.craft`](../api/player.md#craft)), and, for pocket computers
 only, `cc_polyglot:player` and `cc_polyglot:charger`, what its pocket upgrades of those names do; a datapack may make
 another item one of them. Mods register their own through the mod's API once it is public.

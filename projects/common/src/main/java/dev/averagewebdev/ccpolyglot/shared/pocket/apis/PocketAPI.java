@@ -78,6 +78,10 @@ public class PocketAPI implements IComputerAPI {
     public static final String PROTECTED = "ERR_POCKET_PROTECTED";
     /** A fluid cannot be placed there. */
     public static final String OBSTRUCTED = "ERR_POCKET_OBSTRUCTED";
+    /** The pocket computer has no crafting grid (the crafting upgrade). */
+    public static final String NO_CRAFTING = "ERR_POCKET_NO_CRAFTING";
+    /** No recipe matches the crafting grid. */
+    public static final String NO_RECIPE = "ERR_POCKET_NO_RECIPE";
 
     private final IPocketAccess pocket;
 

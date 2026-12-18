@@ -101,6 +101,37 @@ function player.pushToContainer(slot, from, limit, inner) end
 ---@return string|nil
 function player.pullFromContainer(slot, inner, limit, to) end
 
+---What the pocket computer's crafting grid holds.
+---@return table<number, ItemBasicDetail>|nil
+function player.getGrid() end
+
+---Move items from one of the player's slots into a slot of the crafting grid, where they stack with the same item.
+---@param slot number Counts from 1.
+---@param gridSlot number Counts from 1.
+---@param count? number
+---@return number
+---@return string|nil
+function player.toGrid(slot, gridSlot, count) end
+
+---Move items from a slot of the crafting grid into the player's inventory.
+---@param gridSlot number Counts from 1.
+---@param count? number
+---@param slot? number Counts from 1.
+---@return number
+---@return string|nil
+function player.fromGrid(gridSlot, count, slot) end
+
+---Move everything in the crafting grid into the player's inventory; what does not fit stays in the grid.
+---@return number
+---@return string|nil
+function player.clearGrid() end
+
+---Craft with the items in the crafting grid, as a crafting table does with the same pattern.
+---@param count? number
+---@return boolean
+---@return string|nil
+function player.craft(count) end
+
 ---Use an item as the player themself on what they look at (inspect): shear a sheep, milk a cow, place a block, press a button.
 ---@param slot? number Counts from 1.
 ---@param options? PlayerUseOptions

@@ -41,7 +41,7 @@ final class UpgradeDefinitionProvider {
 
         // The crafting upgrade brings a crafting grid. TODO(#97): own crafting upgrade item.
         context.register(id("crafting_table"), new UpgradeDefinition(
-            HolderSet.direct(items.getOrThrow(item(Items.CRAFTING_TABLE))), List.of(CarrierKind.TURTLE), List.of(),
+            HolderSet.direct(items.getOrThrow(item(Items.CRAFTING_TABLE))), List.of(CarrierKind.TURTLE, CarrierKind.POCKET), List.of(),
             Optional.of(hooks.getOrThrow(ResourceKey.create(UpgradeHook.REGISTRY, ModRegistry.UpgradeHooks.CRAFTING.id())))
         ));
 

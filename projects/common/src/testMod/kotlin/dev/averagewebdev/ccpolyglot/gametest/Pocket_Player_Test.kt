@@ -43,6 +43,7 @@ import net.minecraft.world.effect.MobEffects
 import net.minecraft.world.entity.EntityType
 import net.minecraft.world.entity.player.Inventory
 import net.minecraft.world.item.ItemStack
+import net.minecraft.world.item.Item
 import net.minecraft.world.item.Items
 import net.minecraft.world.item.component.ItemContainerContents
 import net.minecraft.world.item.enchantment.Enchantments
@@ -142,6 +143,43 @@ class Pocket_Player_Test {
 
             assertEquals(2, api.dropItem(9, Optional.of(2)).value(), "Two thrown")
             assertEquals(3, player.inventory.getItem(9).count)
+        }
+    }
+
+    /**
+     * The crafting grid from a program (#97 P3): with the player upgrade and the crafting upgrade, items move between
+     * the player's slots and the grid, and crafting puts the results into the player's inventory.
+     */
+    @GameTest(template = Structures.DEFAULT)
+    fun Crafting_grid(helper: GameTestHelper) = helper.sequence {
+        thenExecute {
+            val player = PlatformHelper.get().createFakePlayer(helper.level, GAME_PROFILE)
+            player.inventory.setItem(9, ItemStack(Items.OAK_PLANKS, 5))
+            val pocket = Pocket(player, ModRegistry.Items.POCKET_COMPUTER_ADVANCED.get())
+            equipUpgrade(pocket)
+            val api = PlayerAPI(pocket.brain)
+
+            assertEquals(null, api.grid, "No grid without the crafting upgrade")
+            assertEquals(PocketAPI.NO_CRAFTING, code { api.toGrid(9, 1, Optional.empty()) })
+            assertTrue(pocket.brain.upgrades().set(1, ItemStack(Items.CRAFTING_TABLE)), "The crafting upgrade was fitted")
+            assertEquals(mapOf<Int, Any>(), api.grid, "An empty grid")
+
+            assertEquals(1, api.toGrid(9, 1, Optional.of(1)).value())
+            assertEquals(1, api.toGrid(9, 4, Optional.of(1)).value())
+            assertEquals(setOf(1, 4), api.grid!!.keys)
+            assertEquals("EBUSY", code { api.toGrid(0, 0, Optional.empty()) }, "The pocket computer stays")
+            assertEquals(true, api.craft(Optional.empty()).value(), "Planks make sticks")
+            assertEquals(4, player.inventory.countItem(Items.STICK), "The sticks in the player's inventory")
+            assertTrue(pocket.brain.crafting().grid().isEmpty)
+
+            assertEquals(PocketAPI.NO_RECIPE, code { api.craft(Optional.empty()) }, "No recipe in an empty grid")
+            assertEquals(1, api.toGrid(9, 0, Optional.of(1)).value())
+            assertEquals(1, api.fromGrid(0, Optional.empty(), Optional.of(20)).value(), "Back into slot 20")
+            assertEquals(Items.OAK_PLANKS, player.inventory.getItem(20).item)
+            assertEquals(1, api.toGrid(20, 8, Optional.empty()).value())
+            assertEquals(1, api.toGrid(9, 8, Optional.of(1)).value(), "Stacked onto the same item")
+            assertEquals(2, api.clearGrid().value(), "Everything back")
+            assertEquals(0, api.clearGrid().value(), "Nothing left")
         }
     }
 
@@ -306,12 +344,12 @@ class Pocket_Player_Test {
         thenComputerOk()
     }
 
-    private class Pocket(val player: ServerPlayer) {
+    private class Pocket(val player: ServerPlayer, item: Item = ModRegistry.Items.POCKET_COMPUTER_NORMAL.get()) {
         val holder: PocketHolder
         val brain: PocketBrain
 
         init {
-            val stack = ItemStack(ModRegistry.Items.POCKET_COMPUTER_NORMAL.get())
+            val stack = ItemStack(item)
             player.inventory.selected = 0
             player.inventory.setItem(0, stack)
             holder = PocketHolder.PlayerHolder(player, 0)

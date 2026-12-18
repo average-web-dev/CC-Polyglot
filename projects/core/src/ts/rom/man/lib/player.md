@@ -48,6 +48,21 @@ import player from 'player';
 if (player.getState().onFire) player.swapItems(20, 38);
 ```
 
+### Crafting
+
+With the crafting upgrade (a crafting table) the pocket computer has a 3 × 3 crafting grid, slots 0 to 8 row by row,
+which the player also fills on its crafting page. `getGrid()` lists it (`null` without the upgrade; player upgrade),
+`toGrid(slot, gridSlot, count?)` and `fromGrid(gridSlot, count?, slot?)` move items between the player's slots and the
+grid, `clearGrid()` empties it into the inventory, `craft(count?)` crafts into the inventory (`ERR_POCKET_NO_RECIPE`).
+These need the player upgrade and full access; `ERR_POCKET_NO_CRAFTING` without the crafting upgrade.
+
+```ts
+import player from 'player';
+
+player.toGrid(9, 0);   // a log from slot 9
+player.craft();        // planks into the inventory
+```
+
 ### Events
 
 With the player upgrade (and `pocket.player_access` not `off`) the pocket computer hears its player:

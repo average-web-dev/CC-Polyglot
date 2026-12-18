@@ -68,7 +68,7 @@ Codes come in two families:
 |---|---|
 | `ERR_TURTLE_*` (`OBSTRUCTED`, `NO_FUEL`, `PROTECTED`, `BUSY`, …) | [`turtle`](../api/turtle.md) |
 | `ERR_POCKET_NO_PLAYER`, `ERR_POCKET_NOT_MODULE`, `ERR_POCKET_NO_SPACE` | [`pocket`](../api/pocket.md) |
-| `ERR_NO_PLAYER_UPGRADE`, `ERR_NO_CHARGER`, `ERR_NO_ENERGY`, `ERR_PLAYER_*` | [`player`](../api/player.md) |
+| `ERR_NO_PLAYER_UPGRADE`, `ERR_NO_CHARGER`, `ERR_NO_ENERGY`, `ERR_PLAYER_*`, `ERR_POCKET_NO_CRAFTING`, `ERR_POCKET_NO_RECIPE` | [`player`](../api/player.md) |
 | `ERR_NO_COMPASS` | `turtle.getFacing()` and `pocket.getFacing()` without a compass or wireless modem |
 | `ERR_COMMAND_FAILED`, `ERR_COMMANDS_DISABLED` | [`commands`](../api/commands.md) |
 | `ERR_PRINTER_NO_INK`, `ERR_PRINTER_NO_PAPER`, `ERR_PRINTER_FULL`, `ERR_PRINTER_NO_PAGE` | the [printer](../api/devices/printer.md) |

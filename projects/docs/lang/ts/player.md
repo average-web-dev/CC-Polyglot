@@ -153,6 +153,54 @@ import player from 'player';
 player.pullFromContainer(9, 0, 16, 1);
 ```
 
+## getGrid {#getGrid}
+
+```ts
+import player from 'player';
+
+const grid = player.getGrid();
+if (grid === null) console.log('No crafting upgrade');
+else for (const [slot, item] of grid) console.log(`${slot}: ${item.count} x ${item.name}`);
+```
+
+## toGrid {#toGrid}
+
+```ts
+import player from 'player';
+
+// Two planks from slot 9 above each other: sticks.
+player.toGrid(9, 1, 1);
+player.toGrid(9, 4, 1);
+player.craft();
+```
+
+## fromGrid {#fromGrid}
+
+```ts
+import player from 'player';
+
+// Take the middle of the grid back into the hotbar's first slot.
+player.fromGrid(4, undefined, 0);
+```
+
+## clearGrid {#clearGrid}
+
+```ts
+import player from 'player';
+
+console.log(`${player.clearGrid()} items back in the inventory`);
+```
+
+## craft {#craft}
+
+```ts
+import player from 'player';
+
+// A log in the grid: planks, as many as the logs give.
+player.toGrid(9, 0);
+player.craft();
+```
+
 ## use {#use}
 
 ```ts

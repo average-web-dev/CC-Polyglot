@@ -19,6 +19,9 @@ import dev.averagewebdev.ccpolyglot.shared.upgrade.PartSlot;
 import dev.averagewebdev.ccpolyglot.shared.upgrade.UpgradeDefinition;
 import dev.averagewebdev.ccpolyglot.shared.upgrade.UpgradeSlots;
 import dev.averagewebdev.ccpolyglot.shared.upgrade.UpgradeSlotsContainer;
+import dev.averagewebdev.ccpolyglot.shared.upgrade.crafting.CraftingGrid;
+import dev.averagewebdev.ccpolyglot.shared.upgrade.crafting.GridResult;
+import dev.averagewebdev.ccpolyglot.shared.upgrade.crafting.GridSlot;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
@@ -35,15 +38,17 @@ import org.jspecify.annotations.Nullable;
 import java.util.function.Predicate;
 
 /**
- * The menu of a pocket computer held in the main hand: the terminal, and a page with its upgrade and module slots and
- * the player's inventory in the terminal's place (#97). The pocket computer's own inventory slot is locked while the
- * menu is open. Held in the offhand or read on a lectern, a pocket computer has no such page.
+ * The menu of a pocket computer held in the main hand: the terminal, and pages with its upgrade and module slots or its
+ * crafting grid, each with the player's inventory, in the terminal's place (#97). The pocket computer's own inventory
+ * slot is locked while the menu is open. Held in the offhand or read on a lectern, a pocket computer has no such pages.
  */
 public final class PocketComputerMenu extends AbstractComputerMenu {
     /** The page that shows the terminal. */
     public static final int PAGE_TERMINAL = 0;
     /** The page that shows the upgrade and module slots and the player's inventory, in the terminal's place. */
     public static final int PAGE_MODULES = 1;
+    /** The page that shows the crafting grid and the player's inventory, while the crafting upgrade is fitted. */
+    public static final int PAGE_CRAFTING = 2;
 
     /** The computer's frame around the terminal, and so around the page. */
     public static final int FRAME = 12;
@@ -69,27 +74,44 @@ public final class PocketComputerMenu extends AbstractComputerMenu {
     public static final int INVENTORY_Y = MODULES_Y + MODULE_ROWS * SLOT_SIZE + GAP;
     public static final int HOTBAR_Y = INVENTORY_Y + 3 * SLOT_SIZE + GAP;
     public static final int PAGE_HEIGHT = HOTBAR_Y + SLOT_SIZE + PADDING - PAGE_Y;
+    /** The crafting page: the grid's first box, the arrow and the result's box, in the middle above the inventory. */
+    public static final int GRID_X = PAGE_X + (PAGE_WIDTH - (3 * SLOT_SIZE + 8 + 22 + 8 + SLOT_SIZE)) / 2;
+    public static final int GRID_Y = UPGRADES_Y + (INVENTORY_Y - GAP - UPGRADES_Y - 3 * SLOT_SIZE) / 2;
+    public static final int GRID_LABEL_Y = GRID_Y - 11;
+    public static final int ARROW_X = GRID_X + 3 * SLOT_SIZE + 8;
+    public static final int ARROW_Y = GRID_Y + SLOT_SIZE + 1;
+    public static final int ARROW_WIDTH = 22;
+    public static final int ARROW_HEIGHT = 15;
+    public static final int RESULT_X = ARROW_X + ARROW_WIDTH + 8;
+    public static final int RESULT_Y = GRID_Y + SLOT_SIZE;
 
     private static final int HOTBAR_SLOTS = 27;
     private static final int PLAYER_SLOTS = HOTBAR_SLOTS + 9;
     /** The first upgrade slot in the menu, then the module slots. */
     public static final int UPGRADE_SLOTS = PLAYER_SLOTS;
     public static final int MODULE_SLOTS = UPGRADE_SLOTS + UpgradeSlots.MAX_SLOTS;
-    private static final int SLOTS_END = MODULE_SLOTS + PocketBrain.MAX_MODULES;
+    private static final int PART_SLOTS_END = MODULE_SLOTS + PocketBrain.MAX_MODULES;
+    /** The crafting grid's first slot in the menu, then its result. */
+    public static final int GRID_SLOTS = PART_SLOTS_END;
+    public static final int RESULT_SLOT = GRID_SLOTS + CraftingGrid.SIZE;
+    private static final int SLOTS_END = RESULT_SLOT + 1;
 
     private static final int DATA_UPGRADE_SLOTS = 0;
     private static final int DATA_MODULE_SLOTS = 1;
-    private static final int DATA_COUNT = 2;
+    private static final int DATA_CRAFTING = 2;
+    private static final int DATA_COUNT = 3;
 
     private final net.minecraft.world.inventory.ContainerData data;
     private final CarrierTier tier;
     private final int pocketSlot;
     private final @Nullable Slot lockedSlot;
+    private final GridResult gridResult;
     private int page = PAGE_TERMINAL;
 
     private PocketComputerMenu(
         int id, Predicate<Player> canUse, ComputerFamily family, CarrierTier tier, @Nullable ServerComputer computer, @Nullable ComputerContainerData menuData,
-        Inventory player, int pocketSlot, Container upgrades, Container modules, net.minecraft.world.inventory.ContainerData data
+        Inventory player, int pocketSlot, Container upgrades, Container modules, CraftingGrid grid,
+        net.minecraft.world.inventory.ContainerData data
     ) {
         super(ModRegistry.Menus.POCKET_COMPUTER.get(), id, canUse, family, computer, menuData);
         this.data = data;
@@ -124,6 +146,12 @@ public final class PocketComputerMenu extends AbstractComputerMenu {
                 PartSlot.MODULE_ICON
             ));
         }
+        for (var slot = 0; slot < CraftingGrid.SIZE; slot++) {
+            addSlot(new GridSlot(grid, slot, GRID_X + 1 + slot % 3 * SLOT_SIZE, GRID_Y + 1 + slot / 3 * SLOT_SIZE, this::showsCrafting));
+        }
+        gridResult = new GridResult(grid, player.player);
+        addSlot(gridResult.slot(RESULT_X + 1, RESULT_Y + 1, this::showsCrafting));
+        gridResult.open();
     }
 
     /**
@@ -139,14 +167,15 @@ public final class PocketComputerMenu extends AbstractComputerMenu {
     public static PocketComputerMenu ofBrain(int id, Inventory player, Predicate<Player> canUse, PocketBrain brain, int pocketSlot) {
         return new PocketComputerMenu(
             id, canUse, brain.computer().getFamily(), brain.tier(), brain.computer(), null, player, pocketSlot,
-            new UpgradeSlotsContainer(brain.upgrades()), new PocketModulesContainer(brain), new Counts(brain)
+            new UpgradeSlotsContainer(brain.upgrades()), new PocketModulesContainer(brain), brain.crafting().grid(), new Counts(brain)
         );
     }
 
     public static PocketComputerMenu ofMenuData(int id, Inventory player, Data data) {
         return new PocketComputerMenu(
             id, x -> true, data.computer().family(), tierOf(data), null, data.computer(), player, data.pocketSlot(),
-            new SimpleContainer(UpgradeSlots.MAX_SLOTS), new SimpleContainer(PocketBrain.MAX_MODULES), new SimpleContainerData(DATA_COUNT)
+            new SimpleContainer(UpgradeSlots.MAX_SLOTS), new SimpleContainer(PocketBrain.MAX_MODULES), new CraftingGrid(),
+            new SimpleContainerData(DATA_COUNT)
         );
     }
 
@@ -174,7 +203,7 @@ public final class PocketComputerMenu extends AbstractComputerMenu {
     }
 
     /**
-     * The page shown, {@link #PAGE_TERMINAL} or {@link #PAGE_MODULES}. The client tells the server through
+     * The page shown, {@link #PAGE_TERMINAL}, {@link #PAGE_MODULES} or {@link #PAGE_CRAFTING}. The client tells the server through
      * {@link #clickMenuButton}, as the slots work only while their page is shown.
      *
      * @return The page.
@@ -185,7 +214,7 @@ public final class PocketComputerMenu extends AbstractComputerMenu {
 
     @Override
     public boolean clickMenuButton(Player player, int id) {
-        if (id != PAGE_TERMINAL && id != PAGE_MODULES) return false;
+        if (id != PAGE_TERMINAL && id != PAGE_MODULES && id != PAGE_CRAFTING) return false;
         page = id;
         return true;
     }
@@ -198,6 +227,30 @@ public final class PocketComputerMenu extends AbstractComputerMenu {
     /** How many module slots the pocket computer has, with filled ones a lower count left over. */
     public int getModuleSlots() {
         return data.get(DATA_MODULE_SLOTS);
+    }
+
+    /** Whether the pocket computer has the crafting upgrade, so that the crafting page can be shown. */
+    public boolean hasCrafting() {
+        return data.get(DATA_CRAFTING) != 0;
+    }
+
+    private boolean showsCrafting() {
+        return page == PAGE_CRAFTING && hasCrafting();
+    }
+
+    private boolean showsInventory() {
+        return page == PAGE_MODULES || showsCrafting();
+    }
+
+    @Override
+    public boolean canTakeItemForPickAll(ItemStack stack, Slot slot) {
+        return !gridResult.isResult(slot.container) && super.canTakeItemForPickAll(stack, slot);
+    }
+
+    @Override
+    public void removed(Player player) {
+        super.removed(player);
+        gridResult.close();
     }
 
     @Override
@@ -213,6 +266,7 @@ public final class PocketComputerMenu extends AbstractComputerMenu {
     @Override
     public ItemStack quickMoveStack(Player player, int slotNum) {
         if (slotNum < 0 || slotNum >= SLOTS_END) return ItemStack.EMPTY;
+        if (slotNum == RESULT_SLOT) return quickCraft(player);
         var slot = slots.get(slotNum);
         if (!slot.hasItem()) return ItemStack.EMPTY;
 
@@ -222,8 +276,11 @@ public final class PocketComputerMenu extends AbstractComputerMenu {
         if (slotNum >= UPGRADE_SLOTS) {
             moved = moveItemStackTo(stack, 0, PLAYER_SLOTS, true);
         } else {
-            // Upgrades and modules go into their slots first, then between the inventory and the hotbar.
-            moved = moveItemStackTo(stack, UPGRADE_SLOTS, SLOTS_END, false);
+            // Upgrades and modules, or on the crafting page ingredients, go into their slots first, then between the
+            // inventory and the hotbar.
+            moved = page == PAGE_CRAFTING
+                ? moveItemStackTo(stack, GRID_SLOTS, RESULT_SLOT, false)
+                : moveItemStackTo(stack, UPGRADE_SLOTS, PART_SLOTS_END, false);
             if (!stack.isEmpty()) {
                 moved |= slotNum < HOTBAR_SLOTS
                     ? moveItemStackTo(stack, HOTBAR_SLOTS, PLAYER_SLOTS, false)
@@ -231,6 +288,27 @@ public final class PocketComputerMenu extends AbstractComputerMenu {
             }
         }
         if (!moved) return ItemStack.EMPTY;
+
+        if (stack.isEmpty()) {
+            slot.setByPlayer(ItemStack.EMPTY);
+        } else {
+            slot.setChanged();
+        }
+        if (stack.getCount() == original.getCount()) return ItemStack.EMPTY;
+        slot.onTake(player, stack);
+        return original;
+    }
+
+    /** Shift-click on the result: craft once into the player's inventory, as a crafting table does (it repeats). */
+    private ItemStack quickCraft(Player player) {
+        var slot = slots.get(RESULT_SLOT);
+        if (!slot.hasItem()) return ItemStack.EMPTY;
+
+        var stack = slot.getItem();
+        var original = stack.copy();
+        stack.getItem().onCraftedBy(stack, player.level(), player);
+        if (!moveItemStackTo(stack, 0, PLAYER_SLOTS, true)) return ItemStack.EMPTY;
+        slot.onQuickCraft(stack, original);
 
         if (stack.isEmpty()) {
             slot.setByPlayer(ItemStack.EMPTY);
@@ -250,7 +328,7 @@ public final class PocketComputerMenu extends AbstractComputerMenu {
 
         @Override
         public boolean isActive() {
-            return page == PAGE_MODULES;
+            return showsInventory();
         }
     }
 
@@ -261,6 +339,7 @@ public final class PocketComputerMenu extends AbstractComputerMenu {
             return switch (index) {
                 case DATA_UPGRADE_SLOTS -> brain.upgrades().size();
                 case DATA_MODULE_SLOTS -> Math.max(brain.moduleSlots(), brain.usedModuleSlots());
+                case DATA_CRAFTING -> brain.crafting().present() ? 1 : 0;
                 default -> 0;
             };
         }

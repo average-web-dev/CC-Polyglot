@@ -238,6 +238,7 @@ public class PocketComputerItem extends Item {
         var brain = new PocketBrain(
             holder, getTier(), PocketModuleContents.of(stack),
             stack.getOrDefault(ModRegistry.DataComponents.POCKET_UPGRADES.get(), ItemContainerContents.EMPTY),
+            stack.getOrDefault(ModRegistry.DataComponents.POCKET_CRAFTING.get(), ItemContainerContents.EMPTY),
             DyedItemColor.getOrDefault(stack, -1),
             ServerComputer.properties(computerID, getFamily())
                 .label(getLabel(stack))

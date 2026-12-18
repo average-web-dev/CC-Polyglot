@@ -336,6 +336,98 @@ class Pocket_Upgrade_Test {
         thenScreenshot("lectern")
     }
 
+    /**
+     * The crafting upgrade on a pocket computer (#97 P3): its crafting page shows the grid, a result slot and the
+     * player's inventory; shift-click moves ingredients into the grid and crafts from the result into the inventory.
+     */
+    @GameTest(template = Structures.DEFAULT)
+    fun Crafting_screen(helper: GameTestHelper) = helper.sequence {
+        thenExecute {
+            val player = PlatformHelper.get().createFakePlayer(helper.level, GAME_PROFILE)
+            val stack = ItemStack(ModRegistry.Items.POCKET_COMPUTER_NORMAL.get())
+            player.inventory.setItem(0, stack)
+            val brain = (stack.item as PocketComputerItem).getOrCreateBrain(PocketHolder.PlayerHolder(player, 0), stack)
+            val menu = PocketComputerMenu.ofBrain(0, player.inventory, { true }, brain, 0)
+            val grid = menu.getSlot(PocketComputerMenu.GRID_SLOTS)
+            val result = menu.getSlot(PocketComputerMenu.RESULT_SLOT)
+
+            assertTrue(menu.clickMenuButton(player, PocketComputerMenu.PAGE_CRAFTING))
+            assertFalse(grid.isActive, "No grid without the upgrade")
+            assertFalse(menu.getSlot(0).isActive, "nor the player's inventory")
+            assertTrue(brain.upgrades().set(0, ItemStack(Items.CRAFTING_TABLE)), "The crafting table is a pocket upgrade")
+            assertTrue(menu.hasCrafting())
+            assertTrue(grid.isActive && result.isActive && menu.getSlot(0).isActive)
+
+            // Player inventory slot 9 + n is the menu's slot n.
+            player.inventory.setItem(9, ItemStack(Items.OAK_LOG, 3))
+            menu.quickMoveStack(player, 0)
+            assertEquals(3, brain.crafting().grid().getItem(0).count, "The logs into the grid's first slot")
+            assertEquals(Items.OAK_PLANKS, result.item.item, "Logs make planks")
+
+            menu.clicked(PocketComputerMenu.RESULT_SLOT, 0, ClickType.QUICK_MOVE, player)
+            assertEquals(12, player.inventory.countItem(Items.OAK_PLANKS), "Shift-clicking the result crafts until the logs run out")
+            assertTrue(brain.crafting().grid().isEmpty)
+            assertTrue(result.item.isEmpty, "No logs, no result")
+
+            assertTrue(menu.clickMenuButton(player, PocketComputerMenu.PAGE_TERMINAL))
+            assertFalse(grid.isActive, "Hidden on the terminal page")
+            menu.removed(player)
+        }
+    }
+
+    /**
+     * What the grid holds stays: in the item when the computer writes it back, and the upgrade cannot be taken out
+     * while the grid is not empty.
+     */
+    @GameTest(template = Structures.DEFAULT)
+    fun Crafting_grid_stays(helper: GameTestHelper) = helper.sequence {
+        thenExecute {
+            val player = PlatformHelper.get().createFakePlayer(helper.level, GAME_PROFILE)
+            val stack = ItemStack(ModRegistry.Items.POCKET_COMPUTER_NORMAL.get())
+            stack.set(ModRegistry.DataComponents.POCKET_UPGRADES.get(), ItemContainerContents.fromItems(listOf(ItemStack(Items.CRAFTING_TABLE))))
+            player.inventory.setItem(0, stack)
+            val brain = (stack.item as PocketComputerItem).getOrCreateBrain(PocketHolder.PlayerHolder(player, 0), stack)
+            assertTrue(brain.crafting().present())
+
+            brain.crafting().grid().setItem(4, ItemStack(Items.DIAMOND))
+            assertFalse(brain.upgrades().keepsContents(0, ItemStack.EMPTY), "The upgrade stays while the grid holds items")
+            assertTrue(brain.updateItem(stack))
+            assertEquals(Items.DIAMOND, stack.get(ModRegistry.DataComponents.POCKET_CRAFTING.get())!!.nonEmptyItems().single().item, "The item keeps the grid")
+
+            brain.crafting().grid().removeItemNoUpdate(4)
+            assertTrue(brain.upgrades().keepsContents(0, ItemStack.EMPTY), "An empty grid lets it go")
+        }
+    }
+
+    /** The pocket computer's crafting page, with planks in the grid and sticks as the result. */
+    @ClientGameTest(template = Structures.DEFAULT)
+    fun Crafting_page_renders(helper: GameTestHelper) = helper.sequence {
+        thenExecute {
+            val player = helper.level.randomPlayer!!
+            val stack = ItemStack(ModRegistry.Items.POCKET_COMPUTER_ADVANCED.get())
+            stack.set(ModRegistry.DataComponents.POCKET_UPGRADES.get(), ItemContainerContents.fromItems(listOf(ItemStack(Items.CRAFTING_TABLE))))
+            stack.set(
+                ModRegistry.DataComponents.POCKET_CRAFTING.get(),
+                ItemContainerContents.fromItems(listOf(ItemStack.EMPTY, ItemStack(Items.OAK_PLANKS, 2), ItemStack.EMPTY, ItemStack.EMPTY, ItemStack(Items.OAK_PLANKS, 2))),
+            )
+            player.inventory.selected = 0
+            player.inventory.setItem(0, stack)
+            stack.use(helper.level, player, InteractionHand.MAIN_HAND)
+        }
+        thenIdle(5)
+        thenOnClient {
+            minecraft.screen!!.children().filterIsInstance<AbstractButton>().single { it.message.string == "Crafting" }.onPress()
+        }
+        thenIdle(5)
+        thenOnClient {
+            val menu = getOpenMenu(ModRegistry.Menus.POCKET_COMPUTER.get())
+            assertEquals(PocketComputerMenu.PAGE_CRAFTING, menu.page)
+            assertEquals(Items.STICK, menu.getSlot(PocketComputerMenu.RESULT_SLOT).item.item, "Planks make sticks")
+        }
+        thenScreenshot(showGui = true)
+        thenOnClient { minecraft.screen?.onClose() }
+    }
+
     companion object {
         private val GAME_PROFILE = GameProfile(UUID.fromString("0f6b1c7e-3d2a-4f5b-9a8c-6e1d2b3c4a5f"), "[CC-Polyglot]")
     }

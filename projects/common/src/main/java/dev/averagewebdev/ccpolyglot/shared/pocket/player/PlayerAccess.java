@@ -26,6 +26,8 @@ import dev.averagewebdev.ccpolyglot.shared.pocket.core.PocketBrain;
 import dev.averagewebdev.ccpolyglot.shared.pocket.core.PocketHolder;
 import dev.averagewebdev.ccpolyglot.shared.pocket.core.PocketTarget;
 import dev.averagewebdev.ccpolyglot.shared.pocket.items.PocketComputerItem;
+import dev.averagewebdev.ccpolyglot.shared.upgrade.crafting.CraftingGrid;
+import dev.averagewebdev.ccpolyglot.shared.util.InventoryUtil;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.Container;
 import net.minecraft.world.InteractionHand;
@@ -267,6 +269,119 @@ public final class PlayerAccess {
             : IntStream.range(0, Inventory.INVENTORY_SIZE).filter(i -> i != slot).toArray();
         var target = PlatformHelper.get().wrapContainer(new PlayerSlots(player, slots));
         return moved(container.moveTo(inner, target, limit.orElse(Integer.MAX_VALUE)));
+    }
+
+    // --- The crafting grid (#97 P3): the crafting upgrade, the player upgrade, and full access to change it ---------
+
+    public @Nullable Map<Integer, Detail<ItemBasicDetail>> getGrid() throws ScriptException {
+        upgraded();
+        var crafting = PocketTarget.brain(pocket).crafting();
+        if (!crafting.present()) return null;
+
+        Map<Integer, Detail<ItemBasicDetail>> result = new LinkedHashMap<>();
+        var grid = crafting.grid();
+        for (var slot = 0; slot < grid.getContainerSize(); slot++) {
+            var stack = grid.getItem(slot);
+            if (!stack.isEmpty()) result.put(slot, ItemDetails.basicDetails(stack));
+        }
+        return result;
+    }
+
+    public Outcome<Integer> toGrid(int slot, int gridSlot, Optional<Integer> count) throws ScriptException {
+        var player = writer();
+        var grid = grid();
+        var inventory = player.getInventory();
+        var max = count.orElse(Integer.MAX_VALUE);
+        if (max <= 0 || inventory.getItem(slot).isEmpty()) return Outcome.nothing(0, "No items to move");
+        checkMovable(player, slot);
+
+        var stack = inventory.removeItem(slot, max);
+        var taken = stack.getCount();
+        var remainder = InventoryUtil.storeItemsIntoSlot(grid, stack, gridSlot);
+        if (!remainder.isEmpty()) {
+            var left = inventory.getItem(slot);
+            if (left.isEmpty()) {
+                inventory.setItem(slot, remainder);
+            } else {
+                left.grow(remainder.getCount());
+            }
+        }
+        inventory.setChanged();
+        return moved(taken - remainder.getCount());
+    }
+
+    public Outcome<Integer> fromGrid(int gridSlot, Optional<Integer> count, Optional<Integer> slot) throws ScriptException {
+        var player = writer();
+        var grid = grid();
+        var max = count.orElse(Integer.MAX_VALUE);
+        var stack = grid.getItem(gridSlot);
+        if (max <= 0 || stack.isEmpty()) return Outcome.nothing(0, "No items to move");
+
+        var taken = grid.removeItem(gridSlot, max);
+        var amount = taken.getCount();
+        if (slot.isPresent()) {
+            storeInto(player, slot.get(), taken);
+        } else {
+            player.getInventory().add(taken);
+        }
+        if (!taken.isEmpty()) InventoryUtil.storeItemsIntoSlot(grid, taken, gridSlot);
+        player.getInventory().setChanged();
+        return moved(amount - taken.getCount());
+    }
+
+    public Outcome<Integer> clearGrid() throws ScriptException {
+        var player = writer();
+        var grid = grid();
+        var inventory = player.getInventory();
+        var moved = 0;
+        for (var slot = 0; slot < grid.getContainerSize(); slot++) {
+            var stack = grid.removeItemNoUpdate(slot);
+            if (stack.isEmpty()) continue;
+            var amount = stack.getCount();
+            inventory.add(stack);
+            moved += amount - stack.getCount();
+            if (!stack.isEmpty()) grid.setItem(slot, stack);
+        }
+        grid.setChanged();
+        inventory.setChanged();
+        if (moved == 0) return Outcome.nothing(0, grid.isEmpty() ? "The crafting grid is empty" : "No space for items");
+        return Outcome.done(moved);
+    }
+
+    public Outcome<Boolean> craft(int count) throws ScriptException {
+        var player = writer();
+        var grid = grid();
+        var results = grid.craft(player.serverLevel(), count);
+        if (results == null) throw error(PocketAPI.NO_RECIPE, "No matching recipes");
+
+        for (var stack : results) {
+            stack.onCraftedBy(player.level(), player, stack.getCount());
+            player.getInventory().placeItemBackInInventory(stack);
+        }
+        return Outcome.done(true);
+    }
+
+    private CraftingGrid grid() throws ScriptException {
+        var crafting = PocketTarget.brain(pocket).crafting();
+        if (!crafting.present()) throw error(PocketAPI.NO_CRAFTING, "The pocket computer has no crafting grid");
+        return crafting.grid();
+    }
+
+    /** Put as much of a stack as fits into one of the player's slots, leaving the rest in the stack. */
+    private static void storeInto(Player player, int slot, ItemStack stack) throws ScriptException {
+        checkFits(player, slot, stack.copyWithCount(1));
+        var inventory = player.getInventory();
+        var target = inventory.getItem(slot);
+        if (!target.isEmpty() && !ItemStack.isSameItemSameComponents(stack, target)) return;
+
+        var count = Math.min(slotLimit(inventory, slot, stack) - target.getCount(), stack.getCount());
+        if (count <= 0) return;
+        if (target.isEmpty()) {
+            inventory.setItem(slot, stack.split(count));
+        } else {
+            target.grow(count);
+            stack.shrink(count);
+        }
     }
 
     /**
