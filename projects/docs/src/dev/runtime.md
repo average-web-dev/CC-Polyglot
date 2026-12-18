@@ -389,6 +389,9 @@ understand each other in both directions; they use the modem helpers of `interna
 - gps (`internal/gps`): a client opens 65534 (`CHANNEL_GPS`) where it is closed, sends `"PING"` with 65534 as reply
   channel and takes answers `{ x, y, z }` with a distance; a host answers a `"PING"` that came with a distance on the
   modem it came by, on its reply channel. Wired modems measure no distance, so GPS needs wireless ones.
+- chat (`internal/chat`, the program `chat`): CC's chat messages over rednet protocol `chat` (`login` / `chat` /
+  `logout` from a client, `text` / `kick` from the host, pings both ways, a random `nUserID` per user), so a room
+  takes CraftOS's `chat` and ours alike; the host answers commands (`/me`, `/nick`, `/users`, `/help`) as CC's does.
 
 Wireless gametests whose hosts answer anyone (`Net_Test.Gps`, `Craftos_Test.Network`, `Craftos_Test.Mixed_network`)
 run in batches of their own and remove their modems at the end (`removeWirelessModemsAtEnd`).

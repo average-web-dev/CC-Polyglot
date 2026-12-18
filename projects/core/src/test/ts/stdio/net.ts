@@ -333,31 +333,43 @@ while (checked < CASES) {
     eq(JSON.stringify(solve([a, b, c, d].map((p) => fixAt(target, p)))), JSON.stringify([target]), 'four hosts: ' + caseName);
 }
 
-// ── chat rules ──
+// ── chat rules (CC: Tweaked's chat messages) ──
 const { Room } = require('/rom/lib/internal/chat') as any;
 let room = new Room('lobby');
-const lines = (out: any[]) => out.map((o) => `${o.to}:${o.message.t === 'line' ? o.message.text : o.message.t + (o.message.text ? ' ' + o.message.text : '')}`);
-eq(lines(room.handle(1, { t: 'join', nick: 'ann' }, 0)).join('|'), '1:* you joined lobby: ann');
-eq(lines(room.handle(2, { t: 'join', nick: 'bob' }, 1)).join('|'), '1:* bob joined|2:* you joined lobby: ann, bob');
-eq(lines(room.handle(3, { t: 'join', nick: 'ANN' }, 1)).join('|'), '3:error the nick ANN is taken');
-eq(lines(room.handle(3, { t: 'join', nick: 'bad nick' }, 1)).join('|'), '3:error invalid nick');
-eq(lines(room.handle(3, { t: 'say', text: 'hi' }, 1)).join('|'), '3:error not joined');
-eq(lines(room.handle(1, { t: 'say', text: 'hello' }, 2)).join('|'), '1:<ann> hello|2:<ann> hello');
-eq(lines(room.handle(2, { t: 'me', text: 'waves' }, 2)).join('|'), '1:* bob waves|2:* bob waves');
-eq(lines(room.handle(2, { t: 'nick', nick: 'rob' }, 2)).join('|'), '1:* bob is now rob|2:* bob is now rob');
-eq(lines(room.handle(1, { t: 'users' }, 3)).join('|'), '1:* users: ann, rob');
-eq(lines(room.handle(2, { t: 'ping' }, 3)).join('|'), '2:pong');
-eq(room.expire(20, 1).length, 0, 'nobody is idle yet');
-eq(lines(room.expire(40, 1)).join('|'), '1:* rob timed out', 'rob was silent, ann (the host) is never dropped');
-eq(lines(room.handle(1, { t: 'leave' }, 41)).join('|'), '');
-eq(room.nicks().length, 0);
-// what a host sends is never answered, and neither are strangers' unknown messages (no endless "not joined")
-for (let hostMessage of [{ t: 'line', text: 'x' }, { t: 'error', text: 'not joined' }, { t: 'pong' }, { t: 'closed' }]) {
-    eq(room.handle(5, hostMessage, 50).length, 0, 'no answer to ' + hostMessage.t);
+// computer:user:type[ text]
+const lines = (out: any[]) => out.map((o) => `${o.to}:${o.message.nUserID}:${o.message.sType}${o.message.sText !== undefined ? ' ' + o.message.sText : ''}`).join('|');
+const login = (computer: number, user: number, nick: string, now: number) => room.handle(computer, { sType: 'login', nUserID: user, sUsername: nick }, now);
+const chat = (computer: number, user: number, text: string, now: number) => room.handle(computer, { sType: 'chat', nUserID: user, sText: text }, now);
+eq(lines(login(1, 11, 'ann', 0)), '1:11:text * ann has joined the chat|1:11:text * Connected Users: ann|1:11:ping to client');
+// a message from Lua arrives as a Map
+eq(lines(room.handle(2, new Map<string, unknown>([['sType', 'login'], ['nUserID', 22], ['sUsername', 'bob']]), 1)),
+    '1:11:text * bob has joined the chat|2:22:text * bob has joined the chat|2:22:text * Connected Users: ann bob|2:22:ping to client');
+eq(lines(login(3, 33, 'ANN', 1)), '3:33:text * The nick ANN is taken|3:33:kick');
+eq(lines(login(3, 22, 'carl', 1)), '3:22:text * That user id is in use, join again|3:22:kick');
+eq(lines(chat(3, 33, 'hi', 1)), '', 'not logged in');
+eq(lines(chat(3, 22, 'hi', 1)), '', 'another computer cannot speak for a user');
+eq(lines(chat(1, 11, 'hello', 2)), '1:11:text <ann> hello|2:22:text <ann> hello');
+eq(lines(chat(2, 22, '/me waves', 2)), '1:11:text * bob waves|2:22:text * bob waves');
+eq(lines(chat(2, 22, '/me', 2)), '2:22:text * Usage: /me [words]');
+eq(lines(chat(2, 22, '/nick ann', 2)), '2:22:text * The nick ann is taken');
+eq(lines(chat(2, 22, '/nick rob', 2)), '1:11:text * bob is now known as rob|2:22:text * bob is now known as rob');
+eq(lines(chat(1, 11, '/users', 3)), '1:11:text * Connected Users:|1:11:text * ann rob');
+eq(lines(chat(1, 11, '/help', 3)), '1:11:text * Available commands:|1:11:text * /me /nick /users /help /logout');
+eq(lines(chat(1, 11, '/bogus', 3)), '1:11:text * Unrecognised command: /bogus');
+eq(lines(room.handle(2, { sType: 'ping to server', nUserID: 22 }, 3)), '2:22:pong to client');
+eq(lines(room.ping(11)), '2:22:ping to client', 'the host pings everybody but its own user');
+eq(room.expire(20, 11).length, 0, 'nobody is idle yet');
+eq(lines(room.expire(40, 11)), '1:11:text * rob has timed out', 'rob was silent, ann (the host) is never dropped');
+login(2, 22, 'rob', 41);
+eq(lines(room.close(11)), '2:22:kick', 'closing kicks everybody but the host\'s user');
+eq(lines(room.handle(2, { sType: 'logout', nUserID: 22 }, 42)), '1:11:text * rob has left the chat');
+eq(room.nicks().join(), 'ann');
+// what a host sends is never answered, nor anything that is no chat message
+for (let hostMessage of ['text', 'ping to client', 'pong to client', 'kick']) {
+    eq(room.handle(1, { sType: hostMessage, nUserID: 11, sText: 'x' }, 50).length, 0, 'no answer to ' + hostMessage);
 }
-eq(room.handle(5, { t: 'whatever' }, 50).length, 0);
+eq(room.handle(5, { t: 'join', nick: 'old' }, 50).length, 0);
 eq(room.handle(5, 'text', 50).length, 0);
-eq(lines(room.handle(5, { t: 'say', text: 'hi' }, 50)).join('|'), '5:error not joined');
 
 // ── programs ──
 function run(name: string, ...args: string[]): { status: number | null; out: string; err: string } {

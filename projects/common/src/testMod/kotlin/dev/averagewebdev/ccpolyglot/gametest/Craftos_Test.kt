@@ -153,11 +153,12 @@ class Craftos_Test {
 
     /**
      * A CraftOS computer and a JS one on separate wired networks talk rednet through the JS repeater (the service
-     * rednet-repeat), in both directions (20.7).
+     * rednet-repeat), in both directions (20.7); then the JS one joins CC's own `chat host` with our chat messages.
      */
     @GameTest(timeoutTicks = CRAFTOS_REPEATER)
     fun Mixed_repeater(helper: GameTestHelper) = helper.sequence {
         thenComputerOk("cc")
+        thenComputerOk("js")
     }
 
     /** `craftos -s`'s exit code and arguments. */
@@ -174,5 +175,5 @@ class Craftos_Test {
 /** About twice the 103 ticks Network and Mixed_network take (both loaders), so that a hang fails soon. */
 private const val CRAFTOS_NETWORK: Int = Timeouts.SECOND * 10
 
-/** About twice the 43 ticks Mixed_repeater takes. */
+/** About twice the 49 ticks Mixed_repeater takes. */
 private const val CRAFTOS_REPEATER: Int = Timeouts.SECOND * 5

@@ -4,7 +4,8 @@
 
 -- Computer 26, CraftOS on a wired network of its own (20.7): CC's rednet reaches the JS host "bravo" (computer 28, on
 -- the other network) only through the JS repeater (computer 27, the service rednet-repeat): lookup, a message and its
--- echo, a broadcast.
+-- echo, a broadcast. Then CC's own `chat host ccroom`, which the JS computer joins with our chat messages; it says
+-- "chat-done" when it has logged out.
 
 local file = assert(io.open("/client.lua", "w"))
 file:write([[
@@ -25,6 +26,15 @@ assert(reply[1] == 1 and reply[2] == 2 and reply.n == 2, "the reply " .. textuti
 rednet.broadcast("to all", "echo")
 from, reply = rednet.receive("echo-reply", 10)
 assert(from == id and reply == "to all", "the broadcast's reply " .. tostring(reply))
+
+parallel.waitForAny(function()
+    -- `craftos -s` runs no startup, so /rom/programs/rednet is not on the path.
+    local ran = shell.run("/rom/programs/rednet/chat.lua", "host", "ccroom")
+    error("the chat host ended: " .. tostring(ran))
+end, function()
+    local from, result = rednet.receive("chat-done", 60)
+    assert(from == id and result == "ok", "the JS chat client: " .. tostring(result))
+end)
 print("done")
 ]])
 file:close()
