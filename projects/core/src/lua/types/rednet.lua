@@ -4,10 +4,13 @@
 
 ---@meta rednet
 
----Message-style networking over `dgram` (port 1024), the same messages as JS's rednet (not CC: Tweaked's), in CC's
----form. Sending, receiving and lookups wait for the network in the calling task. A message goes to the first `receive`
----waiting for it, else to the "message" listeners, else into a queue.
+---Message-style networking over modems in CC: Tweaked's wire format (CraftOS computers and JS programs understand it),
+---in CC's form. Sending, receiving and lookups wait for the network in the calling task. A message goes to the first
+---`receive` waiting for it, else to the "message" listeners, else into a queue.
 ---@class RednetModule
+---@field CHANNEL_BROADCAST 65535 The channel of messages to every computer (and the recipient of a broadcast).
+---@field CHANNEL_REPEAT 65533 The channel repeaters listen on; every message is copied there.
+---@field MAX_ID_CHANNELS 65500 How many channels are reserved for computer ids: a computer listens on its id modulo this.
 local rednet = {}
 
 ---What a "message" listener gets: the sender's id, the message, its protocol and the distance.

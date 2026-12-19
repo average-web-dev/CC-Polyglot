@@ -6,7 +6,7 @@
 
 ---`gps` in a task (JS's `gps/promises`).
 ---@class GpsAsyncModule
----@field GPS_PORT 65534
+---@field CHANNEL_GPS 65534
 local gps = {}
 
 ---Where this computer is, a `geometry` point, or nil (no or too few hosts answered in time).

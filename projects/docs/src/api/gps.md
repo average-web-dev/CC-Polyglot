@@ -19,9 +19,11 @@ player. Locating waits for the answers, so it is in the promise flavour (`gps/pr
 In Lua `locate` is in `gps/async` and waits in the calling task; until Lua has `geometry`, the position is a plain
 table `{ x, y, z }`.
 
-## GPS_PORT {#GPS_PORT}
+## CHANNEL_GPS {#CHANNEL_GPS}
 
-The port the hosts listen on: 65534.
+The modem channel of GPS requests and answers, 65534, as CC: Tweaked's `gps.CHANNEL_GPS`. A client sends `"PING"`
+there, every host answers on the client's reply channel with its position `{ x, y, z }`; so CraftOS computers serve
+and locate together with the OS's.
 
 ## locate {#locate}
 

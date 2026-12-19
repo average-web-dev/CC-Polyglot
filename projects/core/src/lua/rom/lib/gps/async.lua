@@ -8,7 +8,7 @@ local gps = require("internal/gps")
 local validators = require("internal/validators")
 local errors = require("internal/errors")
 
-local M = { GPS_PORT = gps.GPS_PORT }
+local M = { CHANNEL_GPS = gps.CHANNEL_GPS }
 
 --- Where this computer is, a `geometry` point, or nil (no or too few hosts answered within `options.timeout` seconds,
 --- config `gps.timeout`, 2).

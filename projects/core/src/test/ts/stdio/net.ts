@@ -22,8 +22,7 @@ const eq = prelude.eq, throws = prelude.throws;
 // ROM internals are required, not imported (an import would pull the ROM source into this program).
 const { hostname, setHostname } = require('/rom/lib/internal/hostname') as any;
 const { solve, trilaterate } = require('/rom/lib/internal/gps') as any;
-const { REDNET_PORT } = require('/rom/lib/internal/rednet') as any;
-const net = require('/rom/lib/internal/net') as any;
+const { LOOPBACK } = require('/rom/lib/internal/rednet') as any;
 
 async function rejection(promise: Promise<unknown>): Promise<any> {
     try {
@@ -169,31 +168,48 @@ again.close();
 for (let socket of [sender, shared1, shared2]) socket.close();
 eq(sender.setTTL(0), 0);
 
-// ── rednet over the loopback: a raw socket plays the other program ──
-let remote = dgram.createSocket({ type: 'udp4', reuseAddr: true });
-remote.bind(0);
-let remotePort = remote.address().port;
+// ── rednet over the loopback: messages of "other programs" are emitted as they would arrive (CC's wire) ──
+let nextMessageId = 1000;
+function arrive(sender: number, message: unknown, protocol?: string, messageId = nextMessageId++): void {
+    let wire: any = { nMessageID: messageId, nRecipient: id, nSender: sender, message };
+    if (protocol !== undefined) wire.sProtocol = protocol;
+    system.emit(LOOPBACK, wire);
+}
+const settle = () => new Promise((resolve) => setTimeout(resolve, 100));
 
 // receive: nothing yet → null after the timeout
 eq(await rednetPromises.receive({ timeout: 0.1 }), null);
-// a message sent before receive is called is queued (the state exists since the call above)
-remote.send({ rednet: 'msg', protocol: 'a', message: 'first' }, REDNET_PORT, String(id));
-remote.send({ rednet: 'msg', protocol: 'b', message: { n: 2 } }, REDNET_PORT, String(id));
-await new Promise((resolve) => setTimeout(resolve, 100));
+// a message that arrives before receive is called is queued (the state exists since the call above)
+arrive(5, 'first', 'a');
+arrive(5, new Map<unknown, unknown>([[1, 'one'], ['n', 2]]), 'b');
+await settle();
 let b = (await rednetPromises.receive({ protocol: 'b', timeout: 1 }))!;
-eq(b.sender, id);
+eq(b.sender, 5);
 eq(b.protocol, 'b');
-eq((b.message as any).n, 2);
+eq(b.distance, null);
+eq((b.message as Map<unknown, unknown>).get(1), 'one', 'number keys stay numbers');
 let a = (await rednetPromises.receive({ timeout: 1 }))!;
 eq(a.message, 'first');
 eq(await rednetPromises.receive({ timeout: 0.05 }), null, 'the queue is empty');
+
+// a message counts once (its id), however many copies arrive
+arrive(5, 'once', undefined, 77);
+arrive(5, 'once', undefined, 77);
+await settle();
+eq((await rednetPromises.receive({ timeout: 0.1 }))!.message, 'once');
+eq(await rednetPromises.receive({ timeout: 0.05 }), null, 'the copy was dropped');
+// not for this computer, or not a rednet message: ignored
+system.emit(LOOPBACK, { nMessageID: 78, nRecipient: id + 1, nSender: 5, message: 'other' });
+system.emit(LOOPBACK, { nMessageID: 79, nRecipient: id, message: 'no sender' });
+await settle();
+eq(await rednetPromises.receive({ timeout: 0.05 }), null);
 
 // on('message') gets what nobody waits for
 let heard: any[] = [];
 let listener = (message: any) => heard.push(message);
 rednet.on('message', listener);
-remote.send({ rednet: 'msg', message: 'x' }, REDNET_PORT, String(id));
-await new Promise((resolve) => setTimeout(resolve, 100));
+arrive(5, 'x');
+await settle();
 eq(heard.length, 1);
 eq(heard[0].message, 'x');
 eq(heard[0].protocol, undefined);
@@ -201,36 +217,45 @@ rednet.off('message', listener);
 throws(() => (rednet as any).on('other', listener), 'ERR_INVALID_ARG_VALUE', 'L192');
 
 // a blocked receive is served as the message arrives
-let pending = rednetPromises.receive({ from: id, timeout: 2 });
-remote.send({ rednet: 'msg', message: 'later' }, REDNET_PORT, String(id));
+let pending = rednetPromises.receive({ from: 6, timeout: 2 });
+arrive(5, 'not from 6');
+arrive(6, 'later');
 eq((await pending)!.message, 'later');
+eq((await rednetPromises.receive({ timeout: 0.1 }))!.message, 'not from 6');
 
-// host / lookup
+// a message to this computer comes back, from this computer
+eq(await rednetPromises.send(id, { to: 'me' }, 'self'), true);
+let self = (await rednetPromises.receive({ protocol: 'self', timeout: 1 }))!;
+eq(self.sender, id);
+eq((self.message as any).to, 'me');
+
+// host / lookup (CC's: protocol "dns", sType "lookup" / "lookup response")
 rednet.host('chat', 'lobby');
 eq(await rednetPromises.lookup('chat', 'lobby', { timeout: 0.1 }), id, 'this computer hosts it');
 eq(await rednetPromises.lookup('chat', 'nobody', { timeout: 0.1 }), undefined);
 eq(JSON.stringify(await rednetPromises.lookup('chat', undefined, { timeout: 0.1 })), JSON.stringify([id]));
-let answer = new Promise<any>((resolve) => remote.once('message', (msg: any) => resolve(msg)));
-remote.send({ rednet: 'lookup', protocol: 'chat', name: 'lobby' }, REDNET_PORT, String(id));
-let hostAnswer = (await answer);
-eq(hostAnswer.rednet, 'host');
-eq(hostAnswer.name, 'lobby');
+// a request (of this computer, so the response comes back here): both are messages of protocol "dns", as in CC
+while (await rednetPromises.receive({ protocol: 'dns', timeout: 0.05 }) !== null) { /* the lookups' requests */ }
+arrive(id, { sType: 'lookup', sProtocol: 'chat', sHostname: 'lobby' }, 'dns');
+let request = (await rednetPromises.receive({ protocol: 'dns', timeout: 1 }))!;
+eq((request.message as any).sType, 'lookup');
+let response = (await rednetPromises.receive({ protocol: 'dns', timeout: 1 }))!;
+eq(JSON.stringify(response.message), JSON.stringify({ sType: 'lookup response', sProtocol: 'chat', sHostname: 'lobby' }));
 rednet.unhost('chat');
 eq(await rednetPromises.lookup('chat', 'lobby', { timeout: 0.1 }), undefined);
-remote.close();
-void remotePort;
 
 // send to a computer without a modem fails; names that do not exist too
 eq(await rednetPromises.send(99, 'x'), false);
 eq(await rednetPromises.send('nowhere-at-all', 'x'), false);
 eq((await rednetPromises.broadcast('x')), false, 'no modem, nothing went out');
+throws(() => rednetPromises.send(1.5, 'x'), 'ERR_OUT_OF_RANGE', 'a fraction is no computer id');
+eq(rednet.CHANNEL_BROADCAST, 65535);
+eq(rednet.CHANNEL_REPEAT, 65533);
+eq(rednet.MAX_ID_CHANNELS, 65500);
 
-// lookups with several hosts: faked answers of computers 7 and 9 (a datagram from another computer, as the modems
-// would deliver it)
+// lookups with several hosts: faked responses of computers 7 and 9
 function fakeHost(src: number, name: string): void {
-    let packet = net.makePacket(id, 1024, REDNET_PORT, { rednet: 'host', protocol: 'chat', name }, 0);
-    packet.src = src;
-    net.loopback(packet, 0);
+    arrive(src, { sType: 'lookup response', sProtocol: 'chat', sHostname: name }, 'dns');
 }
 let everyone = rednetPromises.lookup('chat', undefined, { timeout: 0.3 });
 fakeHost(9, 'b');
@@ -308,31 +333,43 @@ while (checked < CASES) {
     eq(JSON.stringify(solve([a, b, c, d].map((p) => fixAt(target, p)))), JSON.stringify([target]), 'four hosts: ' + caseName);
 }
 
-// ── chat rules ──
+// ── chat rules (CC: Tweaked's chat messages) ──
 const { Room } = require('/rom/lib/internal/chat') as any;
 let room = new Room('lobby');
-const lines = (out: any[]) => out.map((o) => `${o.to}:${o.message.t === 'line' ? o.message.text : o.message.t + (o.message.text ? ' ' + o.message.text : '')}`);
-eq(lines(room.handle(1, { t: 'join', nick: 'ann' }, 0)).join('|'), '1:* you joined lobby: ann');
-eq(lines(room.handle(2, { t: 'join', nick: 'bob' }, 1)).join('|'), '1:* bob joined|2:* you joined lobby: ann, bob');
-eq(lines(room.handle(3, { t: 'join', nick: 'ANN' }, 1)).join('|'), '3:error the nick ANN is taken');
-eq(lines(room.handle(3, { t: 'join', nick: 'bad nick' }, 1)).join('|'), '3:error invalid nick');
-eq(lines(room.handle(3, { t: 'say', text: 'hi' }, 1)).join('|'), '3:error not joined');
-eq(lines(room.handle(1, { t: 'say', text: 'hello' }, 2)).join('|'), '1:<ann> hello|2:<ann> hello');
-eq(lines(room.handle(2, { t: 'me', text: 'waves' }, 2)).join('|'), '1:* bob waves|2:* bob waves');
-eq(lines(room.handle(2, { t: 'nick', nick: 'rob' }, 2)).join('|'), '1:* bob is now rob|2:* bob is now rob');
-eq(lines(room.handle(1, { t: 'users' }, 3)).join('|'), '1:* users: ann, rob');
-eq(lines(room.handle(2, { t: 'ping' }, 3)).join('|'), '2:pong');
-eq(room.expire(20, 1).length, 0, 'nobody is idle yet');
-eq(lines(room.expire(40, 1)).join('|'), '1:* rob timed out', 'rob was silent, ann (the host) is never dropped');
-eq(lines(room.handle(1, { t: 'leave' }, 41)).join('|'), '');
-eq(room.nicks().length, 0);
-// what a host sends is never answered, and neither are strangers' unknown messages (no endless "not joined")
-for (let hostMessage of [{ t: 'line', text: 'x' }, { t: 'error', text: 'not joined' }, { t: 'pong' }, { t: 'closed' }]) {
-    eq(room.handle(5, hostMessage, 50).length, 0, 'no answer to ' + hostMessage.t);
+// computer:user:type[ text]
+const lines = (out: any[]) => out.map((o) => `${o.to}:${o.message.nUserID}:${o.message.sType}${o.message.sText !== undefined ? ' ' + o.message.sText : ''}`).join('|');
+const login = (computer: number, user: number, nick: string, now: number) => room.handle(computer, { sType: 'login', nUserID: user, sUsername: nick }, now);
+const chat = (computer: number, user: number, text: string, now: number) => room.handle(computer, { sType: 'chat', nUserID: user, sText: text }, now);
+eq(lines(login(1, 11, 'ann', 0)), '1:11:text * ann has joined the chat|1:11:text * Connected Users: ann|1:11:ping to client');
+// a message from Lua arrives as a Map
+eq(lines(room.handle(2, new Map<string, unknown>([['sType', 'login'], ['nUserID', 22], ['sUsername', 'bob']]), 1)),
+    '1:11:text * bob has joined the chat|2:22:text * bob has joined the chat|2:22:text * Connected Users: ann bob|2:22:ping to client');
+eq(lines(login(3, 33, 'ANN', 1)), '3:33:text * The nick ANN is taken|3:33:kick');
+eq(lines(login(3, 22, 'carl', 1)), '3:22:text * That user id is in use, join again|3:22:kick');
+eq(lines(chat(3, 33, 'hi', 1)), '', 'not logged in');
+eq(lines(chat(3, 22, 'hi', 1)), '', 'another computer cannot speak for a user');
+eq(lines(chat(1, 11, 'hello', 2)), '1:11:text <ann> hello|2:22:text <ann> hello');
+eq(lines(chat(2, 22, '/me waves', 2)), '1:11:text * bob waves|2:22:text * bob waves');
+eq(lines(chat(2, 22, '/me', 2)), '2:22:text * Usage: /me [words]');
+eq(lines(chat(2, 22, '/nick ann', 2)), '2:22:text * The nick ann is taken');
+eq(lines(chat(2, 22, '/nick rob', 2)), '1:11:text * bob is now known as rob|2:22:text * bob is now known as rob');
+eq(lines(chat(1, 11, '/users', 3)), '1:11:text * Connected Users:|1:11:text * ann rob');
+eq(lines(chat(1, 11, '/help', 3)), '1:11:text * Available commands:|1:11:text * /me /nick /users /help /logout');
+eq(lines(chat(1, 11, '/bogus', 3)), '1:11:text * Unrecognised command: /bogus');
+eq(lines(room.handle(2, { sType: 'ping to server', nUserID: 22 }, 3)), '2:22:pong to client');
+eq(lines(room.ping(11)), '2:22:ping to client', 'the host pings everybody but its own user');
+eq(room.expire(20, 11).length, 0, 'nobody is idle yet');
+eq(lines(room.expire(40, 11)), '1:11:text * rob has timed out', 'rob was silent, ann (the host) is never dropped');
+login(2, 22, 'rob', 41);
+eq(lines(room.close(11)), '2:22:kick', 'closing kicks everybody but the host\'s user');
+eq(lines(room.handle(2, { sType: 'logout', nUserID: 22 }, 42)), '1:11:text * rob has left the chat');
+eq(room.nicks().join(), 'ann');
+// what a host sends is never answered, nor anything that is no chat message
+for (let hostMessage of ['text', 'ping to client', 'pong to client', 'kick']) {
+    eq(room.handle(1, { sType: hostMessage, nUserID: 11, sText: 'x' }, 50).length, 0, 'no answer to ' + hostMessage);
 }
-eq(room.handle(5, { t: 'whatever' }, 50).length, 0);
+eq(room.handle(5, { t: 'join', nick: 'old' }, 50).length, 0);
 eq(room.handle(5, 'text', 50).length, 0);
-eq(lines(room.handle(5, { t: 'say', text: 'hi' }, 50)).join('|'), '5:error not joined');
 
 // ── programs ──
 function run(name: string, ...args: string[]): { status: number | null; out: string; err: string } {

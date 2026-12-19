@@ -27,9 +27,9 @@ class Net_Test {
     }
 
     /**
-     * The same wire format from JS and Lua: dgram values, a hostname lookup, rednet and a GPS answer between a JS
-     * computer and a Lua one, in both directions (`net_test.lua_wire.js.ts`, `lua/computer/tests/net_test.lua_wire.lua.lua`).
-     * A wired network of their own: the GPS hosts would answer the wireless clients of [Gps].
+     * The same wire format from JS and Lua: dgram values, a hostname lookup and rednet between a JS computer and a Lua
+     * one, in both directions (`net_test.lua_wire.js.ts`, `lua/computer/tests/net_test.lua_wire.lua.lua`). A wired
+     * network of their own, apart from the wireless tests; GPS needs wireless modems (`Craftos_Test.Mixed_network`).
      */
     @GameTest(timeoutTicks = LUA_NETWORK)
     fun Lua_wire(helper: GameTestHelper) = helper.sequence {
@@ -39,10 +39,13 @@ class Net_Test {
 
     /**
      * `gps locate` with four hosts finds the client's modem, also one that is not in the plane of the first three hosts
-     * (their two mirrored answers are told apart by the fourth).
+     * (their two mirrored answers are told apart by the fourth). In a batch of its own, as every wireless GPS test (the
+     * formats of CraftOS and the JS OS are one since 20.7): their hosts would answer each other's clients (and they lose
+     * their modems at the end, for the same reason).
      */
-    @GameTest(timeoutTicks = NETWORK)
+    @GameTest(timeoutTicks = NETWORK, batch = "net_gps")
     fun Gps(helper: GameTestHelper) = helper.sequence {
+        helper.removeWirelessModemsAtEnd()
         thenComputerOk("client")
         thenComputerOk("space")
     }

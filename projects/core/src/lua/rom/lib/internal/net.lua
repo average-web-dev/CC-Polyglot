@@ -2,8 +2,8 @@
 --
 -- SPDX-License-Identifier: MPL-2.0
 
---- The datagram layer under `dgram`, `dns` and `rednet` (internal/net.ts in Lua): the same wire format, so JS and Lua
---- computers (and programs) talk to each other. Datagrams travel as modem messages on one channel (CHANNEL):
+--- The datagram layer under `dgram` and `dns` (internal/net.ts in Lua): the same wire format, so JS and Lua computers
+--- (and programs) talk to each other; and the modem helpers `rednet` and `gps` use for CC: Tweaked's wire format. Datagrams travel as modem messages on one channel (CHANNEL):
 ---
 ---   { dgram = 1, src = <computer id>, dst = <computer id | BROADCAST>, sport, dport, id, ttl, data }
 ---
@@ -113,7 +113,7 @@ function net.modems()
 end
 
 --- Whether `id` is a selected modem on one of this computer's sides (messages of other modems are not ours).
-local function isOwn(id)
+function net.isOwn(id)
     if type(id) ~= "string" then return false end
     local wanted = selected()
     if wanted ~= "all" and not wanted[id] then return false end
@@ -125,7 +125,7 @@ end
 
 local wirelessCache = {}
 
-local function isWireless(id)
+function net.isWireless(id)
     local known = wirelessCache[id]
     if known == nil then
         local ok, result = pcall(peripheral.call, id, "isWireless")
@@ -140,13 +140,14 @@ local function message(err)
     return type(err) == "table" and err.message or tostring(err)
 end
 
---- Open the datagram channel on the modems: `{ ids, failed = { { id, message } } }`.
-function net.openChannel()
+--- Open a channel (the datagram channel by default) on the modems: `{ ids, failed = { { id, message } } }`.
+function net.openChannel(channel)
+    channel = channel or net.CHANNEL
     local result = { ids = {}, failed = {} }
     for _, id in ipairs(net.modems()) do
         local ok, err = pcall(function()
-            if not peripheral.call(id, "isOpen", net.CHANNEL) then peripheral.call(id, "open", net.CHANNEL) end
-            isWireless(id)
+            if not peripheral.call(id, "isOpen", channel) then peripheral.call(id, "open", channel) end
+            net.isWireless(id)
         end)
         if ok then
             result.ids[#result.ids + 1] = id
@@ -160,8 +161,9 @@ end
 --- How often listeners look whether the channel is still open (seconds): a program may have closed it.
 local REOPEN_SECONDS = 5
 
-local function keepOpen()
-    local timer = timers.every(REOPEN_SECONDS * 1000, net.openChannel)
+--- Keep a channel (the datagram channel by default) open while the caller listens; returns the function that stops it.
+function net.keepOpen(channel)
+    local timer = timers.every(REOPEN_SECONDS * 1000, function() net.openChannel(channel) end)
     timer:unref()
     return function() timer:cancel() end
 end
@@ -206,6 +208,22 @@ function net.transmit(packet)
     return result
 end
 
+--- Send a modem message on every modem (no channel needs to be open for that); returns the modems used.
+function net.transmitRaw(channel, replyChannel, msg)
+    local used = {}
+    for _, id in ipairs(net.modems()) do
+        -- The modem may go away while sending.
+        if pcall(peripheral.call, id, "transmit", channel, replyChannel, msg) then used[#used + 1] = id end
+    end
+    return used
+end
+
+--- The distance a modem message came from: only a wireless modem measures one.
+function net.distanceOf(side, distance)
+    if distance ~= nil and net.isWireless(side) then return distance end
+    return nil
+end
+
 --- Hand a datagram to the sockets of this computer; `origin` names the socket that sent it.
 function net.loopback(packet, origin)
     system.emit(net.LOOPBACK, packet, origin)
@@ -218,10 +236,10 @@ function net.listen(handler)
     local own = net.computerId()
     local function onModem(side, channel, _, msg, distance)
         local packet = net.parse(channel, msg)
-        if packet == nil or packet.src == own or not isOwn(side) then return end
+        if packet == nil or packet.src == own or not net.isOwn(side) then return end
         if packet.dst ~= net.BROADCAST and packet.dst ~= own then return end
         if seen(packet) then return end
-        handler({ packet = packet, distance = distance ~= nil and isWireless(side) and distance or nil }, nil)
+        handler({ packet = packet, distance = net.distanceOf(side, distance) }, nil)
     end
     local function onLoopback(packet, origin)
         if type(packet) ~= "table" or (packet.dst ~= net.BROADCAST and packet.dst ~= own) then return end
@@ -230,7 +248,7 @@ function net.listen(handler)
     end
     system.on("modem_message", onModem)
     system.on(net.LOOPBACK, onLoopback)
-    local stopKeeping = keepOpen()
+    local stopKeeping = net.keepOpen()
     return function()
         system.off("modem_message", onModem)
         system.off(net.LOOPBACK, onLoopback)
@@ -245,7 +263,7 @@ function net.relay()
     net.openChannel()
     local function onModem(side, channel, _, msg)
         local packet = net.parse(channel, msg)
-        if packet == nil or packet.src == own or packet.ttl <= 0 or not isOwn(side) then return end
+        if packet == nil or packet.src == own or packet.ttl <= 0 or not net.isOwn(side) then return end
         if sent(packet) then return end
         local copy = {}
         for k, v in pairs(packet) do copy[k] = v end
@@ -253,7 +271,7 @@ function net.relay()
         net.transmit(copy)
     end
     system.on("modem_message", onModem)
-    local stopKeeping = keepOpen()
+    local stopKeeping = net.keepOpen()
     -- The listeners are no work in the eyes of the loop: a repeater holds the process open itself.
     local handle = loop.handle()
     return function()

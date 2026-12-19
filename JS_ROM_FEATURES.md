@@ -231,6 +231,8 @@ Acceptance criteria per milestone are in doc/history/JS_MIGRATION_HISTORY.md; ev
 - `hostname [name]` (`/etc/hostname`), `ping [-c count] [-W seconds] <host|id>` (echo on port 7; exit 1 without a reply).
   Implemented. `wget`, `curl`, `chat` implemented as specified above (`curl -f` exits 22 on an HTTP error; `chat` is
   built on `rednet`: the host's `Room` relays, clients ping every 10 s and are dropped after 30 s; `/me /nick /users /help /quit`).
+  Since 20.7 `chat` speaks CC: Tweaked's chat messages (`login` / `chat` / `logout`, `text` / `kick`, pings both ways,
+  a random `nUserID` per user; commands are texts the host answers, as in CC), so CraftOS's `chat` and ours share rooms.
 
 #### M6 — devices (implemented)
 
