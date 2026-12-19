@@ -4,6 +4,8 @@
 
 package dev.averagewebdev.ccpolyglot.shared.turtle.apis;
 
+import dev.averagewebdev.ccpolyglot.api.scripting.ArgumentError;
+import dev.averagewebdev.ccpolyglot.shared.upgrade.CarrierTier;
 import dev.averagewebdev.ccpolyglot.api.detail.Detail;
 import dev.averagewebdev.ccpolyglot.api.scripting.*;
 import dev.averagewebdev.ccpolyglot.api.scripting.constraint.Index;
@@ -22,35 +24,41 @@ import dev.averagewebdev.ccpolyglot.shared.ModRegistry;
 import dev.averagewebdev.ccpolyglot.shared.details.BlockDetails.BlockDetail;
 import dev.averagewebdev.ccpolyglot.shared.details.EntityDetails.EntityDetail;
 import dev.averagewebdev.ccpolyglot.shared.details.ItemDetails;
+import dev.averagewebdev.ccpolyglot.shared.details.ItemDetails.ItemBasicDetail;
 import dev.averagewebdev.ccpolyglot.shared.details.ItemDetails.ItemDetail;
 import dev.averagewebdev.ccpolyglot.shared.peripheral.compass.CompassPeripheral;
 import dev.averagewebdev.ccpolyglot.shared.platform.EnergyHandle;
 import dev.averagewebdev.ccpolyglot.shared.platform.PlatformHelper;
-import dev.averagewebdev.ccpolyglot.shared.turtle.blocks.TurtleBlockEntity;
 import dev.averagewebdev.ccpolyglot.shared.turtle.burner.BurnerMode;
 import dev.averagewebdev.ccpolyglot.shared.turtle.burner.TurtleBurner;
 import dev.averagewebdev.ccpolyglot.shared.turtle.core.TurtleModules;
 import dev.averagewebdev.ccpolyglot.shared.turtle.core.TurtleModuleCommand;
 import dev.averagewebdev.ccpolyglot.shared.turtle.core.*;
+import dev.averagewebdev.ccpolyglot.shared.turtle.crafting.TurtleGridCommand;
 import dev.averagewebdev.ccpolyglot.shared.turtle.hands.HandAction;
 import dev.averagewebdev.ccpolyglot.shared.turtle.hands.HandCommand;
 import dev.averagewebdev.ccpolyglot.shared.turtle.hands.HandEquipCommand;
 import dev.averagewebdev.ccpolyglot.shared.turtle.hands.TurtleHands;
 import dev.averagewebdev.ccpolyglot.shared.turtle.upgrades.TurtleCompass;
 import dev.averagewebdev.ccpolyglot.shared.turtle.upgrades.TurtleModem;
+import dev.averagewebdev.ccpolyglot.shared.upgrade.crafting.CraftingGrid;
 import dev.averagewebdev.ccpolyglot.shared.util.DirectionUtil;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
 
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.ArrayList;
 import java.util.Objects;
 import java.util.Optional;
 
 /**
  * Turtles are a robotic device, which can break and place blocks, attack mobs, and move about the world. They have
- * an internal inventory of 16 slots, allowing them to store blocks they have broken or would like to place.
+ * an internal inventory, allowing them to store blocks they have broken or would like to place: 9 slots on a normal
+ * turtle, 16 on an advanced one ({@link #getInventorySize}). A slot past the inventory's end fails as an argument out
+ * of range, naming the turtle's real range.
  * <p>
  * ## Movement
  * Turtles are capable of moving through the world. As turtles are blocks themselves, they are confined to Minecraft's
@@ -75,18 +83,23 @@ import java.util.Optional;
  * > {@code inspect} when there is no block. When an action *fails in the world*, it throws an {@code Error} whose
  * > {@code code} says why (the message is CC's): {@code ERR_TURTLE_OBSTRUCTED}, {@code ERR_TURTLE_NO_FUEL},
  * > {@code ERR_TURTLE_WORLD_LIMIT}, {@code ERR_TURTLE_PROTECTED}, {@code ERR_TURTLE_UNBREAKABLE}, {@code ERR_TURTLE_TOOL},
- * > {@code ERR_TURTLE_NO_SPACE}, {@code ERR_TURTLE_NO_RECIPE}, {@code ERR_TURTLE_NOT_FUEL}, {@code ERR_TURTLE_NOT_MODULE},
- * > {@code ERR_TURTLE_INTERRUPTED} or {@code ERR_TURTLE_BUSY}. The promise forms reject with the same error. A program
- * > that does not catch it stops there, which is usually right; catch the codes it can handle (a mob in the way:
- * > {@code ERR_TURTLE_OBSTRUCTED}).
+ * > {@code ERR_TURTLE_NO_SPACE}, {@code ERR_TURTLE_NO_RECIPE}, {@code ERR_TURTLE_NO_CRAFTING}, {@code ERR_TURTLE_NOT_FUEL},
+ * > {@code ERR_TURTLE_NOT_MODULE}, {@code ERR_TURTLE_INTERRUPTED} or {@code ERR_TURTLE_BUSY}. The promise forms reject
+ * > with the same error. A program that does not catch it stops there, which is usually right; catch the codes it can
+ * > handle (a mob in the way: {@code ERR_TURTLE_OBSTRUCTED}).
  * <p>
  * ## Modules
  * A turtle has module slots (two, more with upgrades), numbered from 0. A module is a device the turtle plugs in
- * itself: a [speaker][`speaker`], a [compass][`compass`], an Ender or Wireless [modem][`modem`], a crafting table, or an
- * item that holds items, fluids or energy (a shulker box, a tank, a battery). Plug one in with [`turtle.equipModule`]
+ * itself: a [speaker][`speaker`], a [compass][`compass`], an Ender or Wireless [modem][`modem`], or an item that holds
+ * items, fluids or energy (a shulker box, a tank, a battery). Plug one in with [`turtle.equipModule`]
  * or by crafting a turtle with it, take it out with [`turtle.unequipModule`]. Its device is on no side: wrap it by its
  * name ([`turtle.getModules`]). `"left"` and `"right"` are always the blocks beside the turtle. A compass or a wireless
  * modem also tells the turtle which way it faces ([`turtle.getFacing`]).
+ * <p>
+ * ## Crafting
+ * The crafting upgrade (a crafting table in an upgrade slot) gives the turtle a 3 × 3 crafting grid of its own
+ * ([`turtle.hasCrafting`]): move items in with [`turtle.toGrid`], out with [`turtle.fromGrid`] or [`turtle.clearGrid`],
+ * and craft with [`turtle.craft`].
  * <p>
  * ## Recipes
  * <div class="recipe-container">
@@ -104,7 +117,7 @@ public class TurtleAPI implements IComputerAPI {
     private final MetricsObserver metrics;
     private final TurtleAccessInternal turtle;
 
-    private static final int SLOTS = TurtleBlockEntity.INVENTORY_SIZE;
+    private static final int SLOTS = CarrierTier.MAX_INVENTORY_SIZE;
 
     public TurtleAPI(MetricsObserver metrics, TurtleAccessInternal turtle) {
         this.metrics = metrics;
@@ -489,8 +502,30 @@ public class TurtleAPI implements IComputerAPI {
      * @see #getSelectedSlot
      */
     @ScriptFunction(mainThread = true)
-    public final void select(@Index @IntegerValued @Range(min = 0, max = SLOTS - 1) int slot) {
-        turtle.setSelectedSlot(slot);
+    public final void select(@Index @IntegerValued @Range(min = 0, max = SLOTS - 1) int slot) throws ScriptException {
+        turtle.setSelectedSlot(checkSlot(0, slot));
+    }
+
+    /**
+     * The number of slots in the turtle's inventory: 9 on a normal turtle, 16 on an advanced one. Slots count from 0
+     * to one less.
+     *
+     * @return The number of slots.
+     */
+    @ScriptFunction
+    public final int getInventorySize() {
+        return turtle.getInventory().getContainerSize();
+    }
+
+    /** A slot given by a script, checked against the inventory's real size (the declaration allows every tier's). */
+    private int checkSlot(int argument, int slot) throws ScriptException {
+        var size = turtle.getInventory().getContainerSize();
+        if (slot >= size) throw ArgumentError.indexRange(ArgumentError.Position.of(argument, "slot"), 0, size - 1);
+        return slot;
+    }
+
+    private int checkSlot(int argument, Optional<Integer> slot) throws ScriptException {
+        return slot.isPresent() ? checkSlot(argument, slot.get()) : turtle.getSelectedSlot();
     }
 
     /**
@@ -500,8 +535,8 @@ public class TurtleAPI implements IComputerAPI {
      * @return The number of items in this slot.
      */
     @ScriptFunction
-    public final int getItemCount(@Index @IntegerValued @Range(min = 0, max = SLOTS - 1) Optional<Integer> slot) {
-        int actualSlot = slot.orElse(turtle.getSelectedSlot());
+    public final int getItemCount(@Index @IntegerValued @Range(min = 0, max = SLOTS - 1) Optional<Integer> slot) throws ScriptException {
+        int actualSlot = checkSlot(0, slot);
         return turtle.getInventory().getItem(actualSlot).getCount();
     }
 
@@ -514,8 +549,8 @@ public class TurtleAPI implements IComputerAPI {
      * @return The space left in this slot.
      */
     @ScriptFunction
-    public final int getItemSpace(@Index @IntegerValued @Range(min = 0, max = SLOTS - 1) Optional<Integer> slot) {
-        int actualSlot = slot.orElse(turtle.getSelectedSlot());
+    public final int getItemSpace(@Index @IntegerValued @Range(min = 0, max = SLOTS - 1) Optional<Integer> slot) throws ScriptException {
+        int actualSlot = checkSlot(0, slot);
         var stack = turtle.getInventory().getItem(actualSlot);
         return stack.isEmpty() ? 64 : Math.min(stack.getMaxStackSize(), 64) - stack.getCount();
     }
@@ -919,9 +954,9 @@ public class TurtleAPI implements IComputerAPI {
      * @cc.since 1.4
      */
     @ScriptFunction(mainThread = true)
-    public final boolean compareTo(@Index @IntegerValued @Range(min = 0, max = SLOTS - 1) int slot) {
+    public final boolean compareTo(@Index @IntegerValued @Range(min = 0, max = SLOTS - 1) int slot) throws ScriptException {
         metrics.observe(Metrics.TURTLE_OPS);
-        return toBool(new TurtleCompareToCommand(slot).execute(turtle));
+        return toBool(new TurtleCompareToCommand(checkSlot(0, slot)).execute(turtle));
     }
 
     /**
@@ -937,7 +972,7 @@ public class TurtleAPI implements IComputerAPI {
     public final Outcome<Integer> transferTo(
         @Index @IntegerValued @Range(min = 0, max = SLOTS - 1) int slotArg, @IntegerValued @Range(min = 0, max = 64) Optional<Integer> countArg
     ) throws ScriptException {
-        return toOutcome(new TurtleTransferToCommand(slotArg, countArg.orElse(64)).execute(turtle));
+        return toOutcome(new TurtleTransferToCommand(checkSlot(0, slotArg), countArg.orElse(64)).execute(turtle));
     }
 
     /**
@@ -1207,7 +1242,7 @@ public class TurtleAPI implements IComputerAPI {
      * stacks, as a player swaps with their hand. An empty slot takes the hand's item out.
      *
      * @param hand The hand, {@code "left"} or {@code "right"}.
-     * @param slot The inventory slot, 0 to 15; the selected one if left out.
+     * @param slot The inventory slot; the selected one if left out.
      * @return [The details][`item_details`] of the item now in the hand, or {@code null} if it is empty.
      * @throws ScriptException With code {@code ERR_TURTLE_NO_HANDS} if the turtle has no hands (it needs the mechanical
      *                         hand upgrade), {@code ERR_TURTLE_CANNOT_HOLD} for an item a hand cannot hold (a bow, a
@@ -1221,7 +1256,7 @@ public class TurtleAPI implements IComputerAPI {
     public final MethodResult equip(
         TurtleSide hand, @Index @IntegerValued @Range(min = 0, max = SLOTS - 1) Optional<Integer> slot
     ) throws ScriptException {
-        return trackCommand(HandEquipCommand.equip(hand, slot.orElse(turtle.getSelectedSlot())));
+        return trackCommand(HandEquipCommand.equip(hand, checkSlot(1, slot)));
     }
 
     /**
@@ -1265,6 +1300,104 @@ public class TurtleAPI implements IComputerAPI {
     }
 
     /**
+     * Whether the turtle has a crafting grid: whether one of its upgrades is the crafting upgrade (a crafting table).
+     * Without it the turtle cannot {@link #craft}.
+     *
+     * @return Whether it has a crafting grid.
+     * @see #getGrid()
+     */
+    @ScriptFunction(mainThread = true)
+    public final boolean hasCrafting() {
+        return turtle.getCrafting().present();
+    }
+
+    /**
+     * What the crafting grid holds. Its nine slots count row by row: 0 to 2 are the top row, 6 to 8 the bottom one.
+     *
+     * @return The items by grid slot (empty slots are left out), or {@code null} if the turtle has no crafting grid.
+     * @see #toGrid(int, Optional)
+     */
+    @ScriptFunction(mainThread = true)
+    public final @Nullable Map<@Index Integer, Detail<ItemBasicDetail>> getGrid() {
+        var crafting = turtle.getCrafting();
+        if (!crafting.present()) return null;
+        Map<Integer, Detail<ItemBasicDetail>> items = new LinkedHashMap<>();
+        var grid = crafting.grid();
+        for (var slot = 0; slot < grid.getContainerSize(); slot++) {
+            var stack = grid.getItem(slot);
+            if (!stack.isEmpty()) items.put(slot, ItemDetails.basicDetails(stack));
+        }
+        return items;
+    }
+
+    /**
+     * Move items from the selected slot into a slot of the crafting grid, where they stack with the same item.
+     *
+     * @param gridSlot The grid slot, 0 to 8 (row by row).
+     * @param count    The most items to move, else all of them.
+     * @return The number of items moved, {@code 0} if the selected slot is empty.
+     * @throws ScriptException With code {@code ERR_TURTLE_NO_CRAFTING} if the turtle has no crafting grid,
+     *                         {@code ERR_TURTLE_NO_SPACE} if the grid slot holds another item or is full.
+     * @cc-r.return number
+     * @see #fromGrid(int, Optional)
+     * @see #craft(Optional)
+     */
+    @ScriptFunction
+    public final MethodResult toGrid(
+        @Index @IntegerValued @Range(min = 0, max = CraftingGrid.SIZE - 1) int gridSlot, @IntegerValued @Range(min = 0, max = 64) Optional<Integer> count
+    ) throws ScriptException {
+        return trackCommand(TurtleGridCommand.put(gridSlot, count.orElse(64)));
+    }
+
+    /**
+     * Move items from a slot of the crafting grid into the selected slot, or the next ones with room.
+     *
+     * @param gridSlot The grid slot, 0 to 8 (row by row).
+     * @param count    The most items to move, else all of them.
+     * @return The number of items moved, {@code 0} if the grid slot is empty.
+     * @throws ScriptException With code {@code ERR_TURTLE_NO_CRAFTING} if the turtle has no crafting grid,
+     *                         {@code ERR_TURTLE_NO_SPACE} if the inventory has no room.
+     * @cc-r.return number
+     * @see #toGrid(int, Optional)
+     */
+    @ScriptFunction
+    public final MethodResult fromGrid(
+        @Index @IntegerValued @Range(min = 0, max = CraftingGrid.SIZE - 1) int gridSlot, @IntegerValued @Range(min = 0, max = 64) Optional<Integer> count
+    ) throws ScriptException {
+        return trackCommand(TurtleGridCommand.take(gridSlot, count.orElse(64)));
+    }
+
+    /**
+     * Move everything in the crafting grid into the inventory, from the selected slot on.
+     *
+     * @return The number of items moved, {@code 0} if the grid is empty.
+     * @throws ScriptException With code {@code ERR_TURTLE_NO_CRAFTING} if the turtle has no crafting grid,
+     *                         {@code ERR_TURTLE_NO_SPACE} if items stay in the grid because the inventory is full.
+     * @cc-r.return number
+     */
+    @ScriptFunction
+    public final MethodResult clearGrid() throws ScriptException {
+        return trackCommand(TurtleGridCommand.clear());
+    }
+
+    /**
+     * Craft with the items in the crafting grid, as a crafting table does with the same pattern. Each craft uses one item
+     * of every filled grid slot; what a recipe leaves (an empty bucket) stays in the grid. The results go into the
+     * selected slot, else the next ones with room, and are dropped if the inventory is full.
+     *
+     * @param count The most crafts, else 64; {@code 0} only checks that a recipe matches.
+     * @return {@code true} once crafted.
+     * @throws ScriptException With code {@code ERR_TURTLE_NO_CRAFTING} if the turtle has no crafting grid,
+     *                         {@code ERR_TURTLE_NO_RECIPE} if no recipe matches the grid.
+     * @cc-r.return boolean
+     * @see #toGrid(int, Optional)
+     */
+    @ScriptFunction
+    public final MethodResult craft(@IntegerValued @Range(min = 0, max = 64) Optional<Integer> count) throws ScriptException {
+        return trackCommand(TurtleGridCommand.craft(count.orElse(64)));
+    }
+
+    /**
      * Whether the item in a hand digs what a pickaxe digs: a pickaxe ({@code minecraft:pickaxes}), a mining tool
      * ({@code c:tools/mining_tool}), or another tool that harvests stone (another mod's drill). Programs that dig
      * (`excavate`, `stripmine`) look for their tool with this.
@@ -1281,12 +1414,12 @@ public class TurtleAPI implements IComputerAPI {
      * Whether the item in an inventory slot is a mining tool, as {@code isMiningTool(hand)} would say once it is in a
      * hand.
      *
-     * @param slot The slot, 0 to 15.
+     * @param slot The inventory slot.
      * @return Whether the item there is a mining tool; {@code false} for an empty slot.
      */
     @ScriptFunction(mainThread = true)
-    public final boolean isMiningTool(@Index @IntegerValued @Range(min = 0, max = SLOTS - 1) int slot) {
-        return TurtleHands.isMiningTool(turtle.getInventory().getItem(slot));
+    public final boolean isMiningTool(@Index @IntegerValued @Range(min = 0, max = SLOTS - 1) int slot) throws ScriptException {
+        return TurtleHands.isMiningTool(turtle.getInventory().getItem(checkSlot(0, slot)));
     }
 
     /**
@@ -1304,12 +1437,12 @@ public class TurtleAPI implements IComputerAPI {
     /**
      * Whether the item in an inventory slot is a tool, as {@code isTool(hand)} would say once it is in a hand.
      *
-     * @param slot The slot, 0 to 15.
+     * @param slot The inventory slot.
      * @return Whether the item there is a tool; {@code false} for an empty slot.
      */
     @ScriptFunction(mainThread = true)
-    public final boolean isTool(@Index @IntegerValued @Range(min = 0, max = SLOTS - 1) int slot) {
-        return TurtleHands.isTool(turtle.getInventory().getItem(slot));
+    public final boolean isTool(@Index @IntegerValued @Range(min = 0, max = SLOTS - 1) int slot) throws ScriptException {
+        return TurtleHands.isTool(turtle.getInventory().getItem(checkSlot(0, slot)));
     }
 
     /**
@@ -1439,7 +1572,7 @@ public class TurtleAPI implements IComputerAPI {
     public final MethodResult getItemDetail(
         IContext context, @Index @IntegerValued @Range(min = 0, max = SLOTS - 1) Optional<Integer> slot, Optional<Boolean> detailed
     ) throws ScriptException {
-        int actualSlot = slot.orElse(turtle.getSelectedSlot());
+        int actualSlot = checkSlot(0, slot);
         if (detailed.orElse(false)) {
             return context.executeMainThreadTask(() -> {
                 var stack = turtle.getInventory().getItem(actualSlot);

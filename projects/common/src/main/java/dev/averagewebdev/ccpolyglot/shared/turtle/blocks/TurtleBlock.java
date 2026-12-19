@@ -4,6 +4,8 @@
 
 package dev.averagewebdev.ccpolyglot.shared.turtle.blocks;
 
+import dev.averagewebdev.ccpolyglot.shared.upgrade.CarrierTier;
+
 import com.mojang.serialization.MapCodec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import dev.averagewebdev.ccpolyglot.annotations.ForgeOverride;
@@ -57,6 +59,7 @@ import static dev.averagewebdev.ccpolyglot.shared.util.WaterloggableHelpers.getF
 public class TurtleBlock extends AbstractComputerBlock<TurtleBlockEntity> implements SimpleWaterloggedBlock {
     private static final MapCodec<TurtleBlock> CODEC = RecordCodecBuilder.mapCodec(instance -> instance.group(
         BlockCodecs.propertiesCodec(),
+        CarrierTier.CODEC.fieldOf("tier").forGetter(TurtleBlock::getTier),
         BlockCodecs.blockEntityCodec(x -> x.type)
     ).apply(instance, TurtleBlock::new));
 
@@ -78,9 +81,11 @@ public class TurtleBlock extends AbstractComputerBlock<TurtleBlockEntity> implem
     );
 
     private final BlockEntityTicker<TurtleBlockEntity> clientTicker = (level, pos, state, computer) -> computer.clientTick();
+    private final CarrierTier tier;
 
-    public TurtleBlock(Properties settings, RegistryEntry<BlockEntityType<TurtleBlockEntity>> type) {
+    public TurtleBlock(Properties settings, CarrierTier tier, RegistryEntry<BlockEntityType<TurtleBlockEntity>> type) {
         super(settings, type);
+        this.tier = tier;
         registerDefaultState(getStateDefinition().any()
             .setValue(FACING, Direction.NORTH)
             .setValue(WATERLOGGED, false)
@@ -173,6 +178,15 @@ public class TurtleBlock extends AbstractComputerBlock<TurtleBlockEntity> implem
         }
 
         return super.useItemOn(currentItem, state, level, pos, player, hand, hit);
+    }
+
+    /**
+     * The tier of this kind of turtle.
+     *
+     * @return Its tier.
+     */
+    public CarrierTier getTier() {
+        return tier;
     }
 
     @ForgeOverride

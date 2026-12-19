@@ -90,6 +90,7 @@ class BlockModelProvider {
 
         registerTurtle(generators, ModRegistry.Blocks.TURTLE_NORMAL.get());
         registerTurtle(generators, ModRegistry.Blocks.TURTLE_ADVANCED.get());
+        registerTurtle(generators, ModRegistry.Blocks.TURTLE_NETHERITE.get());
 
         registerWirelessModem(generators, ModRegistry.Blocks.WIRELESS_MODEM_NORMAL.get());
         registerWirelessModem(generators, ModRegistry.Blocks.WIRELESS_MODEM_ADVANCED.get());

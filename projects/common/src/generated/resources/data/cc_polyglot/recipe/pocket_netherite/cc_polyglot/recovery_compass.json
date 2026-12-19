@@ -1,0 +1,19 @@
+{
+  "type": "cc_polyglot:impostor_shaped",
+  "category": "redstone",
+  "group": "cc_polyglot:pocket_netherite",
+  "key": {"#": {"item": "minecraft:recovery_compass"}, "P": {"item": "cc_polyglot:pocket_computer_netherite"}},
+  "pattern": ["#", "P"],
+  "result": {
+    "components": {
+      "cc_polyglot:pocket_modules": [
+        {
+          "module": {"id": "cc_polyglot:recovery_compass", "item": {"count": 1, "id": "minecraft:recovery_compass"}},
+          "slot": 0
+        }
+      ]
+    },
+    "count": 1,
+    "id": "cc_polyglot:pocket_computer_netherite"
+  }
+}

@@ -4,6 +4,7 @@
 
 package dev.averagewebdev.ccpolyglot.shared.pocket.items;
 
+import dev.averagewebdev.ccpolyglot.shared.upgrade.CarrierTier;
 import dev.averagewebdev.ccpolyglot.annotations.FabricOverride;
 import dev.averagewebdev.ccpolyglot.annotations.ForgeOverride;
 import dev.averagewebdev.ccpolyglot.api.CCPolyglotAPI;
@@ -54,10 +55,12 @@ import java.util.function.Consumer;
 
 public class PocketComputerItem extends Item {
     private final ComputerFamily family;
+    private final CarrierTier tier;
 
-    public PocketComputerItem(Properties settings, ComputerFamily family) {
+    public PocketComputerItem(Properties settings, ComputerFamily family, CarrierTier tier) {
         super(settings);
         this.family = family;
+        this.tier = tier;
     }
 
     /**
@@ -233,8 +236,9 @@ public class PocketComputerItem extends Item {
 
         var computerID = NonNegativeId.getOrCreate(server, stack, ModRegistry.DataComponents.COMPUTER_ID.get(), IDAssigner.COMPUTER);
         var brain = new PocketBrain(
-            holder, PocketModuleContents.of(stack),
+            holder, getTier(), PocketModuleContents.of(stack),
             stack.getOrDefault(ModRegistry.DataComponents.POCKET_UPGRADES.get(), ItemContainerContents.EMPTY),
+            stack.getOrDefault(ModRegistry.DataComponents.POCKET_CRAFTING.get(), ItemContainerContents.EMPTY),
             DyedItemColor.getOrDefault(stack, -1),
             ServerComputer.properties(computerID, getFamily())
                 .label(getLabel(stack))
@@ -321,9 +325,10 @@ public class PocketComputerItem extends Item {
         var computer = getServerComputer(server, stack);
         if (computer == null) return;
 
-        // Crafting copies every component, the computer reference included. If the family changed (normal to
-        // advanced), drop the old computer at once so that a new one with the right family is created.
-        if (computer.getFamily() != family) {
+        // Crafting and smithing copy every component, the computer reference included. If the family or the tier
+        // changed (normal to advanced, advanced to netherite), drop the old computer at once so that a new one with
+        // the right family and tier is created.
+        if (computer.getFamily() != family || computer.getBrain().tier() != tier) {
             computer.close();
             stack.remove(ModRegistry.DataComponents.COMPUTER.get());
             return;
@@ -339,6 +344,15 @@ public class PocketComputerItem extends Item {
 
     public ComputerFamily getFamily() {
         return family;
+    }
+
+    /**
+     * The tier of this pocket computer.
+     *
+     * @return Its tier.
+     */
+    public CarrierTier getTier() {
+        return tier;
     }
 
     // IMedia
@@ -359,9 +373,9 @@ public class PocketComputerItem extends Item {
      * @return Its values.
      */
     public static CarrierAttributeValues getAttributes(ItemStack stack, HolderLookup.Provider registries) {
-        var family = stack.getItem() instanceof PocketComputerItem pocket ? pocket.getFamily() : ComputerFamily.NORMAL;
+        var tier = stack.getItem() instanceof PocketComputerItem pocket ? pocket.getTier() : CarrierTier.BASIC;
         var upgrades = stack.getOrDefault(ModRegistry.DataComponents.POCKET_UPGRADES.get(), ItemContainerContents.EMPTY);
-        return UpgradeSlots.values(registries, CarrierKind.POCKET, family, upgrades.nonEmptyItems());
+        return UpgradeSlots.values(registries, CarrierKind.POCKET, tier, upgrades.nonEmptyItems());
     }
 
     /**
@@ -391,7 +405,7 @@ public class PocketComputerItem extends Item {
 
         var items = NonNullList.withSize(UpgradeSlots.MAX_SLOTS, ItemStack.EMPTY);
         stack.getOrDefault(ModRegistry.DataComponents.POCKET_UPGRADES.get(), ItemContainerContents.EMPTY).copyInto(items);
-        for (var slot = 0; slot < UpgradeSlots.count(pocket.getFamily()); slot++) {
+        for (var slot = 0; slot < UpgradeSlots.count(pocket.getTier()); slot++) {
             if (!items.get(slot).isEmpty()) continue;
             items.set(slot, upgrade.copyWithCount(1));
             var result = stack.copyWithCount(1);

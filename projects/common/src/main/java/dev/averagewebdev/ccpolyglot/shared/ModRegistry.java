@@ -7,6 +7,7 @@ package dev.averagewebdev.ccpolyglot.shared;
 import com.mojang.brigadier.arguments.ArgumentType;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.MapCodec;
+import dev.averagewebdev.ccpolyglot.shared.upgrade.CarrierTier;
 import dev.averagewebdev.ccpolyglot.api.CCPolyglotAPI;
 import dev.averagewebdev.ccpolyglot.api.component.ComputerComponents;
 import dev.averagewebdev.ccpolyglot.api.detail.DetailProvider;
@@ -95,6 +96,7 @@ import dev.averagewebdev.ccpolyglot.shared.tank.TankBlock;
 import dev.averagewebdev.ccpolyglot.shared.tank.TankBlockEntity;
 import dev.averagewebdev.ccpolyglot.shared.turtle.FurnaceFuelHandler;
 import dev.averagewebdev.ccpolyglot.shared.turtle.TurtleOverlay;
+import dev.averagewebdev.ccpolyglot.shared.turtle.apis.CraftOSTurtleAPI;
 import dev.averagewebdev.ccpolyglot.shared.turtle.apis.TurtleAPI;
 import dev.averagewebdev.ccpolyglot.shared.turtle.blocks.TurtleBlock;
 import dev.averagewebdev.ccpolyglot.shared.turtle.blocks.TurtleBlockEntity;
@@ -109,7 +111,6 @@ import dev.averagewebdev.ccpolyglot.shared.turtle.items.TurtleItem;
 import dev.averagewebdev.ccpolyglot.shared.turtle.modules.TurtleModuleContents;
 import dev.averagewebdev.ccpolyglot.shared.turtle.recipes.TurtleUpgradeRecipe;
 import dev.averagewebdev.ccpolyglot.shared.turtle.upgrades.TurtleCompass;
-import dev.averagewebdev.ccpolyglot.shared.turtle.upgrades.TurtleCraftingTable;
 import dev.averagewebdev.ccpolyglot.shared.turtle.upgrades.TurtleEquipment;
 import dev.averagewebdev.ccpolyglot.shared.turtle.hands.TurtleHands;
 import dev.averagewebdev.ccpolyglot.shared.turtle.upgrades.TurtleModem;
@@ -203,9 +204,11 @@ public final class ModRegistry {
             () -> new CommandComputerBlock<>(redstoneConductor().strength(-1, 6000000.0F), BlockEntities.COMPUTER_COMMAND));
 
         public static final RegistryEntry<TurtleBlock> TURTLE_NORMAL = REGISTRY.register("turtle_normal",
-            () -> new TurtleBlock(turtleProperties().mapColor(MapColor.STONE), BlockEntities.TURTLE_NORMAL));
+            () -> new TurtleBlock(turtleProperties().mapColor(MapColor.STONE), CarrierTier.BASIC, BlockEntities.TURTLE_NORMAL));
         public static final RegistryEntry<TurtleBlock> TURTLE_ADVANCED = REGISTRY.register("turtle_advanced",
-            () -> new TurtleBlock(turtleProperties().mapColor(MapColor.GOLD).explosionResistance(TurtleBlock.IMMUNE_EXPLOSION_RESISTANCE), BlockEntities.TURTLE_ADVANCED));
+            () -> new TurtleBlock(turtleProperties().mapColor(MapColor.GOLD).explosionResistance(TurtleBlock.IMMUNE_EXPLOSION_RESISTANCE), CarrierTier.ADVANCED, BlockEntities.TURTLE_ADVANCED));
+        public static final RegistryEntry<TurtleBlock> TURTLE_NETHERITE = REGISTRY.register("turtle_netherite",
+            () -> new TurtleBlock(turtleProperties().mapColor(MapColor.COLOR_BLACK).sound(SoundType.NETHERITE_BLOCK).explosionResistance(TurtleBlock.IMMUNE_EXPLOSION_RESISTANCE), CarrierTier.NETHERITE, BlockEntities.TURTLE_NETHERITE));
 
         public static final RegistryEntry<SpeakerBlock> SPEAKER = REGISTRY.register("speaker", () -> new SpeakerBlock(properties().mapColor(MapColor.STONE)));
 
@@ -266,9 +269,11 @@ public final class ModRegistry {
             ofBlock(Blocks.COMPUTER_COMMAND, (p, s) -> new ComputerBlockEntity(BlockEntities.COMPUTER_COMMAND.get(), p, s, ComputerFamily.COMMAND));
 
         public static final RegistryEntry<BlockEntityType<TurtleBlockEntity>> TURTLE_NORMAL =
-            ofBlock(Blocks.TURTLE_NORMAL, (p, s) -> new TurtleBlockEntity(BlockEntities.TURTLE_NORMAL.get(), p, s, ComputerFamily.NORMAL));
+            ofBlock(Blocks.TURTLE_NORMAL, (p, s) -> new TurtleBlockEntity(BlockEntities.TURTLE_NORMAL.get(), p, s, ComputerFamily.NORMAL, CarrierTier.BASIC));
         public static final RegistryEntry<BlockEntityType<TurtleBlockEntity>> TURTLE_ADVANCED =
-            ofBlock(Blocks.TURTLE_ADVANCED, (p, s) -> new TurtleBlockEntity(BlockEntities.TURTLE_ADVANCED.get(), p, s, ComputerFamily.ADVANCED));
+            ofBlock(Blocks.TURTLE_ADVANCED, (p, s) -> new TurtleBlockEntity(BlockEntities.TURTLE_ADVANCED.get(), p, s, ComputerFamily.ADVANCED, CarrierTier.ADVANCED));
+        public static final RegistryEntry<BlockEntityType<TurtleBlockEntity>> TURTLE_NETHERITE =
+            ofBlock(Blocks.TURTLE_NETHERITE, (p, s) -> new TurtleBlockEntity(BlockEntities.TURTLE_NETHERITE.get(), p, s, ComputerFamily.ADVANCED, CarrierTier.NETHERITE));
 
         public static final RegistryEntry<BlockEntityType<SpeakerBlockEntity>> SPEAKER =
             ofBlock(Blocks.SPEAKER, (p, s) -> new SpeakerBlockEntity(BlockEntities.SPEAKER.get(), p, s));
@@ -309,12 +314,15 @@ public final class ModRegistry {
         public static final RegistryEntry<GameMasterBlockItem> COMPUTER_COMMAND = ofBlock(Blocks.COMPUTER_COMMAND, GameMasterBlockItem::new);
 
         public static final RegistryEntry<PocketComputerItem> POCKET_COMPUTER_NORMAL = REGISTRY.register("pocket_computer_normal",
-            () -> new PocketComputerItem(properties().stacksTo(1), ComputerFamily.NORMAL));
+            () -> new PocketComputerItem(properties().stacksTo(1), ComputerFamily.NORMAL, CarrierTier.BASIC));
         public static final RegistryEntry<PocketComputerItem> POCKET_COMPUTER_ADVANCED = REGISTRY.register("pocket_computer_advanced",
-            () -> new PocketComputerItem(properties().stacksTo(1), ComputerFamily.ADVANCED));
+            () -> new PocketComputerItem(properties().stacksTo(1), ComputerFamily.ADVANCED, CarrierTier.ADVANCED));
+        public static final RegistryEntry<PocketComputerItem> POCKET_COMPUTER_NETHERITE = REGISTRY.register("pocket_computer_netherite",
+            () -> new PocketComputerItem(properties().stacksTo(1).fireResistant(), ComputerFamily.ADVANCED, CarrierTier.NETHERITE));
 
         public static final RegistryEntry<TurtleItem> TURTLE_NORMAL = ofBlock(Blocks.TURTLE_NORMAL, TurtleItem::new);
         public static final RegistryEntry<TurtleItem> TURTLE_ADVANCED = ofBlock(Blocks.TURTLE_ADVANCED, TurtleItem::new);
+        public static final RegistryEntry<TurtleItem> TURTLE_NETHERITE = ofBlock(Blocks.TURTLE_NETHERITE, (block, properties) -> new TurtleItem(block, properties.fireResistant()));
 
         public static final RegistryEntry<DiskItem> DISK =
             REGISTRY.register("disk", () -> new DiskItem(properties().stacksTo(1)));
@@ -415,6 +423,20 @@ public final class ModRegistry {
         );
 
         /**
+         * The items in a turtle's crafting grid (#97 P3), row by row.
+         */
+        public static final RegistryEntry<DataComponentType<ItemContainerContents>> TURTLE_CRAFTING = register("turtle_crafting", b -> b
+            .persistent(ItemContainerContents.CODEC).networkSynchronized(ItemContainerContents.STREAM_CODEC)
+        );
+
+        /**
+         * The items in a pocket computer's crafting grid (#97 P3), row by row.
+         */
+        public static final RegistryEntry<DataComponentType<ItemContainerContents>> POCKET_CRAFTING = register("pocket_crafting", b -> b
+            .persistent(ItemContainerContents.CODEC).networkSynchronized(ItemContainerContents.STREAM_CODEC)
+        );
+
+        /**
          * The overlay on a turtle.
          */
         public static final RegistryEntry<DataComponentType<Holder<TurtleOverlay>>> OVERLAY = register("overlay", b -> b
@@ -509,8 +531,6 @@ public final class ModRegistry {
 
         public static final RegistryEntry<UpgradeType<TurtleSpeaker>> SPEAKER =
             REGISTRY.register("speaker", () -> UpgradeType.simpleWithCustomItem(TurtleSpeaker::new));
-        public static final RegistryEntry<UpgradeType<TurtleCraftingTable>> WORKBENCH =
-            REGISTRY.register("workbench", () -> UpgradeType.simpleWithCustomItem(TurtleCraftingTable::new));
         public static final RegistryEntry<UpgradeType<TurtleModem>> WIRELESS_MODEM =
             REGISTRY.register("wireless_modem", () -> UpgradeType.create(TurtleModem.CODEC));
         public static final RegistryEntry<UpgradeType<TurtleCompass>> COMPASS =
@@ -646,37 +666,45 @@ public final class ModRegistry {
         }
 
         /** A base for turtles only, per tier; other carriers start from 0. */
-        private static CarrierAttribute.Base turtle(IntSupplier normal, IntSupplier advanced) {
-            return (kind, family) -> kind != CarrierKind.TURTLE ? 0 : family == ComputerFamily.ADVANCED ? advanced.getAsInt() : normal.getAsInt();
+        private static CarrierAttribute.Base turtle(IntSupplier normal, IntSupplier advanced, IntSupplier netherite) {
+            return (kind, tier) -> kind != CarrierKind.TURTLE ? 0 : switch (tier) {
+                case BASIC -> normal.getAsInt();
+                case ADVANCED -> advanced.getAsInt();
+                case NETHERITE -> netherite.getAsInt();
+            };
         }
 
         public static final RegistryEntry<CarrierAttribute> ENERGY_CAPACITY = register("energy_capacity",
-            turtle(() -> Config.turtleEnergyCapacity, () -> Config.advancedTurtleEnergyCapacity), 0, Integer.MAX_VALUE);
+            turtle(() -> Config.turtleEnergyCapacity, () -> Config.advancedTurtleEnergyCapacity, () -> Config.netheriteTurtleEnergyCapacity), 0, Integer.MAX_VALUE);
         public static final RegistryEntry<CarrierAttribute> CHARGE_RATE = register("charge_rate",
-            turtle(() -> Config.turtleMaxChargeRate, () -> Config.advancedTurtleMaxChargeRate), 0, Integer.MAX_VALUE);
+            turtle(() -> Config.turtleMaxChargeRate, () -> Config.advancedTurtleMaxChargeRate, () -> Config.netheriteTurtleMaxChargeRate), 0, Integer.MAX_VALUE);
         public static final RegistryEntry<CarrierAttribute> DISCHARGE_RATE = register("discharge_rate",
-            turtle(() -> Config.turtleMaxDischargeRate, () -> Config.advancedTurtleMaxDischargeRate), 0, Integer.MAX_VALUE);
+            turtle(() -> Config.turtleMaxDischargeRate, () -> Config.advancedTurtleMaxDischargeRate, () -> Config.netheriteTurtleMaxDischargeRate), 0, Integer.MAX_VALUE);
         public static final RegistryEntry<CarrierAttribute> BURN_RATE = register("burn_rate",
-            turtle(() -> Config.turtleBurnRate, () -> Config.advancedTurtleBurnRate), 0, Integer.MAX_VALUE);
+            turtle(() -> Config.turtleBurnRate, () -> Config.advancedTurtleBurnRate, () -> Config.netheriteTurtleBurnRate), 0, Integer.MAX_VALUE);
         public static final RegistryEntry<CarrierAttribute> ENERGY_PER_MOVE = register("energy_per_move",
-            turtle(() -> Config.turtleEnergyPerMove, () -> Config.advancedTurtleEnergyPerMove), 0, Integer.MAX_VALUE);
+            turtle(() -> Config.turtleEnergyPerMove, () -> Config.advancedTurtleEnergyPerMove, () -> Config.netheriteTurtleEnergyPerMove), 0, Integer.MAX_VALUE);
         public static final RegistryEntry<CarrierAttribute> MOVE_TICKS = register("move_ticks",
-            turtle(() -> Config.turtleMoveTicks, () -> Config.advancedTurtleMoveTicks), 1, MAX_TICKS);
+            turtle(() -> Config.turtleMoveTicks, () -> Config.advancedTurtleMoveTicks, () -> Config.netheriteTurtleMoveTicks), 1, MAX_TICKS);
         public static final RegistryEntry<CarrierAttribute> TURN_TICKS = register("turn_ticks",
-            turtle(() -> Config.turtleTurnTicks, () -> Config.advancedTurtleTurnTicks), 1, MAX_TICKS);
+            turtle(() -> Config.turtleTurnTicks, () -> Config.advancedTurtleTurnTicks, () -> Config.netheriteTurtleTurnTicks), 1, MAX_TICKS);
         public static final RegistryEntry<CarrierAttribute> ACTION_TICKS = register("action_ticks",
-            turtle(() -> Config.turtleActionTicks, () -> Config.advancedTurtleActionTicks), 1, MAX_TICKS);
+            turtle(() -> Config.turtleActionTicks, () -> Config.advancedTurtleActionTicks, () -> Config.netheriteTurtleActionTicks), 1, MAX_TICKS);
         /** The module slots: two on every tier. */
         public static final RegistryEntry<CarrierAttribute> MODULE_SLOTS = register("module_slots",
-            (kind, family) -> 2, 0, 32);
+            (kind, tier) -> 2, 0, 32);
     }
 
-    /** The code upgrades run (#97); none built in yet (the hands' hook comes with #97 P2b). */
+    /** The code upgrades run (#97). */
     public static class UpgradeHooks {
         static final RegistrationHelper<UpgradeHook> REGISTRY = PlatformHelper.get().createRegistrationHelper(UpgradeHook.REGISTRY);
 
         /** The mechanical hand's: the turtle has hands while it is fitted ({@link TurtleHands#present()}). */
         public static final RegistryEntry<UpgradeHook> HANDS = REGISTRY.register("hands", () -> new UpgradeHook() {
+        });
+
+        /** The crafting upgrade's: the carrier has a crafting grid while it is fitted. Only marks it. */
+        public static final RegistryEntry<UpgradeHook> CRAFTING = REGISTRY.register("crafting", () -> new UpgradeHook() {
         });
 
         /** The player upgrade of pocket computers: lets them act on the player carrying them. Only marks it. */
@@ -716,8 +744,10 @@ public final class ModRegistry {
                 // are harder to equip, so they come with every registered upgrade.
                 out.accept(new ItemStack(Items.TURTLE_NORMAL.get()));
                 out.accept(new ItemStack(Items.TURTLE_ADVANCED.get()));
+                out.accept(new ItemStack(Items.TURTLE_NETHERITE.get()));
                 addPocket(out, Items.POCKET_COMPUTER_NORMAL.get(), context.holders());
                 addPocket(out, Items.POCKET_COMPUTER_ADVANCED.get(), context.holders());
+                addPocket(out, Items.POCKET_COMPUTER_NETHERITE.get(), context.holders());
 
                 out.accept(Items.WIRELESS_MODEM_NORMAL.get());
                 out.accept(Items.WIRELESS_MODEM_ADVANCED.get());
@@ -789,6 +819,11 @@ public final class ModRegistry {
         });
 
         CCPolyglotAPI.registerAPIFactory(computer -> {
+            var turtle = computer.getComponent(ComputerComponents.TURTLE);
+            return turtle == null ? null : new CraftOSTurtleAPI((TurtleAccessInternal) turtle);
+        });
+
+        CCPolyglotAPI.registerAPIFactory(computer -> {
             var pocket = computer.getComponent(ComputerComponents.POCKET);
             return pocket == null ? null : new PocketAPI(pocket);
         });
@@ -811,6 +846,7 @@ public final class ModRegistry {
     public static void registerMainThread() {
         CauldronInteraction.WATER.map().put(Items.TURTLE_NORMAL.get(), TurtleItem.CAULDRON_INTERACTION);
         CauldronInteraction.WATER.map().put(Items.TURTLE_ADVANCED.get(), TurtleItem.CAULDRON_INTERACTION);
+        CauldronInteraction.WATER.map().put(Items.TURTLE_NETHERITE.get(), TurtleItem.CAULDRON_INTERACTION);
     }
 
     /**
@@ -823,6 +859,7 @@ public final class ModRegistry {
         peripherals.registerForBlockEntity(ModRegistry.BlockEntities.COMPUTER_ADVANCED.get(), (b, d) -> b.peripheral());
         peripherals.registerForBlockEntity(ModRegistry.BlockEntities.TURTLE_NORMAL.get(), (b, d) -> b.peripheral());
         peripherals.registerForBlockEntity(ModRegistry.BlockEntities.TURTLE_ADVANCED.get(), (b, d) -> b.peripheral());
+        peripherals.registerForBlockEntity(ModRegistry.BlockEntities.TURTLE_NETHERITE.get(), (b, d) -> b.peripheral());
         peripherals.registerForBlockEntity(ModRegistry.BlockEntities.SPEAKER.get(), (b, d) -> b.peripheral());
         peripherals.registerForBlockEntity(ModRegistry.BlockEntities.PRINTER.get(), (b, d) -> b.peripheral());
         peripherals.registerForBlockEntity(ModRegistry.BlockEntities.DISK_DRIVE.get(), (b, d) -> b.peripheral());
@@ -850,8 +887,8 @@ public final class ModRegistry {
     public static void registerMedia(ItemComponent<IMedia> media) {
         media.registerForItems((s, c) -> MountMedia.COMPUTER,
             ModRegistry.Items.COMPUTER_NORMAL.get(), ModRegistry.Items.COMPUTER_ADVANCED.get(),
-            ModRegistry.Items.TURTLE_NORMAL.get(), ModRegistry.Items.TURTLE_ADVANCED.get(),
-            ModRegistry.Items.POCKET_COMPUTER_NORMAL.get(), ModRegistry.Items.POCKET_COMPUTER_ADVANCED.get()
+            ModRegistry.Items.TURTLE_NORMAL.get(), ModRegistry.Items.TURTLE_ADVANCED.get(), ModRegistry.Items.TURTLE_NETHERITE.get(),
+            ModRegistry.Items.POCKET_COMPUTER_NORMAL.get(), ModRegistry.Items.POCKET_COMPUTER_ADVANCED.get(), ModRegistry.Items.POCKET_COMPUTER_NETHERITE.get()
         );
         media.registerForItems((s, c) -> MountMedia.DISK, ModRegistry.Items.DISK.get());
         media.registerFallback((stack, ctx) -> {

@@ -198,6 +198,10 @@ function turtle.compareTo(slot) end
 ---@return string|nil
 function turtle.transferTo(slot, count) end
 
+---The number of slots in the turtle's inventory: 9 on a normal turtle, 16 on an advanced one.
+---@return number
+function turtle.getInventorySize() end
+
 ---Get the currently selected slot.
 ---@return number # Counts from 1.
 function turtle.getSelectedSlot() end
@@ -288,6 +292,35 @@ function turtle.getHand(hand) end
 ---Whether the turtle has hands: whether one of its upgrades is the mechanical hand.
 ---@return boolean
 function turtle.hasHands() end
+
+---Whether the turtle has a crafting grid: whether one of its upgrades is the crafting upgrade (a crafting table).
+---@return boolean
+function turtle.hasCrafting() end
+
+---What the crafting grid holds.
+---@return table<number, ItemBasicDetail>|nil
+function turtle.getGrid() end
+
+---Move items from the selected slot into a slot of the crafting grid, where they stack with the same item.
+---@param gridSlot number Counts from 1.
+---@param count? number
+---@return number
+function turtle.toGrid(gridSlot, count) end
+
+---Move items from a slot of the crafting grid into the selected slot, or the next ones with room.
+---@param gridSlot number Counts from 1.
+---@param count? number
+---@return number
+function turtle.fromGrid(gridSlot, count) end
+
+---Move everything in the crafting grid into the inventory, from the selected slot on.
+---@return number
+function turtle.clearGrid() end
+
+---Craft with the items in the crafting grid, as a crafting table does with the same pattern.
+---@param count? number
+---@return boolean
+function turtle.craft(count) end
 
 ---Whether the item in a hand digs what a pickaxe digs: a pickaxe (minecraft:pickaxes), a mining tool (c:tools/mining_tool), or another tool that harvests stone (another mod's drill).
 ---@param hand TurtleSide

@@ -37,6 +37,7 @@ final class ResourceMetadataProvider implements DataProvider {
             GuiSprites.COMPUTER_ADVANCED,
             GuiSprites.COMPUTER_COLOUR,
             GuiSprites.COMPUTER_COMMAND,
+            GuiSprites.COMPUTER_NETHERITE,
             GuiSprites.COMPUTER_NORMAL
         )) {
             builder.texture(computerTextures.border()).add(GuiMetadataSection.TYPE, new GuiMetadataSection(

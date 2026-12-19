@@ -57,7 +57,6 @@ interface PeripheralTypeMap {
     speaker: SpeakerPeripheral;
     turtle: TurtlePeripheral;
     turtle_module: TurtleModuleDevice;
-    workbench: CraftingTablePeripheral;
 }
 
 /** A wrapped device: its methods, plus its id and types. */

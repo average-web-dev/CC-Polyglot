@@ -5,9 +5,6 @@
 package dev.averagewebdev.ccpolyglot.client.gui.widgets;
 
 import dev.averagewebdev.ccpolyglot.api.CCPolyglotAPI;
-import dev.averagewebdev.ccpolyglot.client.gui.GuiSprites;
-import dev.averagewebdev.ccpolyglot.core.util.Nullability;
-import dev.averagewebdev.ccpolyglot.shared.computer.core.ComputerFamily;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.AbstractButton;
 import net.minecraft.client.gui.components.Tooltip;
@@ -24,6 +21,7 @@ import java.util.function.BooleanSupplier;
 public final class PageTab extends AbstractButton {
     public static final ResourceLocation TERMINAL_ICON = ResourceLocation.fromNamespaceAndPath(CCPolyglotAPI.MOD_ID, "buttons/page_terminal");
     public static final ResourceLocation MODULES_ICON = ResourceLocation.fromNamespaceAndPath(CCPolyglotAPI.MOD_ID, "buttons/page_modules");
+    public static final ResourceLocation CRAFTING_ICON = ResourceLocation.fromNamespaceAndPath(CCPolyglotAPI.MOD_ID, "buttons/page_crafting");
     public static final int WIDTH = 17;
     public static final int HEIGHT = 20;
     public static final int GAP = 2;
@@ -31,14 +29,14 @@ public final class PageTab extends AbstractButton {
     private static final int RECESS = 3;
     private static final int ICON_SIZE = 12;
 
-    private final ComputerFamily family;
+    private final ResourceLocation sidebar;
     private final ResourceLocation icon;
     private final BooleanSupplier shown;
     private final Runnable show;
 
-    public PageTab(int x, int y, ComputerFamily family, ResourceLocation icon, Component name, BooleanSupplier shown, Runnable show) {
+    public PageTab(int x, int y, ResourceLocation sidebar, ResourceLocation icon, Component name, BooleanSupplier shown, Runnable show) {
         super(x, y, WIDTH, HEIGHT, name);
-        this.family = family;
+        this.sidebar = sidebar;
         this.icon = icon;
         this.shown = shown;
         this.show = show;
@@ -60,7 +58,7 @@ public final class PageTab extends AbstractButton {
         // moved right, and cut off where the frame starts.
         graphics.enableScissor(getX(), getY(), getX() + WIDTH, getY() + HEIGHT);
         graphics.setColor(shade, shade, shade, 1.0f);
-        graphics.blitSprite(Nullability.assertNonNull(GuiSprites.getComputerTextures(family).sidebar()), getX() + recess, getY(), WIDTH, HEIGHT);
+        graphics.blitSprite(sidebar, getX() + recess, getY(), WIDTH, HEIGHT);
         graphics.blitSprite(icon, getX() + recess + (WIDTH - recess - ICON_SIZE) / 2 + 1, getY() + (HEIGHT - ICON_SIZE) / 2, ICON_SIZE, ICON_SIZE);
         graphics.setColor(1.0f, 1.0f, 1.0f, 1.0f);
         graphics.disableScissor();

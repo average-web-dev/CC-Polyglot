@@ -148,6 +148,50 @@ local player = require('player')
 player.pullFromContainer(10, 1, 16, 2)
 ```
 
+## getGrid {#getGrid}
+
+```lua
+local player = require('player')
+
+local grid = player.getGrid()
+if grid == nil then print('No crafting upgrade') end
+```
+
+## toGrid {#toGrid}
+
+```lua
+local player = require('player')
+
+player.toGrid(10, 2, 1)   -- two planks from slot 10 above each other: sticks
+player.toGrid(10, 5, 1)
+player.craft()
+```
+
+## fromGrid {#fromGrid}
+
+```lua
+local player = require('player')
+
+player.fromGrid(5, nil, 1)   -- the middle of the grid into the hotbar's first slot
+```
+
+## clearGrid {#clearGrid}
+
+```lua
+local player = require('player')
+
+print(player.clearGrid() .. ' items back in the inventory')
+```
+
+## craft {#craft}
+
+```lua
+local player = require('player')
+
+player.toGrid(10, 1)   -- a log: planks
+player.craft()
+```
+
 ## use {#use}
 
 ```lua

@@ -5,6 +5,7 @@
 package dev.averagewebdev.ccpolyglot.shared.turtle.core;
 
 import com.mojang.authlib.GameProfile;
+import dev.averagewebdev.ccpolyglot.shared.upgrade.CarrierTier;
 import dev.averagewebdev.ccpolyglot.api.scripting.MethodResult;
 import dev.averagewebdev.ccpolyglot.api.scripting.Outcome;
 import dev.averagewebdev.ccpolyglot.api.scripting.ScriptError;
@@ -28,6 +29,7 @@ import dev.averagewebdev.ccpolyglot.shared.turtle.TurtleOverlay;
 import dev.averagewebdev.ccpolyglot.shared.turtle.blocks.TurtleBlockEntity;
 import dev.averagewebdev.ccpolyglot.shared.turtle.burner.BurnerContents;
 import dev.averagewebdev.ccpolyglot.shared.turtle.burner.TurtleBurner;
+import dev.averagewebdev.ccpolyglot.shared.turtle.crafting.TurtleCrafting;
 import dev.averagewebdev.ccpolyglot.shared.turtle.hands.TurtleHands;
 import dev.averagewebdev.ccpolyglot.shared.turtle.modules.TurtleModuleContents;
 import dev.averagewebdev.ccpolyglot.shared.upgrade.CarrierAttributeValues;
@@ -78,6 +80,7 @@ public class TurtleBrain implements TurtleAccessInternal {
     public static final String NBT_BURNER = "Burner";
     public static final String NBT_UPGRADE_SLOTS = "Upgrades";
     public static final String NBT_MODULES = "Modules";
+    public static final String NBT_CRAFTING = "Crafting";
     private static final String NBT_MODULE_SLOTS = "ModuleSlots";
     private static final String NBT_BACK_MODULE = "BackModule";
     private static final String NBT_BURNER_FEEDER = "BurnerFeeder";
@@ -105,6 +108,7 @@ public class TurtleBrain implements TurtleAccessInternal {
     private final TurtleUpgradeSlots upgradeSlots = new TurtleUpgradeSlots(this);
     private final TurtleModules modules = new TurtleModules(this);
     private final TurtleHands hands = new TurtleHands(this);
+    private final TurtleCrafting crafting = new TurtleCrafting(this);
     // Battery items written by the energy's tick reach clients at most this often (#133), other changes at once.
     private static final int BATTERY_SYNC_INTERVAL = 20;
     private boolean quietUpgradeChange;
@@ -157,6 +161,11 @@ public class TurtleBrain implements TurtleAccessInternal {
     @Override
     public ComputerFamily getFamily() {
         return owner.getFamily();
+    }
+
+    @Override
+    public CarrierTier getTier() {
+        return owner.getTier();
     }
 
     @Override
@@ -314,11 +323,13 @@ public class TurtleBrain implements TurtleAccessInternal {
         readCommon(nbt, registries);
 
         // Read state
-        selectedSlot = nbt.getInt(NBT_SLOT);
+        selectedSlot = Math.clamp(nbt.getInt(NBT_SLOT), 0, owner.getContainerSize() - 1);
         var burnerContents = NBTUtil.decodeFrom(BurnerContents.CODEC, registries, nbt, NBT_BURNER);
         burner.load(burnerContents == null ? BurnerContents.EMPTY : burnerContents);
         var upgradeContents = NBTUtil.decodeFrom(ItemContainerContents.CODEC, registries, nbt, NBT_UPGRADE_SLOTS);
         upgradeSlots.load(upgradeContents == null ? ItemContainerContents.EMPTY : upgradeContents);
+        var craftingContents = NBTUtil.decodeFrom(ItemContainerContents.CODEC, registries, nbt, NBT_CRAFTING);
+        crafting.grid().load(craftingContents == null ? ItemContainerContents.EMPTY : craftingContents);
         if (nbt.contains(NBT_BURNER_FEEDER, Tag.TAG_INT)) burner.restoreFeed(nbt.getInt(NBT_BURNER_FEEDER));
 
         // Read owner
@@ -342,6 +353,8 @@ public class TurtleBrain implements TurtleAccessInternal {
         if (!burnerContents.isEmpty()) NBTUtil.encodeTo(BurnerContents.CODEC, registries, nbt, NBT_BURNER, burnerContents);
         var upgradeContents = upgradeSlots.contents();
         if (!upgradeContents.equals(ItemContainerContents.EMPTY)) NBTUtil.encodeTo(ItemContainerContents.CODEC, registries, nbt, NBT_UPGRADE_SLOTS, upgradeContents);
+        var craftingContents = crafting.grid().contents();
+        if (!craftingContents.equals(ItemContainerContents.EMPTY)) NBTUtil.encodeTo(ItemContainerContents.CODEC, registries, nbt, NBT_CRAFTING, craftingContents);
         var feeder = burner.getFeeder();
         if (feeder != null) nbt.putInt(NBT_BURNER_FEEDER, feeder);
 
@@ -848,6 +861,16 @@ public class TurtleBrain implements TurtleAccessInternal {
     @Override
     public TurtleHands getHands() {
         return hands;
+    }
+
+    @Override
+    public TurtleCrafting getCrafting() {
+        return crafting;
+    }
+
+    /** The crafting grid's items changed: save them. */
+    public void craftingChanged() {
+        if (owner.getLevel() != null) owner.setChanged();
     }
 
     /** A hand's item changed: save it and show it on clients. */

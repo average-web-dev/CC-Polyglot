@@ -19,6 +19,7 @@ import dev.averagewebdev.ccpolyglot.shared.details.EntityDetails.EntityDetail;
 import dev.averagewebdev.ccpolyglot.shared.details.ItemDetails.ItemBasicDetail;
 import dev.averagewebdev.ccpolyglot.shared.details.ItemDetails.ItemDetail;
 import dev.averagewebdev.ccpolyglot.shared.pocket.player.PlayerAccess;
+import dev.averagewebdev.ccpolyglot.shared.upgrade.crafting.CraftingGrid;
 import org.jspecify.annotations.Nullable;
 
 import java.util.List;
@@ -45,6 +46,10 @@ import java.util.Optional;
  *   ({@code EPERM} under {@code read_only}).</li>
  * </ul>
  * The running pocket computer itself is never moved, dropped or used ({@code EBUSY}).
+ * <p>
+ * With the crafting upgrade the pocket computer has a 3 × 3 crafting grid of its own, as a crafting turtle has: the
+ * player fills it on the pocket computer's screen, a program with the player upgrade and full access through
+ * {@link #toGrid}, {@link #fromGrid}, {@link #clearGrid} and {@link #craft}.
  *
  * <pre>{@code
  * import player from 'player';
@@ -461,6 +466,101 @@ public class PlayerAPI implements IComputerAPI {
         Optional<Integer> limit, @Index @IntegerValued @Range(min = 0, max = PlayerAccess.LAST_SLOT) Optional<Integer> to
     ) throws ScriptException {
         return access.pullFromContainer(slot, inner, limit, to);
+    }
+
+    /**
+     * What the pocket computer's crafting grid holds. Its nine slots count row by row: 0 to 2 are the top row, 6 to 8
+     * the bottom one. Needs the player upgrade.
+     *
+     * <pre>{@code
+     * const grid = player.getGrid();
+     * if (grid === null) console.log('No crafting upgrade');
+     * }</pre>
+     *
+     * @return The items by grid slot (empty slots are left out), or {@code null} if the pocket computer has no crafting
+     *         grid (the crafting upgrade).
+     * @throws ScriptException As {@link #getState}.
+     * @see #toGrid
+     */
+    @ScriptFunction(mainThread = true)
+    public final @Nullable Map<@Index Integer, Detail<ItemBasicDetail>> getGrid() throws ScriptException {
+        return access.getGrid();
+    }
+
+    /**
+     * Move items from one of the player's slots into a slot of the crafting grid, where they stack with the same item.
+     * Needs the player upgrade and full player access.
+     *
+     * <pre>{@code
+     * // Two planks from slot 9 above each other: sticks.
+     * player.toGrid(9, 1, 1);
+     * player.toGrid(9, 4, 1);
+     * player.craft();
+     * }</pre>
+     *
+     * @param slot     The player's slot to move from.
+     * @param gridSlot The grid slot, 0 to 8 (row by row).
+     * @param count    The most items to move. Defaults to the whole stack.
+     * @return The number of items moved: {@code 0} if the slot is empty, the grid slot holds another item or is full.
+     * @throws ScriptException As {@link #moveItem}, {@code ERR_POCKET_NO_CRAFTING} if the pocket computer has no
+     *                         crafting grid.
+     * @see #fromGrid
+     * @see #craft
+     */
+    @ScriptFunction(mainThread = true)
+    public final Outcome<Integer> toGrid(
+        @Index @IntegerValued @Range(min = 0, max = PlayerAccess.LAST_SLOT) int slot,
+        @Index @IntegerValued @Range(min = 0, max = CraftingGrid.SIZE - 1) int gridSlot,
+        @IntegerValued @Range(min = 0, max = 64) Optional<Integer> count
+    ) throws ScriptException {
+        return access.toGrid(slot, gridSlot, count);
+    }
+
+    /**
+     * Move items from a slot of the crafting grid into the player's inventory. Needs the player upgrade and full player
+     * access.
+     *
+     * @param gridSlot The grid slot, 0 to 8 (row by row).
+     * @param count    The most items to move. Defaults to all of them.
+     * @param slot     The player's slot to move to. If not given, the items go where a picked up item goes.
+     * @return The number of items moved: {@code 0} if the grid slot is empty or the inventory has no room.
+     * @throws ScriptException As {@link #toGrid}, {@code ERR_PLAYER_SLOT} if the item cannot go into {@code slot}.
+     * @see #toGrid
+     */
+    @ScriptFunction(mainThread = true)
+    public final Outcome<Integer> fromGrid(
+        @Index @IntegerValued @Range(min = 0, max = CraftingGrid.SIZE - 1) int gridSlot,
+        @IntegerValued @Range(min = 0, max = 64) Optional<Integer> count,
+        @Index @IntegerValued @Range(min = 0, max = PlayerAccess.LAST_SLOT) Optional<Integer> slot
+    ) throws ScriptException {
+        return access.fromGrid(gridSlot, count, slot);
+    }
+
+    /**
+     * Move everything in the crafting grid into the player's inventory; what does not fit stays in the grid. Needs the
+     * player upgrade and full player access.
+     *
+     * @return The number of items moved: {@code 0} if the grid is empty or the inventory full.
+     * @throws ScriptException As {@link #toGrid}.
+     */
+    @ScriptFunction(mainThread = true)
+    public final Outcome<Integer> clearGrid() throws ScriptException {
+        return access.clearGrid();
+    }
+
+    /**
+     * Craft with the items in the crafting grid, as a crafting table does with the same pattern. Each craft uses one
+     * item of every filled grid slot; what a recipe leaves (an empty bucket) stays in the grid. The results go into the
+     * player's inventory, and are dropped at their feet if it is full. Needs the player upgrade and full player access.
+     *
+     * @param count The most crafts, else 64; {@code 0} only checks that a recipe matches.
+     * @return {@code true} once crafted.
+     * @throws ScriptException As {@link #toGrid}, {@code ERR_POCKET_NO_RECIPE} if no recipe matches the grid.
+     * @see #toGrid
+     */
+    @ScriptFunction(mainThread = true)
+    public final Outcome<Boolean> craft(@IntegerValued @Range(min = 0, max = 64) Optional<Integer> count) throws ScriptException {
+        return access.craft(count.orElse(64));
     }
 
     /**

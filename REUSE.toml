@@ -136,6 +136,19 @@ path = [
     "projects/common/src/main/resources/assets/cc_polyglot/textures/gui/turtle_upgrade_slot.png",
     "projects/common/src/main/resources/assets/cc_polyglot/textures/gui/sprites/buttons/page_terminal.png",
     "projects/common/src/main/resources/assets/cc_polyglot/textures/gui/sprites/buttons/page_modules.png",
+    "projects/common/src/main/resources/assets/cc_polyglot/textures/gui/sprites/buttons/page_crafting.png",
+]
+
+[[annotations]]
+# The netherite placeholders (#97 P3): the advanced turtle's, computer's and pocket computer's textures recoloured by a script, to be replaced.
+SPDX-FileCopyrightText = ["2011 Daniel Ratcliffe", "2026 average-web-dev"]
+SPDX-License-Identifier = "LicenseRef-CCPL"
+path = [
+    "projects/common/src/main/resources/assets/cc_polyglot/textures/block/turtle_netherite_*.png",
+    "projects/common/src/main/resources/assets/cc_polyglot/textures/gui/*_netherite.png",
+    "projects/common/src/main/resources/assets/cc_polyglot/textures/item/pocket_computer_netherite.png",
+    "projects/common/src/main/resources/assets/cc_polyglot/textures/entity/pocket_computer_netherite.png",
+    "projects/common/src/main/resources/assets/cc_polyglot/textures/gui/sprites/turtle_netherite_selected_slot.png",
 ]
 
 [[annotations]]

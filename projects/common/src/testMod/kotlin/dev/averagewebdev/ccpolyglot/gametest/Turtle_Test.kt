@@ -12,6 +12,7 @@ import dev.averagewebdev.ccpolyglot.api.scripting.MethodResult
 import dev.averagewebdev.ccpolyglot.api.scripting.Outcome
 import dev.averagewebdev.ccpolyglot.api.scripting.ScriptException
 import dev.averagewebdev.ccpolyglot.api.turtle.ITurtleUpgrade
+import dev.averagewebdev.ccpolyglot.api.turtle.TurtleErrorCodes
 import dev.averagewebdev.ccpolyglot.api.turtle.TurtleSide
 import dev.averagewebdev.ccpolyglot.api.turtle.TurtleToolDurability
 import dev.averagewebdev.ccpolyglot.api.upgrades.UpgradeData
@@ -38,7 +39,7 @@ import dev.averagewebdev.ccpolyglot.shared.platform.FluidContainer
 import dev.averagewebdev.ccpolyglot.shared.turtle.TurtleOverlay
 import dev.averagewebdev.ccpolyglot.shared.turtle.apis.TurtleAPI
 import dev.averagewebdev.ccpolyglot.shared.turtle.core.TurtleAccessInternal
-import dev.averagewebdev.ccpolyglot.shared.turtle.core.TurtleCraftCommand
+import dev.averagewebdev.ccpolyglot.shared.turtle.crafting.TurtleGridCommand
 import dev.averagewebdev.ccpolyglot.shared.turtle.core.TurtlePlayer
 import dev.averagewebdev.ccpolyglot.shared.turtle.core.TimedDig
 import dev.averagewebdev.ccpolyglot.shared.turtle.core.TurtleBrain
@@ -52,6 +53,7 @@ import dev.averagewebdev.ccpolyglot.shared.turtle.items.MultiTankContents
 import dev.averagewebdev.ccpolyglot.shared.turtle.items.TankContents
 import dev.averagewebdev.ccpolyglot.shared.turtle.items.TurtleItem
 import dev.averagewebdev.ccpolyglot.shared.turtle.recipes.TurtleUpgradeRecipe
+import dev.averagewebdev.ccpolyglot.shared.upgrade.CarrierTier
 import dev.averagewebdev.ccpolyglot.shared.util.WaterloggableHelpers
 import dev.averagewebdev.ccpolyglot.test.core.assertArrayEquals
 import dev.averagewebdev.ccpolyglot.test.core.computer.ScriptTaskContext
@@ -62,6 +64,7 @@ import net.minecraft.core.Direction
 import net.minecraft.core.GlobalPos
 import net.minecraft.core.component.DataComponentPatch
 import net.minecraft.core.component.DataComponents
+import net.minecraft.world.item.component.DyedItemColor
 import net.minecraft.core.registries.BuiltInRegistries
 import net.minecraft.gametest.framework.GameTest
 import net.minecraft.gametest.framework.GameTestAssertException
@@ -1118,18 +1121,18 @@ class Turtle_Test {
             val turtle = helper.turtleAt(BlockPos(2, 2, 2)) as TurtleBrain
             val player = helper.makeMockPlayer(GameType.SURVIVAL)
             val menu = TurtleMenu.ofBrain(0, player.inventory, turtle)
-            // Player inventory slot 9 + n is the menu's slot 16 + n; the burner is the menu's BURNER_SLOT.
+            // Player inventory slot 9 + n is the menu's slot MAX_INVENTORY_SIZE + n; the burner is the menu's BURNER_SLOT.
             player.inventory.setItem(9, ItemStack(Items.COAL, 10))
             player.inventory.setItem(10, ItemStack(Items.DIRT, 5))
             player.inventory.setItem(11, ItemStack(Items.COAL, 60))
 
-            menu.quickMoveStack(player, 16)
+            menu.quickMoveStack(player, CarrierTier.MAX_INVENTORY_SIZE)
             assertEquals(Items.COAL, turtle.burner.item.item, "Coal goes into the burner")
             assertEquals(10, turtle.burner.item.count)
-            menu.quickMoveStack(player, 17)
+            menu.quickMoveStack(player, CarrierTier.MAX_INVENTORY_SIZE + 1)
             assertEquals(Items.DIRT, turtle.inventory.getItem(0).item, "Dirt goes into the turtle's inventory")
             assertTrue(turtle.burner.item.`is`(Items.COAL), "The burner keeps its coal")
-            menu.quickMoveStack(player, 18)
+            menu.quickMoveStack(player, CarrierTier.MAX_INVENTORY_SIZE + 2)
             assertEquals(64, turtle.burner.item.count, "The burner is filled up")
             assertEquals(6, turtle.inventory.getItem(1).count, "The rest goes into the turtle's inventory")
             assertFalse(menu.getSlot(TurtleMenu.BURNER_SLOT).mayPlace(ItemStack(Items.DIRT)), "The burner takes no dirt")
@@ -2354,28 +2357,15 @@ class Turtle_Test {
     }
 
     /**
-     * `turtle.craft` works as expected (the workbench module, by its device name)
+     * `turtle.craft` works as expected: the crafting upgrade's grid holds a diamond pickaxe's pattern, two of each.
      */
     @GameTest
     fun Craft(helper: GameTestHelper) = helper.sequence {
-        var workbench = ""
-        thenWaitUntil {
-            workbench = (helper.turtleAt(BlockPos(2, 2, 2)) as TurtleAccessInternal).modules.get(0)?.deviceId()
-                ?: throw GameTestAssertException("The workbench has no device yet")
-        }
-        thenOnComputer {
-            callPeripheral(workbench, "craft", 1).assertArrayEquals(Outcome.done(true))
-        }
+        thenOnComputer { turtle.craft(Optional.of(1)).awaitValue().assertResult(true) }
         thenExecute {
-            helper.assertContainerExactly(
-                BlockPos(2, 2, 2),
-                listOf(
-                    ItemStack(Items.DIAMOND), ItemStack(Items.DIAMOND), ItemStack(Items.DIAMOND), ItemStack(Items.DIAMOND_PICKAXE),
-                    ItemStack.EMPTY, ItemStack(Items.STICK), ItemStack.EMPTY, ItemStack.EMPTY,
-                    ItemStack.EMPTY, ItemStack(Items.STICK), ItemStack.EMPTY, ItemStack.EMPTY,
-                    ItemStack.EMPTY, ItemStack.EMPTY, ItemStack.EMPTY, ItemStack.EMPTY,
-                ),
-            )
+            helper.assertContainerExactly(BlockPos(2, 2, 2), listOf(ItemStack(Items.DIAMOND_PICKAXE)) + List(8) { ItemStack.EMPTY })
+            val grid = (helper.getBlockEntity(BlockPos(2, 2, 2), ModRegistry.BlockEntities.TURTLE_NORMAL.get()).access as TurtleAccessInternal).crafting.grid()
+            for (slot in listOf(0, 1, 2, 4, 7)) assertEquals(1, grid.getItem(slot).count, "One left in grid slot $slot")
         }
     }
 
@@ -2384,83 +2374,80 @@ class Turtle_Test {
      *
      * @see [#2094](https://github.com/cc-tweaked/CC-Tweaked/issues/2094)
      */
-    @GameTest
+    @GameTest(template = Structures.DEFAULT)
     fun Craft_shapeless(helper: GameTestHelper) = helper.sequence {
         thenExecute {
-            val turtle = helper.getBlockEntity(BlockPos(2, 2, 2), ModRegistry.BlockEntities.TURTLE_NORMAL.get())
-            assertTrue(TurtleCraftCommand(64).execute(turtle.access).isSuccess, "Crafting succeeded")
+            val turtle = helper.craftingTurtle(0 to ItemStack(Items.ENDER_PEARL), 1 to ItemStack(Items.BLAZE_POWDER))
+            assertTrue(TurtleGridCommand.craft(64).execute(turtle).isSuccess, "Crafting succeeded")
 
-            helper.assertContainerExactly(
-                BlockPos(2, 2, 2),
-                listOf(
-                    ItemStack(Items.ENDER_EYE, 1), ItemStack.EMPTY, ItemStack.EMPTY, ItemStack.EMPTY,
-                    ItemStack.EMPTY, ItemStack.EMPTY, ItemStack.EMPTY, ItemStack.EMPTY,
-                    ItemStack.EMPTY, ItemStack.EMPTY, ItemStack.EMPTY, ItemStack.EMPTY,
-                    ItemStack.EMPTY, ItemStack.EMPTY, ItemStack.EMPTY, ItemStack.EMPTY,
-                ),
-            )
+            helper.assertContainerExactly(BlockPos(2, 2, 2), listOf(ItemStack(Items.ENDER_EYE)) + List(8) { ItemStack.EMPTY })
+            assertTrue(turtle.crafting.grid().isEmpty, "The grid is used up")
         }
     }
 
     /**
-     * `turtle.craft` leaves a remainder
+     * `turtle.craft` leaves a remainder: the wet sponge stays in the grid.
      *
      * @see [#2007](https://github.com/cc-tweaked/CC-Tweaked/issues/2007)
      */
-    @GameTest
+    @GameTest(template = Structures.DEFAULT)
     fun Craft_remainder(helper: GameTestHelper) = helper.sequence {
         thenExecute {
-            val turtle = helper.getBlockEntity(BlockPos(2, 2, 2), ModRegistry.BlockEntities.TURTLE_NORMAL.get())
-            assertTrue(TurtleCraftCommand(1).execute(turtle.access).isSuccess, "Crafting succeeded")
+            val dyed = ItemStack(ModRegistry.Items.TURTLE_NORMAL.get())
+            dyed.set(DataComponents.DYED_COLOR, DyedItemColor(13388876, false))
+            val turtle = helper.craftingTurtle(0 to dyed, 1 to ItemStack(Items.WET_SPONGE))
+            assertTrue(TurtleGridCommand.craft(1).execute(turtle).isSuccess, "Crafting succeeded")
 
-            val turtleStack = ItemStack(ModRegistry.Items.TURTLE_NORMAL.get())
-
-            helper.assertContainerExactly(
-                BlockPos(2, 2, 2),
-                listOf(
-                    turtleStack, ItemStack(Items.WET_SPONGE), ItemStack.EMPTY, ItemStack.EMPTY,
-                    ItemStack.EMPTY, ItemStack.EMPTY, ItemStack.EMPTY, ItemStack.EMPTY,
-                    ItemStack.EMPTY, ItemStack.EMPTY, ItemStack.EMPTY, ItemStack.EMPTY,
-                    ItemStack.EMPTY, ItemStack.EMPTY, ItemStack.EMPTY, ItemStack.EMPTY,
-                ),
-            )
+            helper.assertContainerExactly(BlockPos(2, 2, 2), listOf(ItemStack(ModRegistry.Items.TURTLE_NORMAL.get())) + List(8) { ItemStack.EMPTY })
+            assertEquals(Items.WET_SPONGE, turtle.crafting.grid().getItem(1).item, "The sponge stays in the grid")
         }
     }
 
     /**
-     * Test that turtles attempt crafts in all four corners.
+     * A recipe smaller than the grid crafts wherever it lies in it.
      *
      * @see [#1918](https://github.com/cc-tweaked/CC-Tweaked/issues/1918)
      */
-    @GameTest
+    @GameTest(template = Structures.DEFAULT)
     fun Craft_offset(helper: GameTestHelper) = helper.sequence {
-        for (offset in listOf(0, 1, 4, 5)) {
+        for (offset in listOf(0, 1, 3, 4)) {
             thenExecute {
-                val turtlePos = BlockPos(2, 2, 2)
-                val turtle = helper.getBlockEntity(turtlePos, ModRegistry.BlockEntities.TURTLE_NORMAL.get())
-
-                // Set up turtle inventory
-                turtle.clearContent()
-                turtle.setItem(offset + 0, ItemStack(Items.COBBLESTONE))
-                turtle.setItem(offset + 1, ItemStack(Items.COBBLESTONE))
-                turtle.setItem(offset + 2, ItemStack(Items.COBBLESTONE))
-                turtle.setItem(offset + 5, ItemStack(Items.STICK))
-                turtle.setItem(offset + 9, ItemStack(Items.STICK))
-
-                // Try to craft
-                assertTrue(TurtleCraftCommand(1).execute(turtle.access).isSuccess, "Crafting succeeded")
-
-                // And check item was crafted
-                helper.assertContainerExactly(
-                    turtlePos,
-                    listOf(
-                        ItemStack(Items.STONE_PICKAXE), ItemStack.EMPTY, ItemStack.EMPTY, ItemStack.EMPTY,
-                        ItemStack.EMPTY, ItemStack.EMPTY, ItemStack.EMPTY, ItemStack.EMPTY,
-                        ItemStack.EMPTY, ItemStack.EMPTY, ItemStack.EMPTY, ItemStack.EMPTY,
-                        ItemStack.EMPTY, ItemStack.EMPTY, ItemStack.EMPTY, ItemStack.EMPTY,
-                    ),
-                )
+                val turtle = helper.craftingTurtle(offset to ItemStack(Items.OAK_PLANKS), offset + 3 to ItemStack(Items.OAK_PLANKS))
+                assertTrue(TurtleGridCommand.craft(1).execute(turtle).isSuccess, "Crafting at $offset succeeded")
+                helper.assertContainerExactly(BlockPos(2, 2, 2), listOf(ItemStack(Items.STICK, 4)) + List(8) { ItemStack.EMPTY })
             }
+        }
+    }
+
+    /**
+     * CraftOS's workbench crafts from the inventory as CC's did, wherever the recipe lies, and leaves the crafting grid
+     * as it is; anything outside the recipe's 3 × 3 means no recipe.
+     */
+    @GameTest(template = Structures.DEFAULT)
+    fun Craft_inventory(helper: GameTestHelper) = helper.sequence {
+        thenExecute {
+            val turtle = helper.craftingTurtle(0 to ItemStack(Items.DIAMOND, 3), advanced = true)
+            turtle.inventory.setItem(5, ItemStack(Items.OAK_PLANKS, 2))
+            turtle.inventory.setItem(9, ItemStack(Items.OAK_PLANKS, 2))
+            assertTrue(TurtleGridCommand.craftInventory(64).execute(turtle).isSuccess, "Crafting succeeded")
+            assertEquals(8, (0 until 16).sumOf { if (turtle.inventory.getItem(it).item == Items.STICK) turtle.inventory.getItem(it).count else 0 })
+            assertEquals(3, turtle.crafting.grid().getItem(0).count, "The grid is left as it is")
+
+            turtle.inventory.setItem(5, ItemStack(Items.OAK_PLANKS))
+            turtle.inventory.setItem(15, ItemStack(Items.OAK_PLANKS))
+            assertEquals(TurtleErrorCodes.NO_RECIPE, TurtleGridCommand.craftInventory(1).execute(turtle).errorCode)
+            assertEquals(1, turtle.inventory.getItem(15).count, "No recipe changes nothing")
+        }
+        thenExecute {
+            // 20 shears from two stacks of iron: the 16 slots take 16, the other 4 are dropped. Nothing stays behind in
+            // the command's own grid, which lives only for the command.
+            val turtle = helper.craftingTurtle(advanced = true)
+            turtle.inventory.setItem(1, ItemStack(Items.IRON_INGOT, 20))
+            turtle.inventory.setItem(4, ItemStack(Items.IRON_INGOT, 20))
+            assertTrue(TurtleGridCommand.craftInventory(64).execute(turtle).isSuccess, "Crafting succeeded")
+            assertEquals(16, (0 until 16).count { turtle.inventory.getItem(it).item == Items.SHEARS }, "The inventory is full of shears")
+            helper.assertItemEntityCountIs(Items.SHEARS, BlockPos(2, 2, 2), 2.0, 4)
+            assertTrue(turtle.crafting.grid().isEmpty, "The crafting grid stays empty")
         }
     }
 
@@ -2773,6 +2760,21 @@ private fun assertHandItem(expected: ItemStack, actual: ItemStack) {
 
 /** The digs of [Turtle_Test.Dig_unbreaking]. */
 private const val UNBREAKING_DIGS = 5
+
+/**
+ * A turtle with the crafting upgrade at (2, 2, 2) of the default structure, whose grid holds [items] by grid slot; an
+ * advanced one (16 slots) if [advanced].
+ */
+private fun GameTestHelper.craftingTurtle(vararg items: Pair<Int, ItemStack>, advanced: Boolean = false): TurtleAccessInternal {
+    val pos = BlockPos(2, 2, 2)
+    setBlock(pos, Blocks.AIR)
+    setBlock(pos, if (advanced) ModRegistry.Blocks.TURTLE_ADVANCED.get() else ModRegistry.Blocks.TURTLE_NORMAL.get())
+    val type = if (advanced) ModRegistry.BlockEntities.TURTLE_ADVANCED.get() else ModRegistry.BlockEntities.TURTLE_NORMAL.get()
+    val turtle = getBlockEntity(pos, type).access as TurtleAccessInternal
+    assertTrue(turtle.upgradeSlots.set(0, ItemStack(Items.CRAFTING_TABLE)), "The crafting upgrade fits")
+    for ((slot, item) in items) turtle.crafting.grid().setItem(slot, item)
+    return turtle
+}
 
 private fun GameTestHelper.getTestTurtle(): TurtleAccessInternal =
     getBlockEntity(BlockPos(2, 2, 1), ModRegistry.BlockEntities.TURTLE_NORMAL.get()).access as TurtleAccessInternal

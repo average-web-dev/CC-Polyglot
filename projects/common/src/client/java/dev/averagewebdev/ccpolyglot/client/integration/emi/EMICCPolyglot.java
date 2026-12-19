@@ -23,9 +23,11 @@ public class EMICCPolyglot implements EmiPlugin {
     public void register(EmiRegistry registry) {
         registry.setDefaultComparison(ModRegistry.Items.TURTLE_NORMAL.get(), turtleComparison);
         registry.setDefaultComparison(ModRegistry.Items.TURTLE_ADVANCED.get(), turtleComparison);
+        registry.setDefaultComparison(ModRegistry.Items.TURTLE_NETHERITE.get(), turtleComparison);
 
         registry.setDefaultComparison(ModRegistry.Items.POCKET_COMPUTER_NORMAL.get(), pocketComparison);
         registry.setDefaultComparison(ModRegistry.Items.POCKET_COMPUTER_ADVANCED.get(), pocketComparison);
+        registry.setDefaultComparison(ModRegistry.Items.POCKET_COMPUTER_NETHERITE.get(), pocketComparison);
 
         var registries = Minecraft.getInstance().level.registryAccess();
         for (var stack : RecipeModHelpers.getExtraStacks(registries)) {
@@ -35,7 +37,7 @@ public class EMICCPolyglot implements EmiPlugin {
         // EMI cannot generate recipes for a focused stack (as JEI and REI do), so replace the turtle module recipes
         // (one module item on a bare turtle) with one recipe per module which cycles through every item it takes.
         registry.removeRecipes(recipe -> recipe.getId() != null && RecipeModHelpers.isTurtleUpgradeRecipe(recipe.getId()));
-        for (var turtle : List.of(ModRegistry.Items.TURTLE_NORMAL.get(), ModRegistry.Items.TURTLE_ADVANCED.get())) {
+        for (var turtle : List.of(ModRegistry.Items.TURTLE_NORMAL.get(), ModRegistry.Items.TURTLE_ADVANCED.get(), ModRegistry.Items.TURTLE_NETHERITE.get())) {
             for (var module : RecipeModHelpers.turtleModules(registries)) registry.addRecipe(TurtleModuleEmiRecipe.of(turtle, module));
         }
     }

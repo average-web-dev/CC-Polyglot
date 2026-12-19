@@ -17,6 +17,7 @@ import dev.averagewebdev.ccpolyglot.shared.network.client.PocketComputerDataMess
 import dev.averagewebdev.ccpolyglot.shared.network.server.ServerNetworking;
 import dev.averagewebdev.ccpolyglot.shared.pocket.peripherals.PocketEquipment;
 import dev.averagewebdev.ccpolyglot.shared.pocket.player.PlayerWatcher;
+import dev.averagewebdev.ccpolyglot.shared.upgrade.CarrierTier;
 import net.minecraft.core.component.DataComponentPatch;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.server.level.ServerLevel;
@@ -55,22 +56,35 @@ public final class PocketBrain implements IPocketAccess {
     private boolean dirty = false;
     private final Slot[] modules = new Slot[MAX_MODULES];
     private final PocketUpgradeSlots upgrades;
+    private final PocketCrafting crafting = new PocketCrafting(this);
+    private final CarrierTier tier;
     private int colour = -1;
     private int lightColour = -1;
     private final PlayerWatcher playerWatcher = new PlayerWatcher();
     private boolean autoCharge;
 
     public PocketBrain(
-        PocketHolder holder, PocketModuleContents modules, ItemContainerContents upgrades, int colour,
-        ServerComputer.Properties properties
+        PocketHolder holder, CarrierTier tier, PocketModuleContents modules, ItemContainerContents upgrades,
+        ItemContainerContents crafting, int colour, ServerComputer.Properties properties
     ) {
+        this.tier = tier;
         this.computer = new PocketServerComputer(this, holder, properties);
         this.holder = holder;
         this.position = holder.pos();
         for (var slot = 0; slot < MAX_MODULES; slot++) this.modules[slot] = new Slot(slot, modules.get(slot));
         this.upgrades = new PocketUpgradeSlots(this);
         this.upgrades.load(upgrades);
+        this.crafting.grid().load(crafting);
         this.colour = colour;
+    }
+
+    /**
+     * The pocket computer's tier, which its item gives.
+     *
+     * @return The tier.
+     */
+    public CarrierTier tier() {
+        return tier;
     }
 
     /**
@@ -151,6 +165,15 @@ public final class PocketBrain implements IPocketAccess {
     }
 
     /**
+     * The crafting grid, which the crafting upgrade brings.
+     *
+     * @return The grid.
+     */
+    public PocketCrafting crafting() {
+        return crafting;
+    }
+
+    /**
      * Whether the charger upgrade charges the items in the player's hands every tick. Not saved: off again when the
      * computer restarts or the charger is removed.
      *
@@ -226,6 +249,8 @@ public final class PocketBrain implements IPocketAccess {
         stack.set(ModRegistry.DataComponents.POCKET_MODULES.get(), modules.isEmpty() ? null : modules);
         var upgrades = this.upgrades.contents();
         stack.set(ModRegistry.DataComponents.POCKET_UPGRADES.get(), upgrades.equals(ItemContainerContents.EMPTY) ? null : upgrades);
+        var grid = crafting.grid().contents();
+        stack.set(ModRegistry.DataComponents.POCKET_CRAFTING.get(), grid.equals(ItemContainerContents.EMPTY) ? null : grid);
         return true;
     }
 
@@ -246,13 +271,14 @@ public final class PocketBrain implements IPocketAccess {
     }
 
     /**
-     * Take the modules and upgrades of the item, after it was crafted with new ones.
+     * Take the modules, upgrades and crafting grid of the item, after it was crafted with new ones.
      *
      * @param stack The pocket computer's item.
      */
     public void loadFromItem(ItemStack stack) {
         var stored = PocketModuleContents.of(stack);
         upgrades.load(stack.getOrDefault(ModRegistry.DataComponents.POCKET_UPGRADES.get(), ItemContainerContents.EMPTY));
+        crafting.grid().load(stack.getOrDefault(ModRegistry.DataComponents.POCKET_CRAFTING.get(), ItemContainerContents.EMPTY));
         for (var slot : modules) slot.setUpgrade(stored.get(slot.index));
         refreshDevices();
     }
@@ -287,6 +313,10 @@ public final class PocketBrain implements IPocketAccess {
     void upgradesChanged() {
         dirty = true;
         refreshDevices();
+    }
+
+    void craftingChanged() {
+        dirty = true;
     }
 
     /** Attach the modules in slots the pocket computer has, detach those in slots it lost. */

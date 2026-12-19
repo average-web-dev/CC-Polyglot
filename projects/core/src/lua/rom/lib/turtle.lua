@@ -11,14 +11,14 @@ local validators = require("internal/validators")
 
 local turtle = {}
 for _, name in ipairs({
-    "absorbEnergy", "attack", "attackDown", "attackUp", "back", "burn", "compare", "compareDown", "compareTo",
-    "compareUp", "detect", "detectDown", "detectUp", "dig", "digDown", "digUp", "down", "drop", "dropDown",
-    "dropUp", "emptyBurner", "equip", "equipModule", "fillBurner", "forward", "getBurner", "getChargeRate",
-    "getDischargeRate", "getEnergy", "getEnergyCapacity", "getEnergyPerMovement", "getFacing", "getHand", "getItemCount",
-    "getItemDetail", "getItemSpace", "getMaxChargeRate", "getMaxDischargeRate", "getModules", "getSelectedSlot", "hasHands", "inspect", "inspectDown", "inspectEntity", "inspectEntityDown",
+    "absorbEnergy", "attack", "attackDown", "attackUp", "back", "burn", "clearGrid", "compare", "compareDown", "compareTo",
+    "compareUp", "craft", "detect", "detectDown", "detectUp", "dig", "digDown", "digUp", "down", "drop", "dropDown",
+    "dropUp", "emptyBurner", "equip", "equipModule", "fillBurner", "forward", "fromGrid", "getBurner", "getChargeRate",
+    "getDischargeRate", "getEnergy", "getEnergyCapacity", "getEnergyPerMovement", "getFacing", "getGrid", "getHand", "getInventorySize", "getItemCount",
+    "getItemDetail", "getItemSpace", "getMaxChargeRate", "getMaxDischargeRate", "getModules", "getSelectedSlot", "hasCrafting", "hasHands", "inspect", "inspectDown", "inspectEntity", "inspectEntityDown",
     "inspectEntityUp", "inspectUp", "isEnergyNeeded", "isMiningTool", "isTool",
     "select", "setBurnerMode", "setChargeRate",
-    "setDischargeRate", "suck", "suckDown", "suckUp", "transferEnergy", "transferTo", "turnLeft", "turnRight",
+    "setDischargeRate", "suck", "suckDown", "suckUp", "toGrid", "transferEnergy", "transferTo", "turnLeft", "turnRight",
     "unequip", "unequipModule", "up", "use", "useDown", "useUp",
 }) do
     turtle[name] = native[name]

@@ -95,7 +95,7 @@ public final class DataProviders {
                 HandSlot.LEFT_ICON, HandSlot.RIGHT_ICON,
                 BurnerSlot.EMPTY_ICON,
                 LecternPrintoutModel.TEXTURE,
-                LecternPocketModel.TEXTURE_NORMAL, LecternPocketModel.TEXTURE_ADVANCED,
+                LecternPocketModel.TEXTURE_NORMAL, LecternPocketModel.TEXTURE_ADVANCED, LecternPocketModel.TEXTURE_NETHERITE,
                 LecternPocketModel.TEXTURE_COLOUR, LecternPocketModel.TEXTURE_FRAME, LecternPocketModel.TEXTURE_LIGHT
             )));
             var gui = new ArrayList<>(makeSprites(
@@ -103,7 +103,8 @@ public final class DataProviders {
                 GuiSprites.COMPUTER_NORMAL.textures(),
                 GuiSprites.COMPUTER_ADVANCED.textures(),
                 GuiSprites.COMPUTER_COMMAND.textures(),
-                GuiSprites.COMPUTER_COLOUR.textures()
+                GuiSprites.COMPUTER_COLOUR.textures(),
+                GuiSprites.COMPUTER_NETHERITE.textures()
             ));
             // The turtle's burner: vanilla's flame without its grey background.
             gui.add(palettedPermutation(List.of(TurtleScreen.FLAME_TEXTURE, TurtleScreen.FURNACE_TEXTURE), TurtleScreen.FLAME_SUFFIX, TurtleScreen.FLAME_PALETTE));

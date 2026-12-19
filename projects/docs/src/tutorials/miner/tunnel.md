@@ -13,7 +13,7 @@ behind the turtle before you start, and keep fuel in its first slot.
 
 ::: info Not in Lua yet
 Turtles come to Lua with stage L4 of the Lua runtime, and `storage`, `gps` and `rednet` with L5. Until then this
-tutorial shows the TypeScript version. In Lua, slots will count from 1 to 16.
+tutorial shows the TypeScript version. In Lua, slots will count from 1.
 :::
 
 </div>
@@ -31,9 +31,10 @@ export const command = defineCommand({
     examples: ['mine 32', 'mine -b 64'],
 });
 
-// Slots count from 0 to 15: the first holds fuel, the others fill up with what the turtle digs.
+// Slots count from 0: the first holds fuel, the others fill up with what the turtle digs. The last one depends on
+// the turtle: 8 on a normal turtle, 15 on an advanced one, 24 on a netherite one.
 const FUEL_SLOT = 0;
-const LAST_SLOT = 15;
+const LAST_SLOT = turtle.getInventorySize() - 1;
 const MOVE_COST = 20;   // FE per block, the default
 
 /** Burn one fuel item from the fuel slot in the burner and wait until its energy is in (a coal: 8 seconds). */
@@ -107,7 +108,8 @@ export function main(argv: string[]): void {
 number of at least 1, `-b` is a flag. `mine --help` explains it, `mine` alone says what is missing.
 
 ## The inventory
-A turtle has 16 slots, counted from 0. What it digs goes into the selected slot, or the next one with room. The
+A turtle has 9 slots on a normal turtle, 16 on an advanced one and 25 on a netherite one, counted from 0
+(`getInventorySize()` says how many). What it digs goes into the selected slot, or the next one with room. The
 program keeps slot 0 for fuel and checks the last slot after each block: once something is in it, the inventory is
 nearly full. `unload` turns around, walks back to the start, `drop`s every slot but the fuel into the chest in front of
 it, and walks back. It knows how far to go, because the tunnel is straight: `done + 1` blocks.
@@ -116,7 +118,7 @@ Keep fuel in slot 0: an empty slot 0 fills up with stone, and `fillBurner` then 
 
 ## What you learnt
 - A turtle's [inventory](../../api/turtle#select): `select`, [`getItemCount`](../../api/turtle#getItemCount),
-  [`drop`](../../api/turtle#drop), slots from 0 to 15.
+  [`drop`](../../api/turtle#drop), [`getInventorySize`](../../api/turtle#getInventorySize), slots from 0.
 - A program with a command line, as every program of the computer has.
 
 Next: [knowing where it is](position).

@@ -19,4 +19,9 @@ Generated from the declarations of the native module `internal/player`.
 - `dropItem(slot: number, count?: number): number`: Drop items from one of the player's slots, as the player throws them.
 - `pushToContainer(slot: number, from: number, limit?: number, inner?: number): number`: Move items from one of the player's slots into an item container in another slot (a shulker box, a backpack).
 - `pullFromContainer(slot: number, inner: number, limit?: number, to?: number): number`: Move items out of an item container in one of the player's slots into the player's inventory.
+- `getGrid(): Map<number, ItemBasicDetail> | null`: What the pocket computer's crafting grid holds.
+- `toGrid(slot: number, gridSlot: number, count?: number): number`: Move items from one of the player's slots into a slot of the crafting grid, where they stack with the same item.
+- `fromGrid(gridSlot: number, count?: number, slot?: number): number`: Move items from a slot of the crafting grid into the player's inventory.
+- `clearGrid(): number`: Move everything in the crafting grid into the player's inventory; what does not fit stays in the grid.
+- `craft(count?: number): boolean`: Craft with the items in the crafting grid, as a crafting table does with the same pattern.
 - `use(slot?: number, options?: PlayerUseOptions): boolean`: Use an item as the player themself on what they look at (inspect): shear a sheep, milk a cow, place a block, press a button.

@@ -4,10 +4,12 @@
 
 package dev.averagewebdev.ccpolyglot.shared.turtle.core;
 
+import dev.averagewebdev.ccpolyglot.shared.upgrade.CarrierTier;
 import dev.averagewebdev.ccpolyglot.api.turtle.ITurtleAccess;
 import dev.averagewebdev.ccpolyglot.core.computer.ComputerSide;
 import dev.averagewebdev.ccpolyglot.shared.computer.core.ComputerFamily;
 import dev.averagewebdev.ccpolyglot.shared.turtle.burner.TurtleBurner;
+import dev.averagewebdev.ccpolyglot.shared.turtle.crafting.TurtleCrafting;
 import dev.averagewebdev.ccpolyglot.shared.turtle.hands.TurtleHands;
 import dev.averagewebdev.ccpolyglot.shared.upgrade.CarrierAttributeValues;
 import net.minecraft.world.item.ItemStack;
@@ -94,6 +96,13 @@ public interface TurtleAccessInternal extends ITurtleAccess {
     TurtleHands getHands();
 
     /**
+     * The turtle's crafting grid (#97 P3).
+     *
+     * @return Its crafting grid.
+     */
+    TurtleCrafting getCrafting();
+
+    /**
      * The turtle's attribute values, with its upgrades (#97).
      *
      * @return Its values.
@@ -173,11 +182,18 @@ public interface TurtleAccessInternal extends ITurtleAccess {
     void setFluidDrainRate(int tank, ComputerSide side, int rate);
 
     /**
-     * The kind of turtle (normal or advanced), which decides its energy limits.
+     * The kind of turtle (normal or advanced): its colour and terminal.
      *
      * @return The turtle's family.
      */
     ComputerFamily getFamily();
+
+    /**
+     * The turtle's tier, which its upgrade slots, inventory and attributes start from.
+     *
+     * @return The turtle's tier.
+     */
+    CarrierTier getTier();
 
     /**
      * The turtle's burner: its energy slot and flame.

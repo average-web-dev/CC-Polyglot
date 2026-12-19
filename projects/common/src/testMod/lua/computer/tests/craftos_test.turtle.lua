@@ -2,10 +2,10 @@
 --
 -- SPDX-License-Identifier: MPL-2.0
 
--- CC's turtle API in CraftOS (20.3 turtle A): a CC script digs the stone in front with the turtle's pickaxe hand,
--- moves until the chest stops it, drops into and sucks from the chest, moves items between slots, goes back and
--- places the cobblestone it dug (CC's place is our use). Every action answers true, or false and CC's reason.
--- Craftos_Test.Turtle checks the world afterwards.
+-- CC's turtle API in CraftOS (20.3 turtle A) on a normal turtle: a CC script digs the stone in front with the turtle's
+-- pickaxe hand, moves until the chest stops it, drops into and sucks from the chest, moves items between slots, goes
+-- back and places the cobblestone it dug (CC's place is our use). Every action answers true, or false and CC's reason.
+-- CC's 16 slots lie on the turtle's 3 x 3. Craftos_Test.Turtle checks the world afterwards.
 
 local function save(path, text)
     local file = assert(io.open(path, "w"))
@@ -28,6 +28,32 @@ eq(true, turtle.getFuelLimit() >= fuel, "the limit")
 eq(1, turtle.getSelectedSlot(), "slots from 1")
 eq(2, turtle.getItemCount(1), "the dirt")
 eq(62, turtle.getItemSpace(1), "the space")
+
+-- A normal turtle's 3 x 3 under CC's 4 x 4 (#97 P3): CC's slot 5 is the turtle's fourth, slots 4, 8, 12 and 13 to 16
+-- do not exist: empty, without room, and still selectable.
+eq(true, turtle.transferTo(5, 1), "into CC's slot 5")
+eq(1, turtle.getItemCount(5), "slot 5 holds it")
+turtle.select(5)
+eq(true, turtle.transferTo(1), "back")
+turtle.select(1)
+eq(0, turtle.getItemCount(4), "slot 4 is empty")
+eq(0, turtle.getItemSpace(4), "and has no room")
+eq(nil, turtle.getItemDetail(13), "slot 13 is empty")
+local moved, full = turtle.transferTo(4)
+eq(false, moved, "nothing fits slot 4")
+eq("No space for items", full, "transferTo's reason")
+eq(true, turtle.select(4), "slot 4 can be selected")
+eq(4, turtle.getSelectedSlot(), "slot 4 is selected")
+eq(0, turtle.getItemCount(), "an empty selection")
+eq(true, turtle.compareTo(8), "two missing slots match")
+eq(false, turtle.compareTo(1), "the dirt does not match an empty slot")
+local noRefuel, why = turtle.refuel()
+eq(false, noRefuel, "nothing to refuel from")
+eq("No items to combust", why, "refuel's reason")
+turtle.select(1)
+local selected, err = pcall(turtle.select, 17)
+eq(false, selected, "slot 17")
+eq(true, tostring(err):find("Slot number 17 out of range", 1, true) ~= nil, "CC's error: " .. tostring(err))
 eq(true, turtle.detect(), "the stone")
 local found, info = turtle.inspect()
 eq(true, found, "inspect")

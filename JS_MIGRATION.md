@@ -106,6 +106,13 @@ Each phase in short, with what still holds. Details in the history file.
   lockdown in the style of SES), as defence in depth. No foreign code runs there (only the ROM or a boot target the
   computer's owner chose), and programs keep their own built-ins, so #84 was closed without it.
 
+### Open from #97 (carrier tiers)
+
+- [ ] **#97 P3, Q13** The netherite turtle's attribute defaults are provisional; the user reviews them before the first
+  release. Today: energy capacity 10,000,000 FE, charge / discharge rate 50,000 FE/t, burn rate 200 FE/t, energy per
+  move 20, move / turn / action ticks 8 (the config keys `netherite_*` in the `turtle` group). Speed differs only through
+  P5's upgrades.
+
 ### Decided in 18.7, to review
 
 - A blocking timer callback or REPL input blocks its whole process; Ctrl+C in the REPL only cuts off pending promises
@@ -1512,6 +1519,11 @@ on Linux. The plan is
   - [x] C: the first two modules as `left` / `right`, hiding the blocks beside (Q1); `equipLeft` / `equipRight`,
     `getEquippedLeft` / `getEquippedRight` on the hands (Q3) (`Craftos_Test.Modules`).
   - [x] F: `pocket.equipBack` / `unequipBack` over module slot 1, which is `back` (Q4; `Craftos_Test.Pocket`).
+  - [x] Tiers and crafting (#97 P3, Q11 / Q12): CC's 16 slots are a 4 × 4 laid by row and column onto the turtle's
+    own 3 × 3, 4 × 4 or 5 × 5 (slots outside a normal turtle's square are empty slots of CraftOS's own; CC's crafting
+    layout lands on the 3 × 3). The crafting upgrade is CC's `workbench` on the first free of `left` / `right`; its
+    `craft` crafts from the inventory through the hidden `internal/craftos_turtle` (`CraftOSTurtleAPI`), leaving the
+    turtle's crafting grid alone (`Craftos_Test.Modules`).
 - [x] Errors CC programs get from the CraftOS APIs are strings, not the error objects of Q12: `pcall` with
   `err:match` must work (`ccFunction` in `boot.lua`; `StdioCraftOSTest.natives_fail_and_answer_as_in_cc`).
 - [x] Return values in CC style (the bridge's results, kept by `ccResults`; the same test):

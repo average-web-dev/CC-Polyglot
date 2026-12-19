@@ -604,7 +604,10 @@ Lua is the second built-in language (other languages come from addon mods). It r
     knows (drive, printer, speaker, computer / turtle, command, modem, monitor, redstone_relay, workbench,
     inventory, fluid_storage, energy_storage) has exactly CC's methods for it, in CC's shapes (the printer's
     positions as two values, a relay as CC's redstone); ours are not there (`No such method`). A device of no type
-    CC knows shows its methods as another mod's peripheral would. A monitor is drawn by a terminal of the same
+    CC knows shows its methods as another mod's peripheral would. With the crafting upgrade, a turtle has CC's
+    `workbench` on the first of `left` / `right` that no module takes (#97 P3): a device of CraftOS's own whose
+    `craft` crafts from the inventory as CC's did (the hidden native `internal/craftos_turtle`, in a grid of its own,
+    so the turtle's crafting grid stays as it is). A monitor is drawn by a terminal of the same
     factory over its TTY (`getTty`), its palette given back as the console's. `peripheral`, `peripheral_detach`
     (the name it had when attached), `disk`, `disk_eject`, `speaker_audio_empty`, `modem_message`,
     `monitor_resize` and `monitor_touch` (the cell only) name the device as CC does;
@@ -641,7 +644,11 @@ Lua is the second built-in language (other languages come from addon mods). It r
     is full; a battery discharges there instead; the burner's leftovers (an empty bucket) come back into the slot;
     `refuel(0)` only checks. `equipLeft` / `equipRight` swap the selected slot with that hand, `getEquippedLeft` /
     `getEquippedRight` give its item (`false, "No hands"` without the hand upgrade). None of ours (modules, the
-    burner, energy rates, facing, entities); `turtle_burner`, `turtle_burnt` and `turtle_tool_broken` are dropped;
+    burner, energy rates, facing, entities); `turtle_burner`, `turtle_burnt` and `turtle_tool_broken` are dropped.
+    CC's 16 slots are a 4 × 4 laid by row and column onto the turtle's own square (#97 P3, Q11): on a normal
+    turtle's 3 × 3, slots 4, 8, 12 and 13–16 are empty, have no room and can be selected (an empty selection of
+    CraftOS's own, which drop, place, refuel, compare and equip treat as an empty slot); CC's crafting layout lands
+    on the 3 × 3; a slot outside 1–16 is CC's `Slot number N out of range`;
   - modules (20.3 Q1, Q4): our modules are devices on no side, CC's upgrades are on sides. A turtle's first two
     modules that are devices appear as `left` and `right` (module slot order) and hide the blocks beside there; a
     pocket computer's module slot 1 is `back`. Further modules keep their ids; no module is in a hub's list. The

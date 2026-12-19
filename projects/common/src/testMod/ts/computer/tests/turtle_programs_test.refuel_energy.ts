@@ -76,7 +76,7 @@ test.eq(`Refuelled with 600 from energy items; energy is 8100 / ${capacity}\n`, 
 test.eq('minecraft:diamond_pickaxe', turtle.getItemDetail(2)?.name, 'the pickaxe stayed');
 test.eq('cc_polyglot:wireless_modem_normal', turtle.getModules()[0]?.item.name, 'the modem stayed');
 let cells = 0;
-for (let s = 0; s < 16; s++) {
+for (let s = 0, size = turtle.getInventorySize(); s < size; s++) {
     let item = turtle.getItemDetail(s, true);
     if (item?.name !== 'cctest:energy_cell') continue;
     cells += item.count;

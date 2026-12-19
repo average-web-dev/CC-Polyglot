@@ -77,21 +77,29 @@ public final class ConfigSpec {
     public static final ConfigFile.Value<Boolean> turtlesNeedFuel;
     public static final ConfigFile.Value<Integer> turtleEnergyCapacity;
     public static final ConfigFile.Value<Integer> advancedTurtleEnergyCapacity;
+    public static final ConfigFile.Value<Integer> netheriteTurtleEnergyCapacity;
     public static final ConfigFile.Value<Integer> turtleEnergyPerMove;
     public static final ConfigFile.Value<Integer> advancedTurtleEnergyPerMove;
+    public static final ConfigFile.Value<Integer> netheriteTurtleEnergyPerMove;
     public static final ConfigFile.Value<Integer> turtleMoveTicks;
     public static final ConfigFile.Value<Integer> advancedTurtleMoveTicks;
+    public static final ConfigFile.Value<Integer> netheriteTurtleMoveTicks;
     public static final ConfigFile.Value<Integer> turtleTurnTicks;
     public static final ConfigFile.Value<Integer> advancedTurtleTurnTicks;
+    public static final ConfigFile.Value<Integer> netheriteTurtleTurnTicks;
     public static final ConfigFile.Value<Integer> turtleActionTicks;
     public static final ConfigFile.Value<Integer> advancedTurtleActionTicks;
+    public static final ConfigFile.Value<Integer> netheriteTurtleActionTicks;
     public static final ConfigFile.Value<Integer> turtleFuelToEnergyFactor;
     public static final ConfigFile.Value<Integer> turtleBurnRate;
     public static final ConfigFile.Value<Integer> advancedTurtleBurnRate;
+    public static final ConfigFile.Value<Integer> netheriteTurtleBurnRate;
     public static final ConfigFile.Value<Integer> turtleMaxChargeRate;
     public static final ConfigFile.Value<Integer> turtleMaxDischargeRate;
     public static final ConfigFile.Value<Integer> advancedTurtleMaxChargeRate;
+    public static final ConfigFile.Value<Integer> netheriteTurtleMaxChargeRate;
     public static final ConfigFile.Value<Integer> advancedTurtleMaxDischargeRate;
+    public static final ConfigFile.Value<Integer> netheriteTurtleMaxDischargeRate;
     public static final ConfigFile.Value<Integer> turtleDefaultChargeRate;
     public static final ConfigFile.Value<Integer> turtleDefaultDischargeRate;
     public static final ConfigFile.Value<Integer> turtleMaxFluidFillRate;
@@ -433,6 +441,12 @@ public final class ConfigSpec {
                     Storage or a Create Crafts & Additions accumulator: 100,000 moves at the default cost.""")
                 .defineInRange("advanced_energy_capacity", Config.advancedTurtleEnergyCapacity, 0, Integer.MAX_VALUE);
 
+            netheriteTurtleEnergyCapacity = builder
+                .comment("""
+                    The same as advanced_energy_capacity for a netherite turtle: 500,000 moves at the default cost.
+                    Provisional (#97 P3): the netherite defaults are to be reviewed.""")
+                .defineInRange("netherite_energy_capacity", Config.netheriteTurtleEnergyCapacity, 0, Integer.MAX_VALUE);
+
             turtleEnergyPerMove = builder
                 .comment("""
                     The Forge Energy (FE) a normal turtle consumes per move, before its upgrades. The default (20 FE,
@@ -444,6 +458,12 @@ public final class ConfigSpec {
                 .comment("The same as normal_energy_per_move for an advanced turtle.")
                 .defineInRange("advanced_energy_per_move", Config.advancedTurtleEnergyPerMove, 0, Integer.MAX_VALUE);
 
+            netheriteTurtleEnergyPerMove = builder
+                .comment("""
+                    The same as normal_energy_per_move for a netherite turtle. Provisional (#97 P3): the netherite
+                    defaults are to be reviewed.""")
+                .defineInRange("netherite_energy_per_move", Config.netheriteTurtleEnergyPerMove, 0, Integer.MAX_VALUE);
+
             turtleMoveTicks = builder
                 .comment("How many ticks a normal turtle takes for a move, before its upgrades.")
                 .defineInRange("normal_move_ticks", Config.turtleMoveTicks, 1, 1200);
@@ -452,6 +472,12 @@ public final class ConfigSpec {
                 .comment("The same as normal_move_ticks for an advanced turtle.")
                 .defineInRange("advanced_move_ticks", Config.advancedTurtleMoveTicks, 1, 1200);
 
+            netheriteTurtleMoveTicks = builder
+                .comment("""
+                    The same as normal_move_ticks for a netherite turtle. Provisional (#97 P3): the netherite defaults
+                    are to be reviewed.""")
+                .defineInRange("netherite_move_ticks", Config.netheriteTurtleMoveTicks, 1, 1200);
+
             turtleTurnTicks = builder
                 .comment("How many ticks a normal turtle takes to turn, before its upgrades.")
                 .defineInRange("normal_turn_ticks", Config.turtleTurnTicks, 1, 1200);
@@ -459,6 +485,12 @@ public final class ConfigSpec {
             advancedTurtleTurnTicks = builder
                 .comment("The same as normal_turn_ticks for an advanced turtle.")
                 .defineInRange("advanced_turn_ticks", Config.advancedTurtleTurnTicks, 1, 1200);
+
+            netheriteTurtleTurnTicks = builder
+                .comment("""
+                    The same as normal_turn_ticks for a netherite turtle. Provisional (#97 P3): the netherite defaults
+                    are to be reviewed.""")
+                .defineInRange("netherite_turn_ticks", Config.netheriteTurtleTurnTicks, 1, 1200);
 
             turtleActionTicks = builder
                 .comment("""
@@ -469,6 +501,12 @@ public final class ConfigSpec {
             advancedTurtleActionTicks = builder
                 .comment("The same as normal_action_ticks for an advanced turtle.")
                 .defineInRange("advanced_action_ticks", Config.advancedTurtleActionTicks, 1, 1200);
+
+            netheriteTurtleActionTicks = builder
+                .comment("""
+                    The same as normal_action_ticks for a netherite turtle. Provisional (#97 P3): the netherite defaults
+                    are to be reviewed.""")
+                .defineInRange("netherite_action_ticks", Config.netheriteTurtleActionTicks, 1, 1200);
 
             turtleFuelToEnergyFactor = builder
                 .comment("""
@@ -490,6 +528,12 @@ public final class ConfigSpec {
                     The same as normal_burn_rate for an advanced turtle. The default is twenty times a furnace's speed
                     (coal in 80 ticks).""")
                 .defineInRange("advanced_burn_rate", Config.advancedTurtleBurnRate, 1, Integer.MAX_VALUE);
+
+            netheriteTurtleBurnRate = builder
+                .comment("""
+                    The same as normal_burn_rate for a netherite turtle. The default is forty times a furnace's speed
+                    (coal in 40 ticks). Provisional (#97 P3): the netherite defaults are to be reviewed.""")
+                .defineInRange("netherite_burn_rate", Config.netheriteTurtleBurnRate, 1, Integer.MAX_VALUE);
 
             turtleMaxChargeRate = builder
                 .comment("""
@@ -513,11 +557,23 @@ public final class ConfigSpec {
                     10 seconds.""")
                 .defineInRange("advanced_max_charge_rate", Config.advancedTurtleMaxChargeRate, 0, Integer.MAX_VALUE);
 
+            netheriteTurtleMaxChargeRate = builder
+                .comment("""
+                    The same as normal_max_charge_rate for a netherite turtle. The default fills an empty one in about
+                    10 seconds. Provisional (#97 P3): the netherite defaults are to be reviewed.""")
+                .defineInRange("netherite_max_charge_rate", Config.netheriteTurtleMaxChargeRate, 0, Integer.MAX_VALUE);
+
             advancedTurtleMaxDischargeRate = builder
                 .comment("""
                     The same as normal_max_discharge_rate for an advanced turtle. The default matches
                     advanced_max_charge_rate.""")
                 .defineInRange("advanced_max_discharge_rate", Config.advancedTurtleMaxDischargeRate, 0, Integer.MAX_VALUE);
+
+            netheriteTurtleMaxDischargeRate = builder
+                .comment("""
+                    The same as normal_max_discharge_rate for a netherite turtle. The default matches
+                    netherite_max_charge_rate. Provisional (#97 P3): the netherite defaults are to be reviewed.""")
+                .defineInRange("netherite_max_discharge_rate", Config.netheriteTurtleMaxDischargeRate, 0, Integer.MAX_VALUE);
 
             turtleDefaultChargeRate = builder
                 .comment("""
@@ -718,21 +774,29 @@ public final class ConfigSpec {
         Config.turtlesNeedFuel = turtlesNeedFuel.get();
         Config.turtleEnergyCapacity = turtleEnergyCapacity.get();
         Config.advancedTurtleEnergyCapacity = advancedTurtleEnergyCapacity.get();
+        Config.netheriteTurtleEnergyCapacity = netheriteTurtleEnergyCapacity.get();
         Config.turtleEnergyPerMove = turtleEnergyPerMove.get();
         Config.advancedTurtleEnergyPerMove = advancedTurtleEnergyPerMove.get();
+        Config.netheriteTurtleEnergyPerMove = netheriteTurtleEnergyPerMove.get();
         Config.turtleMoveTicks = turtleMoveTicks.get();
         Config.advancedTurtleMoveTicks = advancedTurtleMoveTicks.get();
+        Config.netheriteTurtleMoveTicks = netheriteTurtleMoveTicks.get();
         Config.turtleTurnTicks = turtleTurnTicks.get();
         Config.advancedTurtleTurnTicks = advancedTurtleTurnTicks.get();
+        Config.netheriteTurtleTurnTicks = netheriteTurtleTurnTicks.get();
         Config.turtleActionTicks = turtleActionTicks.get();
         Config.advancedTurtleActionTicks = advancedTurtleActionTicks.get();
+        Config.netheriteTurtleActionTicks = netheriteTurtleActionTicks.get();
         Config.turtleFuelToEnergyFactor = turtleFuelToEnergyFactor.get();
         Config.turtleBurnRate = turtleBurnRate.get();
         Config.advancedTurtleBurnRate = advancedTurtleBurnRate.get();
+        Config.netheriteTurtleBurnRate = netheriteTurtleBurnRate.get();
         Config.turtleMaxChargeRate = turtleMaxChargeRate.get();
         Config.turtleMaxDischargeRate = turtleMaxDischargeRate.get();
         Config.advancedTurtleMaxChargeRate = advancedTurtleMaxChargeRate.get();
+        Config.netheriteTurtleMaxChargeRate = netheriteTurtleMaxChargeRate.get();
         Config.advancedTurtleMaxDischargeRate = advancedTurtleMaxDischargeRate.get();
+        Config.netheriteTurtleMaxDischargeRate = netheriteTurtleMaxDischargeRate.get();
         Config.turtleDefaultChargeRate = turtleDefaultChargeRate.get();
         Config.turtleDefaultDischargeRate = turtleDefaultDischargeRate.get();
         Config.turtleMaxFluidFillRate = turtleMaxFluidFillRate.get();

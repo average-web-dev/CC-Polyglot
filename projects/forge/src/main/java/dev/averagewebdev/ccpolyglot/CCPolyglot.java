@@ -171,6 +171,7 @@ public final class CCPolyglot {
         var unsidedContainers = List.of(
             ModRegistry.BlockEntities.TURTLE_NORMAL,
             ModRegistry.BlockEntities.TURTLE_ADVANCED,
+            ModRegistry.BlockEntities.TURTLE_NETHERITE,
             ModRegistry.BlockEntities.DISK_DRIVE
         );
         for (var inv : unsidedContainers) {
@@ -179,7 +180,7 @@ public final class CCPolyglot {
 
         // Expose turtles' energy buffers as Forge Energy, so they can be charged/discharged from cables/generators.
         // Charge/discharge per face is gated by the script-configured per-side rates (see TurtleEnergyStorage).
-        for (var turtle : List.of(ModRegistry.BlockEntities.TURTLE_NORMAL, ModRegistry.BlockEntities.TURTLE_ADVANCED)) {
+        for (var turtle : List.of(ModRegistry.BlockEntities.TURTLE_NORMAL, ModRegistry.BlockEntities.TURTLE_ADVANCED, ModRegistry.BlockEntities.TURTLE_NETHERITE)) {
             event.registerBlockEntity(
                 Capabilities.EnergyStorage.BLOCK, turtle.get(),
                 (be, side) -> new TurtleEnergyStorage((TurtleAccessInternal) be.getAccess(), side)
@@ -200,11 +201,11 @@ public final class CCPolyglot {
         event.registerItem(
             Capabilities.EnergyStorage.ITEM,
             (stack, ctx) -> stack.getCount() == 1 && stack.getItem() instanceof TurtleItem turtle ? new TurtleItemEnergy(stack, turtle) : null,
-            ModRegistry.Items.TURTLE_NORMAL.get(), ModRegistry.Items.TURTLE_ADVANCED.get()
+            ModRegistry.Items.TURTLE_NORMAL.get(), ModRegistry.Items.TURTLE_ADVANCED.get(), ModRegistry.Items.TURTLE_NETHERITE.get()
         );
         event.registerItem(
             Capabilities.EnergyStorage.ITEM, (stack, ctx) -> PocketItemEnergy.of(stack),
-            ModRegistry.Items.POCKET_COMPUTER_NORMAL.get(), ModRegistry.Items.POCKET_COMPUTER_ADVANCED.get()
+            ModRegistry.Items.POCKET_COMPUTER_NORMAL.get(), ModRegistry.Items.POCKET_COMPUTER_ADVANCED.get(), ModRegistry.Items.POCKET_COMPUTER_NETHERITE.get()
         );
         event.registerItem(Capabilities.FluidHandler.ITEM, (stack, ctx) -> new ForgeTankFluidHandler.Item(stack), ModRegistry.Items.TANK.get());
         event.registerItem(Capabilities.FluidHandler.ITEM, (stack, ctx) -> new ForgeMultiTankFluidHandler(stack), ModRegistry.Items.MULTI_TANK.get());

@@ -10,7 +10,7 @@ SPDX-License-Identifier: MPL-2.0
 -->
 
 # Turtles
-A turtle is a computer that moves. It digs and places blocks, attacks, carries 16 slots of items, and does with the
+A turtle is a computer that moves. It digs and places blocks, attacks, carries 9 slots of items (16 on an advanced turtle, 25 on a netherite one), and does with the
 items in its hands what a player does with them. It runs the same shell and programs as any computer, plus its own.
 
 ## Hands
@@ -27,10 +27,23 @@ hand and then the left (till dirt, place a block, fill a bucket, flip a lever), 
 hand to use instead (`turtle.use('left')`). A turtle digs only what its item harvests, as a player: stone needs a
 pickaxe.
 
+## Tiers
+A turtle comes in three tiers. A normal turtle has 9 inventory slots and one upgrade slot, an advanced turtle 16 slots
+and four upgrade slots, and holds and moves more energy. A netherite turtle is smithed from an advanced one at a
+smithing table (a netherite upgrade template and a netherite ingot): it keeps everything it holds, gets 25 slots and
+eight upgrade slots, and as an item it survives fire and lava. Pocket computers have the same tiers and upgrade slots.
+
+## Crafting
+A crafting table in one of the turtle's upgrade slots gives it a 3 × 3 crafting grid of its own, apart from its
+inventory. Players fill it on the "Crafting" page of the turtle's screen; the `craft` program keeps a pattern there and
+crafts it from the inventory (`craft --load` lays the inventory's top-left 3 × 3 into an empty grid first); a program
+moves items with `turtle.toGrid`, `fromGrid` and `clearGrid` and crafts with `turtle.craft`. A pocket computer with the
+crafting upgrade has such a grid too ([`player.craft`](../api/player.md#craft)).
+
 ## Modules, upgrades and energy
 A turtle has module slots, two on every tier: a crafting table to craft, a modem to talk to other computers, a speaker,
 a compass, a shulker box, a tank (or a multi-tank for several fluids) or a battery to carry more. Put the item into the
-turtle's inventory and run `equip` (or `equip module 3` for slot 3; slots count from 0 to 15); `unequip` takes a module
+turtle's inventory and run `equip` (or `equip module 3` for slot 3; slots count from 0); `unequip` takes a module
 out again, by its device name or its module slot. Crafting the item next to a turtle plugs it in as well, and so does
 the turtle's screen: its "Modules & Upgrades" page (the tab below the sidebar) has the module slots and the upgrade
 slots, whose items change what the turtle can do (see [upgrades and attributes](../reference/upgrades.md)). A
@@ -95,7 +108,7 @@ be tried.
 | `tunnel 20` | Dig a tunnel, 1 wide and 2 high; `-t` places torches. |
 | `excavate 5` | Dig a 5 × 5 pit down to bedrock and bring everything up. |
 | `stripmine` | Dig a pattern of tunnels and mine the ores along them. |
-| `craft` | Craft the recipe laid out in the inventory (needs a crafting table). |
+| `craft` | Craft the pattern in the turtle's crafting grid again and again, refilling it from the inventory (needs the crafting upgrade). |
 | `refuel` | Burn fuel or discharge a battery from the selected slot in the burner; `refuel all`, `refuel --until 1000`, `refuel --status`. |
 | `energy` | Show the energy level; `energy --json` for scripts. |
 

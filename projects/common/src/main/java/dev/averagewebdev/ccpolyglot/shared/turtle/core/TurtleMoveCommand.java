@@ -4,6 +4,7 @@
 
 package dev.averagewebdev.ccpolyglot.shared.turtle.core;
 
+import dev.averagewebdev.ccpolyglot.shared.upgrade.CarrierTier;
 import dev.averagewebdev.ccpolyglot.api.turtle.ITurtleAccess;
 import dev.averagewebdev.ccpolyglot.api.turtle.TurtleAnimation;
 import dev.averagewebdev.ccpolyglot.api.turtle.TurtleCommand;
@@ -123,7 +124,7 @@ public class TurtleMoveCommand implements TurtleCommand {
     private static int energyPerMove(ITurtleAccess turtle) {
         var attributes = turtle instanceof TurtleAccessInternal internal
             ? internal.getAttributes()
-            : CarrierAttributeValues.base(CarrierKind.TURTLE, ComputerFamily.NORMAL);
+            : CarrierAttributeValues.base(CarrierKind.TURTLE, CarrierTier.BASIC);
         return attributes.getInt(ModRegistry.CarrierAttributes.ENERGY_PER_MOVE.get());
     }
 }

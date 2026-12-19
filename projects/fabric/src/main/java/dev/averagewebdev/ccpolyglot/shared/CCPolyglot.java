@@ -104,7 +104,7 @@ public class CCPolyglot {
         ModRegistry.registerMedia(new ItemComponentImpl<>(MediaLookup.get()));
 
         // Expose turtles' energy buffers as Tech Reborn Energy, so they can be charged/discharged on Fabric.
-        for (var turtle : List.of(ModRegistry.BlockEntities.TURTLE_NORMAL, ModRegistry.BlockEntities.TURTLE_ADVANCED)) {
+        for (var turtle : List.of(ModRegistry.BlockEntities.TURTLE_NORMAL, ModRegistry.BlockEntities.TURTLE_ADVANCED, ModRegistry.BlockEntities.TURTLE_NETHERITE)) {
             EnergyStorage.SIDED.registerForBlockEntity(
                 (be, dir) -> new TurtleEnergyStorage((TurtleAccessInternal) be.getAccess(), dir), turtle.get()
             );
@@ -117,10 +117,10 @@ public class CCPolyglot {
         // Only a single turtle: the energy of a stack would be split between its items.
         EnergyStorage.ITEM.registerForItems(
             (stack, context) -> context.getAmount() == 1 && stack.getItem() instanceof TurtleItem turtle ? new TurtleItemEnergy(context, turtle) : null,
-            ModRegistry.Items.TURTLE_NORMAL.get(), ModRegistry.Items.TURTLE_ADVANCED.get()
+            ModRegistry.Items.TURTLE_NORMAL.get(), ModRegistry.Items.TURTLE_ADVANCED.get(), ModRegistry.Items.TURTLE_NETHERITE.get()
         );
         EnergyStorage.ITEM.registerForItems(
-            PocketItemEnergy::of, ModRegistry.Items.POCKET_COMPUTER_NORMAL.get(), ModRegistry.Items.POCKET_COMPUTER_ADVANCED.get()
+            PocketItemEnergy::of, ModRegistry.Items.POCKET_COMPUTER_NORMAL.get(), ModRegistry.Items.POCKET_COMPUTER_ADVANCED.get(), ModRegistry.Items.POCKET_COMPUTER_NETHERITE.get()
         );
         FluidStorage.ITEM.registerForItems((stack, context) -> new FabricTankStorage(context), ModRegistry.Items.TANK.get());
         FluidStorage.ITEM.registerForItems((stack, context) -> new FabricMultiTankStorage(context), ModRegistry.Items.MULTI_TANK.get());

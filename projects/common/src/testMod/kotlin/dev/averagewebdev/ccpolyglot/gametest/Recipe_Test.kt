@@ -86,8 +86,8 @@ class Recipe_Test {
                 val (turtles, pockets) = generator.findRecipesWithInput(item)
                     .map { it.getResultItem(registries) }
                     .partition { it.item is TurtleItem }
-                assertEquals(2, turtles.size, "A normal and an advanced turtle with $id")
-                assertEquals(2, pockets.size, "A normal and an advanced pocket computer with $id")
+                assertEquals(3, turtles.size, "A normal, an advanced and a netherite turtle with $id")
+                assertEquals(3, pockets.size, "A normal, an advanced and a netherite pocket computer with $id")
                 for (pocket in pockets) {
                     assertEquals(
                         ResourceLocation.fromNamespaceAndPath(CCPolyglotAPI.MOD_ID, "equipment"),
@@ -103,20 +103,20 @@ class Recipe_Test {
             assertFalse(generator.isUpgrade(ItemStack(Items.DIRT)), "Dirt is no upgrade")
             assertFalse(generator.isUpgrade(ItemStack(Items.DIAMOND_PICKAXE)), "A tool is no module")
 
-            // A turtle with a compass and a crafting table comes from one with either, the other crafted in.
+            // A turtle with a compass and a speaker comes from one with either, the other crafted in.
             val compass = TurtleModules.moduleOf(registries, ItemStack(Items.COMPASS))!!
-            val table = TurtleModules.moduleOf(registries, ItemStack(Items.CRAFTING_TABLE))!!
+            val speaker = TurtleModules.moduleOf(registries, ItemStack(ModRegistry.Items.SPEAKER.get()))!!
             val bare = ItemStack(ModRegistry.Items.TURTLE_ADVANCED.get())
             val withCompass = TurtleItem.withModule(bare, registries, compass)
-            val ways = generator.findRecipesWithOutput(TurtleItem.withModule(withCompass, registries, table))
+            val ways = generator.findRecipesWithOutput(TurtleItem.withModule(withCompass, registries, speaker))
             assertEquals(2, ways.size, "Two ways to a turtle with two modules")
 
             // A turtle with a free module slot takes every module.
             val usages = generator.findRecipesWithInput(withCompass)
             assertEquals(RecipeModHelpers.turtleModules(registries).size, usages.size)
             assertTrue(
-                usages.any { TurtleItem.getModule(it.getResultItem(registries), 1)?.upgrade() == table.upgrade() },
-                "The crafting table is one of them",
+                usages.any { TurtleItem.getModule(it.getResultItem(registries), 1)?.upgrade() == speaker.upgrade() },
+                "The speaker is one of them",
             )
         }
     }

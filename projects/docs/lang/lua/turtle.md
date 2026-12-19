@@ -197,7 +197,7 @@ turtle.drop(16)   -- 16 items into the chest in front
 ```lua
 local turtle = require('turtle')
 
-for slot = 1, 16 do
+for slot = 1, turtle.getInventorySize() do
     turtle.select(slot)
     turtle.dropUp()
 end
@@ -217,7 +217,7 @@ print('dropped ' .. turtle.dropDown() .. ' items')
 ```lua
 local turtle = require('turtle')
 
-turtle.select(16)   -- slots count from 1 in Lua
+turtle.select(9)   -- slots count from 1 in Lua: the last of a normal turtle's 9
 ```
 
 ## getItemCount {#getItemCount}
@@ -226,7 +226,7 @@ turtle.select(16)   -- slots count from 1 in Lua
 local turtle = require('turtle')
 
 local total = 0
-for slot = 1, 16 do total = total + turtle.getItemCount(slot) end
+for slot = 1, turtle.getInventorySize() do total = total + turtle.getItemCount(slot) end
 print(total .. ' items')
 ```
 
@@ -371,7 +371,7 @@ system.once('turtle_burnt', function(fuel, energy) print(fuel .. ' gave ' .. ene
 ```lua
 local turtle = require('turtle')
 
-for slot = 1, 16 do
+for slot = 1, turtle.getInventorySize() do
     turtle.select(slot)
     pcall(turtle.fillBurner)   -- the whole stack, if it burns and the burner takes it
 end
@@ -382,7 +382,7 @@ end
 ```lua
 local turtle = require('turtle')
 
-turtle.select(16)
+turtle.select(turtle.getInventorySize())
 print('Took ' .. turtle.emptyBurner() .. ' items out of the burner.')
 ```
 
@@ -417,7 +417,7 @@ turtle.setBurnerMode('discharge')   -- charges the turtle from it, tick by tick
 local turtle = require('turtle')
 
 turtle.select(1)
-for slot = 2, 16 do
+for slot = 2, turtle.getInventorySize() do
     if turtle.compareTo(slot) then turtle.transferTo(slot) end   -- stack equal items together
 end
 ```
@@ -428,7 +428,19 @@ end
 local turtle = require('turtle')
 
 turtle.select(1)
-turtle.transferTo(16, 8)   -- move 8 items to the last slot
+turtle.transferTo(turtle.getInventorySize(), 8)   -- move 8 items to the last slot
+```
+
+## getInventorySize {#getInventorySize}
+
+```lua
+local turtle = require('turtle')
+
+local free = 0
+for slot = 1, turtle.getInventorySize() do
+    if turtle.getItemCount(slot) == 0 then free = free + 1 end
+end
+print(free .. ' of ' .. turtle.getInventorySize() .. ' slots are free')
 ```
 
 ## getSelectedSlot {#getSelectedSlot}
@@ -568,7 +580,7 @@ print('holding ' .. (torch and torch.count or 0) .. ' torches')
 ```lua
 local turtle = require('turtle')
 
-turtle.select(16)
+turtle.select(turtle.getInventorySize())
 if turtle.unequip('right') then print('the right hand is empty now') end
 ```
 
@@ -591,13 +603,66 @@ local turtle = require('turtle')
 if not turtle.hasHands() then io.stderr:write('this turtle needs the mechanical hand upgrade\n') end
 ```
 
+## hasCrafting {#hasCrafting}
+
+```lua
+local turtle = require('turtle')
+
+if not turtle.hasCrafting() then io.stderr:write('this turtle needs the crafting upgrade\n') end
+```
+
+## getGrid {#getGrid}
+
+```lua
+local turtle = require('turtle')
+
+for slot, item in pairs(turtle.getGrid() or {}) do print(slot .. ': ' .. item.count .. ' x ' .. item.name) end
+```
+
+## toGrid {#toGrid}
+
+```lua
+local turtle = require('turtle')
+
+-- Planks from the selected slot: one into the middle and one below it.
+turtle.toGrid(5, 1)
+turtle.toGrid(8, 1)
+```
+
+## fromGrid {#fromGrid}
+
+```lua
+local turtle = require('turtle')
+
+local moved = turtle.fromGrid(5)
+print(moved .. ' items back from the middle')
+```
+
+## clearGrid {#clearGrid}
+
+```lua
+local turtle = require('turtle')
+
+print(turtle.clearGrid() .. ' items back in the inventory')
+```
+
+## craft {#craft}
+
+```lua
+local turtle = require('turtle')
+
+turtle.toGrid(5, 1)
+turtle.toGrid(8, 1)
+turtle.craft()
+```
+
 ## isMiningTool {#isMiningTool}
 
 ```lua
 local turtle = require('turtle')
 
 local side = turtle.isMiningTool('left') and 'left' or 'right'
-for slot = 1, 16 do
+for slot = 1, turtle.getInventorySize() do
     if turtle.isMiningTool(slot) then print('a spare pickaxe in slot ' .. slot) end
 end
 turtle.dig(side)

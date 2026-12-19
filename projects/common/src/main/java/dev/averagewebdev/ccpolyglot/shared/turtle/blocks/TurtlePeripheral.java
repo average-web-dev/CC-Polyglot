@@ -29,6 +29,7 @@ import dev.averagewebdev.ccpolyglot.shared.turtle.inventory.BurnerContainer;
 import dev.averagewebdev.ccpolyglot.shared.turtle.inventory.HandsContainer;
 import dev.averagewebdev.ccpolyglot.shared.turtle.inventory.ModuleSlotsContainer;
 import dev.averagewebdev.ccpolyglot.shared.upgrade.UpgradeSlotsContainer;
+import dev.averagewebdev.ccpolyglot.shared.upgrade.crafting.CraftingGrid;
 import net.minecraft.world.Container;
 import net.minecraft.world.SimpleContainer;
 import net.minecraft.world.item.ItemStack;
@@ -41,13 +42,14 @@ import java.util.Optional;
 /**
  * A turtle wrapped as a device by a computer or turtle next to it (or on its wired network). Besides what any
  * computer has, it reaches the parts of the turtle that hoppers and pipes never see: its upgrade slots, its module slots,
- * its hands and its burner. Their methods move items to and from another inventory device, as {@code pushItems} and
- * {@code pullItems} do; only what fits goes in (an upgrade for turtles or a module, one per slot; a stack of anything a
- * hand can hold into a hand; fuel or an item that holds energy into the burner). The turtle's 16 slots are its
- * {@code inventory}.
+ * its hands, its crafting grid and its burner. Their methods move items to and from another inventory device, as
+ * {@code pushItems} and {@code pullItems} do; only what fits goes in (an upgrade for turtles or a module, one per slot;
+ * a stack of anything a hand can hold into a hand; anything into the crafting grid; fuel or an item that holds energy
+ * into the burner). The turtle's slots (9 or 16 by its tier) are its {@code inventory}.
  * <p>
  * A turtle never changes its own upgrades, modules or burner this way: those methods fail with {@code EPERM} when the
- * turtle itself calls them. Its hands it may fill and empty, as it does with {@code turtle.equip} anyway.
+ * turtle itself calls them. Its hands and crafting grid it may fill and empty, as it does with {@code turtle.equip}
+ * and {@code turtle.toGrid} anyway.
  *
  * @cc.module turtle
  */
@@ -131,6 +133,23 @@ public class TurtlePeripheral extends ComputerPeripheral {
 
     private static @Nullable Detail<ItemDetail> handDetails(ItemStack stack) {
         return stack.isEmpty() ? null : ItemDetails.details(stack);
+    }
+
+    /**
+     * Get the turtle's crafting grid and what it holds. Its nine slots count row by row, as the turtle's own
+     * {@code turtle.getGrid()} counts them.
+     *
+     * @return The grid's slots, or {@code null} if the turtle has no crafting grid.
+     * @cc.usage Print what the crafting grid of the turtle in front holds.
+     * <pre>{@code
+     * const [other] = peripheral.find('turtle');
+     * for (const [slot, item] of other.getGrid()?.items ?? []) console.log(`${slot}: ${item.name}`);
+     * }</pre>
+     */
+    @ScriptFunction(mainThread = true)
+    public final @Nullable TurtleSlots getGrid() {
+        var crafting = access().getCrafting();
+        return crafting.present() ? slots(crafting.grid()) : null;
     }
 
     /**
@@ -298,6 +317,64 @@ public class TurtlePeripheral extends ComputerPeripheral {
             throw ScriptError.state(TurtleErrorCodes.CANNOT_HOLD, "A hand cannot hold this item").exception();
         }
         return pull(computer, new HandsContainer(access()), fromName, fromSlot, Optional.of(HandsContainer.slot(hand)), limit);
+    }
+
+    /**
+     * Move items out of a slot of the turtle's crafting grid to another inventory. The turtle may call it itself.
+     *
+     * @param computer The current computer.
+     * @param gridSlot The grid slot, 0 to 8 (row by row).
+     * @param toName   The id of the inventory to move them to.
+     * @param limit    The most items to move, else all.
+     * @param toSlot   The slot to move them to, else any.
+     * @return The number of items moved: 0 if the grid slot is empty or the inventory has no room.
+     * @throws ScriptException {@code ERR_TURTLE_NO_CRAFTING} if the turtle has no crafting grid; if the target does not
+     *                         exist or is no inventory, or a slot is out of range.
+     * @cc.usage Put what lies in the middle of the crafting grid of the turtle in front into a chest.
+     * <pre>{@code
+     * const [other] = peripheral.find('turtle');
+     * const [chest] = peripheral.find('minecraft:chest');
+     * other.pushGrid(4, chest.id);
+     * }</pre>
+     */
+    @ScriptFunction(mainThread = true)
+    public final int pushGrid(
+        IComputerAccess computer, @Index @IntegerValued @Range(min = 0, max = CraftingGrid.SIZE - 1) int gridSlot, String toName,
+        Optional<Integer> limit, @Index @IntegerValued @Range(min = 0) Optional<Integer> toSlot
+    ) throws ScriptException {
+        return push(computer, grid(), gridSlot, toName, toSlot, limit);
+    }
+
+    /**
+     * Move items from another inventory into a slot of the turtle's crafting grid. The turtle may call it itself.
+     *
+     * @param computer The current computer.
+     * @param fromName The id of the inventory to move them from.
+     * @param fromSlot The slot to move them from.
+     * @param gridSlot The grid slot, 0 to 8 (row by row).
+     * @param limit    The most items to move, else as many as fit.
+     * @return The number of items moved: 0 if there is nothing or the grid slot holds another item.
+     * @throws ScriptException {@code ERR_TURTLE_NO_CRAFTING} if the turtle has no crafting grid; if the source does not
+     *                         exist or is no inventory, or a slot is out of range.
+     * @cc.usage Lay a stick from the first slot of a chest into the middle of the crafting grid of the turtle in front.
+     * <pre>{@code
+     * const [other] = peripheral.find('turtle');
+     * const [chest] = peripheral.find('minecraft:chest');
+     * other.pullGrid(chest.id, 0, 4, 1);
+     * }</pre>
+     */
+    @ScriptFunction(mainThread = true)
+    public final int pullGrid(
+        IComputerAccess computer, String fromName, @Index @IntegerValued @Range(min = 0) int fromSlot,
+        @Index @IntegerValued @Range(min = 0, max = CraftingGrid.SIZE - 1) int gridSlot, Optional<Integer> limit
+    ) throws ScriptException {
+        return pull(computer, grid(), fromName, fromSlot, Optional.of(gridSlot), limit);
+    }
+
+    private CraftingGrid grid() throws ScriptException {
+        var crafting = access().getCrafting();
+        if (!crafting.present()) throw ScriptError.state(TurtleErrorCodes.NO_CRAFTING, "The turtle has no crafting grid").exception();
+        return crafting.grid();
     }
 
     /**

@@ -8,9 +8,13 @@
 import native from 'internal/player/promises';
 
 export const chargeItem = native.chargeItem;
+export const clearGrid = native.clearGrid;
+export const craft = native.craft;
 export const dischargeItem = native.dischargeItem;
 export const dropItem = native.dropItem;
+export const fromGrid = native.fromGrid;
 export const getContainerItemDetail = native.getContainerItemDetail;
+export const getGrid = native.getGrid;
 export const getHands = native.getHands;
 export const getItemDetail = native.getItemDetail;
 export const getState = native.getState;
@@ -24,6 +28,7 @@ export const pushToContainer = native.pushToContainer;
 export const setAutoCharge = native.setAutoCharge;
 export const size = native.size;
 export const swapItems = native.swapItems;
+export const toGrid = native.toGrid;
 export const use = native.use;
 
 // The exports implement the module's public type (types/player.d.ts).

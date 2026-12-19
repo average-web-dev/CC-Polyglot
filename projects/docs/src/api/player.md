@@ -29,6 +29,11 @@ What a program may do depends on the server and on the pocket computer:
   in its upgrade slots (`ERR_NO_CHARGER`), and a battery among its modules (`ERR_NO_ENERGY`).
 - Moving, dropping and using items also need `pocket.player_access` at `full` (`EPERM` under `read_only`).
 
+With the **crafting upgrade** (a crafting table) in its upgrade slots, the pocket computer has a 3 × 3 crafting grid of
+its own, as a crafting turtle has. The player fills it on the pocket computer's crafting page; a program reads it with
+`getGrid()` (player upgrade) and fills and crafts with `toGrid`, `fromGrid`, `clearGrid` and `craft` (player upgrade and
+full access; `ERR_POCKET_NO_CRAFTING` without the crafting upgrade). Grid slots count row by row, 0 to 8 (1 to 9 in Lua).
+
 The running pocket computer itself is never moved, dropped or used (`EBUSY`). An armour slot takes one piece of its kind
 (a helmet, a carved pumpkin, an elytra), and armour with Curse of Binding does not leave its slot (`ERR_PLAYER_SLOT`).
 
@@ -147,6 +152,34 @@ container's slot `inner` or wherever it takes them. Gives the number moved. Need
 Moves items out of slot `inner` of an item container in one of the player's slots, at most `limit`, into the player's
 slot `to` or into the hotbar and the rest of the inventory. Gives the number moved. Needs the player upgrade and full
 access.
+
+## getGrid {#getGrid}
+
+What the crafting grid holds, by grid slot (only the slots that hold something), with the basic
+[item details](../reference/item-details.md); nothing without the crafting upgrade. Needs the player upgrade.
+
+## toGrid {#toGrid}
+
+Moves items from one of the player's slots into a slot of the crafting grid, at most `count`, where they stack with the
+same item. Gives the number moved, 0 when the slot is empty or the grid slot holds another item or is full. Needs the
+player upgrade and full access.
+
+## fromGrid {#fromGrid}
+
+Moves items from a slot of the crafting grid into the player's inventory, at most `count`: into the player's slot
+`slot`, or where a picked up item goes. Gives the number moved. Needs the player upgrade and full access.
+
+## clearGrid {#clearGrid}
+
+Moves everything in the crafting grid into the player's inventory; what does not fit stays in the grid. Gives the
+number moved. Needs the player upgrade and full access.
+
+## craft {#craft}
+
+Crafts with the items in the grid as a crafting table does, at most `count` times (64 if left out; 0 only checks that a
+recipe matches). Each craft uses one item of every filled grid slot; what a recipe leaves (an empty bucket) stays in the
+grid. The results go into the player's inventory, and are dropped at their feet when it is full. Fails with
+`ERR_POCKET_NO_RECIPE` when no recipe matches. Needs the player upgrade and full access.
 
 ## use {#use}
 

@@ -6,7 +6,6 @@ package dev.averagewebdev.ccpolyglot.shared.upgrade;
 
 import com.mojang.serialization.Codec;
 import dev.averagewebdev.ccpolyglot.api.CCPolyglotAPI;
-import dev.averagewebdev.ccpolyglot.shared.computer.core.ComputerFamily;
 import net.minecraft.core.Holder;
 import net.minecraft.core.Registry;
 import net.minecraft.network.RegistryFriendlyByteBuf;
@@ -38,10 +37,10 @@ public final class CarrierAttribute {
          * The base value for a carrier.
          *
          * @param kind   The kind of carrier.
-         * @param family Its tier.
+         * @param tier Its tier.
          * @return The value before any upgrade.
          */
-        double get(CarrierKind kind, ComputerFamily family);
+        double get(CarrierKind kind, CarrierTier tier);
     }
 
     private final Base base;
@@ -69,11 +68,11 @@ public final class CarrierAttribute {
      * The value of this attribute before any upgrade.
      *
      * @param kind   The kind of carrier.
-     * @param family Its tier.
+     * @param tier Its tier.
      * @return The base value.
      */
-    public double base(CarrierKind kind, ComputerFamily family) {
-        return base.get(kind, family);
+    public double base(CarrierKind kind, CarrierTier tier) {
+        return base.get(kind, tier);
     }
 
     /**

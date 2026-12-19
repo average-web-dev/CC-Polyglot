@@ -31,12 +31,12 @@ public class REICCPolyglot implements REIClientPlugin {
     public void registerItemComparators(ItemComparatorRegistry registry) {
         registry.register(
             (context, stack) -> RecipeModHelpers.modulesKey(stack).hashCode(),
-            ModRegistry.Items.TURTLE_NORMAL.get(), ModRegistry.Items.TURTLE_ADVANCED.get()
+            ModRegistry.Items.TURTLE_NORMAL.get(), ModRegistry.Items.TURTLE_ADVANCED.get(), ModRegistry.Items.TURTLE_NETHERITE.get()
         );
 
         registry.register(
             (context, stack) -> RecipeModHelpers.pocketPartsKey(stack).hashCode(),
-            ModRegistry.Items.POCKET_COMPUTER_NORMAL.get(), ModRegistry.Items.POCKET_COMPUTER_ADVANCED.get()
+            ModRegistry.Items.POCKET_COMPUTER_NORMAL.get(), ModRegistry.Items.POCKET_COMPUTER_ADVANCED.get(), ModRegistry.Items.POCKET_COMPUTER_NETHERITE.get()
         );
 
         registry.register((context, stack) -> DyedItemColor.getOrDefault(stack, -1), ModRegistry.Items.DISK.get());
@@ -53,8 +53,10 @@ public class REICCPolyglot implements REIClientPlugin {
     public void registerCollapsibleEntries(CollapsibleEntryRegistry registry) {
         addCollapsableGroup(registry, ModRegistry.Items.TURTLE_NORMAL);
         addCollapsableGroup(registry, ModRegistry.Items.TURTLE_ADVANCED);
+        addCollapsableGroup(registry, ModRegistry.Items.TURTLE_NETHERITE);
         addCollapsableGroup(registry, ModRegistry.Items.POCKET_COMPUTER_NORMAL);
         addCollapsableGroup(registry, ModRegistry.Items.POCKET_COMPUTER_ADVANCED);
+        addCollapsableGroup(registry, ModRegistry.Items.POCKET_COMPUTER_NETHERITE);
     }
 
     private static void addCollapsableGroup(CollapsibleEntryRegistry registry, RegistryEntry<? extends Item> holder) {

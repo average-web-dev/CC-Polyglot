@@ -9,7 +9,7 @@ import net.minecraft.world.inventory.ContainerData;
 
 /**
  * What the turtle's screen shows besides its slots: the selected slot, the energy, the burner's flame and how many
- * upgrade and module slots the turtle has, and whether it has hands.
+ * upgrade and module slots the turtle has, whether it has hands and whether it has the crafting upgrade.
  * <p>
  * Menus sync their data as shorts, so the energy and the capacity are split into two 16-bit halves and the flame is
  * scaled to {@code 0} – {@link #FLAME_SCALE}.
@@ -31,7 +31,9 @@ record TurtleMenuData(TurtleBrain turtle) implements ContainerData {
     static final int MODULE_SLOTS = 8;
     /** Whether the turtle has hands: {@code 1} or {@code 0}. */
     static final int HANDS = 9;
-    static final int COUNT = 10;
+    /** Whether the turtle has the crafting upgrade: {@code 1} or {@code 0}. */
+    static final int CRAFTING = 10;
+    static final int COUNT = 11;
 
     static final int FLAME_SCALE = 1000;
 
@@ -55,6 +57,7 @@ record TurtleMenuData(TurtleBrain turtle) implements ContainerData {
             case UPGRADE_SLOTS -> turtle.getUpgradeSlots().size();
             case MODULE_SLOTS -> new ModuleSlotsContainer(turtle).getContainerSize();
             case HANDS -> turtle.getHands().present() ? 1 : 0;
+            case CRAFTING -> turtle.getCrafting().present() ? 1 : 0;
             default -> 0;
         };
     }

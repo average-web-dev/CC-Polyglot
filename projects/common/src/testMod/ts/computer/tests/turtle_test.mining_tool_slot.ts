@@ -26,17 +26,22 @@ test.eq('ERR_INVALID_ARG_TYPE', codeOf(() => turtle.isMiningTool(true as unknown
 
 export {};
 
-// Slots count from 0 to 15 in JS: the first slot is 0, 16 is out of range (an index: the error says so).
+// A normal turtle's slots count from 0 to 8 in JS: the first slot is 0, 9 is out of range (an index: the error says
+// so, with the turtle's real range rather than the largest tier's).
+test.eq(9, turtle.getInventorySize(), 'a normal turtle has 9 slots');
 turtle.select(0);
 test.eq(0, turtle.getSelectedSlot(), 'the first slot is 0');
 test.eq('minecraft:iron_pickaxe', turtle.getItemDetail(0)?.name, 'slot 0 holds the pickaxe');
-turtle.select(15);
-test.eq(15, turtle.getSelectedSlot(), 'the last slot is 15');
+turtle.select(8);
+test.eq(8, turtle.getSelectedSlot(), 'the last slot is 8');
 let selectError: unknown = null;
 try {
-    turtle.select(16);
+    turtle.select(9);
 } catch (e) {
     selectError = e;
 }
-test.eq('ERR_OUT_OF_RANGE', (selectError as { code?: unknown } | null)?.code, 'slot 16 is out of range');
+test.eq('ERR_OUT_OF_RANGE', (selectError as { code?: unknown } | null)?.code, 'slot 9 is out of range');
+test.assert(String((selectError as Error).message).includes('<= 8'), String((selectError as Error).message));
+test.eq('ERR_OUT_OF_RANGE', codeOf(() => turtle.getItemCount(9)), 'getItemCount(9)');
+test.eq('ERR_OUT_OF_RANGE', codeOf(() => turtle.transferTo(9)), 'transferTo(9)');
 turtle.select(0);

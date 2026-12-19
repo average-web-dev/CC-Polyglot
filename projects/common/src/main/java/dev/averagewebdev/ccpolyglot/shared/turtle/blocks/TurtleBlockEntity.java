@@ -5,6 +5,7 @@
 package dev.averagewebdev.ccpolyglot.shared.turtle.blocks;
 
 import com.mojang.authlib.GameProfile;
+import dev.averagewebdev.ccpolyglot.shared.upgrade.CarrierTier;
 import dev.averagewebdev.ccpolyglot.api.component.ComputerComponents;
 import dev.averagewebdev.ccpolyglot.api.peripheral.IPeripheral;
 import dev.averagewebdev.ccpolyglot.api.turtle.ITurtleAccess;
@@ -48,26 +49,31 @@ import org.jspecify.annotations.Nullable;
 import java.util.Collections;
 
 public class TurtleBlockEntity extends AbstractComputerBlockEntity implements BasicContainer {
-    public static final int INVENTORY_SIZE = 16;
-    public static final int INVENTORY_WIDTH = 4;
-    public static final int INVENTORY_HEIGHT = 4;
-
     enum MoveState {
         NOT_MOVED,
         IN_PROGRESS,
         MOVED
     }
 
-    private final NonNullList<ItemStack> inventory = NonNullList.withSize(INVENTORY_SIZE, ItemStack.EMPTY);
-    private final NonNullList<ItemStack> inventorySnapshot = NonNullList.withSize(INVENTORY_SIZE, ItemStack.EMPTY);
+    // Sized by the tier, which a turtle keeps: it rises only as an item, and breaking a turtle drops its inventory.
+    private final NonNullList<ItemStack> inventory;
+    private final NonNullList<ItemStack> inventorySnapshot;
     private boolean inventoryChanged = false;
 
     private TurtleBrain brain = new TurtleBrain(this);
     private MoveState moveState = MoveState.NOT_MOVED;
     private @Nullable IPeripheral peripheral;
 
-    public TurtleBlockEntity(BlockEntityType<? extends TurtleBlockEntity> type, BlockPos pos, BlockState state, ComputerFamily family) {
+    private final CarrierTier tier;
+
+    public TurtleBlockEntity(
+        BlockEntityType<? extends TurtleBlockEntity> type, BlockPos pos, BlockState state, ComputerFamily family, CarrierTier tier
+    ) {
         super(type, pos, state, family);
+        this.tier = tier;
+        var size = tier.inventorySize();
+        inventory = NonNullList.withSize(size, ItemStack.EMPTY);
+        inventorySnapshot = NonNullList.withSize(size, ItemStack.EMPTY);
     }
 
     boolean hasMoved() {
@@ -170,6 +176,7 @@ public class TurtleBlockEntity extends AbstractComputerBlockEntity implements Ba
         brain.getModules().load(component.getOrDefault(ModRegistry.DataComponents.TURTLE_MODULES.get(), TurtleModuleContents.EMPTY));
         brain.setOverlay(component.get(ModRegistry.DataComponents.OVERLAY.get()));
         brain.getHands().load(component.getOrDefault(ModRegistry.DataComponents.TURTLE_HANDS.get(), ItemContainerContents.EMPTY));
+        brain.getCrafting().grid().load(component.getOrDefault(ModRegistry.DataComponents.TURTLE_CRAFTING.get(), ItemContainerContents.EMPTY));
     }
 
     @Override
@@ -187,6 +194,8 @@ public class TurtleBlockEntity extends AbstractComputerBlockEntity implements Ba
         builder.set(ModRegistry.DataComponents.TURTLE_MODULES.get(), modules.isEmpty() ? null : modules);
         var hands = brain.getHands().contents();
         builder.set(ModRegistry.DataComponents.TURTLE_HANDS.get(), hands.equals(ItemContainerContents.EMPTY) ? null : hands);
+        var crafting = brain.getCrafting().grid().contents();
+        builder.set(ModRegistry.DataComponents.TURTLE_CRAFTING.get(), crafting.equals(ItemContainerContents.EMPTY) ? null : crafting);
     }
 
     @Override
@@ -200,10 +209,19 @@ public class TurtleBlockEntity extends AbstractComputerBlockEntity implements Ba
         tag.remove(TurtleBrain.NBT_MODULES);
         tag.remove(TurtleBrain.NBT_OVERLAY);
         tag.remove(TurtleBrain.NBT_HANDS);
+        tag.remove(TurtleBrain.NBT_CRAFTING);
     }
 
-    @Override
-    public Direction getDirection() {
+    /**
+     * The turtle's tier, which its upgrade slots, inventory and attributes start from.
+     *
+     * @return Its tier.
+     */
+    public CarrierTier getTier() {
+        return tier;
+    }
+
+        public Direction getDirection() {
         return getBlockState().getValue(TurtleBlock.FACING);
     }
 

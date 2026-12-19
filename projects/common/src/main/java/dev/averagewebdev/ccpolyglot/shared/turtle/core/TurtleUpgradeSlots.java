@@ -4,10 +4,12 @@
 
 package dev.averagewebdev.ccpolyglot.shared.turtle.core;
 
+import dev.averagewebdev.ccpolyglot.shared.upgrade.CarrierTier;
 import dev.averagewebdev.ccpolyglot.api.turtle.ITurtleAccess;
 import dev.averagewebdev.ccpolyglot.shared.ModRegistry;
 import dev.averagewebdev.ccpolyglot.shared.computer.core.ComputerFamily;
 import dev.averagewebdev.ccpolyglot.shared.upgrade.CarrierKind;
+import dev.averagewebdev.ccpolyglot.shared.upgrade.UpgradeHook;
 import dev.averagewebdev.ccpolyglot.shared.upgrade.UpgradeSlots;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.item.ItemStack;
@@ -27,8 +29,8 @@ public final class TurtleUpgradeSlots extends UpgradeSlots {
     }
 
     @Override
-    protected ComputerFamily family() {
-        return brain.getFamily();
+    protected CarrierTier tier() {
+        return brain.getTier();
     }
 
     @Override
@@ -36,10 +38,15 @@ public final class TurtleUpgradeSlots extends UpgradeSlots {
         return brain.getModules().usedSlots();
     }
 
-    /** The hands stay while they hold items. */
+    /** The hands and the crafting grid stay while they hold items. */
     @Override
     protected boolean keepsOthers(List<ItemStack> upgrades) {
-        return brain.getHands().isEmpty() || upgrades.stream().anyMatch(x -> hookOf(x) == ModRegistry.UpgradeHooks.HANDS.get());
+        return keeps(brain.getHands().isEmpty(), upgrades, ModRegistry.UpgradeHooks.HANDS.get())
+            && keeps(brain.getCrafting().grid().isEmpty(), upgrades, ModRegistry.UpgradeHooks.CRAFTING.get());
+    }
+
+    private boolean keeps(boolean empty, List<ItemStack> upgrades, UpgradeHook hook) {
+        return empty || upgrades.stream().anyMatch(x -> hookOf(x) == hook);
     }
 
     @Override

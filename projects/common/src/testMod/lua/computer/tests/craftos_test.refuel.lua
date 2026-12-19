@@ -27,7 +27,7 @@ turtle.select(3)
 local r = result(turtle.refuel())
 eq(false, r[1], "dirt")
 eq("Items not combustible", r[2], "dirt's reason")
-turtle.select(5)
+turtle.select(6)
 r = result(turtle.refuel())
 eq(false, r[1], "an empty slot")
 eq("No items to combust", r[2], "the empty slot's reason")
@@ -52,10 +52,10 @@ eq("minecraft:bucket", turtle.getItemDetail(2).name, "the bucket comes back")
 -- A lava bucket burns 12.5 times as long as a coal, in CC as here.
 eq(3 * coal + coal * 25 / 2, turtle.getFuelLevel(), "a lava bucket's fuel")
 
-turtle.select(4)
+turtle.select(5)   -- the battery: the turtle's fourth slot is CC's 5 on a 3 x 3
 local before = turtle.getFuelLevel()
 eq(true, turtle.refuel(), "the battery")
-eq("cctest:battery", turtle.getItemDetail(4).name, "the battery comes back")
+eq("cctest:battery", turtle.getItemDetail(5).name, "the battery comes back")
 -- 1000 FE at the default 20 FE per move.
 eq(before + 50, turtle.getFuelLevel(), "the battery's 1000 FE")
 r = result(turtle.refuel())

@@ -9,7 +9,6 @@ import dev.averagewebdev.ccpolyglot.client.gui.widgets.ComputerSidebar;
 import dev.averagewebdev.ccpolyglot.client.gui.widgets.PageTab;
 import dev.averagewebdev.ccpolyglot.client.gui.widgets.TerminalWidget;
 import dev.averagewebdev.ccpolyglot.core.util.Nullability;
-import dev.averagewebdev.ccpolyglot.shared.computer.core.ComputerFamily;
 import dev.averagewebdev.ccpolyglot.shared.computer.inventory.AbstractComputerMenu;
 import dev.averagewebdev.ccpolyglot.shared.turtle.inventory.TurtleMenu;
 import net.minecraft.client.Minecraft;
@@ -19,6 +18,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.player.Inventory;
+import org.jspecify.annotations.Nullable;
 
 import java.text.NumberFormat;
 import java.util.ArrayList;
@@ -33,9 +33,11 @@ import static dev.averagewebdev.ccpolyglot.shared.turtle.inventory.TurtleMenu.*;
 public class TurtleScreen extends AbstractComputerScreen<TurtleMenu> {
     private static final ResourceLocation BACKGROUND_NORMAL = ResourceLocation.fromNamespaceAndPath(CCPolyglotAPI.MOD_ID, "textures/gui/turtle_normal.png");
     private static final ResourceLocation BACKGROUND_ADVANCED = ResourceLocation.fromNamespaceAndPath(CCPolyglotAPI.MOD_ID, "textures/gui/turtle_advanced.png");
+    private static final ResourceLocation BACKGROUND_NETHERITE = ResourceLocation.fromNamespaceAndPath(CCPolyglotAPI.MOD_ID, "textures/gui/turtle_netherite.png");
 
     private static final ResourceLocation SELECTED_NORMAL = ResourceLocation.fromNamespaceAndPath(CCPolyglotAPI.MOD_ID, "turtle_normal_selected_slot");
     private static final ResourceLocation SELECTED_ADVANCED = ResourceLocation.fromNamespaceAndPath(CCPolyglotAPI.MOD_ID, "turtle_advanced_selected_slot");
+    private static final ResourceLocation SELECTED_NETHERITE = ResourceLocation.fromNamespaceAndPath(CCPolyglotAPI.MOD_ID, "turtle_netherite_selected_slot");
 
     /**
      * The furnace's flame and its empty outline, taken from vanilla's textures when the GUI atlas is built: their grey
@@ -61,42 +63,65 @@ public class TurtleScreen extends AbstractComputerScreen<TurtleMenu> {
     // The panel's colour inside the terminal's frame on the modules page, as the texture's panel around it.
     private static final int PANEL_NORMAL = 0xFFC5C5C5;
     private static final int PANEL_ADVANCED = 0xFFC7C86E;
+    private static final int PANEL_NETHERITE = 0xFF5E5660;
     private static final int LABEL_COLOUR = 0xFF404040;
-    // An empty slot's box in the texture: the turtle inventory's first slot.
-    private static final int SLOT_U = TURTLE_START_X - AbstractComputerMenu.SIDEBAR_WIDTH;
+    // An empty slot's box in the texture: the player inventory's first slot.
+    private static final int SLOT_U = PLAYER_START_X - 1 - AbstractComputerMenu.SIDEBAR_WIDTH;
     private static final int SLOT_V = PLAYER_START_Y;
     private static final int SLOT_SIZE = 18;
 
+    // The window of a 4 × 4 turtle; a larger inventory's texture is larger by the menu's growth (Q10).
     private static final int TEX_WIDTH = 282;
     private static final int TEX_HEIGHT = 217;
 
     private static final int FULL_TEX_SIZE = 512;
 
+    // The crafting page's arrow, drawn as a crafting table's: a shaft and a head pointing at the result.
+    private static final int ARROW_COLOUR = 0xFF8B8B8B;
+    private static final int ARROW_SHAFT = 6;
+
+    private @Nullable PageTab craftingTab;
+
     public TurtleScreen(TurtleMenu container, Inventory player, Component title) {
         super(container, player, title, BORDER);
 
-        imageWidth = TEX_WIDTH + AbstractComputerMenu.SIDEBAR_WIDTH;
-        imageHeight = TEX_HEIGHT;
+        imageWidth = TEX_WIDTH + container.getGrowth() + AbstractComputerMenu.SIDEBAR_WIDTH;
+        imageHeight = TEX_HEIGHT + container.getGrowth();
     }
 
     @Override
     protected void init() {
         super.init();
 
+        var sidebar = Nullability.assertNonNull(GuiSprites.getComputerTextures(family, menu.getTier()).sidebar());
         var y = topPos + sidebarYOffset + ComputerSidebar.HEIGHT + PageTab.GAP;
         addRenderableWidget(new PageTab(
-            leftPos, y, family, PageTab.TERMINAL_ICON, Component.translatable("gui.cc_polyglot.turtle.page.terminal"),
+            leftPos, y, sidebar, PageTab.TERMINAL_ICON, Component.translatable("gui.cc_polyglot.turtle.page.terminal"),
             () -> menu.getPage() == PAGE_TERMINAL, () -> showPage(PAGE_TERMINAL)
         ));
         addRenderableWidget(new PageTab(
-            leftPos, y + PageTab.HEIGHT + PageTab.GAP, family, PageTab.MODULES_ICON, Component.translatable("gui.cc_polyglot.turtle.page.modules"),
+            leftPos, y + PageTab.HEIGHT + PageTab.GAP, sidebar, PageTab.MODULES_ICON, Component.translatable("gui.cc_polyglot.turtle.page.modules"),
             () -> menu.getPage() == PAGE_MODULES, () -> showPage(PAGE_MODULES)
         ));
+        craftingTab = addRenderableWidget(new PageTab(
+            leftPos, y + 2 * (PageTab.HEIGHT + PageTab.GAP), sidebar, PageTab.CRAFTING_ICON, Component.translatable("gui.cc_polyglot.turtle.page.crafting"),
+            () -> menu.getPage() == PAGE_CRAFTING, () -> showPage(PAGE_CRAFTING)
+        ));
+        craftingTab.visible = menu.hasCrafting();
         showPage(menu.getPage());
     }
 
+    @Override
+    public void containerTick() {
+        super.containerTick();
+        // The crafting tab is there only with the crafting upgrade; its page closes when the upgrade goes.
+        var crafting = menu.hasCrafting();
+        if (craftingTab != null) craftingTab.visible = crafting;
+        if (!crafting && menu.getPage() == PAGE_CRAFTING) showPage(PAGE_TERMINAL);
+    }
+
     /**
-     * Show a page, telling the server, which shows the module and upgrade slots only while their page is up. The
+     * Show a page, telling the server, which shows a page's slots only while it is up. The
      * hidden terminal loses the focus, which lets go of held keys and buttons; the computer runs on meanwhile.
      */
     private void showPage(int page) {
@@ -114,7 +139,7 @@ public class TurtleScreen extends AbstractComputerScreen<TurtleMenu> {
     @Override
     public boolean mouseClicked(double x, double y, int button) {
         var changed = super.mouseClicked(x, y, button);
-        // A tab takes the focus when clicked: give it back to the terminal, or to nothing on the modules page.
+        // A tab takes the focus when clicked: give it back to the terminal, or to nothing on the other pages.
         if (getFocused() instanceof PageTab) setFocused(menu.getPage() == PAGE_TERMINAL ? getTerminal() : null);
         return changed;
     }
@@ -129,46 +154,83 @@ public class TurtleScreen extends AbstractComputerScreen<TurtleMenu> {
 
     @Override
     protected void renderBg(GuiGraphics graphics, float partialTicks, int mouseX, int mouseY) {
-        var advanced = family == ComputerFamily.ADVANCED;
-        var texture = advanced ? BACKGROUND_ADVANCED : BACKGROUND_NORMAL;
-        graphics.blit(texture, leftPos + AbstractComputerMenu.SIDEBAR_WIDTH, topPos, 0, 0, 0, TEX_WIDTH, TEX_HEIGHT, FULL_TEX_SIZE, FULL_TEX_SIZE);
+        var tier = menu.getTier();
+        var texture = switch (tier) {
+            case BASIC -> BACKGROUND_NORMAL;
+            case ADVANCED -> BACKGROUND_ADVANCED;
+            case NETHERITE -> BACKGROUND_NETHERITE;
+        };
+        var growth = menu.getGrowth();
+        graphics.blit(
+            texture, leftPos + AbstractComputerMenu.SIDEBAR_WIDTH, topPos, 0, 0, 0,
+            TEX_WIDTH + growth, TEX_HEIGHT + growth, FULL_TEX_SIZE, FULL_TEX_SIZE
+        );
 
-        // Render selected slot
+        // The turtle's inventory, as many slots as its tier has, and the selected one
+        for (var slot = 0; slot < menu.getInventorySize(); slot++) renderBox(graphics, texture, menu.inventoryX(slot), menu.inventoryY(slot));
         var slot = getMenu().getSelectedSlot();
-        if (slot >= 0) {
-            var slotX = slot % 4;
-            var slotY = slot / 4;
+        if (slot >= 0 && slot < menu.getInventorySize()) {
             graphics.blitSprite(
-                advanced ? SELECTED_ADVANCED : SELECTED_NORMAL,
-                leftPos + TURTLE_START_X - 2 + slotX * 18, topPos + PLAYER_START_Y - 2 + slotY * 18, 0, 22, 22
+                switch (tier) {
+                    case BASIC -> SELECTED_NORMAL;
+                    case ADVANCED -> SELECTED_ADVANCED;
+                    case NETHERITE -> SELECTED_NETHERITE;
+                },
+                leftPos + menu.inventoryX(slot) - 2, topPos + menu.inventoryY(slot) - 2, 0, 22, 22
             );
         }
 
         renderBurner(graphics);
-        if (menu.getPage() == PAGE_MODULES) renderModulesPage(graphics, texture, advanced);
+        var panel = switch (tier) {
+            case BASIC -> PANEL_NORMAL;
+            case ADVANCED -> PANEL_ADVANCED;
+            case NETHERITE -> PANEL_NETHERITE;
+        };
+        if (menu.getPage() == PAGE_MODULES) renderModulesPage(graphics, texture, panel);
+        if (menu.getPage() == PAGE_CRAFTING) renderCraftingPage(graphics, texture, panel);
 
         // Render sidebar
         graphics.blitSprite(
-            Nullability.assertNonNull(GuiSprites.getComputerTextures(family).sidebar()),
+            Nullability.assertNonNull(GuiSprites.getComputerTextures(family, tier).sidebar()),
             leftPos, topPos + sidebarYOffset, AbstractComputerMenu.SIDEBAR_WIDTH, ComputerSidebar.HEIGHT
         );
     }
 
-    private void renderModulesPage(GuiGraphics graphics, ResourceLocation texture, boolean advanced) {
-        graphics.fill(leftPos + PAGE_X, topPos + PAGE_Y, leftPos + PAGE_X + PAGE_WIDTH, topPos + PAGE_Y + PAGE_HEIGHT, advanced ? PANEL_ADVANCED : PANEL_NORMAL);
+    private void renderModulesPage(GuiGraphics graphics, ResourceLocation texture, int panel) {
+        graphics.fill(leftPos + PAGE_X, topPos + PAGE_Y, leftPos + PAGE_X + PAGE_WIDTH, topPos + PAGE_Y + PAGE_HEIGHT, panel);
         for (var slot = 0; slot < menu.getUpgradeSlots(); slot++) renderSlotBox(graphics, texture, slot, UPGRADES_Y);
         for (var slot = 0; slot < menu.getModuleSlots(); slot++) renderSlotBox(graphics, texture, slot, MODULES_Y);
     }
 
+    private void renderCraftingPage(GuiGraphics graphics, ResourceLocation texture, int panel) {
+        graphics.fill(leftPos + PAGE_X, topPos + PAGE_Y, leftPos + PAGE_X + PAGE_WIDTH, topPos + PAGE_Y + PAGE_HEIGHT, panel);
+        for (var slot = 0; slot < 9; slot++) renderBox(graphics, texture, GRID_X + slot % 3 * SLOT_SIZE, GRID_Y + slot / 3 * SLOT_SIZE);
+        renderBox(graphics, texture, RESULT_X, RESULT_Y);
+
+        var x = leftPos + ARROW_X;
+        var middle = topPos + ARROW_Y + ARROW_HEIGHT / 2;
+        var head = ARROW_HEIGHT / 2 + 1;
+        graphics.fill(x, middle - ARROW_SHAFT / 2, x + ARROW_WIDTH - head, middle + ARROW_SHAFT / 2, ARROW_COLOUR);
+        for (var i = 0; i < head; i++) {
+            graphics.fill(x + ARROW_WIDTH - head + i, middle - (head - 1 - i), x + ARROW_WIDTH - head + i + 1, middle + (head - i), ARROW_COLOUR);
+        }
+    }
+
     private void renderSlotBox(GuiGraphics graphics, ResourceLocation texture, int slot, int top) {
-        graphics.blit(
-            texture, leftPos + TurtleMenu.slotX(slot) - 1, topPos + TurtleMenu.slotY(top, slot) - 1, 0,
-            SLOT_U, SLOT_V, SLOT_SIZE, SLOT_SIZE, FULL_TEX_SIZE, FULL_TEX_SIZE
-        );
+        renderBox(graphics, texture, TurtleMenu.slotX(slot) - 1, TurtleMenu.slotY(top, slot) - 1);
+    }
+
+    /** An empty slot's box from the texture, its top left at (x, y) of the screen. */
+    private void renderBox(GuiGraphics graphics, ResourceLocation texture, int x, int y) {
+        graphics.blit(texture, leftPos + x, topPos + y, 0, SLOT_U, SLOT_V, SLOT_SIZE, SLOT_SIZE, FULL_TEX_SIZE, FULL_TEX_SIZE);
     }
 
     @Override
     protected void renderLabels(GuiGraphics graphics, int mouseX, int mouseY) {
+        if (menu.getPage() == PAGE_CRAFTING) {
+            graphics.drawString(font, Component.translatable("gui.cc_polyglot.turtle.crafting"), GRID_X, GRID_LABEL_Y, LABEL_COLOUR, false);
+            return;
+        }
         if (menu.getPage() != PAGE_MODULES) return;
         var upgrades = menu.getUpgradeSlots();
         var modules = menu.getModuleSlots();
@@ -186,7 +248,7 @@ public class TurtleScreen extends AbstractComputerScreen<TurtleMenu> {
 
     private void renderBurner(GuiGraphics graphics) {
         // The flame as a furnace draws it, shrinking from the top as it burns, over its shadow.
-        var flameX = leftPos + FLAME_X;
+        var flameX = leftPos + FLAME_X + menu.getGrowth();
         var flameY = topPos + FLAME_Y;
         graphics.blitSprite(FURNACE_SHADOW, FURNACE_SIZE, FURNACE_SIZE, FURNACE_FLAME_U, FURNACE_FLAME_V, flameX, flameY, FLAME_SIZE, FLAME_SIZE);
         var flame = menu.isFed() ? 1 : menu.getFlame();
@@ -203,7 +265,7 @@ public class TurtleScreen extends AbstractComputerScreen<TurtleMenu> {
             if (height > 0) {
                 graphics.blitSprite(
                     ENERGY, ENERGY_WIDTH, ENERGY_HEIGHT, 0, ENERGY_HEIGHT - height,
-                    leftPos + ENERGY_X, topPos + ENERGY_Y + ENERGY_HEIGHT - height, ENERGY_WIDTH, height
+                    leftPos + ENERGY_X + menu.getGrowth(), topPos + ENERGY_Y + ENERGY_HEIGHT - height, ENERGY_WIDTH, height
                 );
             }
         }
@@ -215,10 +277,11 @@ public class TurtleScreen extends AbstractComputerScreen<TurtleMenu> {
         if (!menu.getCarried().isEmpty() || hoveredSlot != null && hoveredSlot.hasItem()) return;
 
         List<Component> lines = new ArrayList<>();
-        if (isHovering(ENERGY_X - 1, ENERGY_Y - 1, ENERGY_WIDTH + 2, ENERGY_HEIGHT + 2, mouseX, mouseY)) {
+        var growth = menu.getGrowth();
+        if (isHovering(ENERGY_X + growth - 1, ENERGY_Y - 1, ENERGY_WIDTH + 2, ENERGY_HEIGHT + 2, mouseX, mouseY)) {
             var format = NumberFormat.getIntegerInstance(Locale.ROOT);
             lines.add(Component.translatable("gui.cc_polyglot.turtle.energy", format.format(menu.getEnergy()), format.format(menu.getEnergyCapacity())));
-        } else if (isHovering(FLAME_X, FLAME_Y, FLAME_SIZE, FLAME_SIZE, mouseX, mouseY)) {
+        } else if (isHovering(FLAME_X + growth, FLAME_Y, FLAME_SIZE, FLAME_SIZE, mouseX, mouseY)) {
             var fed = menu.isFed();
             var flame = menu.getFlame();
             if (fed) {

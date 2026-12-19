@@ -49,6 +49,20 @@ local burner = other:getBurner()
 print(burner.item and burner.item.name or 'the burner is empty')
 ```
 
+## getGrid {#getGrid}
+
+```lua
+local peripheral = require('peripheral')
+
+local other = peripheral.find('turtle')[1]
+local grid = other:getGrid()
+if grid == nil then
+    print('no crafting grid')
+else
+    for slot, item in pairs(grid.items) do print('grid slot ' .. slot .. ': ' .. item.name) end
+end
+```
+
 ## pushUpgrade {#pushUpgrade}
 
 ```lua
@@ -107,6 +121,26 @@ local peripheral = require('peripheral')
 local other = peripheral.find('turtle')[1]
 local chest = peripheral.find('minecraft:chest')[1]
 other:pullHand(chest.id, 1, 'right', 32)   -- 32 torches from the chest's slot 1 into the right hand
+```
+
+## pushGrid {#pushGrid}
+
+```lua
+local peripheral = require('peripheral')
+
+local other = peripheral.find('turtle')[1]
+local chest = peripheral.find('minecraft:chest')[1]
+other:pushGrid(5, chest.id)   -- the middle of the grid into the chest
+```
+
+## pullGrid {#pullGrid}
+
+```lua
+local peripheral = require('peripheral')
+
+local other = peripheral.find('turtle')[1]
+local chest = peripheral.find('minecraft:chest')[1]
+other:pullGrid(chest.id, 1, 5, 1)   -- one item from the chest's first slot into the middle of the grid
 ```
 
 ## pushBurner {#pushBurner}
