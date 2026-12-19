@@ -13,7 +13,7 @@ an answer at once, even while a turtle is busy digging.
 
 ::: info Not in Lua yet
 Turtles come to Lua with stage L4 of the Lua runtime, and `storage`, `gps` and `rednet` with L5. Until then this
-tutorial shows the TypeScript version. In Lua, slots will count from 1 to 16.
+tutorial shows the TypeScript version. In Lua, slots will count from 1.
 :::
 
 </div>
@@ -36,9 +36,10 @@ export const command = defineCommand({
     examples: ['mine 32', 'mine -b 64', 'mine'],
 });
 
-// Slots count from 0 to 15: the first holds fuel, the others fill up with what the turtle digs.
+// Slots count from 0: the first holds fuel, the others fill up with what the turtle digs. The last one depends on
+// the turtle: 8 on a normal turtle, 15 on an advanced one, 24 on a netherite one.
 const FUEL_SLOT = 0;
-const LAST_SLOT = 15;
+const lastSlot = async (): Promise<number> => await turtle.getInventorySize() - 1;
 const MOVE_COST = 20;   // FE per block, the default
 
 interface Position {
@@ -94,7 +95,8 @@ async function walk(steps: number): Promise<void> {
 
 // Everything but the fuel into the chest in front.
 async function emptyIntoChest(): Promise<void> {
-    for (let slot = FUEL_SLOT + 1; slot <= LAST_SLOT; slot++) {
+    const last = await lastSlot();
+    for (let slot = FUEL_SLOT + 1; slot <= last; slot++) {
         await turtle.select(slot);
         await turtle.drop();
     }
@@ -172,7 +174,7 @@ export async function main(argv: string[]): Promise<void> {
         state.done++;
         job.set(state);
         await report(state);
-        if (await turtle.getItemCount(LAST_SLOT) > 0) await unload(state.done);
+        if (await turtle.getItemCount(await lastSlot()) > 0) await unload(state.done);
     }
     rednet.off('message', onMessage);
 

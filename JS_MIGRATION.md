@@ -1519,6 +1519,11 @@ on Linux. The plan is
   - [x] C: the first two modules as `left` / `right`, hiding the blocks beside (Q1); `equipLeft` / `equipRight`,
     `getEquippedLeft` / `getEquippedRight` on the hands (Q3) (`Craftos_Test.Modules`).
   - [x] F: `pocket.equipBack` / `unequipBack` over module slot 1, which is `back` (Q4; `Craftos_Test.Pocket`).
+  - [x] Tiers and crafting (#97 P3, Q11 / Q12): CC's 16 slots are a 4 × 4 laid by row and column onto the turtle's
+    own 3 × 3, 4 × 4 or 5 × 5 (slots outside a normal turtle's square are empty slots of CraftOS's own; CC's crafting
+    layout lands on the 3 × 3). The crafting upgrade is CC's `workbench` on the first free of `left` / `right`; its
+    `craft` crafts from the inventory through the hidden `internal/craftos_turtle` (`CraftOSTurtleAPI`), leaving the
+    turtle's crafting grid alone (`Craftos_Test.Modules`).
 - [x] Errors CC programs get from the CraftOS APIs are strings, not the error objects of Q12: `pcall` with
   `err:match` must work (`ccFunction` in `boot.lua`; `StdioCraftOSTest.natives_fail_and_answer_as_in_cc`).
 - [x] Return values in CC style (the bridge's results, kept by `ccResults`; the same test):

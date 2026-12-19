@@ -24,7 +24,9 @@ module slot.
 Its upgrades are another matter: they change what the pocket computer can do, and only the player changes them, in the
 pocket computer's screen or by crafting ([upgrades](../reference/upgrades.md)). The player upgrade lets the
 [`player`](./player.md) module act on the player, the charger upgrade charges the player's items from the batteries
-among the modules.
+among the modules, and the crafting upgrade gives it a crafting grid ([`player.craft`](./player.md#craft)). A normal
+pocket computer has one upgrade slot, an advanced one four and a netherite one eight; a netherite pocket computer is
+smithed from an advanced one.
 
 Plugging modules in and out fails with `ERR_POCKET_NO_PLAYER` when no player holds the pocket computer. Which way it
 faces is the way its holder looks: the nearest of north, south, east and west as a vector (as a turtle has it), and the

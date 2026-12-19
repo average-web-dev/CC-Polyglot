@@ -96,6 +96,13 @@ carrier and tier, read from the server config on each call so a reload applies a
 `CarrierAttributeValues` applies the `UpgradeModifier`s of a carrier's upgrades in Minecraft's order (add, multiply
 the base, multiply the total), rounds integers down and clamps; it caches nothing.
 
+A carrier's tier (`CarrierTier`, #97 P3: basic, advanced, netherite) sits beside its family, which stays advanced for
+netherite, so code that asks for colour or rights keeps working. A turtle's block, block entity and item carry it, a
+pocket computer's item does. The tier sets the upgrade slots (1 / 4 / 8), the base values of the attributes and a
+turtle's inventory (3 × 3 / 4 × 4 / 5 × 5; the menu always has `MAX_INVENTORY_SIZE` slots, those past a smaller
+inventory inactive). Netherite carriers are smithed from advanced ones with vanilla's `smithing_transform`, which keeps
+every component.
+
 What an item does as an upgrade is data: `UpgradeDefinition`s in the datapack registry `cc_polyglot:upgrade`, looked up
 per stack and kind of carrier (`UpgradeDefinition.find`, the first by id). Code an upgrade runs is an `UpgradeHook`
 from the static registry `cc_polyglot:upgrade_hook`, called on an `UpgradeCarrier`. A carrier's upgrade slots are an

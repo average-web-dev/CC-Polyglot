@@ -12,7 +12,7 @@ and write `dig.js`:
 
 ::: info Not in Lua yet
 Turtles come to Lua with stage L4 of the Lua runtime, and `storage`, `gps` and `rednet` with L5. Until then this
-tutorial shows the TypeScript version. In Lua, slots will count from 1 to 16.
+tutorial shows the TypeScript version. In Lua, slots will count from 1.
 :::
 
 </div>
@@ -73,7 +73,7 @@ Moving costs energy, 20 FE a block by default. `getEnergy()` says how much is le
 a slot of its own: `fillBurner(1)` moves one item of the selected slot into it, and `burn()` lights it. Its energy
 then comes in over its burn time, as in a furnace (a coal gives 8,000 FE, 400 blocks, over 8 seconds), so the program
 waits while `getBurner().burning`; `system.sleep(1)` waits a tick. `select(0)` selects the first slot: **slots count
-from 0 to 15**.
+from 0**, to 15 on an advanced turtle.
 
 ## What you learnt
 - [`turtle`](../../api/turtle) actions return what they did and throw an error with a `code` when the world refuses.

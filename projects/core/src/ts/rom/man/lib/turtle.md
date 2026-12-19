@@ -1,8 +1,8 @@
 # turtle
 
 A turtle's body (only on turtles): `import turtle from 'turtle'`. Actions block until done. A turtle digs, uses and
-attacks with the items in its two hands (see "Hands"). Its inventory has 9 slots on a normal turtle and 16 on an
-advanced one (`getInventorySize()`); they count from 0 (from 1 in Lua), as every slot does.
+attacks with the items in its two hands (see "Hands"). Its inventory has 9 slots on a normal turtle, 16 on an
+advanced one and 25 on a netherite one (`getInventorySize()`); they count from 0 (from 1 in Lua), as every slot does.
 
 An action has three outcomes. When there is nothing to do, it returns a value: `dig()`, `attack()` and `use()`
 return `false` (and `true` when they did something), `drop()`, `suck()` and `transferTo()` the number of

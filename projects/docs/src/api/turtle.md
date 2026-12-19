@@ -11,10 +11,10 @@ SPDX-License-Identifier: MPL-2.0
 
 # turtle
 
-A turtle's body: moving, turning, its hands (digging, using and attacking with what they hold), its 16 inventory
-slots, its fuel and energy, and its modules. The module exists only on turtles. Every action waits until it is done; the promise flavour
+A turtle's body: moving, turning, its hands (digging, using and attacking with what they hold), its inventory
+(9, 16 or 25 slots by tier), its fuel and energy, and its modules. The module exists only on turtles. Every action waits until it is done; the promise flavour
 (`turtle/promises`) gives a promise instead (`turtle/async` in Lua, which waits in the task). Slots count from 0 to
-15, from 1 to 16 in Lua.
+one less than `getInventorySize()`, from 1 in Lua.
 
 ### Results and errors
 An action has three outcomes. When there is nothing to do, it gives a value that says so: digging, attacking and
@@ -330,7 +330,8 @@ Fails with `ERR_TURTLE_NO_SPACE` when the other slot has no room.
 
 ## getInventorySize {#getInventorySize}
 
-The number of slots in the turtle's inventory: 9 on a normal turtle (3 × 3), 16 on an advanced one (4 × 4). Slots
+The number of slots in the turtle's inventory: 9 on a normal turtle (3 × 3), 16 on an advanced one (4 × 4), 25 on a
+netherite one (5 × 5). Slots
 count from 0 to one less (from 1 in Lua); a slot past the end fails as an argument out of range that names the real
 range.
 

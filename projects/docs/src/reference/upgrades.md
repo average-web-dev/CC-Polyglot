@@ -74,19 +74,20 @@ The operations are Minecraft's attribute operations, applied in Minecraft's orde
 The result is rounded down to a whole number and kept within the attribute's range.
 
 ## Attributes {#attributes}
-| Attribute | What it is | Normal turtle | Advanced turtle | Range |
-|---|---|---|---|---|
-| `cc_polyglot:energy_capacity` | The energy the turtle's own store holds, in FE | `normal_energy_capacity` (400,000) | `advanced_energy_capacity` (2,000,000) | 0 – 2³¹ − 1 |
-| `cc_polyglot:charge_rate` | The most energy the own store takes in a tick (FE/t) | `normal_max_charge_rate` (2,000) | `advanced_max_charge_rate` (10,000) | 0 – 2³¹ − 1 |
-| `cc_polyglot:discharge_rate` | The most energy the own store gives out in a tick (FE/t) | `normal_max_discharge_rate` (2,000) | `advanced_max_discharge_rate` (10,000) | 0 – 2³¹ − 1 |
-| `cc_polyglot:burn_rate` | The energy the burner gives per tick while an item burns (FE/t) | `normal_burn_rate` (50) | `advanced_burn_rate` (100) | 0 – 2³¹ − 1 |
-| `cc_polyglot:energy_per_move` | The energy a move costs (FE) | `normal_energy_per_move` (20) | `advanced_energy_per_move` (20) | 0 – 2³¹ − 1 |
-| `cc_polyglot:move_ticks` | How long a move takes, in ticks | `normal_move_ticks` (8) | `advanced_move_ticks` (8) | 1 – 1200 |
-| `cc_polyglot:turn_ticks` | How long a turn takes, in ticks | `normal_turn_ticks` (8) | `advanced_turn_ticks` (8) | 1 – 1200 |
-| `cc_polyglot:action_ticks` | How long any other action takes (placing, attacking, a tool's swing, a wait), in ticks | `normal_action_ticks` (8) | `advanced_action_ticks` (8) | 1 – 1200 |
-| `cc_polyglot:module_slots` | The module slots of a [turtle](../api/turtle.md#equipModule) or a [pocket computer](../api/pocket.md#equipModule) | 2 | 2 | 0 – 32 |
+| Attribute | What it is | Normal turtle | Advanced turtle | Netherite turtle | Range |
+|---|---|---|---|---|---|
+| `cc_polyglot:energy_capacity` | The energy the turtle's own store holds, in FE | `normal_energy_capacity` (400,000) | `advanced_energy_capacity` (2,000,000) | `netherite_energy_capacity` (10,000,000) | 0 – 2³¹ − 1 |
+| `cc_polyglot:charge_rate` | The most energy the own store takes in a tick (FE/t) | `normal_max_charge_rate` (2,000) | `advanced_max_charge_rate` (10,000) | `netherite_max_charge_rate` (50,000) | 0 – 2³¹ − 1 |
+| `cc_polyglot:discharge_rate` | The most energy the own store gives out in a tick (FE/t) | `normal_max_discharge_rate` (2,000) | `advanced_max_discharge_rate` (10,000) | `netherite_max_discharge_rate` (50,000) | 0 – 2³¹ − 1 |
+| `cc_polyglot:burn_rate` | The energy the burner gives per tick while an item burns (FE/t) | `normal_burn_rate` (50) | `advanced_burn_rate` (100) | `netherite_burn_rate` (200) | 0 – 2³¹ − 1 |
+| `cc_polyglot:energy_per_move` | The energy a move costs (FE) | `normal_energy_per_move` (20) | `advanced_energy_per_move` (20) | `netherite_energy_per_move` (20) | 0 – 2³¹ − 1 |
+| `cc_polyglot:move_ticks` | How long a move takes, in ticks | `normal_move_ticks` (8) | `advanced_move_ticks` (8) | `netherite_move_ticks` (8) | 1 – 1200 |
+| `cc_polyglot:turn_ticks` | How long a turn takes, in ticks | `normal_turn_ticks` (8) | `advanced_turn_ticks` (8) | `netherite_turn_ticks` (8) | 1 – 1200 |
+| `cc_polyglot:action_ticks` | How long any other action takes (placing, attacking, a tool's swing, a wait), in ticks | `normal_action_ticks` (8) | `advanced_action_ticks` (8) | `netherite_action_ticks` (8) | 1 – 1200 |
+| `cc_polyglot:module_slots` | The module slots of a [turtle](../api/turtle.md#equipModule) or a [pocket computer](../api/pocket.md#equipModule) | 2 | 2 | 2 | 0 – 32 |
 
-The base values are the server options in the `turtle` section of `cc_polyglot-server.toml` (defaults in brackets).
+The base values are the server options in the `turtle` section of `cc_polyglot-server.toml` (defaults in brackets). The
+netherite defaults are provisional and may still change before the first release.
 Digging takes its own time (`dig_speed`), whatever `action_ticks` says.
 
 A turtle's scripts see the results: `turtle.getEnergyCapacity()`, `getMaxChargeRate()`, `getMaxDischargeRate()`,
