@@ -8,9 +8,11 @@ import dev.averagewebdev.ccpolyglot.api.peripheral.IComputerAccess;
 import dev.averagewebdev.ccpolyglot.api.peripheral.IPeripheral;
 import dev.averagewebdev.ccpolyglot.api.scripting.ScriptException;
 import dev.averagewebdev.ccpolyglot.api.scripting.ScriptFunction;
+import dev.averagewebdev.ccpolyglot.api.scripting.value.ScriptValue;
 import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
@@ -23,6 +25,7 @@ public class FakeModem implements IPeripheral {
     private final boolean wireless;
     private final Set<Integer> channels = new HashSet<>();
     private final List<Object> sent = new ArrayList<>();
+    private final List<Object> transmissions = new ArrayList<>();
     private volatile boolean full;
 
     public FakeModem(boolean wireless) {
@@ -46,6 +49,11 @@ public class FakeModem implements IPeripheral {
     }
 
     @ScriptFunction
+    public final synchronized void close(int channel) {
+        channels.remove(channel);
+    }
+
+    @ScriptFunction
     public final synchronized void closeAll() {
         channels.clear();
     }
@@ -62,8 +70,9 @@ public class FakeModem implements IPeripheral {
     }
 
     @ScriptFunction
-    public final synchronized void transmit(int channel, int replyChannel, Object payload) {
+    public final synchronized void transmit(int channel, int replyChannel, ScriptValue payload) {
         sent.add(payload);
+        transmissions.add(Arrays.asList(channel, replyChannel, payload));
     }
 
     @ScriptFunction
@@ -71,9 +80,27 @@ public class FakeModem implements IPeripheral {
         return new ArrayList<>(sent);
     }
 
+    /** What was transmitted, each as {@code [channel, replyChannel, payload]}. */
+    @ScriptFunction
+    public final synchronized List<Object> transmissions() {
+        return new ArrayList<>(transmissions);
+    }
+
+    @ScriptFunction
+    public final synchronized void clearSent() {
+        sent.clear();
+        transmissions.clear();
+    }
+
+    /** Queue a {@code modem_message} with a reply channel of its own. */
+    @ScriptFunction
+    public final void deliverReply(IComputerAccess computer, String name, int channel, int replyChannel, ScriptValue payload, double distance) {
+        computer.queueEvent("modem_message", name, channel, replyChannel, payload, distance);
+    }
+
     /** Queue a {@code modem_message} as if a modem with the name {@code name} had heard {@code payload}. */
     @ScriptFunction
-    public final void deliver(IComputerAccess computer, String name, int channel, Object payload, double distance) {
+    public final void deliver(IComputerAccess computer, String name, int channel, ScriptValue payload, double distance) {
         computer.queueEvent("modem_message", name, channel, channel, payload, distance);
     }
 

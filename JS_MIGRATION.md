@@ -1564,11 +1564,19 @@ on Linux. The plan is
 - [x] `rednet` / `gps` in CC's format, over modems: CC's own `rednet.lua` / `gps.lua` over CC's modem methods
   (`boot.lua`). CraftOS keeps its channels apart from other processes' (the JS OS's datagram channel 65533 is
   neither closed by CC's `close` / `closeAll` nor seen as `modem_message`), messages keep their number and boolean
-  keys (`__keyed` → `KeyedValue`), channel errors are CC's (`StdioCraftOSTest.the_modem_is_ccs`).
+  keys (`KeyedValue`; since then the rule of our whole Lua, decided by the user on 2026-12-18), channel errors are CC's (`StdioCraftOSTest.the_modem_is_ccs`).
   Limit: a channel CraftOS opened first and a program of another language opened too is closed for both by
   CraftOS's `close`.
 - [x] Gametest `Craftos_Test.Network`: four CraftOS `gps host`s, `gps.locate`, rednet lookup / send / broadcast.
-- [ ] Optional, decided later: interop with our `dgram`-based `rednet`.
+- [x] Interop with the OS (decided by the user on 2026-12-18: "GPS und rednet für beide verwendbar"): our `rednet`
+  and `gps` (JS and Lua) speak only CC's wire format; `dgram`, `dns` and `ping` stay datagrams. rednet sends on the
+  recipient's channel and 65533 and receives on 65533 alone (dedup by `nMessageID`), lookups are CC's (protocol
+  `dns`), the `rednet-repeat` service also passes CC's rednet on; gps is `"PING"` / `{ x, y, z }` on 65534.
+  `gps.GPS_PORT` became `CHANNEL_GPS`; `rednet` has `CHANNEL_BROADCAST`, `CHANNEL_REPEAT`, `MAX_ID_CHANNELS`. Not
+  done (the user's decision): a CraftOS session and an OS program on the same computer do not reach each other.
+  Tests: `net.ts` / `net-modem.ts` and their Lua twins, gametests `Craftos_Test.Mixed_network` (two CraftOS and two
+  JS GPS hosts, a CraftOS and a JS client, Lua's `gps/async`, rednet both ways) and `Mixed_repeater` (CraftOS ↔ JS
+  through the JS repeater); the wireless GPS gametests run in batches of their own.
 
 ### 20.8 — CraftOS on the first console
 

@@ -8,5 +8,5 @@
 --- is not on the other side of their plane).
 
 return {
-    GPS_PORT = require("internal/gps").GPS_PORT,
+    CHANNEL_GPS = require("internal/gps").CHANNEL_GPS,
 }

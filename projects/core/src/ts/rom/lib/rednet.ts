@@ -2,7 +2,7 @@
 //
 // SPDX-License-Identifier: MPL-2.0
 
-// /rom/lib/rednet.ts — message-style networking over `dgram` (M5, #70); not wire-compatible with CC: Tweaked's rednet.
+// /rom/lib/rednet.ts — message-style networking over modems (M5, #70), in CC: Tweaked's wire format (20.7).
 //
 //   rednet.on('message', (m) => …)          every message that nobody `receive`s: { sender, message, protocol, distance }
 //   rednet.host('chat', 'lobby')            answer lookups for a protocol
@@ -17,6 +17,7 @@ import { validateFunction, validateOneOf } from '/rom/lib/internal/validators';
 // The module itself (its namespace), which the listener functions return.
 import self from 'rednet';
 
+export { CHANNEL_BROADCAST, CHANNEL_REPEAT, MAX_ID_CHANNELS } from '/rom/lib/internal/rednet';
 export const host = core.host;
 export const unhost = core.unhost;
 

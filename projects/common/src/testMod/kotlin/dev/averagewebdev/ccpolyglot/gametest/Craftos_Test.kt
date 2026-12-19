@@ -17,6 +17,7 @@ import dev.averagewebdev.ccpolyglot.gametest.core.EnergyDrillItem
 import dev.averagewebdev.ccpolyglot.gametest.api.assertBlockHas
 import dev.averagewebdev.ccpolyglot.gametest.api.getBlockEntity
 import dev.averagewebdev.ccpolyglot.gametest.api.overrideConfig
+import dev.averagewebdev.ccpolyglot.gametest.api.removeWirelessModemsAtEnd
 import dev.averagewebdev.ccpolyglot.gametest.api.sequence
 import dev.averagewebdev.ccpolyglot.gametest.api.thenComputerOk
 import dev.averagewebdev.ccpolyglot.shared.ModRegistry
@@ -128,11 +129,36 @@ class Craftos_Test {
 
     /**
      * CC's gps and rednet in CraftOS over wireless modems (20.7): four CraftOS computers run `gps host`, the client finds
-     * its position with `gps.locate` and talks to the first host with rednet (lookup, send / receive, broadcast).
+     * its position with `gps.locate` and talks to the first host with rednet (lookup, send / receive, broadcast). In a
+     * batch of its own, as every wireless GPS test: their hosts would answer each other's clients (and they lose their
+     * modems at the end, for the same reason).
      */
-    @GameTest(timeoutTicks = CRAFTOS_NETWORK)
+    @GameTest(timeoutTicks = CRAFTOS_NETWORK, batch = "craftos_network")
     fun Network(helper: GameTestHelper) = helper.sequence {
+        helper.removeWirelessModemsAtEnd()
         thenComputerOk("client")
+    }
+
+    /**
+     * rednet and gps between CraftOS and the JS OS (20.7): two CraftOS GPS hosts and two JS ones locate a CraftOS client
+     * and a JS client; each client finds the other OS's echo host with `rednet.lookup` and exchanges messages with it
+     * (number keys stay numbers) and a broadcast. In a batch of its own, as every wireless GPS test.
+     */
+    @GameTest(timeoutTicks = CRAFTOS_NETWORK, batch = "craftos_mixed_network")
+    fun Mixed_network(helper: GameTestHelper) = helper.sequence {
+        helper.removeWirelessModemsAtEnd()
+        thenComputerOk("cc")
+        thenComputerOk("js")
+    }
+
+    /**
+     * A CraftOS computer and a JS one on separate wired networks talk rednet through the JS repeater (the service
+     * rednet-repeat), in both directions (20.7); then the JS one joins CC's own `chat host` with our chat messages.
+     */
+    @GameTest(timeoutTicks = CRAFTOS_REPEATER)
+    fun Mixed_repeater(helper: GameTestHelper) = helper.sequence {
+        thenComputerOk("cc")
+        thenComputerOk("js")
     }
 
     /** `craftos -s`'s exit code and arguments. */
@@ -146,5 +172,8 @@ class Craftos_Test {
     }
 }
 
-/** About twice the 103 ticks the test takes (both loaders), so that a hang fails soon. */
+/** About twice the 103 ticks Network and Mixed_network take (both loaders), so that a hang fails soon. */
 private const val CRAFTOS_NETWORK: Int = Timeouts.SECOND * 10
+
+/** About twice the 49 ticks Mixed_repeater takes. */
+private const val CRAFTOS_REPEATER: Int = Timeouts.SECOND * 5

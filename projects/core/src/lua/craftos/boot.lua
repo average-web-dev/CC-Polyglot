@@ -1000,9 +1000,8 @@ ADAPTERS = {
 -- A modem's channels as CraftOS sees them. The JS OS keeps NET_CHANNEL open on every modem (internal/net's datagrams)
 -- and programs of other languages may open channels too, so CraftOS keeps its own: isOpen answers from them, a
 -- modem_message reaches CC only on one of them, and close / closeAll close a channel on the modem only where CraftOS
--- was the one that opened it (never NET_CHANNEL). A message goes out as CC sends it: number and boolean keys stay as
--- they are (a table that is neither a list nor string-keyed is marked __keyed for the conversion), functions are left
--- out.
+-- was the one that opened it (never NET_CHANNEL). A message goes out as CC sends it, without its functions (number
+-- and boolean keys stay as they are, as in every conversion of our Lua).
 local NET_CHANNEL, MAX_CHANNEL = 65533, 65535
 local modemChannels, modemOpened = {}, {}
 
@@ -1023,9 +1022,7 @@ local function channelArg(n, value)
     return channel
 end
 
-local KEYED = { __keyed = true }
-
---- A copy of a message as it travels; cycles stay cycles (the conversion refuses them, as before).
+--- A copy of a message without its functions; cycles stay cycles (the conversion refuses them, as before).
 local function wireValue(value, copies)
     local kind = type(value)
     if kind == "function" or kind == "thread" or kind == "userdata" then return nil end
@@ -1033,13 +1030,7 @@ local function wireValue(value, copies)
     if copies[value] then return copies[value] end
     local copy = {}
     copies[value] = copy
-    local count, strings = 0, true
-    for key, item in pairs(value) do
-        count = count + 1
-        if type(key) ~= "string" then strings = false end
-        copy[key] = wireValue(item, copies)
-    end
-    if not strings and not (count > 0 and count == #value) then setmetatable(copy, KEYED) end
+    for key, item in pairs(value) do copy[key] = wireValue(item, copies) end
     return copy
 end
 

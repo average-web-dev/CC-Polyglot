@@ -37,7 +37,9 @@ what crosses processes is an immutable `ScriptValue`: a queued native event is c
 listening process (one that cannot be converted is logged and dropped), `system.emit` to listeners of another
 process, kernel messages and modem payloads likewise (made through `JsValues`; uncloneable values throw
 `DataCloneError` at the sender); each process makes its own JS objects from it. Listeners of the emitting process get
-references.
+references. Between languages the value model decides the shape: a Lua table that is neither a list nor string-keyed
+(mixed, `{ 'a', x = 1 }`, or with gaps, `{ [1] = 'a', [3] = 'c' }`) arrives in JS as a `Map` with its number keys,
+in events, kernel messages and modem payloads alike (see [Lua on Cobalt](#lua-on-cobalt-phase-20)).
 
 ## Kernel
 
@@ -369,13 +371,37 @@ answer the lookup for every language, so no language reads the JSON files.
 modem messages on one channel (`internal/net` `CHANNEL`) through the computer's side modems; the address is the
 computer id, `(src, id)` dedupes copies, `ttl` bounds repeaters. Every OS answers echo (port 7) and hostname
 queries (port 53) through `internal/netd`; without the OS a test calls `require('/rom/lib/internal/netd').start()`.
-Datagrams to the own computer use the event `net_loopback`. Gametests with several computers use ids 2–14.
-Lua's `dgram`, `dns`, `rednet` and `gps` (L5d) are the same layer written in Lua (`internal/net.lua` & co.) on the same
-wire, so JS and Lua programs talk to each other; the answers of a computer stay the OS's (`internal/netd`, JS). Their
-surface is Lua's (L7): `dns.toip` after LuaSocket, `rednet` in CC's form (several results), `dgram` after LuaSocket's
-UDP (M3: `dgram.udp()`, `setsockname` / `sendto` / `receivefrom` / `setoption`, no events, datagrams queued until
-read); the waiting functions wait in the calling task. Node's event socket stays as `internal/dgram_socket`, which
-`dgram`, `rednet`, `gps` and the hostname queries build on.
+Datagrams to the own computer use the event `net_loopback`. Gametests with several computers use ids 2–28.
+
+`rednet` and `gps` speak CC: Tweaked's wire format (20.7, the user's decision), so CraftOS computers and ours
+understand each other in both directions; they use the modem helpers of `internal/net` (`openChannel(channel)`,
+`keepOpen`, `transmitRaw`, `isOwn`, `distanceOf`), not datagrams:
+
+- rednet (`internal/rednet`): a message `{ nMessageID, nRecipient, nSender, message, sProtocol }` goes out on the
+  recipient's channel (`id % 65500`, 65535 for a broadcast) and again on 65533 (`CHANNEL_REPEAT`), the reply channel
+  the sender's id channel. Receivers listen on 65533 alone (CC's senders copy every message there, and the channel is
+  `internal/net`'s, open anyway), filter by `nRecipient` and drop an id seen in the last 9.5 seconds (their own ids
+  too). Lookups are CC's: protocol `dns`, `{ sType = "lookup" | "lookup response", sProtocol, sHostname }`, which
+  `receive` sees as messages as in CC. A message to the own id or a broadcast also reaches the computer's other
+  programs (event `rednet_loopback`), not CraftOS on the same computer: a modem does not hear its own computer, and
+  this needs no local path (the user's decision). `relay()` passes messages on as CC's `repeat` does (on 65533 and the
+  recipient's channel, once per id in 30 seconds); the `rednet-repeat` service runs it beside the datagram relay.
+- gps (`internal/gps`): a client opens 65534 (`CHANNEL_GPS`) where it is closed, sends `"PING"` with 65534 as reply
+  channel and takes answers `{ x, y, z }` with a distance; a host answers a `"PING"` that came with a distance on the
+  modem it came by, on its reply channel. Wired modems measure no distance, so GPS needs wireless ones.
+- chat (`internal/chat`, the program `chat`): CC's chat messages over rednet protocol `chat` (`login` / `chat` /
+  `logout` from a client, `text` / `kick` from the host, pings both ways, a random `nUserID` per user), so a room
+  takes CraftOS's `chat` and ours alike; the host answers commands (`/me`, `/nick`, `/users`, `/help`) as CC's does.
+
+Wireless gametests whose hosts answer anyone (`Net_Test.Gps`, `Craftos_Test.Network`, `Craftos_Test.Mixed_network`)
+run in batches of their own and remove their modems at the end (`removeWirelessModemsAtEnd`).
+
+Lua's `dgram`, `dns`, `rednet` and `gps` (L5d) are the same layers written in Lua (`internal/net.lua` & co.) on the
+same wire, so JS and Lua programs talk to each other; the answers of a computer stay the OS's (`internal/netd`, JS).
+Their surface is Lua's (L7): `dns.toip` after LuaSocket, `rednet` in CC's form (several results), `dgram` after
+LuaSocket's UDP (M3: `dgram.udp()`, `setsockname` / `sendto` / `receivefrom` / `setoption`, no events, datagrams queued
+until read); the waiting functions wait in the calling task. Node's event socket stays as `internal/dgram_socket`,
+which `dgram` and the hostname queries build on.
 
 ## Turtle command queue
 
@@ -439,9 +465,9 @@ Lua is the second built-in language (other languages come from addon mods). It r
   `bad argument #1 to 'select' (must be >= 1 and <= 16)`). The Lua ROM libraries shift the positions of their own
   (JS) counterparts themselves.
 - `LuaValues` converts the value model. Lists are tables from 1: a table with only the keys `1..n`, or an empty one
-  whose metatable has a true `__list`. Other tables are maps with string keys, or, when their metatable has a true
-  `__keyed` (CraftOS's modem messages), maps whose number and boolean keys keep their types (`KeyedValue`).
-  Metamethods never run.
+  whose metatable has a true `__list`. A table whose keys are all strings is an object (`MapValue`); any other keeps
+  its number and boolean keys, as in CC: Tweaked (`KeyedValue`, a `Map` in JS: `{ 1, 2, n = 2 }` arrives there as
+  `Map { 1 => 1, 2 => 2, 'n' => 2 }`). Keys of other types are left out. Metamethods never run.
 - Text crosses the neutral boundary as UTF-8 (design question Q11 of Phase 20):
   - Text from native code becomes a UTF-8 Lua string. A Lua string that is valid UTF-8 becomes text, any other
     string becomes bytes.
@@ -591,11 +617,10 @@ Lua is the second built-in language (other languages come from addon mods). It r
     datagrams, a table with `dgram = 1`), and `close` / `closeAll` close a channel on the modem only where CraftOS
     opened it there (never 65533; its channels close when it ends). The limit: CraftOS does not know which other
     process uses a channel, so when it opened one first and a program of another language opened it too, CraftOS's
-    `close` closes it for that program as well. A message goes out as CC sends it: a copy whose
-    tables that are neither lists nor string-keyed are marked `__keyed`, so number and boolean keys stay as they
-    are, functions left out. Channels are checked with CC's error (`Expected number in range 0-65535`). CC's wire
-    format (rednet on the id channel and 65535, gps on 65534) and ours (`dgram` on 65533) do not understand each
-    other;
+    `close` closes it for that program as well. A message goes out as CC sends it, without its
+    functions; its number and boolean keys stay as they are (as in every conversion of our Lua, see above). Channels are checked with CC's error (`Expected number in range 0-65535`). Our
+    `rednet` and `gps` speak CC's wire format, so CraftOS computers and the OS's understand each other (see
+    [Networking](#networking-m5-70));
   - `http` (20.3 D): the native layer CC's own `rom/apis/http/http.lua` expects, only when `internal/http` exists
     (HTTP turned on). `request`, `checkURL` and `websocket` answer `true`, or `false` and the reason (too many
     requests and disabled websockets raise, as in CC); the events are CC's, paired by URL (our request ids
@@ -664,7 +689,7 @@ Tests: `lang/lua/LuaValuesTest`, `core/computer/StdioLuaTest` (Lua programs from
 `src/test/ts/stdio/`),
 `core/computer/StdioCraftOSTest` (a CC script with `craftos -s`, the CraftOS shell), the gametests `Craftos_Test`
 (typical CC scripts in a world: redstone with `parallel`, a wired network, the exit code, CC's turtle API,
-`refuel`, modules as sides, CC's pocket API, CC's turtle programs, gps and rednet between CraftOS computers),
+`refuel`, modules as sides, CC's pocket API, CC's turtle programs, gps and rednet between CraftOS computers and with the OS),
 `Monitor_Test.Craftos_monitor`,
 `Inventory_Test.Craftos_details`, `Devices_Test.Craftos_commands`,
 `lang/js/GraalJSProcessTest` (the watchdog and SIGKILL on a Lua process), and the conformance suite

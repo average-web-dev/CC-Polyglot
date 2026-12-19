@@ -21,8 +21,7 @@ local rednetAsync = require("rednet/async")
 local gpsAsync = require("gps/async")
 local hostname = require("internal/hostname")
 local gps = require("internal/gps")
-local net = require("internal/net")
-local REDNET_PORT = require("internal/rednet").REDNET_PORT
+local LOOPBACK = require("internal/rednet").LOOPBACK
 
 local function sleep(ms) async.sleep(ms) end
 local id = system.getComputerID()
@@ -179,54 +178,73 @@ eq(reply.port, select(2, sender:getsockname()))
 async.await(1, function(callback) echo:on("close", callback) end)
 sender:close()
 
--- ── rednet over the loopback: a raw socket plays the other program ──
-local remote = dgram.udp()
-remote:setoption("reuseaddr", true)
-remote:setsockname(0)
+-- ── rednet over the loopback: messages of "other programs" are emitted as they would arrive (CC's wire) ──
+local nextMessageId = 1000
+local function arrive(sender, message, protocol, messageId)
+    if messageId == nil then
+        nextMessageId = nextMessageId + 1
+        messageId = nextMessageId
+    end
+    system.emit(LOOPBACK, { nMessageID = messageId, nRecipient = id, nSender = sender, message = message, sProtocol = protocol })
+end
+
 eq(rednetAsync.receive(0.1), nil, "receive(timeout), as CC's")
-remote:sendto({ rednet = "msg", protocol = "a", message = "first" }, tostring(id), REDNET_PORT)
-remote:sendto({ rednet = "msg", protocol = "b", message = { n = 2 } }, tostring(id), REDNET_PORT)
+arrive(5, "first", "a")
+arrive(5, { [1] = "one", n = 2 }, "b")
 sleep(100)
 local bSender, bMessage, bProtocol, bDistance = rednetAsync.receive("b", 1)
-eq({ bSender, bProtocol, bDistance }, { id, "b", nil }, "several results, as CC's")
-eq(bMessage.n, 2)
+eq({ bSender, bProtocol, bDistance }, { 5, "b", nil }, "several results, as CC's")
+eq(bMessage, { [1] = "one", n = 2 })
 eq(select(2, rednet.receive(nil, 1)), "first", "rednet waits in the task too")
 eq(rednetAsync.receive(nil, 0.05), nil, "the queue is empty")
+
+arrive(5, "once", nil, 77)
+arrive(5, "once", nil, 77)
+system.emit(LOOPBACK, { nMessageID = 78, nRecipient = id + 1, nSender = 5, message = "other" })
+system.emit(LOOPBACK, { nMessageID = 79, nRecipient = id, message = "no sender" })
+sleep(100)
+eq(select(2, rednetAsync.receive(nil, 0.1)), "once")
+eq(rednetAsync.receive(nil, 0.05), nil, "copies, other computers' and malformed messages are dropped")
 
 local heard = {}
 local function listener(sender, message, protocol) heard[#heard + 1] = { sender, message, protocol } end
 rednet.on("message", listener)
-remote:sendto({ rednet = "msg", message = "x" }, tostring(id), REDNET_PORT)
+arrive(5, "x")
 sleep(100)
-eq(heard, { { id, "x" } })
+eq(heard, { { 5, "x" } })
 rednet.off("message", listener)
 throws(function() rednet.on("other", listener) end, "ERR_INVALID_ARG_VALUE")
 
-local pending = async.run(function() return select(2, rednetAsync.receive(nil, 2, id)) end)
-remote:sendto({ rednet = "msg", message = "later" }, tostring(id), REDNET_PORT)
+local pending = async.run(function() return select(2, rednetAsync.receive(nil, 2, 6)) end)
+arrive(5, "not from 6")
+arrive(6, "later")
 eq(async.await(pending), "later", "a waiting receive is served as the message arrives")
+eq(select(2, rednetAsync.receive(nil, 0.1)), "not from 6")
+
+eq(rednetAsync.send(id, { to = "me" }, "self"), true)
+local selfSender, selfMessage = rednetAsync.receive("self", 1)
+eq({ selfSender, selfMessage }, { id, { to = "me" } }, "a message to this computer comes back")
 
 rednet.host("chat", "lobby")
 eq(rednetAsync.lookup("chat", "lobby", { timeout = 0.1 }), id, "this computer hosts it")
 eq(rednetAsync.lookup("chat", "nobody", { timeout = 0.1 }), nil)
 eq({ rednetAsync.lookup("chat", nil, { timeout = 0.1 }) }, { id })
-remote:sendto({ rednet = "lookup", protocol = "chat", name = "lobby" }, tostring(id), REDNET_PORT)
-local hostAnswer = remote:receivefrom(1)
-eq(hostAnswer.rednet, "host")
-eq(hostAnswer.name, "lobby")
+while rednetAsync.receive("dns", 0.05) ~= nil do end
+arrive(id, { sType = "lookup", sProtocol = "chat", sHostname = "lobby" }, "dns")
+eq(select(2, rednetAsync.receive("dns", 1)).sType, "lookup", "a request is a message of protocol dns, as in CC")
+eq(select(2, rednetAsync.receive("dns", 1)), { sType = "lookup response", sProtocol = "chat", sHostname = "lobby" })
 rednet.unhost("chat")
 eq(rednetAsync.lookup("chat", "lobby", { timeout = 0.1 }), nil)
-remote:close()
 
 eq(rednetAsync.send(99, "x"), false, "no modem")
 eq(rednetAsync.send("nowhere-at-all", "x"), false)
 throws(function() rednet.send({}, "x") end, "ERR_INVALID_ARG_TYPE", "a misuse raises")
+throws(function() rednet.send(1.5, "x") end, "ERR_OUT_OF_RANGE", "a fraction is no computer id")
 eq(rednetAsync.broadcast("x"), false)
+eq({ rednet.CHANNEL_BROADCAST, rednet.CHANNEL_REPEAT, rednet.MAX_ID_CHANNELS }, { 65535, 65533, 65500 })
 
 local function fakeHost(src, name)
-    local packet = net.makePacket(id, 1024, REDNET_PORT, { rednet = "host", protocol = "chat", name = name }, 0)
-    packet.src = src
-    net.loopback(packet, 0)
+    arrive(src, { sType = "lookup response", sProtocol = "chat", sHostname = name }, "dns")
 end
 local everyone = async.run(function() return { rednetAsync.lookup("chat", nil, { timeout = 0.3 }) } end)
 fakeHost(9, "b")
@@ -249,4 +267,4 @@ eq(#gps.trilaterate(fixAt(me, { 0, 0, 0 }), fixAt(me, { 1, 0, 0 }), fixAt(me, { 
 local wrongFourth = { fixes[1], fixes[2], fixes[3], { p = hosts[4], d = fixes[4].d + 3 } }
 eq(gps.solve(wrongFourth), "inconsistent")
 eq(gpsAsync.locate({ timeout = 0.1 }), nil, "no hosts, no position")
-eq(gpsAsync.GPS_PORT, 65534)
+eq(gpsAsync.CHANNEL_GPS, 65534)

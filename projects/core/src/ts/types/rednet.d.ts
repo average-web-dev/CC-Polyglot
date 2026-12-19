@@ -2,9 +2,9 @@
 //
 // SPDX-License-Identifier: MPL-2.0
 
-// `rednet` and `rednet/promises` — message-style networking over `dgram` (ROM modules /rom/lib/rednet,
-// /rom/lib/rednet/promises, M5). Not wire-compatible with CC: Tweaked. Sending, receiving and lookups wait for the
-// network, so they are in `rednet/promises`; `rednet` has the listeners and hosting.
+// `rednet` and `rednet/promises` — message-style networking over modems (ROM modules /rom/lib/rednet,
+// /rom/lib/rednet/promises, M5), in CC: Tweaked's wire format (CraftOS computers understand it). Sending, receiving and
+// lookups wait for the network, so they are in `rednet/promises`; `rednet` has the listeners and hosting.
 
 declare module "rednet" {
     /** A received message. */
@@ -25,6 +25,13 @@ declare module "rednet" {
         /** Seconds to wait; the result is null after that. Without it, wait for ever. */
         timeout?: number;
     }
+
+    /** The channel of messages to every computer (and the recipient of a broadcast). */
+    const CHANNEL_BROADCAST: 65535;
+    /** The channel repeaters listen on; every message is copied there. */
+    const CHANNEL_REPEAT: 65533;
+    /** How many channels are reserved for computer ids: a computer listens on its id modulo this. */
+    const MAX_ID_CHANNELS: 65500;
 
     /** Call `listener` for every message that nobody is `receive`ing; it replaces the queue. */
     function on(event: "message", listener: (message: Message) => void): typeof import("rednet");
@@ -51,3 +58,8 @@ declare module "rednet/promises" {
 
 declare function require(id: "rednet"): typeof import("rednet");
 declare function require(id: "rednet/promises"): typeof import("rednet/promises");
+
+interface CustomEventMap {
+    /** A rednet message to the other programs of this computer (`rednet` internal). */
+    rednet_loopback: [message: unknown];
+}

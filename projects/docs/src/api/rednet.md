@@ -11,10 +11,12 @@ SPDX-License-Identifier: MPL-2.0
 
 # rednet
 
-Messages between computers over [`dgram`](./dgram.md): a message goes to a computer by id or hostname, or to every
-computer in range, optionally with a protocol, and computers can host a protocol under a name for others to look up.
-Messages are plain values (text, numbers, lists, objects, bytes). It is not compatible on the wire with CC: Tweaked's
-rednet.
+Messages between computers over modems: a message goes to a computer by id or hostname, or to every computer in
+range, optionally with a protocol, and computers can host a protocol under a name for others to look up. Messages are
+plain values (text, numbers, lists, objects, maps, bytes). On the wire it is CC: Tweaked's rednet, so CraftOS
+computers and CC programs understand it in both directions, repeaters included: a message goes out on the recipient's
+channel and again on the repeat channel, and lookups are CC's (protocol `dns`, whose requests and responses `receive`
+sees too, as in CC). A CraftOS session and a program of the OS on the same computer do not reach each other.
 
 A received message has its sender's id, the message, its protocol and the distance between the modems (nothing for
 another dimension or this computer). Messages that arrive before the program's first use of rednet are not kept.
@@ -25,6 +27,19 @@ Lua has CC's form: `rednet.receive(protocol, timeout)` gives the sender, the mes
 several results (nil after the timeout), a listener gets the same values, and `lookup` without a name gives every host
 as several results. `send`, `broadcast`, `receive` and `lookup` wait in the calling task (the process's other tasks run
 meanwhile), in `rednet` and in `rednet/async` alike. JS and Lua programs exchange the same messages.
+
+## CHANNEL_BROADCAST {#CHANNEL_BROADCAST}
+
+The modem channel of messages to every computer, 65535; also the recipient a broadcast names.
+
+## CHANNEL_REPEAT {#CHANNEL_REPEAT}
+
+The modem channel repeaters listen on, 65533: every message is sent there too. Receivers listen there, so it is open
+on every modem of the computer (the datagrams of `dgram` use it as well).
+
+## MAX_ID_CHANNELS {#MAX_ID_CHANNELS}
+
+How many channels are reserved for computer ids, 65500: a message to a computer goes out on its id modulo this.
 
 ## on {#on}
 

@@ -5,9 +5,11 @@
 // chat host <name> [nick] | chat join <name> <nick> — a chat room between computers, over `rednet`.
 //
 // The host computer keeps the room and relays what is said (and takes part itself); `join` finds the host by the room's
-// name (rednet.lookup('chat', name)). A split screen: the conversation above, the line being typed below. Commands:
-// /me <action>, /nick <name>, /users, /help, /quit (also Ctrl+C / Ctrl+D). Clients are dropped after 30 seconds without a
-// sign of life (they ping every 10). Exit codes: 0 left, 1 failed (no such room, nick taken), 2 wrong usage.
+// name (rednet.lookup('chat', name)). The messages are CC: Tweaked's chat, so CraftOS's `chat` joins our rooms and ours
+// joins CraftOS's. A split screen: the conversation above, the line being typed below. Commands: /me <action>,
+// /nick <name>, /users (the host's), /help, /quit or /logout (also Ctrl+C / Ctrl+D). Both sides ping every 10 seconds
+// and give up on the other after 30 without a sign of life. Exit codes: 0 left or sent away by the host, 1 failed (no
+// such room, the host went silent), 2 wrong usage.
 
 import rednetSync from 'rednet';
 import rednet from 'rednet/promises';
@@ -15,15 +17,16 @@ import { Term } from '/rom/lib/term';
 import { CSI, Key } from '/rom/lib/tty';
 import { computerId } from '/rom/lib/internal/net';
 import { hostname } from '/rom/lib/internal/hostname';
-import { NICK_RE, PROTOCOL, Room } from '/rom/lib/internal/chat';
-import type { HostMessage, Outgoing } from '/rom/lib/internal/chat';
+import { IDLE_LIMIT, MessageType, NICK_RE, PROTOCOL, Room, parseMessage } from '/rom/lib/internal/chat';
+import type { ChatMessage, Outgoing } from '/rom/lib/internal/chat';
 import { defineCommand } from 'util';
 import { fail, isSuspendKey, suspend } from '/rom/lib/internal/program';
 import { ExitCode } from '/rom/lib/internal/constants';
 
 export const command = defineCommand({
     name: 'chat',
-    description: 'A chat room between computers, over rednet: the conversation above, the line being typed below. '
+    description: 'A chat room between computers, over rednet (CC: Tweaked\'s chat, so CraftOS computers take part): '
+        + 'the conversation above, the line being typed below. '
         + 'In the room: /me <action>, /nick <name>, /users, /help, /quit (also Ctrl+C / Ctrl+D).',
     subcommands: {
         host: defineCommand({
@@ -39,9 +42,10 @@ export const command = defineCommand({
     examples: ['chat host lobby', 'chat join lobby ann'],
 });
 const HELP = ['/me <action>   describe what you do', '/nick <name>   change your nick', '/users         who is here',
-    '/help          this text', '/quit          leave (Ctrl+C works too)'];
+    '/help          this text', '/quit          leave (also /logout, Ctrl+C)'];
 const PING_SECONDS = 10;
-const DEAD_SECONDS = 30;
+/** The largest user id CC's chat picks. */
+const MAX_USER_ID = 2147483647;
 
 /** The screen: the lines of the conversation above, the typed line below. */
 class Screen {
@@ -96,6 +100,7 @@ export async function main(argv: string[]): Promise<void> {
     if (!process.stdout.isTTY) return fail('chat', 'needs a terminal');
 
     let own = computerId();
+    let userId = 1 + Math.floor(Math.random() * MAX_USER_ID);
     let hostId: number;
     let room: Room | undefined;
     if (mode === 'host') {
@@ -111,7 +116,7 @@ export async function main(argv: string[]): Promise<void> {
     let screen = new Screen();
     let now = () => Date.now() / 1000;
     let lastHeard = now();
-    let joined = false;
+    let leaving = false;
     let failure: string | undefined;
     process.on('exit', () => {
         if (failure === undefined) return;
@@ -119,83 +124,84 @@ export async function main(argv: string[]): Promise<void> {
         console.error(`chat: ${failure}`);
     });
 
-    /** Send what the room produced: lines for this computer are shown, the rest goes out. */
+    /** Leave after a moment, so that the last lines can be read. */
+    const leaveSoon = (code: number): void => {
+        if (leaving) return;
+        leaving = true;
+        process.exitCode = code;
+        setTimeout(() => process.exit(), 1500);
+    };
+    /** Send what the room produced: messages for this computer's user are shown, the rest goes out. */
     const dispatch = (outgoing: Outgoing[]): void => {
         for (let { to, message } of outgoing) {
-            if (to === own) show(message); else void rednet.send(to, message, PROTOCOL);
+            if (to === own && message.nUserID === userId) show(message);
+            else void rednet.send(to, message, PROTOCOL);
         }
     };
-    const show = (message: HostMessage): void => {
-        if (message.t === 'line') {
-            joined = true;
-            screen.add(message.text);
-        } else if (message.t === 'error') {
-            // Before the room took us in (a taken nick), there is nothing to stay for.
-            if (!joined) {
-                failure = message.text;
-                process.exitCode = 1;
-                process.exit();
-            }
-            screen.add(`! ${message.text}`);
-        } else if (message.t === 'closed') {
-            screen.add('* the room was closed');
-            setTimeout(() => process.exit(), 1500);
-        }
-    };
-    const toHost = (message: object): void => {
+    const toHost = (sType: string, fields: Partial<ChatMessage> = {}): void => {
+        let message: ChatMessage = { sType, nUserID: userId, ...fields };
         if (room !== undefined) dispatch(room.handle(own, message, now()));
         else void rednet.send(hostId, message, PROTOCOL);
+    };
+    const show = (message: ChatMessage): void => {
+        switch (message.sType) {
+            case MessageType.TEXT:
+                if (message.sText !== undefined) screen.add(message.sText);
+                break;
+            case MessageType.PING_TO_CLIENT:
+                toHost(MessageType.PONG_TO_SERVER);
+                break;
+            case MessageType.KICK:
+                screen.add('* disconnected by the host');
+                leaveSoon(0);
+                break;
+        }
     };
     let quitting = false;
     const quit = (): void => {
         if (quitting) return;
         quitting = true;
         // The farewell must be out before the program ends.
-        let farewell = room !== undefined ? room.close(own) : [{ to: hostId, message: { t: 'leave' } }];
+        let farewell: Outgoing[] = room !== undefined ? room.close(userId)
+            : [{ to: hostId, message: { sType: MessageType.LOGOUT, nUserID: userId } }];
         let sent = farewell.map(({ to, message }) => rednet.send(to, message, PROTOCOL));
         void Promise.all(sent.map((p) => p.catch(() => false))).then(() => process.exit());
     };
 
     rednetSync.on('message', (incoming) => {
-        if (incoming.protocol !== PROTOCOL || typeof incoming.message !== 'object' || incoming.message === null) return;
+        if (incoming.protocol !== PROTOCOL) return;
         if (room !== undefined) {
             dispatch(room.handle(incoming.sender, incoming.message, now()));
-        } else if (incoming.sender === hostId) {
-            lastHeard = now();
-            show(incoming.message as HostMessage);
+            return;
         }
+        let message = parseMessage(incoming.message);
+        if (incoming.sender !== hostId || message?.nUserID !== userId) return;
+        lastHeard = now();
+        show(message);
     });
 
+    toHost(MessageType.LOGIN, { sUsername: nick });
     if (room !== undefined) {
-        toHost({ t: 'join', nick });
         screen.add(`* hosting ${name} as ${nick} — computers join with: chat join ${name} <nick>`);
-        setInterval(() => dispatch(room.expire(now(), own)), PING_SECONDS * 1000);
+        setInterval(() => dispatch([...room.expire(now(), userId), ...room.ping(userId)]), PING_SECONDS * 1000);
     } else {
-        toHost({ t: 'join', nick });
         setInterval(() => {
-            toHost({ t: 'ping' });
-            if (now() - lastHeard > DEAD_SECONDS) {
-                screen.add('* connection lost');
-                lastHeard = now();
+            toHost(MessageType.PING_TO_SERVER);
+            if (now() - lastHeard > IDLE_LIMIT) {
+                screen.add('* the host went silent');
+                failure = `${name}: the host went silent`;
+                leaveSoon(1);
             }
         }, PING_SECONDS * 1000);
     }
 
     const submit = (line: string): void => {
         if (line === '') return;
-        if (!line.startsWith('/')) return toHost({ t: 'say', text: line });
-        let [command, ...rest] = line.slice(1).split(' ');
-        let text = rest.join(' ').trim();
-        switch (command) {
-            case 'me': return text === '' ? screen.add('! /me needs an action') : toHost({ t: 'me', text });
-            case 'nick':
-                if (!NICK_RE.test(text)) return screen.add('! invalid nick (letters, digits, . _ -, at most 16)');
-                return toHost({ t: 'nick', nick: text });
-            case 'users': return toHost({ t: 'users' });
-            case 'help': return screen.add(HELP.join('\n'));
-            case 'quit': return quit();
-            default: return screen.add(`! unknown command /${command} (/help)`);
-        }
+        let command = /^\/([a-z]+)/.exec(line)?.[1];
+        if (command === 'quit' || command === 'logout') return quit();
+        if (command === 'help') return screen.add(HELP.join('\n'));
+        // Text and the other commands go to the host, which answers them as CC's does.
+        toHost(MessageType.CHAT, { sText: line });
     };
 
     process.stdin.on('keydown', (key) => {

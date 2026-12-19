@@ -2,9 +2,9 @@
 --
 -- SPDX-License-Identifier: MPL-2.0
 
--- Computer 14 ("luabox"), the Lua end of net_test.lua_wire.js: dgram, a hostname, rednet and a GPS answer between a
--- Lua and a JS computer, in both directions. This side asks the JS computer, answers its questions and ends once the
--- JS side says it is done.
+-- Computer 14 ("luabox"), the Lua end of net_test.lua_wire.js: dgram, a hostname and rednet between a Lua and a JS
+-- computer, in both directions. This side asks the JS computer, answers its questions and ends once the JS side says
+-- it is done.
 
 local fs = require("fs")
 local async = require("async")
@@ -32,8 +32,6 @@ fs.writeFile("/netd.js", "require('/rom/lib/internal/netd').start();\n"
     .. "require('fs').writeFileSync('/netd-ready', '');\n"
     .. "setInterval(() => {}, 60000);\n")
 child_process.spawn("/netd.js", {}, { stdio = "ignore" })
--- Answers the JS computer's raw GPS question.
-require("internal/gps").serve({ 1007, 1008, 1009 })
 
 --- Send `message` every half second until `take(accept)` finds a datagram that `accept` takes (at most `tries`
 --- times, 40): its message, address, port and info.
@@ -133,18 +131,6 @@ end
 check(answerer ~= nil, "no answer by rednet")
 eq(13, answerer)
 eq(11, answer.n)
-
--- The JS computer's GPS host answers.
-local gpsSocket = dgram.udp()
-gpsSocket:setoption("broadcast", true)
-gpsSocket:setoption("ttl", 0)
-assert(gpsSocket:setsockname(0))
-local position, gpsAddress = ask(gpsSocket, { gps = "locate" }, 65534, dgram.BROADCAST,
-    function(m) return type(m) == "table" and m.gps == "position" and m.x == 2004 end, receiveFrom(gpsSocket))
-eq("13", gpsAddress)
-eq(2005, position.y)
-eq(2006, position.z)
-gpsSocket:close()
 
 for _ = 1, 120 do
     if done then break end

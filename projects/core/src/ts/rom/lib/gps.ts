@@ -7,7 +7,7 @@
 // computer's modem is from their distances, or null. It needs at least four hosts in range that do not lie in one plane (three can do if the
 // computer is not on the other side of their plane); wireless modems only report distances within a dimension.
 
-export { GPS_PORT } from '/rom/lib/internal/gps';
+export { CHANNEL_GPS } from '/rom/lib/internal/gps';
 
 export interface LocateOptions {
     /** Seconds to wait for answers (config `gps.timeout`, 2). */

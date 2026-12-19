@@ -2,7 +2,8 @@
 //
 // SPDX-License-Identifier: MPL-2.0
 
-// /rom/lib/internal/net.ts — the datagram layer under `dgram`, `dns` and `rednet` (M5, #70).
+// /rom/lib/internal/net.ts — the datagram layer under `dgram` and `dns` (M5, #70), and the modem helpers `rednet` and
+// `gps` use for CC: Tweaked's wire format (20.7).
 //
 // Datagrams travel as modem messages on one modem channel (CHANNEL) that every participant keeps open, so a repeater
 // needs a single channel to carry all traffic; ports and addresses live inside the message:
@@ -128,7 +129,7 @@ export function modems(): string[] {
 }
 
 /** Whether `id` is a selected modem on one of this computer's sides (messages of other modems are not ours). */
-function isOwn(id: unknown): id is string {
+export function isOwn(id: unknown): id is string {
     if (typeof id !== 'string') return false;
     let wanted = selected();
     if (wanted !== 'all' && !wanted.has(id)) return false;
@@ -137,7 +138,7 @@ function isOwn(id: unknown): id is string {
 
 const wirelessCache = new Map<string, boolean>();
 
-function isWireless(id: string): boolean {
+export function isWireless(id: string): boolean {
     let known = wirelessCache.get(id);
     if (known === undefined) {
         try {
@@ -157,12 +158,12 @@ export interface OpenResult {
     failed: { id: string; message: string }[];
 }
 
-/** Open the datagram channel on the modems (it may have been closed since: `closeAll`). */
-export function openChannel(): OpenResult {
+/** Open a channel (the datagram channel by default) on the modems (it may have been closed since: `closeAll`). */
+export function openChannel(channel: number = CHANNEL): OpenResult {
     let result: OpenResult = { ids: [], failed: [] };
     for (let id of modems()) {
         try {
-            if (!peripheral.call(id, 'isOpen', CHANNEL)) peripheral.call(id, 'open', CHANNEL);
+            if (!peripheral.call(id, 'isOpen', channel)) peripheral.call(id, 'open', channel);
             isWireless(id);
             result.ids.push(id);
         } catch (error: any) {
@@ -175,9 +176,9 @@ export function openChannel(): OpenResult {
 /** How often listeners look whether the channel is still open (seconds): a program may have closed it. */
 const REOPEN_SECONDS = 5;
 
-/** Keep the channel open while the caller listens: re-opens it now and then. Returns the function that stops that. */
-function keepOpen(): () => void {
-    let timer = setInterval(openChannel, REOPEN_SECONDS * 1000);
+/** Keep a channel open while the caller listens: re-opens it now and then. Returns the function that stops that. */
+export function keepOpen(channel: number = CHANNEL): () => void {
+    let timer = setInterval(() => openChannel(channel), REOPEN_SECONDS * 1000);
     timer.unref();
     return () => clearInterval(timer);
 }
@@ -222,6 +223,25 @@ export function transmit(packet: Packet): OpenResult {
     return result;
 }
 
+/** Send a modem message on every modem (no channel needs to be open for that); returns the modems used. */
+export function transmitRaw(channel: number, replyChannel: number, message: unknown): string[] {
+    let used: string[] = [];
+    for (let id of modems()) {
+        try {
+            peripheral.call(id, 'transmit', channel, replyChannel, message);
+            used.push(id);
+        } catch {
+            // The modem went away while sending.
+        }
+    }
+    return used;
+}
+
+/** The distance a modem message came from: only a wireless modem measures one. */
+export function distanceOf(side: string, distance: number | null | undefined): number | null {
+    return distance !== null && distance !== undefined && isWireless(side) ? distance : null;
+}
+
 /** Event that hands a datagram to the listeners of this computer (a datagram to itself never uses a modem). */
 export const LOOPBACK = 'net_loopback';
 
@@ -247,7 +267,7 @@ export function listen(handler: Handler): () => void {
         if (packet === undefined || packet.src === own || !isOwn(side)) return;
         if (packet.dst !== BROADCAST && packet.dst !== own) return;
         if (seen.check(packet)) return;
-        handler({ packet, distance: distance !== null && distance !== undefined && isWireless(side) ? distance : null }, null);
+        handler({ packet, distance: distanceOf(side, distance) }, null);
     };
     let onLoopback = (packet: Packet, origin: number) => {
         if (packet.dst !== BROADCAST && packet.dst !== own) return;
